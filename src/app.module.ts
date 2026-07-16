@@ -8,6 +8,13 @@ import { SubscriptionModule } from './subscription/subscription.module';
 import { PaymentModule } from './payment/payment.module';
 
 @Module({
-  imports: [AuthModule, CommonModule, SchoolModule, JobModule, SubscriptionModule, PaymentModule],
+  imports: [
+    AuthModule,
+    CommonModule,
+    SchoolModule,
+    JobModule,
+    SubscriptionModule,
+    PaymentModule,
+  ],
 })
 export class AppModule {}
