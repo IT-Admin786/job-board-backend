@@ -96,3 +96,16 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+## Migration related instructions
+
+### To generate migrations files:
+```bash
+npm run migration:generate -- file/name/with/full/path
+```
+
+### To run migration in database
+```bash
+npm run migration:run
+```
+
