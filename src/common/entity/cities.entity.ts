@@ -7,7 +7,8 @@ import {
   ManyToOne,
   JoinColumn,
 } from 'typeorm';
-import { StateEntity } from './states.entity';
+
+import { StateEntity } from '@/common/entity/states.entity';
 
 @Entity({ schema: 'common', name: 'cities' })
 export class CityEntity {

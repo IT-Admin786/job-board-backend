@@ -1,9 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { CountryEntity } from './entity/countries.entity';
-import { StateEntity } from './entity/states.entity';
-import { CityEntity } from './entity/cities.entity';
+import { CountryEntity } from '@/common/entity/countries.entity';
+import { StateEntity } from '@/common/entity/states.entity';
+import { CityEntity } from '@/common/entity/cities.entity';
 
 @Module({
   imports: [TypeOrmModule.forFeature([CountryEntity, StateEntity, CityEntity])],

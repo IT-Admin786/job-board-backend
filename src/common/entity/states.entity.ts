@@ -9,8 +9,8 @@ import {
   UpdateDateColumn,
 } from 'typeorm';
 
-import { CountryEntity } from './countries.entity';
-import { CityEntity } from './cities.entity';
+import { CountryEntity } from '@/common/entity/countries.entity';
+import { CityEntity } from '@/common/entity/cities.entity';
 
 @Entity({ schema: 'common', name: 'states' })
 export class StateEntity {

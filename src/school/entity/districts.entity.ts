@@ -1,0 +1,32 @@
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+
+import { SchoolEntity } from '@/school/entity/schools.entity';
+import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+
+@Entity({ schema: 'school', name: 'districts' })
+export class DistrictEntity {
+  @PrimaryGeneratedColumn('uuid', {
+    name: 'district_id',
+  })
+  districtId: string;
+
+  @Column({ name: 'name', type: 'varchar', length: 255, unique: true })
+  name: string;
+
+  // Relations
+
+  @OneToMany(() => SchoolEntity, (school) => school.district, {
+    nullable: true,
+  })
+  schools: SchoolEntity[];
+
+  @OneToMany(
+    () => DistrictAddressEntity,
+    (districtAddress) => districtAddress.district,
+    {
+      nullable: false,
+      onDelete: 'RESTRICT',
+    },
+  )
+  addresses: DistrictAddressEntity[];
+}
