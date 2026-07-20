@@ -6,7 +6,8 @@ import {
   PrimaryGeneratedColumn,
   UpdateDateColumn,
 } from 'typeorm';
-import { StateEntity } from './states.entity';
+
+import { StateEntity } from '@/common/entity/states.entity';
 
 @Entity({ schema: 'common', name: 'countries' })
 export class CountryEntity {
@@ -16,10 +17,22 @@ export class CountryEntity {
   @Column({ name: 'name', type: 'varchar', length: 100 })
   name: string;
 
-  @Column({ name: 'iso2_code', type: 'varchar', length: 2, unique: true })
+  @Column({
+    name: 'iso2_code',
+    type: 'varchar',
+    length: 2,
+    unique: true,
+    nullable: true,
+  })
   iso2Code: string;
 
-  @Column({ name: 'iso3_code', type: 'varchar', length: 3, unique: true })
+  @Column({
+    name: 'iso3_code',
+    type: 'varchar',
+    length: 3,
+    unique: true,
+    nullable: true,
+  })
   iso3Code: string;
 
   @Column({ name: 'phone_code', type: 'varchar', length: 20, unique: true })

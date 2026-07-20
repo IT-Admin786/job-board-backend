@@ -1,0 +1,67 @@
+import {
+  Column,
+  Entity,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+import { DistrictEntity } from '@/school/entity/districts.entity';
+
+@Entity({ schema: 'school', name: 'schools' })
+export class SchoolEntity {
+  @PrimaryGeneratedColumn('uuid', {
+    name: 'school_id',
+  })
+  schoolId: string;
+
+  @Column({ name: 'district_id', type: 'uuid' })
+  districtId: string;
+
+  @Column({ name: 'name', type: 'varchar', length: 255 })
+  name: string;
+
+  @Column({ name: 'description', type: 'text', nullable: true })
+  description: string | null;
+
+  @Column({ name: 'slug', type: 'varchar', length: 255 })
+  slug: string;
+
+  @Column({ name: 'website', type: 'text', nullable: true })
+  website: string | null;
+
+  @Column({ name: 'logo_url', type: 'text', nullable: true })
+  logoUrl: string | null;
+
+  @Column({
+    name: 'marketing_subscribed_at',
+    type: 'timestamp',
+    nullable: true,
+  })
+  marketingSubscribedAt: Date | null;
+
+  @Column({
+    name: 'contact_mobile_country_code',
+    type: 'varchar',
+    length: 10,
+    nullable: true,
+  })
+  contactMobileCountryCode: string | null;
+
+  @Column({
+    name: 'contact_mobile',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  contactMobile: string | null;
+
+  // Relations
+
+  @ManyToOne(() => DistrictEntity, (district) => district.schools, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'district_id' })
+  district: DistrictEntity;
+}
