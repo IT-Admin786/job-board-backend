@@ -7,12 +7,11 @@ import {
 } from 'typeorm';
 
 import { DistrictEntity } from '@/school/entity/districts.entity';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'schools' })
-export class SchoolEntity {
-  @PrimaryGeneratedColumn('uuid', {
-    name: 'school_id',
-  })
+export class SchoolEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'school_id' })
   schoolId: string;
 
   @Column({ name: 'district_id', type: 'uuid' })

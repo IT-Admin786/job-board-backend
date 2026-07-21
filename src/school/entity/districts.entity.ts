@@ -2,9 +2,10 @@ import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
 import { SchoolEntity } from '@/school/entity/schools.entity';
 import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'districts' })
-export class DistrictEntity {
+export class DistrictEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', {
     name: 'district_id',
   })
