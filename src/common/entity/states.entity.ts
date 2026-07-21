@@ -1,6 +1,7 @@
 import {
   Column,
   CreateDateColumn,
+  DeleteDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
@@ -17,10 +18,10 @@ export class StateEntity {
   @PrimaryGeneratedColumn({ name: 'state_id', type: 'integer' })
   stateId: number;
 
-  @Column({ type: 'varchar', length: 100 })
+  @Column({ name: 'name', type: 'varchar', length: 100 })
   name: string;
 
-  @Column({ type: 'varchar', length: 10, nullable: true })
+  @Column({ name: 'code', type: 'varchar', length: 10, nullable: true })
   code: string | null;
 
   @Column({ name: 'country_id', type: 'integer' })
@@ -34,6 +35,9 @@ export class StateEntity {
 
   @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
   updatedAt: Date | null;
+
+  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamp', nullable: true })
+  deletedAt: Date | null;
 
   // Relations
 
