@@ -1,6 +1,6 @@
 import { Column, type ColumnOptions } from 'typeorm';
 
-export function NameColumn(options: ColumnOptions) {
+export function NameColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
     type: 'varchar',
@@ -8,7 +8,7 @@ export function NameColumn(options: ColumnOptions) {
   });
 }
 
-export function EmailColumn(options: ColumnOptions) {
+export function EmailColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
     type: 'varchar',
@@ -16,7 +16,7 @@ export function EmailColumn(options: ColumnOptions) {
   });
 }
 
-export function MobileCountryCodeColumn(options: ColumnOptions) {
+export function MobileCountryCodeColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
     type: 'varchar',
@@ -24,10 +24,20 @@ export function MobileCountryCodeColumn(options: ColumnOptions) {
   });
 }
 
-export function MobileColumn(options: ColumnOptions) {
+export function MobileColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
     type: 'varchar',
     length: 20,
+  });
+}
+
+export function GeoSpatialColumn(options: ColumnOptions = {}) {
+  return Column({
+    ...options,
+    type: 'geography',
+    spatialFeatureType: 'Point',
+    srid: 4326,
+    nullable: true,
   });
 }

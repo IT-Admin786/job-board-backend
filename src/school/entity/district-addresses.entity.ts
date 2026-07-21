@@ -9,6 +9,7 @@ import {
 import { DistrictEntity } from '@/school/entity/districts.entity';
 import { PointType } from '@/shared/types';
 import { BaseEntity } from '@/shared/entity';
+import { GeoSpatialColumn } from '@/shared/decorators';
 
 @Entity({ schema: 'school', name: 'district_addresses' })
 export class DistrictAddressEntity extends BaseEntity {
@@ -39,12 +40,7 @@ export class DistrictAddressEntity extends BaseEntity {
   @Column({ name: 'zip_code', type: 'varchar', length: 10 })
   zipCode: string;
 
-  @Column({
-    type: 'geography',
-    spatialFeatureType: 'Point',
-    srid: 4326,
-    nullable: true,
-  })
+  @GeoSpatialColumn()
   location: PointType | null;
 
   // Relations
