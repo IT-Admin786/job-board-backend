@@ -1,19 +1,17 @@
 import {
   Column,
-  CreateDateColumn,
-  DeleteDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 
 import { DistrictEntity } from '@/school/entity/districts.entity';
 import { PointType } from '@/shared/types';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'district_addresses' })
-export class DistrictAddressEntity {
+export class DistrictAddressEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'district_address_id' })
   districtAddressId: string;
 
@@ -48,15 +46,6 @@ export class DistrictAddressEntity {
     nullable: true,
   })
   location: PointType | null;
-
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date;
-
-  @DeleteDateColumn({ name: 'deleted_at', nullable: true })
-  deletedAt: Date | null;
-
-  @UpdateDateColumn({ name: 'updated_at', nullable: true })
-  updatedAt: Date | null;
 
   // Relations
 
