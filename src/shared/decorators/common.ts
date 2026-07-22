@@ -4,7 +4,7 @@ export function NameColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
     type: 'varchar',
-    length: 100,
+    length: options.length || 100,
   });
 }
 
