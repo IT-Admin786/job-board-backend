@@ -1,26 +1,25 @@
 import {
   Column,
-  CreateDateColumn,
   Entity,
   JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
-  UpdateDateColumn,
 } from 'typeorm';
 
 import { CountryEntity } from '@/common/entity/countries.entity';
 import { CityEntity } from '@/common/entity/cities.entity';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'common', name: 'states' })
-export class StateEntity {
+export class StateEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'state_id', type: 'integer' })
   stateId: number;
 
-  @Column({ type: 'varchar', length: 100 })
+  @Column({ name: 'name', type: 'varchar', length: 100 })
   name: string;
 
-  @Column({ type: 'varchar', length: 10, nullable: true })
+  @Column({ name: 'code', type: 'varchar', length: 10, nullable: true })
   code: string | null;
 
   @Column({ name: 'country_id', type: 'integer' })
@@ -28,12 +27,6 @@ export class StateEntity {
 
   @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
   deactivatedAt: Date | null;
-
-  @CreateDateColumn({ name: 'created_at', type: 'timestamp' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
-  updatedAt: Date | null;
 
   // Relations
 

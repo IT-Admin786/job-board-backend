@@ -1,0 +1,33 @@
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+
+import { RolePermissionEntity } from './role-permissions.entity';
+import { ContactPermissionEntity } from './contact-permissions.entity';
+import { NameColumn } from '@/shared/decorators';
+import { BaseEntity } from '@/shared/entity';
+
+@Entity({ schema: 'auth', name: 'masters' })
+export class MasterEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'master_id' })
+  masterId: string;
+
+  @NameColumn({ name: 'name' })
+  name: string;
+
+  @Column({ name: 'description', type: 'text', nullable: true })
+  description: string | null;
+
+  @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
+  deactivatedAt: Date | null;
+
+  @OneToMany(
+    () => RolePermissionEntity,
+    (rolePermission) => rolePermission.master,
+  )
+  rolePermissions: RolePermissionEntity[];
+
+  @OneToMany(
+    () => ContactPermissionEntity,
+    (contactPermission) => contactPermission.master,
+  )
+  contactPermissions: ContactPermissionEntity[];
+}
