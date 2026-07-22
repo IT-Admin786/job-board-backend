@@ -1,17 +1,10 @@
-import {
-  Column,
-  CreateDateColumn,
-  DeleteDateColumn,
-  Entity,
-  OneToMany,
-  PrimaryGeneratedColumn,
-  UpdateDateColumn,
-} from 'typeorm';
+import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
 import { StateEntity } from '@/common/entity/states.entity';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'common', name: 'countries' })
-export class CountryEntity {
+export class CountryEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'country_id', type: 'integer' })
   countryId: number;
 
@@ -47,15 +40,6 @@ export class CountryEntity {
 
   @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
   deactivatedAt: Date | null;
-
-  @CreateDateColumn({ name: 'created_at' })
-  createdAt: Date;
-
-  @UpdateDateColumn({ name: 'updated_at', type: 'timestamp', nullable: true })
-  updatedAt: Date | null;
-
-  @DeleteDateColumn({ name: 'deleted_at', type: 'timestamp', nullable: true })
-  deletedAt: Date | null;
 
   // Relations
 
