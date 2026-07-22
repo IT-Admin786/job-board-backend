@@ -1,9 +1,20 @@
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 import { JobContractDurationEnum, JobStatusEnum } from '@/job/dto';
 import { BaseEntity } from '@/shared/entity';
+import { JobBenefitEntity } from '@/job/entity/job_benefits.entity';
+import { JobTypeEntity } from '@/job/entity/job_types.entity';
+import { JobLanguageEntity } from '@/job/entity/job_languages.entity';
+import { JobAddressEntity } from '@/job/entity/job_addresses.entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
+@Index('IDX_JOBS_DELETED_AT', ['deletedAt'])
 export class JobEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_id' })
   jobId: string;
@@ -78,4 +89,26 @@ export class JobEntity extends BaseEntity {
 
   @Column({ name: 'expires_at', type: 'timestamp', nullable: true })
   expiresAt: Date | null;
+
+  // Relations
+
+  @OneToMany(() => JobBenefitEntity, (benefit) => benefit.job, {
+    nullable: true,
+  })
+  benefits: JobBenefitEntity[];
+
+  @OneToMany(() => JobTypeEntity, (type) => type.job, {
+    nullable: true,
+  })
+  types: JobTypeEntity[];
+
+  @OneToMany(() => JobLanguageEntity, (language) => language.job, {
+    nullable: true,
+  })
+  languages: JobLanguageEntity[];
+
+  @OneToMany(() => JobAddressEntity, (address) => address.job, {
+    nullable: true,
+  })
+  addresses: JobAddressEntity[];
 }
