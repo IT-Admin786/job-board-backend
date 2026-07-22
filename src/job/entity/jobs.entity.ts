@@ -8,10 +8,10 @@ import {
 
 import { JobContractDurationEnum, JobStatusEnum } from '@/job/dto';
 import { BaseEntity } from '@/shared/entity';
-import { JobBenefitEntity } from '@/job/entity/job_benefits.entity';
-import { JobTypeEntity } from '@/job/entity/job_types.entity';
-import { JobLanguageEntity } from '@/job/entity/job_languages.entity';
-import { JobAddressEntity } from '@/job/entity/job_addresses.entity';
+import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
+import { JobTypeEntity } from '@/job/entity/job-types.entity';
+import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
+import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
 @Index('IDX_JOBS_DELETED_AT', ['deletedAt'])
