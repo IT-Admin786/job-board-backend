@@ -14,11 +14,13 @@ This skill is used to create a **new entity**. The entity can be a **common** en
 ## Naming Conventions
 1. Common Entities: `base-{entity-name}.entity.ts`
 2. Schema/Table Entity: `{entity-name}.entity.ts`
+3. Both the entities's class name should be singular and table names should be plural.
 
 ## Common Guidelines
 1. Make sure you extend at least one base entity from shared entities class.
 2. Use Common Decorators for matching column names e.g. `@NameColumn`, `@EmailColumn`, `@MobileColumn` etc.
-3. If the entity has a complete address including line 1, line 2, city, state, zip, country make sure to use `@BaseAddressEntity` inside of `src/shared/entity/base-address.entity.ts`.
+3. If the entity has a complete address including fields similar to line 1, line 2, city, state, zip, country make sure to use `@BaseAddressEntity` inside of `src/shared/entity/base-address.entity.ts`.
+4. If `BaseAddressEntity` is being extended make sure to add the country, state and city relationships in the child entity as well as in the `CountryEntity`, `StateEntity`, `CityEntity`.
 
 ## Creating a new entity
 1. Create an index for the deletedAt column with this naming format: `IDX_{schema-entity_name}_DELETED_AT`.
