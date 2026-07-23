@@ -1,10 +1,18 @@
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 import { RoleEntity } from './roles.entity';
 import { MasterEntity } from './masters.entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'role_permissions' })
+@Index('IDX_ROLE_PERMISSION_DELETED_AT', ['deletedAt'])
 export class RolePermissionEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'role_permission_id' })
   rolePermissionId: string;
@@ -28,8 +36,10 @@ export class RolePermissionEntity extends BaseEntity {
   canDelete: boolean;
 
   @ManyToOne(() => RoleEntity, (role) => role.rolePermissions)
+  @JoinColumn({ name: 'role_id' })
   role: RoleEntity;
 
   @ManyToOne(() => MasterEntity, (master) => master.rolePermissions)
+  @JoinColumn({ name: 'master_id' })
   master: MasterEntity;
 }

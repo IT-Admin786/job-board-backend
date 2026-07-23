@@ -1,10 +1,19 @@
-import { Column, Entity, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 import { MasterEntity } from './masters.entity';
 import { ContactEntity } from './contacts.entity';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'contact_permissions' })
-export class ContactPermissionEntity {
+@Index('IDX_CONTACT_CONTACT_PERMISSION_DELETED_AT', ['deletedAt'])
+export class ContactPermissionEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'contact_permission_id' })
   contactPermissionId: string;
 
@@ -27,8 +36,10 @@ export class ContactPermissionEntity {
   canDelete: boolean;
 
   @ManyToOne(() => ContactEntity, (contact) => contact.contactPermissions)
+  @JoinColumn({ name: 'contact_id' })
   contact: ContactEntity;
 
   @ManyToOne(() => MasterEntity, (master) => master.contactPermissions)
+  @JoinColumn({ name: 'master_id' })
   master: MasterEntity;
 }

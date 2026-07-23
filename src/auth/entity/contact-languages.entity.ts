@@ -1,0 +1,59 @@
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+import { BaseEntity } from '@/shared/entity';
+import { LanguageAbilityEnum } from '@/shared/types';
+import { NameColumn } from '@/shared/decorators';
+import { ContactEntity } from './contacts.entity';
+
+@Entity({ schema: 'auth', name: 'contact_languages' })
+@Index('IDX_CONTACT_LANGUAGES_DELETED_AT', ['deletedAt'])
+export class ContactLanguageEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'contact_language_id' })
+  contactLanguageId: string;
+
+  @NameColumn({ name: 'language_name', length: 255 })
+  languageName: string;
+
+  @Column({ name: 'contact_id', type: 'uuid' })
+  contactId: string;
+
+  @Column({
+    name: 'speaking_ability',
+    type: 'enum',
+    enum: LanguageAbilityEnum,
+    default: LanguageAbilityEnum.NONE,
+  })
+  speakingAbility: LanguageAbilityEnum;
+
+  @Column({
+    name: 'reading_ability',
+    type: 'enum',
+    enum: LanguageAbilityEnum,
+    default: LanguageAbilityEnum.NONE,
+  })
+  readingAbility: LanguageAbilityEnum;
+
+  @Column({
+    name: 'writing_ability',
+    type: 'enum',
+    enum: LanguageAbilityEnum,
+    default: LanguageAbilityEnum.NONE,
+  })
+  writingAbility: LanguageAbilityEnum;
+
+  // Relations
+
+  @ManyToOne(() => ContactEntity, (contact) => contact.languages, {
+    nullable: false,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'contact_id' })
+  contact: ContactEntity;
+}
