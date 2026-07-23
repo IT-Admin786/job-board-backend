@@ -10,3 +10,10 @@ export enum LanguageAbilityEnum {
   MODERATE = 'Moderate',
   FLUENT = 'Fluent',
 }
+
+export enum EducationLevel {
+  GED = 'GED',
+  GRADUATE = 'Graduate',
+  UNDERGRADUATE = 'Undergraduate',
+  HIGH_SCHOOL = 'High School',
+}
