@@ -35,18 +35,18 @@ export class BaseEducationEntity extends BaseEntity {
   @Column({ name: 'is_currently_persuing', type: 'bool', nullable: true })
   isCurrentlyPersuing: boolean | null;
 
-  @Column({ name: 'degree', type: 'varchar', nullable: true })
-  degree: string | null;
+  @Column({ name: 'degree', type: 'varchar' })
+  degree: string;
 
   @Column({ name: 'major', type: 'varchar', nullable: true })
   major: string | null;
 
-  @Column({ name: 'gpa', type: 'varchar', nullable: true })
+  @Column({ name: 'gpa', type: 'decimal' })
   gpa: string;
 
   @Column({
     name: 'semester_credit_hours_earned',
-    type: 'varchar',
+    type: 'decimal',
     nullable: true,
   })
   semesterCreditHoursEarned: string | null;

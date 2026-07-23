@@ -10,7 +10,7 @@ import {
 import { BaseEducationEntity } from '@/shared/entity';
 import { ContactEntity } from './contacts.entity';
 
-@Entity({ schema: 'auth', name: 'contact_education' })
+@Entity({ schema: 'auth', name: 'contact_educations' })
 @Index('IDX_CONTACT_EDUCATION_DELETED_AT', ['deletedAt'])
 @Index('UQ_CONTACT_CURRENTLY_WORKING', ['contactId'], {
   unique: true,
