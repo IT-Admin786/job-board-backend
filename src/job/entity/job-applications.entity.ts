@@ -20,6 +20,7 @@ import { ApplicationLanguageEntity } from './application-languages.entity';
 import { BaseEntity } from '@/shared/entity';
 import { JobAttachmentEntity } from './job-attachments.entity';
 import { JobApplicationAddressEntity } from './job-application-addresses.entity';
+import { JobEducationEntity } from './job-educations.entity';
 
 @Entity({ schema: 'job', name: 'job_applications' })
 export class JobApplicationEntity extends BaseEntity {
@@ -159,4 +160,13 @@ export class JobApplicationEntity extends BaseEntity {
     },
   )
   addresses: JobApplicationAddressEntity[] | null;
+
+  @OneToMany(
+    () => JobEducationEntity,
+    (education) => education.jobApplication,
+    {
+      nullable: true,
+    },
+  )
+  educations: JobEducationEntity[] | null;
 }
