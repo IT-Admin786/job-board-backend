@@ -10,6 +10,9 @@ import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobRecruitmentTimelineEntity } from '@/job/entity/job-recruitment-timelines.entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
+import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
+import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 
 @Module({
   imports: [
@@ -23,6 +26,9 @@ import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
       JobRecruitmentTimelineEntity,
       JobAddressEntity,
       JobApplicationEntity,
+      ApplicationLanguageEntity,
+      JobAttachmentEntity,
+      JobApplicationAddressEntity,
     ]),
   ],
 })
