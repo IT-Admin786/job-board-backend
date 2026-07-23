@@ -1,9 +1,16 @@
-import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
 import { StateEntity } from '@/common/entity/states.entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'common', name: 'countries' })
+@Index('IDX_COMMON_COUNTRIES_DELETED_AT', ['deletedAt'])
 export class CountryEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'country_id', type: 'integer' })
   countryId: number;

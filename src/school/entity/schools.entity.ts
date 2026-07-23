@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
@@ -10,6 +11,7 @@ import { DistrictEntity } from '@/school/entity/districts.entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'schools' })
+@Index('IDX_SCHOOL_SCHOOLS_DELETED_AT', ['deletedAt'])
 export class SchoolEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'school_id' })
   schoolId: string;

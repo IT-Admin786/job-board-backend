@@ -5,6 +5,7 @@ import { CountryEntity } from '@/common/entity/countries.entity';
 import { StateEntity } from '@/common/entity/states.entity';
 import { CityEntity } from '@/common/entity/cities.entity';
 import { LanguageEntity } from '@/common/entity/languages.entity';
+import { SystemConfigEntity } from '@/common/entity/system-configs.entity';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { LanguageEntity } from '@/common/entity/languages.entity';
       StateEntity,
       CityEntity,
       LanguageEntity,
+      SystemConfigEntity,
     ]),
   ],
 })

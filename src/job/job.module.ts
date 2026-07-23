@@ -2,11 +2,13 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { JobEntity } from '@/job/entity/jobs.entity';
-import { JobBenefitEntity } from '@/job/entity/job_benefits.entity';
-import { JobTypeEntity } from '@/job/entity/job_types.entity';
+import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
+import { JobTypeEntity } from '@/job/entity/job-types.entity';
 import { TypeEntity } from '@/job/entity/types.entity';
 import { BenefitEntity } from '@/job/entity/benefits.entity';
-import { JobLanguageEntity } from '@/job/entity/job_languages.entity';
+import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
+import { JobRecruitmentTimelineEntity } from '@/job/entity/job-recruitment-timelines.entity';
+import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 
 @Module({
   imports: [
@@ -17,6 +19,8 @@ import { JobLanguageEntity } from '@/job/entity/job_languages.entity';
       JobTypeEntity,
       TypeEntity,
       BenefitEntity,
+      JobRecruitmentTimelineEntity,
+      JobAddressEntity,
     ]),
   ],
 })

@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  Index,
   PrimaryGeneratedColumn,
   ManyToOne,
   JoinColumn,
@@ -10,6 +11,7 @@ import { StateEntity } from '@/common/entity/states.entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'common', name: 'cities' })
+@Index('IDX_COMMON_CITIES_DELETED_AT', ['deletedAt'])
 export class CityEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'city_id', type: 'integer' })
   cityId: number;
