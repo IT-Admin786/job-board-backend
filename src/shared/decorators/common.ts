@@ -1,5 +1,7 @@
 import { Column, type ColumnOptions } from 'typeorm';
 
+import { GenderEnum } from '@/shared/types';
+
 export function NameColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
@@ -39,5 +41,15 @@ export function GeoSpatialColumn(options: ColumnOptions = {}) {
     spatialFeatureType: 'Point',
     srid: 4326,
     nullable: true,
+  });
+}
+
+export function GenderColumn(options: ColumnOptions = {}) {
+  return Column({
+    ...options,
+    name: options.name || 'gender',
+    type: 'enum',
+    enum: GenderEnum,
+    nullable: options.nullable || true,
   });
 }

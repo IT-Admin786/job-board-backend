@@ -5,6 +5,14 @@ export enum JobStatusEnum {
   PAUSED = 'paused',
 }
 
+export enum JobApplicationStatusEnum {
+  DRAFT = 'draft',
+  APPLIED = 'applied',
+  SHORTLISTED = 'shortlisted',
+  HIRED = 'hired',
+  REJECTED = 'rejected',
+}
+
 export enum JobContractDurationEnum {
   DAYS = 'days',
   WEEKS = 'weeks',
