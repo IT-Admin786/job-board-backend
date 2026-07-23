@@ -10,6 +10,7 @@ import {
 import { GenderEnum } from '@/shared/types';
 import { RoleEntity } from './roles.entity';
 import { ContactPermissionEntity } from './contact-permissions.entity';
+import { ContactLanguageEntity } from './contact-languages.entity';
 import {
   EmailColumn,
   MobileColumn,
@@ -48,6 +49,7 @@ import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
   unique: true,
   where: `"deleted_at" IS NULL`,
 })
+@Index('IDX_CONTACT_DELETED_AT', ['deletedAt'])
 export class ContactEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'contact_id' })
   contactId: string;
@@ -185,4 +187,10 @@ export class ContactEntity extends BaseEntity {
     },
   )
   reviewedApplications: JobApplicationEntity[] | null;
+
+  @OneToMany(
+    () => ContactLanguageEntity,
+    (contactLanguage) => contactLanguage.contact,
+  )
+  languages: ContactLanguageEntity[];
 }
