@@ -5,10 +5,15 @@ import {
   PrimaryGeneratedColumn,
   ManyToOne,
   JoinColumn,
+  OneToMany,
 } from 'typeorm';
 
 import { StateEntity } from '@/common/entity/states.entity';
 import { BaseEntity } from '@/shared/entity';
+import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
+import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
+import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
 
 @Entity({ schema: 'common', name: 'cities' })
 @Index('IDX_COMMON_CITIES_DELETED_AT', ['deletedAt'])
@@ -36,4 +41,24 @@ export class CityEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'state_id' })
   state: StateEntity;
+
+  @OneToMany(() => DistrictAddressEntity, (address) => address.city, {
+    nullable: true,
+  })
+  districtAddresses: DistrictAddressEntity[] | null;
+
+  @OneToMany(() => JobAddressEntity, (address) => address.city, {
+    nullable: true,
+  })
+  jobAddresses: JobAddressEntity[] | null;
+
+  @OneToMany(() => JobApplicationAddressEntity, (address) => address.city, {
+    nullable: true,
+  })
+  jobApplicationAddresses: JobApplicationAddressEntity[] | null;
+
+  @OneToMany(() => ContactReferenceEntity, (reference) => reference.city, {
+    nullable: true,
+  })
+  contactReferences: ContactReferenceEntity[] | null;
 }

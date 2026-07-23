@@ -8,6 +8,10 @@ import {
 
 import { StateEntity } from '@/common/entity/states.entity';
 import { BaseEntity } from '@/shared/entity';
+import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
+import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
+import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
 
 @Entity({ schema: 'common', name: 'countries' })
 @Index('IDX_COMMON_COUNTRIES_DELETED_AT', ['deletedAt'])
@@ -54,4 +58,24 @@ export class CountryEntity extends BaseEntity {
     nullable: true,
   })
   states: StateEntity[] | null;
+
+  @OneToMany(() => DistrictAddressEntity, (address) => address.country, {
+    nullable: true,
+  })
+  districtAddresses: DistrictAddressEntity[] | null;
+
+  @OneToMany(() => JobAddressEntity, (address) => address.country, {
+    nullable: true,
+  })
+  jobAddresses: JobAddressEntity[] | null;
+
+  @OneToMany(() => JobApplicationAddressEntity, (address) => address.country, {
+    nullable: true,
+  })
+  jobApplicationAddresses: JobApplicationAddressEntity[] | null;
+
+  @OneToMany(() => ContactReferenceEntity, (reference) => reference.country, {
+    nullable: true,
+  })
+  contactReferences: ContactReferenceEntity[] | null;
 }
