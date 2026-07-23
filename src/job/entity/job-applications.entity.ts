@@ -3,6 +3,7 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
@@ -15,9 +16,13 @@ import {
 import { GenderEnum } from '@/shared/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { ContactEntity } from '@/auth/entity/contacts.entity';
+import { ApplicationLanguageEntity } from './application-languages.entity';
+import { BaseEntity } from '@/shared/entity';
+import { JobAttachmentEntity } from './job-attachments.entity';
+import { JobApplicationAddressEntity } from './job-application-addresses.entity';
 
 @Entity({ schema: 'job', name: 'job_applications' })
-export class JobApplicationEntity {
+export class JobApplicationEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_application_id' })
   jobApplicationId: string;
 
@@ -127,4 +132,31 @@ export class JobApplicationEntity {
   })
   @JoinColumn({ name: 'reviewed_by' })
   reviewer: ContactEntity | null;
+
+  @OneToMany(
+    () => ApplicationLanguageEntity,
+    (language) => language.jobApplication,
+    {
+      nullable: true,
+    },
+  )
+  languages: ApplicationLanguageEntity[] | null;
+
+  @OneToMany(
+    () => JobAttachmentEntity,
+    (attachment) => attachment.jobApplication,
+    {
+      nullable: true,
+    },
+  )
+  attachments: JobAttachmentEntity[] | null;
+
+  @OneToMany(
+    () => JobApplicationAddressEntity,
+    (address) => address.jobApplication,
+    {
+      nullable: true,
+    },
+  )
+  addresses: JobApplicationAddressEntity[] | null;
 }
