@@ -9,6 +9,7 @@ import { BenefitEntity } from '@/job/entity/benefits.entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobRecruitmentTimelineEntity } from '@/job/entity/job-recruitment-timelines.entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
+import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 
 @Module({
   imports: [
@@ -21,6 +22,7 @@ import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
       BenefitEntity,
       JobRecruitmentTimelineEntity,
       JobAddressEntity,
+      JobApplicationEntity,
     ]),
   ],
 })

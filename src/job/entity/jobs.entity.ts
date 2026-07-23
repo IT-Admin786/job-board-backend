@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { JobContractDurationEnum, JobStatusEnum } from '@/job/dto';
+import { JobContractDurationEnum, JobStatusEnum } from '@/job/types';
 import { BaseEntity } from '@/shared/entity';
 import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
 import { JobTypeEntity } from '@/job/entity/job-types.entity';

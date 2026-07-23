@@ -17,6 +17,7 @@ import {
   NameColumn,
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
+import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_EMAIL', ['email'], {
@@ -163,9 +164,25 @@ export class ContactEntity extends BaseEntity {
   @ManyToOne(() => RoleEntity, (role) => role.contacts)
   role: RoleEntity;
 
+  // Relations
+
   @OneToMany(
     () => ContactPermissionEntity,
     (contactPermission) => contactPermission.contact,
   )
   contactPermissions: ContactPermissionEntity[];
+
+  @OneToMany(() => JobApplicationEntity, (application) => application.contact, {
+    nullable: true,
+  })
+  jobApplications: JobApplicationEntity[] | null;
+
+  @OneToMany(
+    () => JobApplicationEntity,
+    (application) => application.reviewer,
+    {
+      nullable: true,
+    },
+  )
+  reviewedApplications: JobApplicationEntity[] | null;
 }
