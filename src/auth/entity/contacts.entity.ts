@@ -19,6 +19,7 @@ import {
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { ContactEducationEntity } from './contact-educations.entity';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_EMAIL', ['email'], {
@@ -193,4 +194,10 @@ export class ContactEntity extends BaseEntity {
     (contactLanguage) => contactLanguage.contact,
   )
   languages: ContactLanguageEntity[];
+
+  @OneToMany(
+    () => ContactEducationEntity,
+    (contactEducation) => contactEducation.contact,
+  )
+  educations: ContactEducationEntity[];
 }
