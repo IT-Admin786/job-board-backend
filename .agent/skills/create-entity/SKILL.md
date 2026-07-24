@@ -1,6 +1,6 @@
 ---
 name: create-entity
-description: Create a new common or schema entity, use this skill when user asks to creat any new entity.
+description: Create a new common or schema entity, use this skill when user asks to create any new entity.
 ---
 
 # Overview
