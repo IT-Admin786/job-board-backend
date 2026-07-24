@@ -35,12 +35,14 @@ export class RolePermissionEntity extends BaseEntity {
   @Column({ name: 'can_delete', type: 'bool' })
   canDelete: boolean;
 
-  @ManyToOne(() => RoleEntity, (role) => role.rolePermissions)
+  @ManyToOne(() => RoleEntity, (role) => role.rolePermissions, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'role_id' })
   role: RoleEntity;
 
   @ManyToOne(() => MasterEntity, (master) => master.rolePermissions, {
-    onDelete: 'CASCADE',
+    onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'master_id' })
   master: MasterEntity;
