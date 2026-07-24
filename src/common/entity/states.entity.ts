@@ -15,6 +15,7 @@ import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
+import { ContactAddressEntity } from '@/auth/entity/contact-addresses.entity';
 
 @Entity({ schema: 'common', name: 'states' })
 @Index('IDX_COMMON_STATES_DELETED_AT', ['deletedAt'])
@@ -67,4 +68,9 @@ export class StateEntity extends BaseEntity {
     nullable: true,
   })
   contactReferences: ContactReferenceEntity[] | null;
+
+  @OneToMany(() => ContactAddressEntity, (address) => address.state, {
+    nullable: true,
+  })
+  contactAddresses: ContactAddressEntity[] | null;
 }

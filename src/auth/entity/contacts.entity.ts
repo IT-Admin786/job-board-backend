@@ -21,7 +21,9 @@ import { BaseEntity } from '@/shared/entity';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { ContactEducationEntity } from './contact-educations.entity';
 import { ContactReferenceEntity } from './contact-references.entity';
+import { ContactAddressEntity } from './contact-addresses.entity';
 import { ContactEmploymentHistoryEntity } from './contact-employment-histories.entity';
+import { ContactCertificationEntity } from './contact-certifications.entity';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_EMAIL', ['email'], {
@@ -214,9 +216,23 @@ export class ContactEntity extends BaseEntity {
   references: ContactReferenceEntity[] | null;
 
   @OneToMany(
+    () => ContactAddressEntity,
+    (contactAddress) => contactAddress.contact,
+    { nullable: true },
+  )
+  addresses: ContactAddressEntity[] | null;
+
+  @OneToMany(
     () => ContactEmploymentHistoryEntity,
     (contactEmploymentHistory) => contactEmploymentHistory.contact,
     { nullable: true },
   )
   employmentHistories: ContactEmploymentHistoryEntity[] | null;
+
+  @OneToMany(
+    () => ContactCertificationEntity,
+    (contactCertification) => contactCertification.contact,
+    { nullable: true },
+  )
+  certifications: ContactCertificationEntity[] | null;
 }
