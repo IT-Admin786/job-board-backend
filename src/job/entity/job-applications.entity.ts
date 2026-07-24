@@ -16,11 +16,12 @@ import {
 import { GenderEnum } from '@/shared/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { ContactEntity } from '@/auth/entity/contacts.entity';
-import { ApplicationLanguageEntity } from './application-languages.entity';
+import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { BaseEntity } from '@/shared/entity';
-import { JobAttachmentEntity } from './job-attachments.entity';
-import { JobApplicationAddressEntity } from './job-application-addresses.entity';
-import { JobEducationEntity } from './job-educations.entity';
+import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
+import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
+import { JobEducationEntity } from '@/job/entity/job-educations.entity';
+import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 
 @Entity({ schema: 'job', name: 'job_applications' })
 export class JobApplicationEntity extends BaseEntity {
@@ -169,4 +170,13 @@ export class JobApplicationEntity extends BaseEntity {
     },
   )
   educations: JobEducationEntity[] | null;
+
+  @OneToMany(
+    () => JobReferenceEntity,
+    (reference) => reference.jobApplication,
+    {
+      nullable: true,
+    },
+  )
+  references: JobReferenceEntity[] | null;
 }

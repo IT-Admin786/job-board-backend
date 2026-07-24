@@ -6,6 +6,8 @@ import { StateEntity } from '@/common/entity/states.entity';
 import { CityEntity } from '@/common/entity/cities.entity';
 import { LanguageEntity } from '@/common/entity/languages.entity';
 import { SystemConfigEntity } from '@/common/entity/system-configs.entity';
+import { CertificationAreaEntity } from '@/common/entity/certification-areas.entity';
+import { CertificationAreaTypeEntity } from '@/common/entity/certification-area-types.entity';
 
 @Module({
   imports: [
@@ -15,6 +17,8 @@ import { SystemConfigEntity } from '@/common/entity/system-configs.entity';
       CityEntity,
       LanguageEntity,
       SystemConfigEntity,
+      CertificationAreaEntity,
+      CertificationAreaTypeEntity,
     ]),
   ],
 })

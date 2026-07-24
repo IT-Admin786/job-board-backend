@@ -17,3 +17,8 @@ export enum EducationLevel {
   UNDERGRADUATE = 'Undergraduate',
   HIGH_SCHOOL = 'High School',
 }
+
+export enum CertificationStateEnum {
+  PURSUING = 'pursuing',
+  COMPLETED = 'completed',
+}
