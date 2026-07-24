@@ -3,6 +3,7 @@ import { Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 import { BaseEntity } from '@/shared/entity';
 import { NameColumn } from '@/shared/decorators';
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
+import { ContactCertificationEntity } from '@/auth/entity/contact-certifications.entity';
 
 @Entity({ schema: 'common', name: 'certification_areas' })
 export class CertificationAreaEntity extends BaseEntity {
@@ -22,4 +23,13 @@ export class CertificationAreaEntity extends BaseEntity {
     },
   )
   jobCertifications: JobCertificationEntity[] | null;
+
+  @OneToMany(
+    () => ContactCertificationEntity,
+    (contactCertification) => contactCertification.area,
+    {
+      nullable: true,
+    },
+  )
+  contactCertifications: ContactCertificationEntity[] | null;
 }
