@@ -26,19 +26,27 @@ export class ContactReferenceEntity extends BaseReferencesEntity {
 
   // Relations
 
-  @ManyToOne(() => ContactEntity, (contact) => contact.references)
+  @ManyToOne(() => ContactEntity, (contact) => contact.references, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'contact_id' })
   contact: ContactEntity;
 
-  @ManyToOne(() => CountryEntity, (country) => country.contactReferences)
+  @ManyToOne(() => CountryEntity, (country) => country.contactReferences, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'country_id' })
   country: CountryEntity;
 
-  @ManyToOne(() => StateEntity, (state) => state.contactReferences)
+  @ManyToOne(() => StateEntity, (state) => state.contactReferences, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'state_id' })
   state: StateEntity;
 
-  @ManyToOne(() => CityEntity, (city) => city.contactReferences)
+  @ManyToOne(() => CityEntity, (city) => city.contactReferences, {
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'city_id' })
   city: CityEntity;
 }

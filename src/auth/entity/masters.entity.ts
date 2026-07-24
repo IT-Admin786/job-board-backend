@@ -11,7 +11,7 @@ import { ContactPermissionEntity } from './contact-permissions.entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
-@Entity({ schema: 'auth', name: 'masters' })
+@Entity({ schema: 'common', name: 'masters' })
 @Index('IDX_MASTERS_DELETED_AT', ['deletedAt'])
 export class MasterEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'master_id' })

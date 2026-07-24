@@ -39,7 +39,9 @@ export class RolePermissionEntity extends BaseEntity {
   @JoinColumn({ name: 'role_id' })
   role: RoleEntity;
 
-  @ManyToOne(() => MasterEntity, (master) => master.rolePermissions)
+  @ManyToOne(() => MasterEntity, (master) => master.rolePermissions, {
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'master_id' })
   master: MasterEntity;
 }

@@ -4,11 +4,14 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
 import { DistrictEntity } from '@/school/entity/districts.entity';
 import { BaseEntity } from '@/shared/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment-histories.entity';
+import { ContactEducationEntity } from '@/auth/entity/contact-educations.entity';
 
 @Entity({ schema: 'school', name: 'schools' })
 @Index('IDX_SCHOOL_SCHOOLS_DELETED_AT', ['deletedAt'])
@@ -65,4 +68,22 @@ export class SchoolEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'district_id' })
   district: DistrictEntity;
+
+  @OneToMany(
+    () => ContactEmploymentHistoryEntity,
+    (contactEmploymentHistory) => contactEmploymentHistory.school,
+    {
+      nullable: true,
+    },
+  )
+  contactEmploymentHistories: ContactEmploymentHistoryEntity[] | null;
+
+  @OneToMany(
+    () => ContactEducationEntity,
+    (contactEducation) => contactEducation.school,
+    {
+      nullable: true,
+    },
+  )
+  contactEducations: ContactEducationEntity[] | null;
 }

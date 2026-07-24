@@ -6,9 +6,10 @@ import { RoleEntity } from '@/auth/entity/roles.entity';
 import { RolePermissionEntity } from '@/auth/entity/role-permissions.entity';
 import { MasterEntity } from '@/auth/entity/masters.entity';
 import { ContactPermissionEntity } from '@/auth/entity/contact-permissions.entity';
-import { ContactEducationEntity } from '@/auth/entity/contact-educations.entity';
-import { ContactLanguageEntity } from '@/auth/entity/contact-languages.entity';
-import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
+import { ContactLanguageEntity } from './entity/contact-languages.entity';
+import { ContactEducationEntity } from './entity/contact-educations.entity';
+import { ContactReferenceEntity } from './entity/contact-references.entity';
+import { ContactEmploymentHistoryEntity } from './entity/contact-employment-histories.entity';
 
 @Module({
   imports: [
@@ -18,9 +19,10 @@ import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity'
       RoleEntity,
       RolePermissionEntity,
       MasterEntity,
-      ContactEducationEntity,
       ContactLanguageEntity,
+      ContactEducationEntity,
       ContactReferenceEntity,
+      ContactEmploymentHistoryEntity,
     ]),
   ],
 })
