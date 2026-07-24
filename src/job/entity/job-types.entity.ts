@@ -38,7 +38,7 @@ export class JobTypeEntity extends BaseEntity {
 
   @ManyToOne(() => TypeEntity, (type) => type.jobTypes, {
     nullable: false,
-    onDelete: 'RESTRICT',
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'type_id' })
   type: TypeEntity;

@@ -38,7 +38,7 @@ export class JobLanguageEntity extends BaseEntity {
 
   @ManyToOne(() => LanguageEntity, (language) => language.jobLanguages, {
     nullable: false,
-    onDelete: 'RESTRICT',
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'language_id' })
   language: LanguageEntity;

@@ -37,7 +37,7 @@ export class JobBenefitEntity extends BaseEntity {
 
   @ManyToOne(() => BenefitEntity, (benefit) => benefit.jobBenefits, {
     nullable: false,
-    onDelete: 'RESTRICT',
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'benefit_id' })
   benefit: BenefitEntity;

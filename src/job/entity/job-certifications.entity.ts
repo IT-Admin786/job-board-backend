@@ -22,7 +22,7 @@ export class JobCertificationEntity extends BaseCertificationEntity {
 
   @ManyToOne(() => CertificationAreaEntity, (area) => area.jobCertifications, {
     nullable: false,
-    onDelete: 'RESTRICT',
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'certification_area_id' })
   area: CertificationAreaEntity;
@@ -32,7 +32,7 @@ export class JobCertificationEntity extends BaseCertificationEntity {
     (areaType) => areaType.jobCertifications,
     {
       nullable: false,
-      onDelete: 'RESTRICT',
+      onDelete: 'SET NULL',
     },
   )
   @JoinColumn({ name: 'certification_area_type_id' })

@@ -120,7 +120,7 @@ export class JobEntity extends BaseEntity {
 
   @ManyToOne(() => JobRecruitmentTimelineEntity, (timeline) => timeline.jobs, {
     nullable: false,
-    onDelete: 'RESTRICT',
+    onDelete: 'SET NULL',
   })
   @JoinColumn({ name: 'recruitment_timeline_id' })
   timeline: JobRecruitmentTimelineEntity;
