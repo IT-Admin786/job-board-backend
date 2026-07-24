@@ -2,6 +2,8 @@ import {
   Column,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
@@ -12,6 +14,7 @@ import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
 import { JobTypeEntity } from '@/job/entity/job-types.entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
+import { JobRecruitmentTimelineEntity } from './job-recruitment-timelines.entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
 @Index('IDX_JOBS_DELETED_AT', ['deletedAt'])
@@ -35,6 +38,9 @@ export class JobEntity extends BaseEntity {
     nullable: true,
   })
   recruitmentTimeline: string | null;
+
+  @Column({ name: 'recruitment_timeline_id', type: 'uuid' })
+  recruitmentTimelineId: string;
 
   @Column({ name: 'no_of_positions', type: 'int', nullable: true })
   noOfPositions: number | null;
@@ -111,4 +117,11 @@ export class JobEntity extends BaseEntity {
     nullable: true,
   })
   addresses: JobAddressEntity[];
+
+  @ManyToOne(() => JobRecruitmentTimelineEntity, (timeline) => timeline.jobs, {
+    nullable: false,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'recruitment_timeline_id' })
+  timeline: JobRecruitmentTimelineEntity;
 }
