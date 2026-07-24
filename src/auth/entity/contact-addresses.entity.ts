@@ -12,7 +12,6 @@ import { ContactEntity } from './contacts.entity';
 import { CountryEntity } from '@/common/entity/countries.entity';
 import { StateEntity } from '@/common/entity/states.entity';
 import { CityEntity } from '@/common/entity/cities.entity';
-import { MobileColumn, NameColumn } from '@/shared/decorators';
 
 @Entity({ schema: 'auth', name: 'contact_addresses' })
 @Index(['contactId', 'label'], { unique: true })
@@ -23,12 +22,6 @@ export class ContactAddressEntity extends BaseAddressEntity {
 
   @Column('uuid', { name: 'contact_id' })
   contactId: string;
-
-  @NameColumn({ name: 'contact_person', nullable: true })
-  contactPerson: string | null;
-
-  @MobileColumn({ name: 'contact_phone', nullable: true })
-  contactPhone: string | null;
 
   // Relations
 
