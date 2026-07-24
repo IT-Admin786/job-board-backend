@@ -49,8 +49,8 @@ export class BaseEmploymentHistoryEntity extends BaseEntity {
   @Column({ name: 'from_date', type: 'date' })
   fromDate: Date;
 
-  @Column({ name: 'to_date', type: 'date' })
-  toDate: Date;
+  @Column({ name: 'to_date', type: 'date', nullable: true })
+  toDate: Date | null;
 
   @Column({ name: 'can_contact_employer', type: 'boolean', default: true })
   canContactEmployer: boolean;
