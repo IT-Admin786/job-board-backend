@@ -21,6 +21,7 @@ import { BaseEntity } from '@/shared/entity';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { ContactEducationEntity } from './contact-educations.entity';
 import { ContactReferenceEntity } from './contact-references.entity';
+import { ContactEmploymentHistoryEntity } from './contact-employment-histories.entity';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_EMAIL', ['email'], {
@@ -173,7 +174,7 @@ export class ContactEntity extends BaseEntity {
   @OneToMany(
     () => ContactPermissionEntity,
     (contactPermission) => contactPermission.contact,
-    { nullable: true, onDelete: 'CASCADE' },
+    { nullable: true },
   )
   contactPermissions: ContactPermissionEntity[] | null;
 
@@ -194,21 +195,28 @@ export class ContactEntity extends BaseEntity {
   @OneToMany(
     () => ContactLanguageEntity,
     (contactLanguage) => contactLanguage.contact,
-    { nullable: true, onDelete: 'CASCADE' },
+    { nullable: true },
   )
   languages: ContactLanguageEntity[] | null;
 
   @OneToMany(
     () => ContactEducationEntity,
     (contactEducation) => contactEducation.contact,
-    { nullable: true, onDelete: 'CASCADE' },
+    { nullable: true },
   )
   educations: ContactEducationEntity[] | null;
 
   @OneToMany(
     () => ContactReferenceEntity,
     (contactReference) => contactReference.contact,
-    { nullable: true, onDelete: 'CASCADE' },
+    { nullable: true },
   )
   references: ContactReferenceEntity[] | null;
+
+  @OneToMany(
+    () => ContactEmploymentHistoryEntity,
+    (contactEmploymentHistory) => contactEmploymentHistory.contact,
+    { nullable: true },
+  )
+  employmentHistories: ContactEmploymentHistoryEntity[] | null;
 }

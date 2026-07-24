@@ -1,6 +1,6 @@
 ---
 name: create-entity
-description: Create a new common or schema entity, use this skill when user asks to creat any new entity.
+description: Create a new common or schema entity, use this skill when user asks to create any new entity.
 ---
 
 # Overview
@@ -18,7 +18,7 @@ This skill is used to create a **new entity**. The entity can be a **common** en
 
 ## Common Guidelines
 1. Make sure you extend at least one base entity from shared entities class.
-2. Use Common Decorators for matching column names e.g. `@NameColumn`, `@EmailColumn`, `@MobileColumn` etc.
+2. Use Common Decorators strictly for matching column names e.g. `@NameColumn` for a name column, `@EmailColumn` for an email column, `@MobileColumn` for a mobile column, etc.
 3. If the entity has a complete address including fields similar to line 1, line 2, city, state, zip, country make sure to use `@BaseAddressEntity` inside of `src/shared/entity/base-address.entity.ts`.
 4. If `BaseAddressEntity` is being extended make sure to add the country, state and city relationships in the child entity as well as in the `CountryEntity`, `StateEntity`, `CityEntity`.
 
@@ -28,6 +28,7 @@ This skill is used to create a **new entity**. The entity can be a **common** en
 3. Use uuid fo primary key.
 4. If you are adding a relation with a foreign key, make sure you defined the `@JoinColumn` for the relationship.
 5. Keep the relations at the bottom of the entity class.
+6. Add the entity as a dependency in the `{schema-name}.module.ts` present file in the base module directory.
 
 ## Creating a Common Entity
 1. For this **project** shared entities do not have any schema or table just a normal class with `@Columns` or custom decorator columns that can be then extended to create actual entities.

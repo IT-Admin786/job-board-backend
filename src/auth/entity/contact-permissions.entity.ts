@@ -13,6 +13,9 @@ import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'contact_permissions' })
 @Index('IDX_CONTACT_CONTACT_PERMISSION_DELETED_AT', ['deletedAt'])
+@Index(['contactId', 'masterId'], {
+  unique: true,
+})
 export class ContactPermissionEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'contact_permission_id' })
   contactPermissionId: string;

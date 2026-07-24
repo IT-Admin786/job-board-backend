@@ -11,11 +11,17 @@ export class BaseEducationEntity extends BaseEntity {
   })
   educationLevel: EducationLevel;
 
-  @Column({ name: 'type_of_school', type: 'varchar', nullable: true })
+  @Column({ name: 'school_type', type: 'varchar', nullable: true })
   typeOfSchool: string | null;
+
+  @Column('uuid', { name: 'school_type_id', nullable: true })
+  typeOfSchoolId: string | null;
 
   @Column({ name: 'name_of_school', type: 'varchar' })
   nameOfSchool: string;
+
+  @Column('uuid', { name: 'school_id', nullable: true })
+  schoolId: string | null;
 
   @Column({ name: 'city', type: 'varchar', nullable: true })
   city: string | null;
