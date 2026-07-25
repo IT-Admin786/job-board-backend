@@ -30,7 +30,7 @@ export class CountryEntity extends BaseEntity {
     unique: true,
     nullable: true,
   })
-  iso2Code: string;
+  iso2Code: string | null;
 
   @Column({
     name: 'iso3_code',
@@ -39,7 +39,7 @@ export class CountryEntity extends BaseEntity {
     unique: true,
     nullable: true,
   })
-  iso3Code: string;
+  iso3Code: string | null;
 
   @Column({ name: 'phone_code', type: 'varchar', length: 20, unique: true })
   phoneCode: string;
@@ -50,7 +50,12 @@ export class CountryEntity extends BaseEntity {
   @Column({ name: 'timezone', type: 'varchar', length: 100, nullable: true })
   timezone: string | null;
 
-  @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
+  @Column({
+    name: 'deactivated_at',
+    type: 'timestamp',
+    nullable: true,
+    select: false,
+  })
   deactivatedAt: Date | null;
 
   // Relations

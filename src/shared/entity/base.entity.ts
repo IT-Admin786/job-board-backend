@@ -7,6 +7,6 @@ export class BaseEntity {
   @UpdateDateColumn({ name: 'updated_at', nullable: true })
   updatedAt: Date | null;
 
-  @DeleteDateColumn({ name: 'deleted_at', nullable: true })
+  @DeleteDateColumn({ name: 'deleted_at', nullable: true, select: false })
   deletedAt: Date | null;
 }

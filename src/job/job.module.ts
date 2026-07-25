@@ -19,23 +19,26 @@ import { JobCertificationEntity } from './entity/job-certifications.entity';
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      JobEntity,
-      JobLanguageEntity,
-      JobBenefitEntity,
-      JobTypeEntity,
-      TypeEntity,
-      BenefitEntity,
-      JobRecruitmentTimelineEntity,
-      JobAddressEntity,
-      JobApplicationEntity,
-      ApplicationLanguageEntity,
-      JobAttachmentEntity,
-      JobApplicationAddressEntity,
-      JobEducationEntity,
-      JobReferenceEntity,
-      JobCertificationEntity,
-    ]),
+    TypeOrmModule.forFeature(
+      [
+        JobEntity,
+        JobLanguageEntity,
+        JobBenefitEntity,
+        JobTypeEntity,
+        TypeEntity,
+        BenefitEntity,
+        JobRecruitmentTimelineEntity,
+        JobAddressEntity,
+        JobApplicationEntity,
+        ApplicationLanguageEntity,
+        JobAttachmentEntity,
+        JobApplicationAddressEntity,
+        JobEducationEntity,
+        JobReferenceEntity,
+        JobCertificationEntity,
+      ],
+      'postgres',
+    ),
   ],
 })
 export class JobModule {}

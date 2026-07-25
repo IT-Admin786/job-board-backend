@@ -7,11 +7,10 @@ import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity
 
 @Module({
   imports: [
-    TypeOrmModule.forFeature([
-      SchoolEntity,
-      DistrictEntity,
-      DistrictAddressEntity,
-    ]),
+    TypeOrmModule.forFeature(
+      [SchoolEntity, DistrictEntity, DistrictAddressEntity],
+      'postgres',
+    ),
   ],
 })
 export class SchoolModule {}

@@ -1,0 +1,129 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import { CountryEntity } from '@/common/countries/entities';
+import type {
+  CreateCountryDto,
+  FindCountryDto,
+  UpdateCountryDto,
+} from '@/common/countries/dto';
+import { CountryFindOne } from '@/common/countries/types';
+
+@Injectable()
+export class CountryRepository {
+  constructor(
+    @InjectRepository(CountryEntity, 'postgres')
+    private readonly repository: Repository<CountryEntity>,
+  ) {}
+
+  async findAll(dto: FindCountryDto) {
+    const queryBuilder = this.repository.createQueryBuilder('country');
+
+    if (dto.search) {
+      queryBuilder.andWhere('country.name ILIKE :name', {
+        name: `%${dto.search}%`,
+      });
+    }
+
+    if (dto.iso2Code) {
+      queryBuilder.andWhere('country.iso2Code ILIKE :iso2Code', {
+        iso2Code: dto.iso2Code,
+      });
+    }
+
+    if (dto.iso3Code) {
+      queryBuilder.andWhere('country.iso3Code ILIKE :iso3Code', {
+        iso3Code: dto.iso3Code,
+      });
+    }
+
+    if (dto.phoneCode) {
+      queryBuilder.andWhere('country.phoneCode = :phoneCode', {
+        phoneCode: dto.phoneCode,
+      });
+    }
+
+    if (dto.currencyCode) {
+      queryBuilder.andWhere('country.currencyCode ILIKE :currencyCode', {
+        currencyCode: dto.currencyCode,
+      });
+    }
+
+    if (dto.showDeactivated) {
+      queryBuilder.andWhere('country.deactivatedAt IS NOT NULL');
+    } else {
+      queryBuilder.andWhere('country.deactivatedAt IS NULL');
+    }
+
+    const page = Math.max(dto.page || 0, 1);
+    const limit = Math.max(dto.limit || 0, 0);
+
+    if (limit) {
+      const skipPages = (page - 1) * limit;
+      queryBuilder.skip(skipPages).limit(limit);
+    }
+
+    return await queryBuilder.getManyAndCount();
+  }
+
+  async findOne(dto: CountryFindOne) {
+    const queryBuilder = this.repository.createQueryBuilder('country');
+
+    if (dto.name) {
+      queryBuilder.orWhere('country.name ILIKE :name', { name: dto.name });
+    }
+
+    if (dto.iso2Code) {
+      queryBuilder.orWhere('country.iso2Code ILIKE :iso2Code', {
+        iso2Code: dto.iso2Code,
+      });
+    }
+
+    if (dto.iso3Code) {
+      queryBuilder.orWhere('country.iso3Code ILIKE :iso3Code', {
+        iso3Code: dto.iso3Code,
+      });
+    }
+
+    return queryBuilder.getOne();
+  }
+
+  async findById(countryId: number) {
+    return this.repository.findOne({
+      where: {
+        countryId: countryId,
+      },
+    });
+  }
+
+  async create(dto: CreateCountryDto) {
+    const newCountry = this.repository.create(dto);
+    return this.repository.save(newCountry);
+  }
+
+  async update(country: CountryEntity, dto: UpdateCountryDto) {
+    this.repository.merge(country, dto);
+    return this.repository.save(country);
+  }
+
+  async deactivate(country: CountryEntity) {
+    country.deactivatedAt = new Date();
+    return this.repository.save(country);
+  }
+
+  async activate(country: CountryEntity) {
+    country.deactivatedAt = null;
+    return this.repository.save(country);
+  }
+
+  async delete(country: CountryEntity) {
+    country.deletedAt = new Date();
+    return this.repository.save(country);
+  }
+
+  async restore(country: CountryEntity) {
+    country.deletedAt = null;
+    return this.repository.save(country);
+  }
+}

@@ -13,17 +13,20 @@ import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment
 
 @Module({
     imports: [
-        TypeOrmModule.forFeature([
-            ContactEntity,
-            ContactPermissionEntity,
-            RoleEntity,
-            RolePermissionEntity,
-            MasterEntity,
-            ContactLanguageEntity,
-            ContactEducationEntity,
-            ContactReferenceEntity,
-            ContactEmploymentHistoryEntity,
-        ]),
+        TypeOrmModule.forFeature(
+            [
+                ContactEntity,
+                ContactPermissionEntity,
+                RoleEntity,
+                RolePermissionEntity,
+                MasterEntity,
+                ContactEducationEntity,
+                ContactLanguageEntity,
+                ContactReferenceEntity,
+                ContactEmploymentHistoryEntity,
+            ],
+            'postgres',
+        ),
     ],
 })
 export class AuthModule { }
