@@ -1,6 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsNumber, IsOptional, IsString, MaxLength } from 'class-validator';
+import {
+  IsNumber,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class CreateStateDto {
   @ApiProperty({
@@ -8,6 +14,8 @@ export class CreateStateDto {
     example: 'Maharashtra',
   })
   @IsString()
+  @MaxLength(100)
+  @MinLength(2)
   name: string;
 
   @ApiPropertyOptional({
@@ -16,6 +24,7 @@ export class CreateStateDto {
   })
   @IsString()
   @MaxLength(20)
+  @MinLength(2)
   @IsOptional()
   code?: string;
 

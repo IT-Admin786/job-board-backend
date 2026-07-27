@@ -50,7 +50,7 @@ export class FindCountryDto extends BaseFilterRequestDto {
   currencyCode?: string;
 
   @ApiPropertyOptional({
-    description: 'show deactivated countries',
+    description: 'active status of country',
     example: ActiveStatusEnum.ALL,
     enum: ActiveStatusEnum,
   })

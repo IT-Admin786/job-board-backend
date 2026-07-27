@@ -10,7 +10,7 @@ import { BaseAddressEntity } from '@/shared/entity';
 import { JobApplicationEntity } from './job-applications.entity';
 import { CountryEntity } from '@/common/countries/entities';
 import { StateEntity } from '@/common/states/entities';
-import { CityEntity } from '@/common/entity/cities.entity';
+import { CityEntity } from '@/common/cities/entities';
 
 @Entity({ schema: 'job', name: 'job_application_addresses' })
 export class JobApplicationAddressEntity extends BaseAddressEntity {

@@ -33,7 +33,7 @@ export class FindStateDto extends BaseFilterRequestDto {
   countryId?: string;
 
   @ApiPropertyOptional({
-    description: 'show deactivated countries',
+    description: 'active status of state',
     example: ActiveStatusEnum.ALL,
     enum: ActiveStatusEnum,
   })
