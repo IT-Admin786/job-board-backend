@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { CityEntity } from '@/common/cities/entities';
 import { LanguageEntity } from '@/common/entity/languages.entity';
 import { SystemConfigEntity } from '@/common/entity/system-configs.entity';
 import { CertificationAreaEntity } from '@/common/entity/certification-areas.entity';
@@ -15,7 +14,6 @@ import { CitiesModule } from './cities/cities.module';
   imports: [
     TypeOrmModule.forFeature(
       [
-        CityEntity,
         LanguageEntity,
         SystemConfigEntity,
         CertificationAreaEntity,

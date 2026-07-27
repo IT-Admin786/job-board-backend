@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsNumber,
   IsOptional,
@@ -21,6 +22,7 @@ export class CreateCityDto {
     description: 'state id of state',
     example: 1,
   })
+  @Type(() => Number)
   @IsNumber()
   stateId: number;
 
