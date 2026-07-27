@@ -40,9 +40,9 @@ export class StateRepository {
     }
 
     if (dto.activeStatus === ActiveStatusEnum.INACTIVE) {
-      queryBuilder.andWhere('country.deactivatedAt IS NOT NULL');
+      queryBuilder.andWhere('state.deactivatedAt IS NOT NULL');
     } else if (dto.activeStatus !== ActiveStatusEnum.ALL) {
-      queryBuilder.andWhere('country.deactivatedAt IS NULL');
+      queryBuilder.andWhere('state.deactivatedAt IS NULL');
     }
 
     const page = Math.max(dto.page || 0, 1);
