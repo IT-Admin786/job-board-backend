@@ -7,29 +7,29 @@ import { ContactCertificationEntity } from '@/auth/entity/contact-certifications
 
 @Entity({ schema: 'common', name: 'certification_area_types' })
 export class CertificationAreaTypeEntity extends BaseEntity {
-  @PrimaryGeneratedColumn('uuid', { name: 'certification_area_type_id' })
-  certificationAreaTypeId: string;
+    @PrimaryGeneratedColumn('uuid', { name: 'certification_area_type_id' })
+    certificationAreaTypeId: string;
 
-  @NameColumn({ name: 'name', length: 255 })
-  name: string;
+    @NameColumn({ name: 'name', length: 255 })
+    name: string;
 
-  // Relations
+    // Relations
 
-  @OneToMany(
-    () => JobCertificationEntity,
-    (jobCertification) => jobCertification.areaType,
-    {
-      nullable: true,
-    },
-  )
-  jobCertifications: JobCertificationEntity[] | null;
+    @OneToMany(
+        () => JobCertificationEntity,
+        (jobCertification) => jobCertification.areaType,
+        {
+            nullable: true,
+        },
+    )
+    jobCertifications: JobCertificationEntity[] | null;
 
-  @OneToMany(
-    () => ContactCertificationEntity,
-    (contactCertification) => contactCertification.areaType,
-    {
-      nullable: true,
-    },
-  )
-  contactCertifications: ContactCertificationEntity[] | null;
+    @OneToMany(
+        () => ContactCertificationEntity,
+        (contactCertification) => contactCertification.areaType,
+        {
+            nullable: true,
+        },
+    )
+    contactCertifications: ContactCertificationEntity[] | null;
 }

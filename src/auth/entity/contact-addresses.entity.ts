@@ -9,7 +9,7 @@ import {
 
 import { BaseAddressEntity } from '@/shared/entity';
 import { ContactEntity } from './contacts.entity';
-import { CountryEntity } from '@/common/entity/countries.entity';
+import { CountryEntity } from '@/common/countries/entities';
 import { StateEntity } from '@/common/entity/states.entity';
 import { CityEntity } from '@/common/entity/cities.entity';
 
