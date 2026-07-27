@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { StateEntity } from '@/common/entity/states.entity';
 import { CityEntity } from '@/common/entity/cities.entity';
 import { LanguageEntity } from '@/common/entity/languages.entity';
 import { SystemConfigEntity } from '@/common/entity/system-configs.entity';
@@ -9,12 +8,12 @@ import { CertificationAreaEntity } from '@/common/entity/certification-areas.ent
 import { CertificationAreaTypeEntity } from '@/common/entity/certification-area-types.entity';
 
 import { CountriesModule } from './countries/countries.module';
+import { StatesModule } from './states/states.module';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature(
       [
-        StateEntity,
         CityEntity,
         LanguageEntity,
         SystemConfigEntity,
@@ -24,6 +23,7 @@ import { CountriesModule } from './countries/countries.module';
       'postgres',
     ),
     CountriesModule,
+    StatesModule,
   ],
 })
 export class CommonModule {}

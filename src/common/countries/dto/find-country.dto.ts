@@ -1,14 +1,14 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsBoolean,
+  IsEnum,
   IsOptional,
   IsString,
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 import { BaseFilterRequestDto } from '@/shared/dto';
+import { ActiveStatusEnum } from '@/shared/types';
 
 export class FindCountryDto extends BaseFilterRequestDto {
   @ApiPropertyOptional({
@@ -51,10 +51,10 @@ export class FindCountryDto extends BaseFilterRequestDto {
 
   @ApiPropertyOptional({
     description: 'show deactivated countries',
-    example: true,
+    example: ActiveStatusEnum.ALL,
+    enum: ActiveStatusEnum,
   })
   @IsOptional()
-  @Type(() => Boolean)
-  @IsBoolean()
-  showDeactivated?: boolean;
+  @IsEnum(ActiveStatusEnum)
+  activeStatus?: ActiveStatusEnum;
 }

@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { StateEntity } from '@/common/entity/states.entity';
+import { StateEntity } from '@/common/states/entities';
 import { BaseEntity } from '@/shared/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
@@ -20,7 +20,7 @@ export class CountryEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'country_id', type: 'integer' })
   countryId: number;
 
-  @Column({ name: 'name', type: 'varchar', length: 100 })
+  @Column({ name: 'name', type: 'varchar', length: 100, unique: true })
   name: string;
 
   @Column({

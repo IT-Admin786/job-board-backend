@@ -22,3 +22,9 @@ export enum CertificationStateEnum {
   PURSUING = 'pursuing',
   COMPLETED = 'completed',
 }
+
+export enum ActiveStatusEnum {
+  ALL = 'all',
+  ACTIVE = 'active',
+  INACTIVE = 'inactive',
+}
