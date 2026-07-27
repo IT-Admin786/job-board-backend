@@ -23,10 +23,16 @@ export class StateEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'state_id', type: 'integer' })
   stateId: number;
 
-  @Column({ name: 'name', type: 'varchar', length: 100 })
+  @Column({ name: 'name', type: 'varchar', length: 100, unique: true })
   name: string;
 
-  @Column({ name: 'code', type: 'varchar', length: 10, nullable: true })
+  @Column({
+    name: 'code',
+    type: 'varchar',
+    length: 10,
+    unique: true,
+    nullable: true,
+  })
   code: string | null;
 
   @Column({ name: 'country_id', type: 'integer' })

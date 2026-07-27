@@ -26,7 +26,9 @@ export class CountriesController {
   constructor(private readonly countriesService: CountriesService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Find countries based on filters' })
+  @ApiOperation({
+    summary: 'Find countries based on filters (default show active data)',
+  })
   async findAll(
     @Query() dto: FindCountryDto,
   ): Promise<ApiResponseDto<CountryEntity[]>> {
@@ -68,6 +70,7 @@ export class CountriesController {
   }
 
   @Put(':countryId')
+  @ApiOperation({ summary: 'Update country data' })
   async update(
     @Param('countryId') countryId: string,
     @Body() dto: UpdateCountryDto,
@@ -82,6 +85,7 @@ export class CountriesController {
   }
 
   @Patch(':countryId/activate')
+  @ApiOperation({ summary: 'Activate the country' })
   async activate(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -95,6 +99,7 @@ export class CountriesController {
   }
 
   @Patch(':countryId/deactivate')
+  @ApiOperation({ summary: 'Deactivate the country' })
   async deactivate(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -108,6 +113,7 @@ export class CountriesController {
   }
 
   @Delete(':countryId')
+  @ApiOperation({ summary: 'Soft delete the country' })
   async delete(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -121,6 +127,7 @@ export class CountriesController {
   }
 
   @Patch(':countryId/restore')
+  @ApiOperation({ summary: 'Restore the country' })
   async restore(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {

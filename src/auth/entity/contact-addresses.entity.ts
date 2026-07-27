@@ -10,7 +10,7 @@ import {
 import { BaseAddressEntity } from '@/shared/entity';
 import { ContactEntity } from './contacts.entity';
 import { CountryEntity } from '@/common/countries/entities';
-import { StateEntity } from '@/common/entity/states.entity';
+import { StateEntity } from '@/common/states/entities';
 import { CityEntity } from '@/common/entity/cities.entity';
 
 @Entity({ schema: 'auth', name: 'contact_addresses' })

@@ -1,0 +1,113 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
+
+import { StateEntity } from '@/common/states/entities';
+import {
+  CreateStateDto,
+  FindStateDto,
+  UpdateStateDto,
+} from '@/common/states/dto';
+import { StateFindOne } from '@/common/states/types';
+import { ActiveStatusEnum } from '@/shared/types';
+
+@Injectable()
+export class StateRepository {
+  constructor(
+    @InjectRepository(StateEntity, 'postgres')
+    private readonly repository: Repository<StateEntity>,
+  ) {}
+
+  async findAll(dto: FindStateDto) {
+    const queryBuilder = this.repository.createQueryBuilder('state');
+
+    if (dto.search) {
+      queryBuilder.andWhere('state.name ILIKE :name', {
+        name: `%${dto.search}%`,
+      });
+    }
+
+    if (dto.code) {
+      queryBuilder.andWhere('state.code = :code', {
+        code: dto.code,
+      });
+    }
+
+    if (dto.countryId) {
+      queryBuilder.andWhere('state.countryId = :countryId', {
+        countryId: dto.countryId,
+      });
+    }
+
+    if (dto.activeStatus === ActiveStatusEnum.INACTIVE) {
+      queryBuilder.andWhere('state.deactivatedAt IS NOT NULL');
+    } else if (dto.activeStatus !== ActiveStatusEnum.ALL) {
+      queryBuilder.andWhere('state.deactivatedAt IS NULL');
+    }
+
+    const page = Math.max(dto.page || 0, 1);
+    const limit = Math.max(dto.limit || 0, 0);
+
+    if (limit) {
+      const skipPages = (page - 1) * limit;
+      queryBuilder.skip(skipPages).limit(limit);
+    }
+
+    return await queryBuilder.getManyAndCount();
+  }
+
+  async findOne(dto: StateFindOne) {
+    const queryBuilder = this.repository.createQueryBuilder('state');
+
+    if (dto.name) {
+      queryBuilder.orWhere('state.name ILIKE :name', { name: dto.name });
+    }
+
+    if (dto.code) {
+      queryBuilder.orWhere('state.code ILIKE :code', {
+        code: dto.code,
+      });
+    }
+
+    return queryBuilder.getOne();
+  }
+
+  async findById(stateId: number, withDeleted: boolean = false) {
+    return this.repository.findOne({
+      where: {
+        stateId: stateId,
+      },
+      withDeleted,
+    });
+  }
+
+  async create(dto: CreateStateDto) {
+    const newState = this.repository.create(dto);
+    return this.repository.save(newState);
+  }
+
+  async update(state: StateEntity, dto: UpdateStateDto) {
+    this.repository.merge(state, dto);
+    return this.repository.save(state);
+  }
+
+  async deactivate(state: StateEntity) {
+    state.deactivatedAt = new Date();
+    return this.repository.save(state);
+  }
+
+  async activate(state: StateEntity) {
+    state.deactivatedAt = null;
+    return this.repository.save(state);
+  }
+
+  async delete(state: StateEntity) {
+    state.deletedAt = new Date();
+    return this.repository.save(state);
+  }
+
+  async restore(state: StateEntity) {
+    state.deletedAt = null;
+    return this.repository.save(state);
+  }
+}

@@ -9,6 +9,7 @@ import type {
   UpdateCountryDto,
 } from '@/common/countries/dto';
 import { CountryFindOne } from '@/common/countries/types';
+import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
 export class CountryRepository {
@@ -50,9 +51,9 @@ export class CountryRepository {
       });
     }
 
-    if (dto.showDeactivated) {
+    if (dto.activeStatus === ActiveStatusEnum.INACTIVE) {
       queryBuilder.andWhere('country.deactivatedAt IS NOT NULL');
-    } else {
+    } else if (dto.activeStatus !== ActiveStatusEnum.ALL) {
       queryBuilder.andWhere('country.deactivatedAt IS NULL');
     }
 
