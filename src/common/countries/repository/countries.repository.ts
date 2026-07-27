@@ -89,11 +89,12 @@ export class CountryRepository {
     return queryBuilder.getOne();
   }
 
-  async findById(countryId: number) {
+  async findById(countryId: number, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: {
         countryId: countryId,
       },
+      withDeleted,
     });
   }
 

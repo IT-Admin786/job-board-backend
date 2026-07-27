@@ -82,7 +82,9 @@ export class CountriesController {
   }
 
   @Patch(':countryId/activate')
-  async activate(@Param('countryId') countryId: string) {
+  async activate(
+    @Param('countryId') countryId: string,
+  ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.activate(+countryId);
 
     return {
@@ -93,7 +95,9 @@ export class CountriesController {
   }
 
   @Patch(':countryId/deactivate')
-  async deactivate(@Param('countryId') countryId: string) {
+  async deactivate(
+    @Param('countryId') countryId: string,
+  ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.deactivate(+countryId);
 
     return {
@@ -104,7 +108,9 @@ export class CountriesController {
   }
 
   @Delete(':countryId')
-  async delete(@Param('countryId') countryId: string) {
+  async delete(
+    @Param('countryId') countryId: string,
+  ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.delete(+countryId);
 
     return {
@@ -115,7 +121,9 @@ export class CountriesController {
   }
 
   @Patch(':countryId/restore')
-  async restore(@Param('countryId') countryId: string) {
+  async restore(
+    @Param('countryId') countryId: string,
+  ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.restore(+countryId);
 
     return {

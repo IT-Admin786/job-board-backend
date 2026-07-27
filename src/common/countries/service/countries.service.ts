@@ -88,7 +88,7 @@ export class CountriesService {
   }
 
   async restore(countryId: number) {
-    const country = await this.countryRepository.findById(countryId);
+    const country = await this.countryRepository.findById(countryId, true);
 
     if (!country) {
       throw new NotFoundException('Country not found');
