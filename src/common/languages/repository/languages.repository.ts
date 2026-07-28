@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { LanguageEntity } from '@/common/languages/entities';
+import { LanguageEntity } from '@/common/languages/entity';
 import {
   CreateLanguageDto,
   FindLanguageDto,

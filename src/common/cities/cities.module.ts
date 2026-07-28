@@ -4,7 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { CitiesService } from '@/common/cities/service';
 import { CitiesController } from '@/common/cities/controller';
 import { CityRepository } from '@/common/cities/repository';
-import { CityEntity } from '@/common/cities/entities';
+import { CityEntity } from '@/common/cities/entity';
 
 @Module({
   imports: [TypeOrmModule.forFeature([CityEntity], 'postgres')],

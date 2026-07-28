@@ -1,8 +1,9 @@
-import { DataSource } from 'typeorm';
-import { CountryRepository } from './countries.repository';
 import { getDataSourceToken } from '@nestjs/typeorm';
-import { CountryEntity } from '../entities';
+import { DataSource } from 'typeorm';
+
+import { CountryEntity } from '@/common/countries/entity';
 import { createTestingModule } from '@/shared/modules';
+import { CountryRepository } from './countries.repository';
 
 describe('CountryRepository Integration Test', () => {
   let repository: CountryRepository;

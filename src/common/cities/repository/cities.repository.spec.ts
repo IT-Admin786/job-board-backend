@@ -1,9 +1,9 @@
-import { DataSource } from 'typeorm';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
+import { CityEntity } from '@/common/cities/entity';
 import { CityRepository } from '@/common/cities/repository';
 import { createTestingModule } from '@/shared/modules';
-import { CityEntity } from '@/common/cities/entities';
 
 describe('CityRepository Integration Test', () => {
   let service: CityRepository;

@@ -3,7 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { StatesService } from '@/common/states/service';
 import { StatesController } from '@/common/states/controller';
-import { StateEntity } from '@/common/states/entities';
+import { StateEntity } from '@/common/states/entity';
 import { StateRepository } from '@/common/states/repository';
 
 @Module({

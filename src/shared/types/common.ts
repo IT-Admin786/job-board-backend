@@ -1,4 +1,4 @@
-export enum InputTypes {
+export enum InputTypesEnum {
   STRING = 'string',
   NUMBER = 'number',
   BOOLEAN = 'boolean',
@@ -27,4 +27,10 @@ export enum ActiveStatusEnum {
   ALL = 'all',
   ACTIVE = 'active',
   INACTIVE = 'inactive',
+}
+
+export enum BooleanStatusEnum {
+  ALL = 'all',
+  TRUE = 'true',
+  FALSE = 'false',
 }

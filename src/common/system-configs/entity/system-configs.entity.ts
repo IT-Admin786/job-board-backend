@@ -1,7 +1,9 @@
+import { BaseEntity } from '@/shared/entity';
+import { InputTypesEnum } from '@/shared/types';
 import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({ schema: 'common', name: 'system_configs' })
-export class SystemConfigEntity {
+export class SystemConfigEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'system_config_id' })
   systemConfigId: string;
 
@@ -11,8 +13,13 @@ export class SystemConfigEntity {
   @Column({ name: 'config_value', type: 'varchar', length: 255 })
   configValue: string;
 
-  @Column({ name: 'input_type', type: 'varchar' })
-  inputType: string;
+  @Column({
+    name: 'input_type',
+    type: 'enum',
+    enum: InputTypesEnum,
+    default: InputTypesEnum.STRING,
+  })
+  inputType: InputTypesEnum;
 
   @Column({ name: 'is_system_defined', type: 'boolean', default: false })
   isSystemDefined: boolean;

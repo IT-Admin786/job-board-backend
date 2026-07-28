@@ -10,7 +10,7 @@ import {
 import { BaseEntity } from '@/shared/entity';
 import { NameColumn } from '@/shared/decorators';
 import { JobEntity } from '@/job/entity/jobs.entity';
-import { LanguageEntity } from '@/common/languages/entities';
+import { LanguageEntity } from '@/common/languages/entity';
 
 @Entity({ schema: 'job', name: 'job_languages' })
 @Index('IDX_JOB_LANGUAGES_DELETED_AT', ['deletedAt'])

@@ -1,9 +1,9 @@
-import { DataSource } from 'typeorm';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
+import { LanguageEntity } from '@/common/languages/entity';
 import { LanguageRepository } from '@/common/languages/repository';
 import { createTestingModule } from '@/shared/modules';
-import { LanguageEntity } from '@/common/languages/entities';
 
 describe('LanguageRepository Integration Test', () => {
   let service: LanguageRepository;

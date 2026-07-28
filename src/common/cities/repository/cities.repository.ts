@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { CityEntity } from '@/common/cities/entities';
+import { CityEntity } from '@/common/cities/entity';
 import { CreateCityDto, FindCityDto, UpdateCityDto } from '@/common/cities/dto';
 import { ActiveStatusEnum } from '@/shared/types';
 import { CityFindOne } from '@/common/cities/types';

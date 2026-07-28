@@ -9,9 +9,9 @@ import {
 
 import { DistrictEntity } from '@/school/entity/districts.entity';
 import { BaseAddressEntity } from '@/shared/entity';
-import { CountryEntity } from '@/common/countries/entities';
-import { StateEntity } from '@/common/states/entities';
-import { CityEntity } from '@/common/cities/entities';
+import { CountryEntity } from '@/common/countries/entity';
+import { StateEntity } from '@/common/states/entity';
+import { CityEntity } from '@/common/cities/entity';
 
 @Entity({ schema: 'school', name: 'district_addresses' })
 @Index('IDX_SCHOOL_DISTRICT_ADDRESSES_DELETED_AT', ['deletedAt'])
