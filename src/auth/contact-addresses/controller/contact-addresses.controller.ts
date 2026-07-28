@@ -7,9 +7,12 @@ import {
   Param,
   Delete,
 } from '@nestjs/common';
-import { ContactAddressesService } from '@/auth/contact-addresses/services';
-import { CreateContactAddressDto } from '@/auth/contact-addresses/dto';
-import { UpdateContactAddressDto } from '@/auth/contact-addresses/dto';
+
+import { ContactAddressesService } from '@/auth/contact-addresses/service';
+import {
+  CreateContactAddressDto,
+  UpdateContactAddressDto,
+} from '@/auth/contact-addresses/dto';
 
 @Controller('contact-addresses')
 export class ContactAddressesController {

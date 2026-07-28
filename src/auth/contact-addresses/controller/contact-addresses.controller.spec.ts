@@ -1,6 +1,7 @@
+import { ContactAddressesService } from '@/auth/contact-addresses/service/contact-addresses.service';
 import { Test, TestingModule } from '@nestjs/testing';
+
 import { ContactAddressesController } from './contact-addresses.controller';
-import { ContactAddressesService } from './contact-addresses.service';
 
 describe('ContactAddressesController', () => {
   let controller: ContactAddressesController;

@@ -1,4 +1,5 @@
 import { Test, TestingModule } from '@nestjs/testing';
+
 import { ContactAddressesService } from './contact-addresses.service';
 
 describe('ContactAddressesService', () => {
