@@ -6,7 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { StateEntity } from '@/common/states/entities';
+import { StateEntity } from '@/common/states/entity';
 import { BaseEntity } from '@/shared/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';

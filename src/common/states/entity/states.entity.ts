@@ -9,8 +9,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { CountryEntity } from '@/common/countries/entities';
-import { CityEntity } from '@/common/cities/entities';
+import { CountryEntity } from '@/common/countries/entity';
+import { CityEntity } from '@/common/cities/entity';
 import { BaseEntity } from '@/shared/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';

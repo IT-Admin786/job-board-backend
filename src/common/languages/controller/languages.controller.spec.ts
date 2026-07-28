@@ -1,11 +1,11 @@
-import { DataSource } from 'typeorm';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
 import { LanguagesController } from '@/common/languages/controller';
+import { LanguageEntity } from '@/common/languages/entity';
+import { LanguageRepository } from '@/common/languages/repository';
 import { LanguagesService } from '@/common/languages/service';
 import { createTestingModule } from '@/shared/modules';
-import { LanguageEntity } from '@/common/languages/entities';
-import { LanguageRepository } from '@/common/languages/repository';
 
 describe('LanguagesController', () => {
   let controller: LanguagesController;

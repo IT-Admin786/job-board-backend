@@ -19,7 +19,7 @@ import {
   UpdateCityDto,
 } from '@/common/cities/dto';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import { CityEntity } from '@/common/cities/entities';
+import { CityEntity } from '@/common/cities/entity';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,

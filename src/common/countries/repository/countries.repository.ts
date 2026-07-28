@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { CountryEntity } from '@/common/countries/entities';
+import { CountryEntity } from '@/common/countries/entity';
 import type {
   CreateCountryDto,
   FindCountryDto,

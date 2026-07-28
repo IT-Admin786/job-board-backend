@@ -3,7 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { CountriesService } from '@/common/countries/service';
 import { CountriesController } from '@/common/countries/controller';
-import { CountryEntity } from '@/common/countries/entities';
+import { CountryEntity } from '@/common/countries/entity';
 import { CountryRepository } from '@/common/countries/repository';
 
 @Module({

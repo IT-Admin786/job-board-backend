@@ -18,7 +18,7 @@ import {
   UpdateCountryDto,
 } from '@/common/countries/dto';
 import type { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import type { CountryEntity } from '@/common/countries/entities';
+import type { CountryEntity } from '@/common/countries/entity';
 import { CountriesService } from '@/common/countries/service/countries.service';
 import {
   ApiCreatedSuccessResponse,

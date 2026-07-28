@@ -1,10 +1,10 @@
-import { DataSource } from 'typeorm';
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
+import { CityEntity } from '@/common/cities/entity';
+import { CityRepository } from '@/common/cities/repository';
 import { CitiesService } from '@/common/cities/service';
 import { createTestingModule } from '@/shared/modules';
-import { CityEntity } from '@/common/cities/entities';
-import { CityRepository } from '@/common/cities/repository';
 
 describe('CitiesService', () => {
   let service: CitiesService;

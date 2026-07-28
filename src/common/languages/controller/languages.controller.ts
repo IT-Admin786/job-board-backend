@@ -20,7 +20,7 @@ import {
   UpdateLanguageDto,
 } from '@/common/languages/dto';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import { LanguageEntity } from '@/common/languages/entities';
+import { LanguageEntity } from '@/common/languages/entity';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,

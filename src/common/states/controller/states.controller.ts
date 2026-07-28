@@ -19,7 +19,7 @@ import {
   UpdateStateDto,
 } from '@/common/states/dto';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import { StateEntity } from '@/common/states/entities';
+import { StateEntity } from '@/common/states/entity';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
