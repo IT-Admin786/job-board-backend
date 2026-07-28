@@ -1,0 +1,10 @@
+{
+  "permissions": {
+    "allow": [
+      "Exec(nest g)",
+      "Exec(mkdir)",
+      "Exec(mv)",
+      "Exec(rm)"
+    ]
+  }
+}

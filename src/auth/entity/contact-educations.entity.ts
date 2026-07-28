@@ -9,8 +9,8 @@ import {
 
 import { BaseEducationEntity } from '@/shared/entity';
 import { ContactEntity } from './contacts.entity';
-import { SchoolEntity } from '@/school/entity/schools.entity';
-import { SchoolTypeEntity } from '@/common/entity/school-type.entity';
+// import { SchoolEntity } from '@/school/entity/schools.entity';
+// import { SchoolTypeEntity } from '@/common/entity/school-type.entity';
 
 @Entity({ schema: 'auth', name: 'contact_educations' })
 @Index('IDX_CONTACT_EDUCATION_DELETED_AT', ['deletedAt'])
@@ -31,17 +31,17 @@ export class ContactEducationEntity extends BaseEducationEntity {
   @JoinColumn({ name: 'contact_id' })
   contact: ContactEntity;
 
-  @ManyToOne(() => SchoolEntity, (school) => school.contactEducations, {
-    onDelete: 'SET NULL',
-  })
-  @JoinColumn({ name: 'school_id' })
-  school: SchoolEntity;
-
-  @ManyToOne(
-    () => SchoolTypeEntity,
-    (schoolType) => schoolType.contactEducations,
-    { onDelete: 'SET NULL' },
-  )
-  @JoinColumn({ name: 'school_type_id' })
-  schoolType: SchoolTypeEntity;
+  // @ManyToOne(() => SchoolEntity, (school) => school.contactEducations, {
+  //   onDelete: 'SET NULL',
+  // })
+  // @JoinColumn({ name: 'school_id' })
+  // school: SchoolEntity;
+  //
+  // @ManyToOne(
+  //   () => SchoolTypeEntity,
+  //   (schoolType) => schoolType.contactEducations,
+  //   { onDelete: 'SET NULL' },
+  // )
+  // @JoinColumn({ name: 'school_type_id' })
+  // schoolType: SchoolTypeEntity;
 }
