@@ -3,9 +3,15 @@ import { ValidationPipe } from '@nestjs/common';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
+import { ConfigService } from '@nestjs/config';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
+
+  const configService = app.get(ConfigService);
+  const apiVersion = configService.get<string>('API_VERSION', 'v1');
+
+  app.setGlobalPrefix(`/api/${apiVersion}`);
 
   // Global validation pipe
   app.useGlobalPipes(

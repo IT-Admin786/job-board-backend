@@ -2,6 +2,7 @@ import {
   Column,
   Entity,
   Index,
+  Unique,
   PrimaryGeneratedColumn,
   ManyToOne,
   JoinColumn,
@@ -18,6 +19,7 @@ import { ContactAddressEntity } from '@/auth/entity/contact-addresses.entity';
 
 @Entity({ schema: 'common', name: 'cities' })
 @Index('IDX_COMMON_CITIES_DELETED_AT', ['deletedAt'])
+@Unique('UQ_COMMON_CITIES_STATE_ID_NAME', ['stateId', 'name'])
 export class CityEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'city_id', type: 'integer' })
   cityId: number;

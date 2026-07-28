@@ -2,6 +2,7 @@ import {
   Column,
   Entity,
   Index,
+  Unique,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -9,7 +10,7 @@ import {
 } from 'typeorm';
 
 import { CountryEntity } from '@/common/countries/entities';
-import { CityEntity } from '@/common/entity/cities.entity';
+import { CityEntity } from '@/common/cities/entities';
 import { BaseEntity } from '@/shared/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
@@ -19,11 +20,12 @@ import { ContactAddressEntity } from '@/auth/entity/contact-addresses.entity';
 
 @Entity({ schema: 'common', name: 'states' })
 @Index('IDX_COMMON_STATES_DELETED_AT', ['deletedAt'])
+@Unique('UQ_COMMON_STATES_COUNTRY_ID_NAME', ['countryId', 'name'])
 export class StateEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'state_id', type: 'integer' })
   stateId: number;
 
-  @Column({ name: 'name', type: 'varchar', length: 100, unique: true })
+  @Column({ name: 'name', type: 'varchar', length: 100 })
   name: string;
 
   @Column({

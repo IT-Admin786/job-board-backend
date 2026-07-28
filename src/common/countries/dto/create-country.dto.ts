@@ -7,6 +7,8 @@ export class CreateCountryDto {
     example: 'India',
   })
   @IsString()
+  @MaxLength(100)
+  @MinLength(2)
   name: string;
 
   @ApiPropertyOptional({

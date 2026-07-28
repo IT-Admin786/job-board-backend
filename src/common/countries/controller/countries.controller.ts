@@ -32,12 +32,13 @@ export class CountriesController {
   async findAll(
     @Query() dto: FindCountryDto,
   ): Promise<ApiResponseDto<CountryEntity[]>> {
-    const { data } = await this.countriesService.findAll(dto);
+    const { data, total } = await this.countriesService.findAll(dto);
 
     return {
       success: true,
       message: 'Countries found successfully',
       data,
+      total,
     };
   }
 

@@ -11,7 +11,7 @@ import { BaseAddressEntity } from '@/shared/entity';
 import { JobEntity } from '@/job/entity/jobs.entity';
 import { CountryEntity } from '@/common/countries/entities';
 import { StateEntity } from '@/common/states/entities';
-import { CityEntity } from '@/common/entity/cities.entity';
+import { CityEntity } from '@/common/cities/entities';
 
 @Entity({ schema: 'job', name: 'job_addresses' })
 @Index('IDX_JOB_ADDRESSES_DELETED_AT', ['deletedAt'])
