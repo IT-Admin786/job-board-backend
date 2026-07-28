@@ -12,13 +12,19 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
+  CountryResponseDto,
   CreateCountryDto,
   FindCountryDto,
   UpdateCountryDto,
 } from '@/common/countries/dto';
-import type { ApiResponseDto } from '@/shared/dto';
+import type { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import type { CountryEntity } from '@/common/countries/entities';
 import { CountriesService } from '@/common/countries/service/countries.service';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+} from '@/shared/decorators';
 
 @Controller('countries')
 @ApiTags('Countries')
@@ -29,9 +35,10 @@ export class CountriesController {
   @ApiOperation({
     summary: 'Find countries based on filters (default show active data)',
   })
+  @ApiPaginationResponse(CountryResponseDto, 'Countries found successfully')
   async findAll(
     @Query() dto: FindCountryDto,
-  ): Promise<ApiResponseDto<CountryEntity[]>> {
+  ): Promise<ApiPaginationResponseDto<CountryEntity>> {
     const { data, total } = await this.countriesService.findAll(dto);
 
     return {
@@ -44,6 +51,7 @@ export class CountriesController {
 
   @Get(':countryId')
   @ApiOperation({ summary: 'Find country based on country id' })
+  @ApiSuccessResponse(CountryResponseDto, 'Country found successfully')
   async findById(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -58,6 +66,7 @@ export class CountriesController {
 
   @Post()
   @ApiOperation({ summary: 'Create new country' })
+  @ApiCreatedSuccessResponse(CountryResponseDto, 'Country created successfully')
   async create(
     @Body() dto: CreateCountryDto,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -72,6 +81,7 @@ export class CountriesController {
 
   @Put(':countryId')
   @ApiOperation({ summary: 'Update country data' })
+  @ApiSuccessResponse(CountryResponseDto, 'Country updated successfully')
   async update(
     @Param('countryId') countryId: string,
     @Body() dto: UpdateCountryDto,
@@ -87,6 +97,7 @@ export class CountriesController {
 
   @Patch(':countryId/activate')
   @ApiOperation({ summary: 'Activate the country' })
+  @ApiSuccessResponse(CountryResponseDto, 'Country activated successfully')
   async activate(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -101,6 +112,7 @@ export class CountriesController {
 
   @Patch(':countryId/deactivate')
   @ApiOperation({ summary: 'Deactivate the country' })
+  @ApiSuccessResponse(CountryResponseDto, 'Country deactivated successfully')
   async deactivate(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -115,6 +127,7 @@ export class CountriesController {
 
   @Delete(':countryId')
   @ApiOperation({ summary: 'Soft delete the country' })
+  @ApiSuccessResponse(CountryResponseDto, 'Country deleted successfully')
   async delete(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
@@ -129,6 +142,7 @@ export class CountriesController {
 
   @Patch(':countryId/restore')
   @ApiOperation({ summary: 'Restore the country' })
+  @ApiSuccessResponse(CountryResponseDto, 'Country restored successfully')
   async restore(
     @Param('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {

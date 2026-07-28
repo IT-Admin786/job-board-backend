@@ -12,9 +12,19 @@ import {
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { CitiesService } from '@/common/cities/service';
-import { CreateCityDto, FindCityDto, UpdateCityDto } from '@/common/cities/dto';
-import { ApiResponseDto } from '@/shared/dto';
+import {
+  CityResponseDto,
+  CreateCityDto,
+  FindCityDto,
+  UpdateCityDto,
+} from '@/common/cities/dto';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import { CityEntity } from '@/common/cities/entities';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+} from '@/shared/decorators';
 
 @Controller('cities')
 @ApiTags('Cities')
@@ -25,9 +35,10 @@ export class CitiesController {
   @ApiOperation({
     summary: 'Find cities based on filters (default show active data)',
   })
+  @ApiPaginationResponse(CityResponseDto, 'Cities fetched successfully')
   async findAll(
     @Query() dto: FindCityDto,
-  ): Promise<ApiResponseDto<CityEntity[]>> {
+  ): Promise<ApiPaginationResponseDto<CityEntity>> {
     const { data, total } = await this.citiesService.findAll(dto);
 
     return {
@@ -40,6 +51,7 @@ export class CitiesController {
 
   @Get(':cityId')
   @ApiOperation({ summary: 'Find city based on state id' })
+  @ApiSuccessResponse(CityResponseDto, 'City found successfully')
   async findById(
     @Param('cityId') cityId: string,
   ): Promise<ApiResponseDto<CityEntity>> {
@@ -54,6 +66,7 @@ export class CitiesController {
 
   @Post()
   @ApiOperation({ summary: 'Create new city' })
+  @ApiCreatedSuccessResponse(CityResponseDto, 'Cities created successfully')
   async create(
     @Body() dto: CreateCityDto,
   ): Promise<ApiResponseDto<CityEntity>> {
@@ -68,6 +81,7 @@ export class CitiesController {
 
   @Put(':cityId')
   @ApiOperation({ summary: 'Update city data' })
+  @ApiSuccessResponse(CityResponseDto, 'City updated successfully')
   async update(
     @Param('cityId') cityId: string,
     @Body() dto: UpdateCityDto,
@@ -83,8 +97,9 @@ export class CitiesController {
 
   @Patch(':cityId/activate')
   @ApiOperation({ summary: 'Activate the city' })
+  @ApiSuccessResponse(CityResponseDto, 'City activated successfully')
   async activate(
-    @Param('city') cityId: string,
+    @Param('cityId') cityId: string,
   ): Promise<ApiResponseDto<CityEntity>> {
     const city = await this.citiesService.activate(+cityId);
 
@@ -96,6 +111,8 @@ export class CitiesController {
   }
 
   @Patch(':cityId/deactivate')
+  @ApiOperation({ summary: 'Deactivate the city' })
+  @ApiSuccessResponse(CityResponseDto, 'City deactivated successfully')
   async deactivate(
     @Param('cityId') cityId: string,
   ): Promise<ApiResponseDto<CityEntity>> {
@@ -109,6 +126,8 @@ export class CitiesController {
   }
 
   @Delete(':cityId')
+  @ApiOperation({ summary: 'Delete the city' })
+  @ApiSuccessResponse(CityResponseDto, 'City deleted successfully')
   async delete(
     @Param('cityId') cityId: string,
   ): Promise<ApiResponseDto<CityEntity>> {
@@ -122,6 +141,8 @@ export class CitiesController {
   }
 
   @Patch(':cityId/restore')
+  @ApiOperation({ summary: 'Restore the city' })
+  @ApiSuccessResponse(CityResponseDto, 'City restored successfully')
   async restore(
     @Param('cityId') cityId: string,
   ): Promise<ApiResponseDto<CityEntity>> {
