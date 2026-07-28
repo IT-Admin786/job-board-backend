@@ -15,10 +15,16 @@ import { StatesService } from '@/common/states/service';
 import {
   CreateStateDto,
   FindStateDto,
+  StateResponseDto,
   UpdateStateDto,
 } from '@/common/states/dto';
-import { ApiResponseDto } from '@/shared/dto';
-import { StateEntity } from '../entities';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StateEntity } from '@/common/states/entities';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+} from '@/shared/decorators';
 
 @Controller('states')
 @ApiTags('States')
@@ -29,9 +35,10 @@ export class StatesController {
   @ApiOperation({
     summary: 'Find states based on filters (default show active data)',
   })
+  @ApiPaginationResponse(StateResponseDto, 'States found successfully')
   async findAll(
     @Query() dto: FindStateDto,
-  ): Promise<ApiResponseDto<StateEntity[]>> {
+  ): Promise<ApiPaginationResponseDto<StateEntity>> {
     const { data, total } = await this.statesService.findAll(dto);
 
     return {
@@ -44,6 +51,7 @@ export class StatesController {
 
   @Get(':stateId')
   @ApiOperation({ summary: 'Find state based on state id' })
+  @ApiSuccessResponse(StateResponseDto, 'State found successfully')
   async findById(
     @Param('stateId') stateId: string,
   ): Promise<ApiResponseDto<StateEntity>> {
@@ -58,6 +66,7 @@ export class StatesController {
 
   @Post()
   @ApiOperation({ summary: 'Create new state' })
+  @ApiCreatedSuccessResponse(StateResponseDto, 'State created successfully')
   async create(
     @Body() dto: CreateStateDto,
   ): Promise<ApiResponseDto<StateEntity>> {
@@ -72,6 +81,7 @@ export class StatesController {
 
   @Put(':stateId')
   @ApiOperation({ summary: 'Update state data' })
+  @ApiSuccessResponse(StateResponseDto, 'State updated successfully')
   async update(
     @Param('stateId') stateId: string,
     @Body() dto: UpdateStateDto,
@@ -87,6 +97,7 @@ export class StatesController {
 
   @Patch(':stateId/activate')
   @ApiOperation({ summary: 'Activate the state' })
+  @ApiSuccessResponse(StateResponseDto, 'State activated successfully')
   async activate(
     @Param('stateId') stateId: string,
   ): Promise<ApiResponseDto<StateEntity>> {
@@ -100,6 +111,8 @@ export class StatesController {
   }
 
   @Patch(':stateId/deactivate')
+  @ApiOperation({ summary: 'Deactivate the state' })
+  @ApiSuccessResponse(StateResponseDto, 'State deactivated successfully')
   async deactivate(
     @Param('stateId') stateId: string,
   ): Promise<ApiResponseDto<StateEntity>> {
@@ -113,6 +126,8 @@ export class StatesController {
   }
 
   @Delete(':stateId')
+  @ApiOperation({ summary: 'Delete the state' })
+  @ApiSuccessResponse(StateResponseDto, 'State deleted successfully')
   async delete(
     @Param('stateId') stateId: string,
   ): Promise<ApiResponseDto<StateEntity>> {
@@ -126,6 +141,8 @@ export class StatesController {
   }
 
   @Patch(':stateId/restore')
+  @ApiOperation({ summary: 'Restore the state' })
+  @ApiSuccessResponse(StateResponseDto, 'State restored successfully')
   async restore(
     @Param('stateId') stateId: string,
   ): Promise<ApiResponseDto<StateEntity>> {

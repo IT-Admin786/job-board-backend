@@ -10,5 +10,6 @@ import { CityEntity } from '@/common/cities/entities';
   imports: [TypeOrmModule.forFeature([CityEntity], 'postgres')],
   controllers: [CitiesController],
   providers: [CitiesService, CityRepository],
+  exports: [CitiesService],
 })
 export class CitiesModule {}
