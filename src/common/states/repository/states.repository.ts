@@ -10,6 +10,7 @@ import {
 } from '@/common/states/dto';
 import { StateFindOne } from '@/common/states/types';
 import { ActiveStatusEnum } from '@/shared/types';
+import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 
 @Injectable()
 export class StateRepository {
@@ -46,7 +47,7 @@ export class StateRepository {
     }
 
     const page = Math.max(dto.page || 0, 1);
-    const limit = Math.max(dto.limit || 0, 0);
+    const limit = Math.max(dto.limit || 0, DEFAULT_PAGE_LIMIT);
 
     if (limit) {
       const skipPages = (page - 1) * limit;

@@ -6,6 +6,7 @@ import { CityEntity } from '@/common/cities/entities';
 import { CreateCityDto, FindCityDto, UpdateCityDto } from '@/common/cities/dto';
 import { ActiveStatusEnum } from '@/shared/types';
 import { CityFindOne } from '@/common/cities/types';
+import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 
 @Injectable()
 export class CityRepository {
@@ -42,7 +43,7 @@ export class CityRepository {
     }
 
     const page = Math.max(dto.page || 0, 1);
-    const limit = Math.max(dto.limit || 0, 0);
+    const limit = Math.max(dto.limit || 0, DEFAULT_PAGE_LIMIT);
 
     if (limit) {
       const skipPages = (page - 1) * limit;
