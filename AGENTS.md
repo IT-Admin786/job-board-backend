@@ -2,13 +2,15 @@
 Guidelines for working in this project for agents. Please follow it when generating code for this project.
 
 ## Directory Structure
-1. Entities are stored in `src/{schema-name}/entity` directory.
+1. Entities are stored in `src/{schema-name}/{table-name}/entity` directory.
+2. Table module files are stored in `src/{schema-name}/{table-name}/`.
+3. Schema module files are stored in `src/{schema-name}/`.
 2. Shared files are stored in `src/shared` directory.
 3. Shared decorators are stored in `src/shared/decorators` directory.
 4. Shared types, enums are stored in `src/shared/types` directory.
 5. Shared utils are stored in `src/shared/utils` directory.
 6. Shared constants are stored in `src/shared/constants` directory.
-7. Migrations are stored in `src/{schema-name}/migrations` directory.
+7. Migrations are stored in `src/migrations` directory.
 8. Tests are stored in `src/{schema-name}/tests` directory.
 9. Shared entities are stored in `src/shared/entity` directory.
 
