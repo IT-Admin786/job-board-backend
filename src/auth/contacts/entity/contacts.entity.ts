@@ -7,23 +7,23 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { GenderEnum } from '@/shared/types';
-import { RoleEntity } from './roles.entity';
-import { ContactPermissionEntity } from './contact-permissions.entity';
-import { ContactLanguageEntity } from './contact-languages.entity';
+import { BaseEntity } from '@/shared/entity';
 import {
   EmailColumn,
   MobileColumn,
   MobileCountryCodeColumn,
   NameColumn,
 } from '@/shared/decorators';
-import { BaseEntity } from '@/shared/entity';
+import { GenderEnum } from '@/shared/types';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
-import { ContactEducationEntity } from './contact-educations.entity';
-import { ContactReferenceEntity } from './contact-references.entity';
-import { ContactAddressEntity } from './contact-addresses.entity';
-import { ContactEmploymentHistoryEntity } from './contact-employment-histories.entity';
-import { ContactCertificationEntity } from './contact-certifications.entity';
+import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
+import { ContactCertificationEntity } from '@/auth/entity/contact-certifications.entity';
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment-histories.entity';
+import { ContactLanguageEntity } from '@/auth/entity/contact-languages.entity';
+import { ContactPermissionEntity } from '@/auth/entity/contact-permissions.entity';
+import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
+import { RoleEntity } from '@/auth/entity/roles.entity';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_EMAIL', ['email'], {

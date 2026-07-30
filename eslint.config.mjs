@@ -30,6 +30,17 @@ export default tseslint.config(
             '@typescript-eslint/no-floating-promises': 'error',
             '@typescript-eslint/no-misused-promises': 'error',
             '@typescript-eslint/no-unsafe-argument': 'error',
+             "no-restricted-imports": [
+               "error",
+               {
+                 patterns: [
+                   {
+                     group: ["../*"],
+                     message: "Use the \"@/\" alias instead of relative parent imports.",
+                   },
+                 ],
+               },
+             ],
             '@typescript-eslint/no-unused-vars': [
                 'error',
                 {

@@ -22,7 +22,7 @@ Guidelines for working in this project for agents. Please follow it when generat
 5. Use `snake_case` for database column names, relation names.
 
 ## Import patterns
-1. Use alias (@/*) for imports instead of relative paths if the file is not in the same directory or sub directory.
+1. Always use alias (@/*) for imports instead of relative paths only expception is if the file is in the same directory or sub directory.
 2. Import sequence should be 
    1. Installed/built-in packages.
    2. Local imports.

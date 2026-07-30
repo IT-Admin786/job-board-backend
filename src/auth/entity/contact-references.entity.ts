@@ -8,10 +8,10 @@ import {
 } from 'typeorm';
 
 import { BaseReferencesEntity } from '@/shared/entity';
-import { ContactEntity } from './contacts.entity';
 import { CountryEntity } from '@/common/countries/entity';
 import { StateEntity } from '@/common/states/entity';
 import { CityEntity } from '@/common/cities/entity';
+import { ContactEntity } from '@/auth/contacts/entity';
 
 @Entity({ schema: 'auth', name: 'contact_references' })
 @Index('IDX_CONTACT_REFERENCE_DELETED_AT', ['deletedAt'])

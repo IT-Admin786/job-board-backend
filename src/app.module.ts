@@ -8,6 +8,7 @@ import { SchoolModule } from './school/school.module';
 import { JobModule } from './job/job.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 import { PaymentModule } from './payment/payment.module';
+
 import databaseConfig from './config/database.config';
 
 @Module({
