@@ -4,7 +4,12 @@
       "Exec(nest g)",
       "Exec(mkdir)",
       "Exec(mv)",
-      "Exec(rm)"
+      "Exec(rm)",
+      "Exec(rmdir entities)",
+      "Exec(rmdir)",
+      "Exec(npm run)",
+      "Exec(find)",
+      "Exec(cp)"
     ]
   }
 }

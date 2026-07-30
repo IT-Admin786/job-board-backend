@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 
 import { RolePermissionEntity } from './role-permissions.entity';
-import { ContactPermissionEntity } from './contact-permissions.entity';
+import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 

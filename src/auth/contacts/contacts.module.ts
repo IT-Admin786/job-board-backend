@@ -9,6 +9,6 @@ import { ContactEntity } from './entity/contacts.entity';
   imports: [TypeOrmModule.forFeature([ContactEntity], 'postgres')],
   controllers: [ContactsController],
   providers: [ContactsService],
-  exports: [TypeOrmModule.forFeature([ContactEntity], 'postgres')],
+  exports: [ContactsService],
 })
 export class ContactsModule {}

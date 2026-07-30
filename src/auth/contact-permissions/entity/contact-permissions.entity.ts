@@ -9,7 +9,7 @@ import {
 
 import { BaseEntity } from '@/shared/entity';
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
-import { MasterEntity } from './masters.entity';
+import { MasterEntity } from '@/auth/entity/masters.entity';
 
 @Entity({ schema: 'auth', name: 'contact_permissions' })
 @Index('IDX_CONTACT_CONTACT_PERMISSION_DELETED_AT', ['deletedAt'])

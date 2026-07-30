@@ -1,11 +1,12 @@
-// import { ContactEducationEntity } from '@/auth/contact-education/entity';
 import {
   BaseEntity,
   Column,
   Entity,
-  // OneToMany,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 
 @Entity({ schema: 'common', name: 'school_types' })
 export class SchoolTypeEntity extends BaseEntity {
@@ -15,10 +16,10 @@ export class SchoolTypeEntity extends BaseEntity {
   @Column({ name: 'name', type: 'varchar', length: 255 })
   name: string;
 
-  // @OneToMany(
-  //   () => ContactEducationEntity,
-  //   (contactEducation) => contactEducation.school,
-  //   { nullable: true },
-  // )
-  // contactEducations: ContactEducationEntity[] | null;
+  @OneToMany(
+    () => ContactEducationEntity,
+    (contactEducation) => contactEducation.school,
+    { nullable: true },
+  )
+  contactEducations: ContactEducationEntity[] | null;
 }

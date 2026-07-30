@@ -16,12 +16,12 @@ import {
 } from '@/shared/decorators';
 import { GenderEnum } from '@/shared/types';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
-import { ContactAddressEntity } from '@/auth/contact-addresses/entity/contact-addresses.entity';
+import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactCertificationEntity } from '@/auth/entity/contact-certifications.entity';
-import { ContactEducationEntity } from '@/auth/entity/contact-educations.entity';
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment-histories.entity';
 import { ContactLanguageEntity } from '@/auth/entity/contact-languages.entity';
-import { ContactPermissionEntity } from '@/auth/entity/contact-permissions.entity';
+import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
 import { RoleEntity } from '@/auth/entity/roles.entity';
 
