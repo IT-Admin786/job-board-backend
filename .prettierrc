@@ -6,10 +6,9 @@
     "<BUILTIN_MODULES>",
     "<THIRD_PARTY_MODULES>",
     "",
-    "^@/lib/(.*)$",
     "^@/(.*)$",
     "^[./]"
   ],
-  "importOrderParserPlugins": ["typescript", "jsx"]
+  "importOrderParserPlugins": ["typescript", "decorators"]
 }
 

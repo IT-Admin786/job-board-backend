@@ -1,4 +1,3 @@
-import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import {
   BaseEntity,
   Column,
@@ -6,6 +5,8 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 
 @Entity({ schema: 'common', name: 'school_types' })
 export class SchoolTypeEntity extends BaseEntity {
