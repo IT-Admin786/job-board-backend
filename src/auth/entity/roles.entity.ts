@@ -6,10 +6,10 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { ContactEntity } from './contacts.entity';
-import { RolePermissionEntity } from './role-permissions.entity';
-import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
+import { NameColumn } from '@/shared/decorators';
+import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
+import { RolePermissionEntity } from './role-permissions.entity';
 
 @Entity({ schema: 'auth', name: 'roles' })
 @Index('IDX_ROLES_DELETED_AT', ['deletedAt'])
@@ -32,7 +32,7 @@ export class RoleEntity extends BaseEntity {
   @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
   deactivatedAt: Date | null;
 
-  @OneToMany(() => ContactEntity, (user) => user.role)
+  @OneToMany(() => ContactEntity, (contact) => contact.role)
   contacts: ContactEntity[];
 
   @OneToMany(

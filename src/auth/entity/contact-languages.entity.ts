@@ -8,9 +8,9 @@ import {
 } from 'typeorm';
 
 import { BaseEntity } from '@/shared/entity';
-import { LanguageAbilityEnum } from '@/shared/types';
 import { NameColumn } from '@/shared/decorators';
-import { ContactEntity } from './contacts.entity';
+import { LanguageAbilityEnum } from '@/shared/types';
+import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { LanguageEntity } from '@/common/languages/entity';
 
 @Entity({ schema: 'auth', name: 'contact_languages' })
