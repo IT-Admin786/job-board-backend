@@ -21,7 +21,7 @@ import { ContactCertificationEntity } from '@/auth/entity/contact-certifications
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment-histories.entity';
 import { ContactLanguageEntity } from '@/auth/entity/contact-languages.entity';
-import { ContactPermissionEntity } from '@/auth/entity/contact-permissions.entity';
+import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
 import { RoleEntity } from '@/auth/entity/roles.entity';
 

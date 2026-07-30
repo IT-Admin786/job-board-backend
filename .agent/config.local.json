@@ -8,7 +8,8 @@
       "Exec(rmdir entities)",
       "Exec(rmdir)",
       "Exec(npm run)",
-      "Exec(find)"
+      "Exec(find)",
+      "Exec(cp)"
     ]
   }
 }
