@@ -7,11 +7,11 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { BaseEntity } from '@/shared/entity';
-import { NameColumn } from '@/shared/decorators';
-import { LanguageAbilityEnum } from '@/shared/types';
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { LanguageEntity } from '@/common/languages/entity';
+import { NameColumn } from '@/shared/decorators';
+import { BaseEntity } from '@/shared/entity';
+import { LanguageAbilityEnum } from '@/shared/types';
 
 @Entity({ schema: 'auth', name: 'contact_languages' })
 @Index('IDX_CONTACT_LANGUAGES_DELETED_AT', ['deletedAt'])
