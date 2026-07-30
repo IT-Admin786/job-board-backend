@@ -6,7 +6,7 @@ import { ContactEducationsController } from './controller';
 import { ContactEducationsService } from './service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ContactEducationEntity])],
+  imports: [TypeOrmModule.forFeature([ContactEducationEntity], 'postgres')],
   controllers: [ContactEducationsController],
   providers: [ContactEducationsService],
   exports: [ContactEducationsService],

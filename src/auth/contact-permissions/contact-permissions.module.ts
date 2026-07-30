@@ -6,7 +6,7 @@ import { ContactPermissionsController } from './controller';
 import { ContactPermissionsService } from './service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ContactPermissionEntity])],
+  imports: [TypeOrmModule.forFeature([ContactPermissionEntity], 'postgres')],
   controllers: [ContactPermissionsController],
   providers: [ContactPermissionsService],
   exports: [ContactPermissionsService],

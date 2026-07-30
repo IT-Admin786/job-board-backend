@@ -12,6 +12,7 @@ This skill is used to create a **new module**. The module can be a **schema** mo
 ## Common Guidelines
 1. Schema/Table Module files are names `{schema-name}or{table-name}.module.ts`.
 2. Always import table module in schema module.
+3. Make sure to always mention data source when creating a typeorm module in any module file.
 
 ## Creating a new table module
 1. Run the command ```bash nest g res path/to/{module-name}``` to create a new base resource folder for the table module.
