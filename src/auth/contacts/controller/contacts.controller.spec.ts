@@ -1,6 +1,6 @@
 import { Test, TestingModule } from '@nestjs/testing';
 
-import { ContactsService } from '../service/contacts.service';
+import { ContactsService } from '@/auth/contacts/service/contacts.service';
 import { ContactsController } from './contacts.controller';
 
 describe('ContactsController', () => {
