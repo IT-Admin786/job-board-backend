@@ -8,10 +8,10 @@ import {
 } from 'typeorm';
 
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
+import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
 import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
-import { ContactCertificationEntity } from '@/auth/entity/contact-certifications.entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment-histories.entity';
 import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
 import { RoleEntity } from '@/auth/entity/roles.entity';
