@@ -7,9 +7,9 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { MasterEntity } from './masters.entity';
-import { ContactEntity } from './contacts.entity';
 import { BaseEntity } from '@/shared/entity';
+import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
+import { MasterEntity } from './masters.entity';
 
 @Entity({ schema: 'auth', name: 'contact_permissions' })
 @Index('IDX_CONTACT_CONTACT_PERMISSION_DELETED_AT', ['deletedAt'])

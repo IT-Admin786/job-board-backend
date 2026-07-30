@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 
 import { BaseEducationEntity } from '@/shared/entity';
-import { ContactEntity } from './contacts.entity';
+import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 // import { SchoolEntity } from '@/school/entity/schools.entity';
 // import { SchoolTypeEntity } from '@/common/entity/school-type.entity';
 

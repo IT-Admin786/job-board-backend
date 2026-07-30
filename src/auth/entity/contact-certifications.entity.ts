@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 
 import { BaseCertificationEntity } from '@/shared/entity';
-import { ContactEntity } from './contacts.entity';
+import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { CertificationAreaEntity } from '@/common/entity/certification-areas.entity';
 import { CertificationAreaTypeEntity } from '@/common/entity/certification-area-types.entity';
 

@@ -15,13 +15,13 @@ import {
 } from '@/shared/decorators';
 import { GenderEnum } from '@/shared/types';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { ContactEntity } from '@/auth/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { BaseEntity } from '@/shared/entity';
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
+import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 
 @Entity({ schema: 'job', name: 'job_applications' })
 export class JobApplicationEntity extends BaseEntity {
