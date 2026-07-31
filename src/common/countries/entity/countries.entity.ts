@@ -6,13 +6,13 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { StateEntity } from '@/common/states/entity';
-import { BaseEntity } from '@/shared/entity';
-import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
-import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
-import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
-import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
+import { ContactReferenceEntity } from '@/auth/contact-references/entity';
+import { StateEntity } from '@/common/states/entity';
+import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
+import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
+import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'common', name: 'countries' })
 @Index('IDX_COMMON_COUNTRIES_DELETED_AT', ['deletedAt'])

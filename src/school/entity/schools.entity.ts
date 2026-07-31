@@ -8,10 +8,10 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { DistrictEntity } from '@/school/entity/districts.entity';
 import { BaseEntity } from '@/shared/entity';
-import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment-histories.entity';
-import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 
 @Entity({ schema: 'school', name: 'schools' })
 @Index('IDX_SCHOOL_SCHOOLS_DELETED_AT', ['deletedAt'])
