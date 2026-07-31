@@ -7,10 +7,10 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { BaseCertificationEntity } from '@/shared/entity';
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
-import { CertificationAreaEntity } from '@/common/entity/certification-areas.entity';
 import { CertificationAreaTypeEntity } from '@/common/entity/certification-area-types.entity';
+import { CertificationAreaEntity } from '@/common/entity/certification-areas.entity';
+import { BaseCertificationEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'contact_certifications' })
 @Index('IDX_CONTACT_CERTIFICATIONS_DELETED_AT', ['deletedAt'])

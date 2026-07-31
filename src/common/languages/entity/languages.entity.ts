@@ -1,9 +1,9 @@
 import { Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
+import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
+import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
-import { ContactLanguageEntity } from '@/auth/entity/contact-languages.entity';
 
 @Entity({ schema: 'common', name: 'languages' })
 @Index('IDX_COMMON_LANGUAGES_DELETED_AT', ['deletedAt'])
