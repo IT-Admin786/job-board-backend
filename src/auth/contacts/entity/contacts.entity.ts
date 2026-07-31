@@ -10,10 +10,10 @@ import {
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
 import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
-import { ContactEmploymentHistoryEntity } from '@/auth/entity/contact-employment-histories.entity';
-import { ContactReferenceEntity } from '@/auth/entity/contact-references.entity';
+import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { RoleEntity } from '@/auth/entity/roles.entity';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import {

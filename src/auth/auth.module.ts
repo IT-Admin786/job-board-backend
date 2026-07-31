@@ -1,11 +1,13 @@
 import { Module } from '@nestjs/common';
 
 import { ContactAddressesModule } from '@/auth/contact-addresses/contact-addresses.module';
+import { ContactCertificationsModule } from '@/auth/contact-certifications/contact-certifications.module';
 import { ContactEducationsModule } from '@/auth/contact-educations/contact-educations.module';
+import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-histories/contact-employment-histories.module';
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactPermissionsModule } from '@/auth/contact-permissions/contact-permissions.module';
+import { ContactReferencesModule } from '@/auth/contact-references/contact-references.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
-import { ContactCertificationsModule } from './contact-certifications/contact-certifications.module';
 
 @Module({
   imports: [
@@ -15,6 +17,8 @@ import { ContactCertificationsModule } from './contact-certifications/contact-ce
     ContactPermissionsModule,
     ContactLanguagesModule,
     ContactCertificationsModule,
+    ContactReferencesModule,
+    ContactEmploymentHistoriesModule,
   ],
 })
 export class AuthModule {}
