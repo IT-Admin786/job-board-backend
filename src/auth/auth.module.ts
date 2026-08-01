@@ -8,6 +8,8 @@ import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languag
 import { ContactPermissionsModule } from '@/auth/contact-permissions/contact-permissions.module';
 import { ContactReferencesModule } from '@/auth/contact-references/contact-references.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
+import { RolePermissionsModule } from './role-permissions/role-permissions.module';
+import { RolesModule } from './roles/roles.module';
 
 @Module({
   imports: [
@@ -19,6 +21,8 @@ import { ContactsModule } from '@/auth/contacts/contacts.module';
     ContactCertificationsModule,
     ContactReferencesModule,
     ContactEmploymentHistoriesModule,
+    RolePermissionsModule,
+    RolesModule,
   ],
 })
 export class AuthModule {}

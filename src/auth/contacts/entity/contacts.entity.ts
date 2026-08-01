@@ -14,7 +14,7 @@ import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histor
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
 import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
-import { RoleEntity } from '@/auth/entity/roles.entity';
+import { RoleEntity } from '@/auth/roles/entity';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import {
   EmailColumn,
