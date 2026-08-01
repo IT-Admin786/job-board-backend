@@ -6,8 +6,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { RolePermissionEntity } from './role-permissions.entity';
 import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
+import { RolePermissionEntity } from '@/auth/role-permissions/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 

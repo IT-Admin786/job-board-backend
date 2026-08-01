@@ -7,8 +7,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { RoleEntity } from './roles.entity';
-import { MasterEntity } from './masters.entity';
+import { RoleEntity } from '@/auth/roles/entity';
+import { MasterEntity } from '@/common/masters/entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'role_permissions' })

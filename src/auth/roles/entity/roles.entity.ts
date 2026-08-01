@@ -6,10 +6,10 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { BaseEntity } from '@/shared/entity';
-import { NameColumn } from '@/shared/decorators';
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
-import { RolePermissionEntity } from './role-permissions.entity';
+import { RolePermissionEntity } from '@/auth/role-permissions/entity';
+import { NameColumn } from '@/shared/decorators';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'roles' })
 @Index('IDX_ROLES_DELETED_AT', ['deletedAt'])
