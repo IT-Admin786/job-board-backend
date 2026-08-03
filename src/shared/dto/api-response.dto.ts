@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-export class ApiResponseDto<T> {
+export class ApiResponseDto<T = undefined> {
   @ApiProperty({
     example: true,
   })
@@ -11,7 +11,7 @@ export class ApiResponseDto<T> {
   })
   message: string;
 
-  data: T;
+  data?: T;
 }
 
 export class ApiPaginationResponseDto<T> {

@@ -1,0 +1,43 @@
+import { applyDecorators } from '@nestjs/common';
+import {
+  Matches,
+  ValidationArguments,
+  ValidationOptions,
+} from 'class-validator';
+
+import {
+  onlyAlpha,
+  onlyAlphaNumeric,
+  onlyAlphaNumericWithSpaces,
+  onlyAlphaWithSpaces,
+} from '@/shared/constants/regex';
+
+export function IsAlpha(options?: ValidationOptions) {
+  return applyDecorators(Matches(onlyAlpha, options));
+}
+
+export function IsAlphaWithSpaces(options?: ValidationOptions) {
+  const message = (args: ValidationArguments) => {
+    return `${args.property} must be only alpha characters with spaces`;
+  };
+
+  return applyDecorators(Matches(onlyAlphaWithSpaces, { message, ...options }));
+}
+
+export function IsAlphaNumeric(options?: ValidationOptions) {
+  const message = (args: ValidationArguments) => {
+    return `${args.property} must be only alphanumeric characters`;
+  };
+
+  return applyDecorators(Matches(onlyAlphaNumeric, { message, ...options }));
+}
+
+export function IsAlphaNumericWithSpaces(options?: ValidationOptions) {
+  const message = (args: ValidationArguments) => {
+    return `${args.property} must be only alphanumeric characters with spaces`;
+  };
+
+  return applyDecorators(
+    Matches(onlyAlphaNumericWithSpaces, { message, ...options }),
+  );
+}

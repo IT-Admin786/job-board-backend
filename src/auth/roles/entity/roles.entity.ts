@@ -17,7 +17,10 @@ export class RoleEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'role_id' })
   roleId: string;
 
-  @NameColumn({ name: 'name' })
+  @NameColumn({
+    name: 'name',
+    unique: true,
+  })
   name: string;
 
   @Column({ name: 'description', type: 'text', nullable: true })
@@ -26,7 +29,7 @@ export class RoleEntity extends BaseEntity {
   @Column({ name: 'priority', type: 'integer', default: 0 })
   priority: number;
 
-  @Column({ name: 'is_system_defined', type: 'bool' })
+  @Column({ name: 'is_system_defined', type: 'bool', default: true })
   isSystemDefined: boolean;
 
   @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })

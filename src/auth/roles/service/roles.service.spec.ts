@@ -1,16 +1,28 @@
-import { Test, TestingModule } from '@nestjs/testing';
+import { TestingModule } from '@nestjs/testing';
+import { getDataSourceToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
 
+import { RoleEntity } from '@/auth/roles/entity';
+import { RoleRepository } from '@/auth/roles/repository';
+import { createTestingModule } from '@/shared/modules';
 import { RolesService } from './roles.service';
 
 describe('RolesService', () => {
   let service: RolesService;
+  let dataSource: DataSource;
 
-  beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
-      providers: [RolesService],
-    }).compile();
+  beforeAll(async () => {
+    const module: TestingModule = await createTestingModule({
+      entities: [RoleEntity],
+      providers: [RoleRepository, RolesService],
+    });
 
     service = module.get<RolesService>(RolesService);
+    dataSource = module.get(getDataSourceToken('postgres'));
+  });
+
+  afterAll(async () => {
+    await dataSource?.destroy();
   });
 
   it('should be defined', () => {
