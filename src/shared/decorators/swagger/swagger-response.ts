@@ -1,4 +1,4 @@
-import { applyDecorators, Type } from '@nestjs/common';
+import { applyDecorators, HttpCode, Type } from '@nestjs/common';
 import {
   ApiCreatedResponse,
   ApiExtraModels,
@@ -14,7 +14,7 @@ export function ApiCreatedSuccessResponse<TModel extends Type<object>>(
 ) {
   return applyDecorators(
     ApiExtraModels(ApiResponseDto, model),
-
+    HttpCode(201),
     ApiCreatedResponse({
       description,
       schema: {
@@ -35,13 +35,28 @@ export function ApiCreatedSuccessResponse<TModel extends Type<object>>(
   );
 }
 
+export function ApiSuccessResponseNoData(description: string) {
+  return applyDecorators(
+    ApiOkResponse({
+      description,
+      schema: {
+        allOf: [
+          {
+            $ref: getSchemaPath(ApiResponseDto),
+          },
+        ],
+      },
+    }),
+  );
+}
+
 export function ApiSuccessResponse<TModel extends Type<object>>(
   model: TModel,
   description: string,
 ) {
   return applyDecorators(
     ApiExtraModels(ApiResponseDto, model),
-
+    HttpCode(200),
     ApiOkResponse({
       description,
       schema: {

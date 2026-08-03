@@ -4,6 +4,10 @@ import { GenderEnum } from '@/shared/types';
 
 export function NameColumn(options: ColumnOptions = {}) {
   return Column({
+    transformer: {
+      to: (value?: string) => value?.trim(),
+      from: (value: string) => value,
+    },
     ...options,
     type: 'varchar',
     length: options.length || 100,
