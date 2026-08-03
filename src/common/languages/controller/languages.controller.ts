@@ -1,31 +1,30 @@
 import {
+  Body,
   Controller,
+  Delete,
   Get,
+  Patch,
   Post,
   Put,
   Query,
-  Body,
-  Patch,
-  Param,
-  Delete,
-  ParseUUIDPipe,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { LanguagesService } from '@/common/languages/service';
 import {
   CreateLanguageDto,
   FindLanguageDto,
   LanguageResponseDto,
   UpdateLanguageDto,
 } from '@/common/languages/dto';
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import { LanguageEntity } from '@/common/languages/entity';
+import { LanguagesService } from '@/common/languages/service';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
   ApiSuccessResponse,
+  UuidParam,
 } from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('languages')
 @ApiTags('Languages')
@@ -54,7 +53,7 @@ export class LanguagesController {
   @ApiOperation({ summary: 'Find language based on language id' })
   @ApiSuccessResponse(LanguageResponseDto, 'Language found successfully')
   async findById(
-    @Param('languageId', new ParseUUIDPipe()) languageId: string,
+    @UuidParam('languageId') languageId: string,
   ): Promise<ApiResponseDto<LanguageEntity>> {
     const language = await this.languagesService.findById(languageId);
 
@@ -87,7 +86,7 @@ export class LanguagesController {
   @ApiOperation({ summary: 'Update language data' })
   @ApiSuccessResponse(LanguageResponseDto, 'Language updated successfully')
   async update(
-    @Param('languageId', new ParseUUIDPipe()) languageId: string,
+    @UuidParam('languageId') languageId: string,
     @Body() dto: UpdateLanguageDto,
   ): Promise<ApiResponseDto<LanguageEntity>> {
     const language = await this.languagesService.update(languageId, dto);
@@ -103,7 +102,7 @@ export class LanguagesController {
   @ApiOperation({ summary: 'Delete language data' })
   @ApiSuccessResponse(LanguageResponseDto, 'Language deleted successfully')
   async delete(
-    @Param('languageId', new ParseUUIDPipe()) languageId: string,
+    @UuidParam('languageId') languageId: string,
   ): Promise<ApiResponseDto<LanguageEntity>> {
     const language = await this.languagesService.delete(languageId);
 
@@ -118,7 +117,7 @@ export class LanguagesController {
   @ApiOperation({ summary: 'Restore language data' })
   @ApiSuccessResponse(LanguageResponseDto, 'Language restored successfully')
   async restore(
-    @Param('languageId', new ParseUUIDPipe()) languageId: string,
+    @UuidParam('languageId') languageId: string,
   ): Promise<ApiResponseDto<LanguageEntity>> {
     const language = await this.languagesService.restore(languageId);
 

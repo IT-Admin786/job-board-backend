@@ -3,7 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  Param,
   Patch,
   Post,
   Put,
@@ -17,14 +16,15 @@ import {
   FindCountryDto,
   UpdateCountryDto,
 } from '@/common/countries/dto';
-import type { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import type { CountryEntity } from '@/common/countries/entity';
 import { CountriesService } from '@/common/countries/service/countries.service';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
   ApiSuccessResponse,
+  IntParam,
 } from '@/shared/decorators';
+import type { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('countries')
 @ApiTags('Countries')
@@ -53,7 +53,7 @@ export class CountriesController {
   @ApiOperation({ summary: 'Find country based on country id' })
   @ApiSuccessResponse(CountryResponseDto, 'Country found successfully')
   async findById(
-    @Param('countryId') countryId: string,
+    @IntParam('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.findById(+countryId);
 
@@ -83,7 +83,7 @@ export class CountriesController {
   @ApiOperation({ summary: 'Update country data' })
   @ApiSuccessResponse(CountryResponseDto, 'Country updated successfully')
   async update(
-    @Param('countryId') countryId: string,
+    @IntParam('countryId') countryId: string,
     @Body() dto: UpdateCountryDto,
   ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.update(+countryId, dto);
@@ -99,7 +99,7 @@ export class CountriesController {
   @ApiOperation({ summary: 'Activate the country' })
   @ApiSuccessResponse(CountryResponseDto, 'Country activated successfully')
   async activate(
-    @Param('countryId') countryId: string,
+    @IntParam('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.activate(+countryId);
 
@@ -114,7 +114,7 @@ export class CountriesController {
   @ApiOperation({ summary: 'Deactivate the country' })
   @ApiSuccessResponse(CountryResponseDto, 'Country deactivated successfully')
   async deactivate(
-    @Param('countryId') countryId: string,
+    @IntParam('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.deactivate(+countryId);
 
@@ -129,7 +129,7 @@ export class CountriesController {
   @ApiOperation({ summary: 'Soft delete the country' })
   @ApiSuccessResponse(CountryResponseDto, 'Country deleted successfully')
   async delete(
-    @Param('countryId') countryId: string,
+    @IntParam('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.delete(+countryId);
 
@@ -144,7 +144,7 @@ export class CountriesController {
   @ApiOperation({ summary: 'Restore the country' })
   @ApiSuccessResponse(CountryResponseDto, 'Country restored successfully')
   async restore(
-    @Param('countryId') countryId: string,
+    @IntParam('countryId') countryId: string,
   ): Promise<ApiResponseDto<CountryEntity>> {
     const country = await this.countriesService.restore(+countryId);
 
