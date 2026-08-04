@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 
-import { CountryEntity } from '@/common/countries/entity';
 import type {
   CreateCountryDto,
   FindCountryDto,
   UpdateCountryDto,
 } from '@/common/countries/dto';
+import { CountryEntity } from '@/common/countries/entity';
 import { CountryFindOne } from '@/common/countries/types';
-import { ActiveStatusEnum } from '@/shared/types';
 import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
 export class CountryRepository {
@@ -69,22 +69,34 @@ export class CountryRepository {
     return await queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: CountryFindOne) {
+  async findOne(dto: CountryFindOne, ignoreId?: number) {
+    if (!dto.name && !dto.iso2Code && !dto.iso3Code) return null;
+
     const queryBuilder = this.repository.createQueryBuilder('country');
 
-    if (dto.name) {
-      queryBuilder.orWhere('country.name ILIKE :name', { name: dto.name });
-    }
+    queryBuilder.where(
+      new Brackets((qb) => {
+        if (dto.name) {
+          qb.orWhere('country.name ILIKE :name', { name: dto.name });
+        }
 
-    if (dto.iso2Code) {
-      queryBuilder.orWhere('country.iso2Code ILIKE :iso2Code', {
-        iso2Code: dto.iso2Code,
-      });
-    }
+        if (dto.iso2Code) {
+          qb.orWhere('country.iso2Code ILIKE :iso2Code', {
+            iso2Code: dto.iso2Code,
+          });
+        }
 
-    if (dto.iso3Code) {
-      queryBuilder.orWhere('country.iso3Code ILIKE :iso3Code', {
-        iso3Code: dto.iso3Code,
+        if (dto.iso3Code) {
+          qb.orWhere('country.iso3Code ILIKE :iso3Code', {
+            iso3Code: dto.iso3Code,
+          });
+        }
+      }),
+    );
+
+    if (ignoreId) {
+      queryBuilder.andWhere('country.countryId <> :countryId', {
+        countryId: ignoreId,
       });
     }
 

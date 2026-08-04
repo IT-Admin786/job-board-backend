@@ -1,12 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 
-import { CityEntity } from '@/common/cities/entity';
 import { CreateCityDto, FindCityDto, UpdateCityDto } from '@/common/cities/dto';
-import { ActiveStatusEnum } from '@/shared/types';
+import { CityEntity } from '@/common/cities/entity';
 import { CityFindOne } from '@/common/cities/types';
 import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
 export class CityRepository {
@@ -53,16 +53,27 @@ export class CityRepository {
     return await queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: CityFindOne) {
+  async findOne(dto: CityFindOne, ignoreId?: number) {
+    if (!dto.name && !dto.code) return null;
     const queryBuilder = this.repository.createQueryBuilder('city');
 
-    if (dto.name) {
-      queryBuilder.orWhere('city.name ILIKE :name', { name: dto.name });
-    }
+    queryBuilder.where(
+      new Brackets((qb) => {
+        if (dto.name) {
+          qb.orWhere('city.name ILIKE :name', { name: dto.name });
+        }
 
-    if (dto.code) {
-      queryBuilder.orWhere('city.code ILIKE :code', {
-        code: dto.code,
+        if (dto.code) {
+          qb.orWhere('city.code ILIKE :code', {
+            code: dto.code,
+          });
+        }
+      }),
+    );
+
+    if (ignoreId) {
+      queryBuilder.andWhere('city.cityId <> :cityId', {
+        cityId: ignoreId,
       });
     }
 
