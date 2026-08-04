@@ -4,12 +4,13 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { CountryRepository } from '@/common/countries/repository/countries.repository';
 import type {
   CreateCountryDto,
   FindCountryDto,
   UpdateCountryDto,
 } from '@/common/countries/dto';
+import { CountryRepository } from '@/common/countries/repository/countries.repository';
+import { CountryFindOne } from '@/common/countries/types';
 
 @Injectable()
 export class CountriesService {
@@ -32,58 +33,42 @@ export class CountriesService {
   }
 
   async create(dto: CreateCountryDto) {
-    const existingCountry = await this.countryRepository.findOne({
+    await this.checkExistingCountry({
       name: dto.name,
       iso2Code: dto.iso2Code,
       iso3Code: dto.iso3Code,
     });
 
-    if (existingCountry !== null) {
-      throw new ConflictException(
-        `Country with same name, iso2Code or iso3Code already exists`,
-      );
-    }
-
     return await this.countryRepository.create(dto);
   }
 
   async update(countryId: number, dto: UpdateCountryDto) {
-    const country = await this.countryRepository.findById(countryId);
+    const country = await this.findById(countryId);
 
-    if (!country) {
-      throw new NotFoundException('Country not found');
-    }
+    await this.checkExistingCountry(
+      {
+        name: dto.name,
+        iso2Code: dto.iso2Code,
+        iso3Code: dto.iso3Code,
+      },
+      country.countryId,
+    );
 
     return this.countryRepository.update(country, dto);
   }
 
   async activate(countryId: number) {
-    const country = await this.countryRepository.findById(countryId);
-
-    if (!country) {
-      throw new NotFoundException('Country not found');
-    }
-
+    const country = await this.findById(countryId);
     return this.countryRepository.activate(country);
   }
 
   async deactivate(countryId: number) {
-    const country = await this.countryRepository.findById(countryId);
-
-    if (!country) {
-      throw new NotFoundException('Country not found');
-    }
-
+    const country = await this.findById(countryId);
     return this.countryRepository.deactivate(country);
   }
 
   async delete(countryId: number) {
-    const country = await this.countryRepository.findById(countryId);
-
-    if (!country) {
-      throw new NotFoundException('Country not found');
-    }
-
+    const country = await this.findById(countryId);
     return this.countryRepository.delete(country);
   }
 
@@ -95,5 +80,22 @@ export class CountriesService {
     }
 
     return this.countryRepository.restore(country);
+  }
+
+  // ====== Helper functions ======
+
+  async checkExistingCountry(params: CountryFindOne, ignoreId?: number) {
+    const existingCountry = await this.countryRepository.findOne(
+      params,
+      ignoreId,
+    );
+
+    if (existingCountry !== null) {
+      console.log(existingCountry);
+
+      throw new ConflictException(
+        `Country with same name, iso2Code or iso3Code already exists`,
+      );
+    }
   }
 }

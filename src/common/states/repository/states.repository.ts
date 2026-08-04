@@ -1,16 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 
-import { StateEntity } from '@/common/states/entity';
 import {
   CreateStateDto,
   FindStateDto,
   UpdateStateDto,
 } from '@/common/states/dto';
+import { StateEntity } from '@/common/states/entity';
 import { StateFindOne } from '@/common/states/types';
-import { ActiveStatusEnum } from '@/shared/types';
 import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
 export class StateRepository {
@@ -57,16 +57,28 @@ export class StateRepository {
     return await queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: StateFindOne) {
+  async findOne(dto: StateFindOne, ignoreId?: number) {
+    if (!dto.name && !dto.code) return null;
+
     const queryBuilder = this.repository.createQueryBuilder('state');
 
-    if (dto.name) {
-      queryBuilder.orWhere('state.name ILIKE :name', { name: dto.name });
-    }
+    queryBuilder.where(
+      new Brackets((qb) => {
+        if (dto.name) {
+          qb.orWhere('state.name ILIKE :name', { name: dto.name });
+        }
 
-    if (dto.code) {
-      queryBuilder.orWhere('state.code ILIKE :code', {
-        code: dto.code,
+        if (dto.code) {
+          qb.orWhere('state.code ILIKE :code', {
+            code: dto.code,
+          });
+        }
+      }),
+    );
+
+    if (ignoreId) {
+      queryBuilder.andWhere('state.stateId <> :stateId', {
+        stateId: ignoreId,
       });
     }
 

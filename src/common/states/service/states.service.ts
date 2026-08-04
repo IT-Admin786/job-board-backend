@@ -10,6 +10,7 @@ import {
   UpdateStateDto,
 } from '@/common/states/dto';
 import { StateRepository } from '@/common/states/repository';
+import { StateFindOne } from '@/common/states/types';
 
 @Injectable()
 export class StatesService {
@@ -32,57 +33,40 @@ export class StatesService {
   }
 
   async create(dto: CreateStateDto) {
-    const existingState = await this.stateRepository.findOne({
+    await this.checkExistingState({
       name: dto.name,
       code: dto.code,
     });
-
-    if (existingState !== null) {
-      throw new ConflictException(
-        `State with same name, or code already exists`,
-      );
-    }
 
     return await this.stateRepository.create(dto);
   }
 
   async update(stateId: number, dto: UpdateStateDto) {
-    const state = await this.stateRepository.findById(stateId);
+    const state = await this.findById(stateId);
 
-    if (!state) {
-      throw new NotFoundException('State not found');
-    }
+    await this.checkExistingState(
+      {
+        name: dto.name,
+        code: dto.code,
+      },
+      state.stateId,
+    );
 
     return this.stateRepository.update(state, dto);
   }
 
   async activate(stateId: number) {
-    const state = await this.stateRepository.findById(stateId);
-
-    if (!state) {
-      throw new NotFoundException('State not found');
-    }
-
+    const state = await this.findById(stateId);
     return this.stateRepository.activate(state);
   }
 
   async deactivate(stateId: number) {
-    const state = await this.stateRepository.findById(stateId);
-
-    if (!state) {
-      throw new NotFoundException('State not found');
-    }
-
+    const state = await this.findById(stateId);
     return this.stateRepository.deactivate(state);
   }
 
   async delete(stateId: number) {
-    const state = await this.stateRepository.findById(stateId);
-
-    if (!state) {
-      throw new NotFoundException('State not found');
-    }
-
+    const state = await this.findById(stateId);
     return this.stateRepository.delete(state);
   }
 
@@ -94,5 +78,17 @@ export class StatesService {
     }
 
     return this.stateRepository.restore(state);
+  }
+
+  // ===== Helper functions ======
+
+  async checkExistingState(params: StateFindOne, ignoreId?: number) {
+    const existingState = await this.stateRepository.findOne(params, ignoreId);
+
+    if (existingState !== null) {
+      throw new ConflictException(
+        `State with same name, or code already exists`,
+      );
+    }
   }
 }

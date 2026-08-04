@@ -1,11 +1,12 @@
 import {
+  ConflictException,
   Injectable,
   NotFoundException,
-  ConflictException,
 } from '@nestjs/common';
 
 import { CreateCityDto, FindCityDto, UpdateCityDto } from '@/common/cities/dto';
 import { CityRepository } from '@/common/cities/repository';
+import { CityFindOne } from '@/common/cities/types';
 
 @Injectable()
 export class CitiesService {
@@ -28,57 +29,40 @@ export class CitiesService {
   }
 
   async create(dto: CreateCityDto) {
-    const existingCity = await this.cityRepository.findOne({
+    await this.checkExistingCity({
       name: dto.name,
       code: dto.code,
     });
-
-    if (existingCity !== null) {
-      throw new ConflictException(
-        `City with same name, or code already exists`,
-      );
-    }
 
     return await this.cityRepository.create(dto);
   }
 
   async update(cityId: number, dto: UpdateCityDto) {
-    const city = await this.cityRepository.findById(cityId);
+    const city = await this.findById(cityId);
 
-    if (!city) {
-      throw new NotFoundException('City not found');
-    }
+    await this.checkExistingCity(
+      {
+        name: dto.name,
+        code: dto.code,
+      },
+      city.cityId,
+    );
 
     return this.cityRepository.update(city, dto);
   }
 
   async activate(cityId: number) {
-    const city = await this.cityRepository.findById(cityId);
-
-    if (!city) {
-      throw new NotFoundException('City not found');
-    }
-
+    const city = await this.findById(cityId);
     return this.cityRepository.activate(city);
   }
 
   async deactivate(cityId: number) {
-    const city = await this.cityRepository.findById(cityId);
-
-    if (!city) {
-      throw new NotFoundException('City not found');
-    }
-
+    const city = await this.findById(cityId);
     return this.cityRepository.deactivate(city);
   }
 
   async delete(cityId: number) {
-    const city = await this.cityRepository.findById(cityId);
-
-    if (!city) {
-      throw new NotFoundException('City not found');
-    }
-
+    const city = await this.findById(cityId);
     return this.cityRepository.delete(city);
   }
 
@@ -90,5 +74,16 @@ export class CitiesService {
     }
 
     return this.cityRepository.restore(city);
+  }
+  // ====== Helper functions ======
+
+  async checkExistingCity(params: CityFindOne, ignoreId?: number) {
+    const existingCity = await this.cityRepository.findOne(params, ignoreId);
+
+    if (existingCity !== null) {
+      throw new ConflictException(
+        `City with same name, or code already exists`,
+      );
+    }
   }
 }

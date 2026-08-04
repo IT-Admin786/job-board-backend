@@ -16,6 +16,7 @@ import { CountryEntity } from '@/common/countries/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'common', name: 'states' })
@@ -25,7 +26,7 @@ export class StateEntity extends BaseEntity {
   @PrimaryGeneratedColumn({ name: 'state_id', type: 'integer' })
   stateId: number;
 
-  @Column({ name: 'name', type: 'varchar', length: 100 })
+  @NameColumn({ name: 'name' })
   name: string;
 
   @Column({
