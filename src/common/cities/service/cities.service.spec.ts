@@ -1,0 +1,30 @@
+import { getDataSourceToken } from '@nestjs/typeorm';
+import { DataSource } from 'typeorm';
+
+import { CityEntity } from '@/common/cities/entity';
+import { CityRepository } from '@/common/cities/repository';
+import { CitiesService } from '@/common/cities/service';
+import { createTestingModule } from '@/shared/modules';
+
+describe('CitiesService', () => {
+  let service: CitiesService;
+  let dataSource: DataSource;
+
+  beforeAll(async () => {
+    const module = await createTestingModule({
+      entities: [CityEntity],
+      providers: [CitiesService, CityRepository],
+    });
+
+    service = module.get(CitiesService);
+    dataSource = module.get(getDataSourceToken('postgres'));
+  });
+
+  afterAll(async () => {
+    await dataSource?.destroy();
+  });
+
+  it('should be defined', () => {
+    expect(service).toBeDefined();
+  });
+});

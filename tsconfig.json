@@ -5,6 +5,9 @@
     "resolvePackageJsonExports": true,
     "esModuleInterop": true,
     "isolatedModules": true,
+    "paths": {
+        "@/*": ["src/*"]
+    },
     "declaration": true,
     "removeComments": true,
     "emitDecoratorMetadata": true,
@@ -14,6 +17,9 @@
     "sourceMap": true,
     "outDir": "./dist",
     "baseUrl": "./",
+    "strictNullChecks": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
     "incremental": true,
     "skipLibCheck": true,
     "strictNullChecks": true,

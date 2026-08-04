@@ -8,6 +8,7 @@ import { SchoolModule } from './school/school.module';
 import { JobModule } from './job/job.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 import { PaymentModule } from './payment/payment.module';
+
 import databaseConfig from './config/database.config';
 
 @Module({
@@ -20,6 +21,7 @@ import databaseConfig from './config/database.config';
 
     // Database connection setup
     TypeOrmModule.forRootAsync({
+      name: 'postgres',
       inject: [ConfigService],
       useFactory: (configService: ConfigService) => ({
         type: 'postgres',
@@ -28,7 +30,7 @@ import databaseConfig from './config/database.config';
         username: configService.get('database.username'),
         password: configService.get('database.password'),
         database: configService.get('database.database'),
-        entities: [__dirname + '**/*.entity{.ts,.js}'],
+        entities: [__dirname + '/**/*.entity{.ts,.js}'],
         synchronize: process.env.NODE_ENV === 'development',
         logging: process.env.NODE_ENV === 'development',
       }),

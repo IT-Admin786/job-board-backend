@@ -1,0 +1,89 @@
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { DistrictEntity } from '@/school/entity/districts.entity';
+import { BaseEntity } from '@/shared/entity';
+
+@Entity({ schema: 'school', name: 'schools' })
+@Index('IDX_SCHOOL_SCHOOLS_DELETED_AT', ['deletedAt'])
+export class SchoolEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'school_id' })
+  schoolId: string;
+
+  @Column({ name: 'district_id', type: 'uuid' })
+  districtId: string;
+
+  @Column({ name: 'name', type: 'varchar', length: 255 })
+  name: string;
+
+  @Column({ name: 'description', type: 'text', nullable: true })
+  description: string | null;
+
+  @Column({ name: 'slug', type: 'varchar', length: 255 })
+  slug: string;
+
+  @Column({ name: 'website', type: 'text', nullable: true })
+  website: string | null;
+
+  @Column({ name: 'logo_url', type: 'text', nullable: true })
+  logoUrl: string | null;
+
+  @Column({
+    name: 'marketing_subscribed_at',
+    type: 'timestamp',
+    nullable: true,
+  })
+  marketingSubscribedAt: Date | null;
+
+  @Column({
+    name: 'contact_mobile_country_code',
+    type: 'varchar',
+    length: 10,
+    nullable: true,
+  })
+  contactMobileCountryCode: string | null;
+
+  @Column({
+    name: 'contact_mobile',
+    type: 'varchar',
+    length: 20,
+    nullable: true,
+  })
+  contactMobile: string | null;
+
+  // Relations
+
+  @ManyToOne(() => DistrictEntity, (district) => district.schools, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'district_id' })
+  district: DistrictEntity;
+
+  @OneToMany(
+    () => ContactEmploymentHistoryEntity,
+    (contactEmploymentHistory) => contactEmploymentHistory.school,
+    {
+      nullable: true,
+    },
+  )
+  contactEmploymentHistories: ContactEmploymentHistoryEntity[] | null;
+
+  @OneToMany(
+    () => ContactEducationEntity,
+    (contactEducation) => contactEducation.school,
+    {
+      nullable: true,
+    },
+  )
+  contactEducations: ContactEducationEntity[] | null;
+}
