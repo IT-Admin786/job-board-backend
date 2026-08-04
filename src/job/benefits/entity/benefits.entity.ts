@@ -1,8 +1,8 @@
 import { Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
-import { BaseEntity } from '@/shared/entity';
+import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
 import { NameColumn } from '@/shared/decorators';
-import { JobBenefitEntity } from './job-benefits.entity';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'benefits' })
 @Index('IDX_JOB_BENEFITS_DELETED_AT', ['deletedAt'])
