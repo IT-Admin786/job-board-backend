@@ -9,7 +9,7 @@ import type {
   FindCountryDto,
   UpdateCountryDto,
 } from '@/common/countries/dto';
-import { CountryRepository } from '@/common/countries/repository/countries.repository';
+import { CountryRepository } from '@/common/countries/repository';
 import { CountryFindOne } from '@/common/countries/types';
 
 @Injectable()
@@ -91,8 +91,6 @@ export class CountriesService {
     );
 
     if (existingCountry !== null) {
-      console.log(existingCountry);
-
       throw new ConflictException(
         `Country with same name, iso2Code or iso3Code already exists`,
       );
