@@ -5,7 +5,7 @@ import { BenefitEntity } from '@/job/benefits/entity';
 import { createTestingModule } from '@/shared/modules';
 import { BenefitRepository } from './benefits.repository';
 
-describe('RepositoryService', () => {
+describe('BenefitRepository Integration Test', () => {
   let service: BenefitRepository;
   let dataSource: DataSource;
 

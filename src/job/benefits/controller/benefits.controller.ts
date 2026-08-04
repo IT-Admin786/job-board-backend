@@ -34,7 +34,7 @@ export class BenefitsController {
 
   @Get()
   @ApiOperation({
-    summary: 'Find benefits based on filters (default show active data)',
+    summary: 'Find benefits based on filters',
   })
   @ApiPaginationResponse(BenefitResponseDto, 'Benefits fetched successfully')
   async findAll(
