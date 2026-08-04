@@ -2,14 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { LanguageEntity } from '@/common/languages/entity';
 import {
   CreateLanguageDto,
   FindLanguageDto,
   UpdateLanguageDto,
 } from '@/common/languages/dto';
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { LanguageEntity } from '@/common/languages/entity';
 import { LanguageFindOne } from '@/common/languages/types';
+import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 
 @Injectable()
 export class LanguageRepository {
@@ -38,11 +38,18 @@ export class LanguageRepository {
     return await queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: LanguageFindOne) {
+  async findOne(dto: LanguageFindOne, ignoreId?: string) {
+    if (!dto.name) return null;
     const queryBuilder = this.repository.createQueryBuilder('language');
 
     if (dto.name) {
       queryBuilder.orWhere('language.name ILIKE :name', { name: dto.name });
+    }
+
+    if (ignoreId) {
+      queryBuilder.andWhere('language.languageId <> :languageId', {
+        languageId: ignoreId,
+      });
     }
 
     return queryBuilder.getOne();

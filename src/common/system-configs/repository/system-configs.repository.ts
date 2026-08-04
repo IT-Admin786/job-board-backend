@@ -2,15 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { SystemConfigEntity } from '@/common/system-configs/entity';
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 import {
   CreateSystemConfigDto,
   FindSystemConfigDto,
   UpdateSystemConfigDto,
 } from '@/common/system-configs/dto';
-import { ActiveStatusEnum, BooleanStatusEnum } from '@/shared/types';
+import { SystemConfigEntity } from '@/common/system-configs/entity';
 import { SystemConfigFindOne } from '@/common/system-configs/types';
+import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { ActiveStatusEnum, BooleanStatusEnum } from '@/shared/types';
 
 @Injectable()
 export class SystemConfigRepository {
@@ -59,12 +59,19 @@ export class SystemConfigRepository {
     return await queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: SystemConfigFindOne) {
+  async findOne(dto: SystemConfigFindOne, ignoreId?: string) {
+    if (!dto.configKey) return null;
     const queryBuilder = this.repository.createQueryBuilder('systemConfig');
 
     if (dto.configKey) {
       queryBuilder.orWhere('systemConfig.configKey ILIKE :configKey', {
         configKey: dto.configKey,
+      });
+    }
+
+    if (ignoreId) {
+      queryBuilder.andWhere('systemConfig.systemConfigId <> :systemConfigId', {
+        systemConfigId: ignoreId,
       });
     }
 

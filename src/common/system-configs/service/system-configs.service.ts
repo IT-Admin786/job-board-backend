@@ -10,6 +10,7 @@ import {
   UpdateSystemConfigDto,
 } from '@/common/system-configs/dto';
 import { SystemConfigRepository } from '@/common/system-configs/repository';
+import { SystemConfigFindOne } from '@/common/system-configs/types';
 
 @Injectable()
 export class SystemConfigsService {
@@ -36,26 +37,22 @@ export class SystemConfigsService {
   }
 
   async create(dto: CreateSystemConfigDto) {
-    const existingSystemConfig = await this.systemConfigRepository.findOne({
+    await this.checkExistingSystemKey({
       configKey: dto.configKey,
     });
-
-    if (existingSystemConfig !== null) {
-      throw new ConflictException(
-        `System config with same name already exists`,
-      );
-    }
 
     return await this.systemConfigRepository.create(dto);
   }
 
   async update(systemConfigId: string, dto: UpdateSystemConfigDto) {
-    const systemConfig =
-      await this.systemConfigRepository.findById(systemConfigId);
+    const systemConfig = await this.findById(systemConfigId);
 
-    if (!systemConfig) {
-      throw new NotFoundException('System config not found');
-    }
+    await this.checkExistingSystemKey(
+      {
+        configKey: dto.configKey,
+      },
+      systemConfig.systemConfigId,
+    );
 
     return this.systemConfigRepository.update(systemConfig, dto);
   }
@@ -104,5 +101,20 @@ export class SystemConfigsService {
     }
 
     return this.systemConfigRepository.restore(systemConfig);
+  }
+
+  // ====== Helper functions ======
+
+  async checkExistingSystemKey(params: SystemConfigFindOne, ignoreId?: string) {
+    const existingSystemConfig = await this.systemConfigRepository.findOne(
+      params,
+      ignoreId,
+    );
+
+    if (existingSystemConfig !== null) {
+      throw new ConflictException(
+        `System config with same name already exists`,
+      );
+    }
   }
 }
