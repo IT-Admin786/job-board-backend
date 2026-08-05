@@ -28,6 +28,11 @@ async function bootstrap() {
     }),
   );
 
+  app.enableCors({
+    origin: ['http://localhost:3000'],
+    credentials: true,
+  });
+
   // Swagger config
   const config = new DocumentBuilder()
     .setTitle('API Documentation')
