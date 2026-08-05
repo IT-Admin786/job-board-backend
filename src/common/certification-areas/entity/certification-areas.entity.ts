@@ -10,7 +10,7 @@ export class CertificationAreaEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'certification_area_id' })
   certificationAreaId: string;
 
-  @NameColumn({ name: 'name', length: 255 })
+  @NameColumn({ name: 'name', length: 255, unique: true })
   name: string;
 
   // Relations

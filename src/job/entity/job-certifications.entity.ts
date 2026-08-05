@@ -7,7 +7,7 @@ import {
 } from 'typeorm';
 
 import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
-import { CertificationAreaEntity } from '@/common/entity/certification-areas.entity';
+import { CertificationAreaEntity } from '@/common/certification-areas/entity';
 import { BaseCertificationEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_certifications' })

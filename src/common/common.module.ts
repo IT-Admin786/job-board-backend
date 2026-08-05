@@ -7,6 +7,7 @@ import { MastersModule } from '@/common/masters/masters.module';
 import { StatesModule } from '@/common/states/states.module';
 import { SystemConfigsModule } from '@/common/system-configs/system-configs.module';
 import { CertificationAreaTypesModule } from './certification-area-types/certification-area-types.module';
+import { CertificationAreasModule } from './certification-areas/certification-areas.module';
 
 @Module({
   imports: [
@@ -17,6 +18,7 @@ import { CertificationAreaTypesModule } from './certification-area-types/certifi
     SystemConfigsModule,
     MastersModule,
     CertificationAreaTypesModule,
+    CertificationAreasModule,
   ],
 })
 export class CommonModule {}

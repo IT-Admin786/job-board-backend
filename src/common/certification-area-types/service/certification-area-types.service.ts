@@ -19,10 +19,10 @@ export class CertificationAreaTypesService {
   ) {}
 
   async findAll(dto: FindCertificationAreaTypeDto) {
-    const [benefits, total] =
+    const [certificationAreaTypes, total] =
       await this.certificationAreaTypeRepository.findAll(dto);
 
-    return { data: benefits, total };
+    return { data: certificationAreaTypes, total };
   }
 
   async findById(certificationAreaTypeId: string) {

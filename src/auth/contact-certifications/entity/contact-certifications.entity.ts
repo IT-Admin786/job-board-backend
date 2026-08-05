@@ -9,7 +9,7 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
-import { CertificationAreaEntity } from '@/common/entity/certification-areas.entity';
+import { CertificationAreaEntity } from '@/common/certification-areas/entity';
 import { BaseCertificationEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'contact_certifications' })
