@@ -6,6 +6,7 @@ import { CreateRoleDto, UpdateRoleDto } from '@/auth/roles/dto';
 import { FindRoleDto } from '@/auth/roles/dto/find-role.dto';
 import { RoleEntity } from '@/auth/roles/entity';
 import { ActiveStatusEnum } from '@/shared/types';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class RoleRepository {
@@ -52,6 +53,8 @@ export class RoleRepository {
         query.andWhere('role.deactivatedAt IS NOT NULL');
         break;
     }
+
+    paginate(query, { reqPage: dto.page, reqLimit: dto.limit });
 
     return query.getManyAndCount();
   }
