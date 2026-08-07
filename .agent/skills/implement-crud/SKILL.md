@@ -26,10 +26,11 @@ A skill to implement CRUD api endpoints for any `table module`.
     3. `GET /{table-name-in-plural}/{id}` Find one record with controller method findOneById.
     4. `PUT /{table-name-in-plural}/{id}` Update a record with controller method update.
     5. `DELETE /{table-name-in-plural}/{id}` Delete a record with controller method remove.
-    6. `PATCH /{table-name-in-plural}/{id}/deactivate` Deactivate a record with controller method deactivate.
-    7. `PATCH /{table-name-in-plural}/{id}/activate` Activate a record with controller method activate.
-2. Max query limit is 100 for every request.
-3. Make sure to check if the object already exists before creating a new one by getting the object using findOneById method in create, update, remove, activate, deactivate, and restore controller methods.
+    6. `PATCH /{table-name-in-plural}/{id}/restore` Restore a record with controller method restore.
+    7. `PATCH /{table-name-in-plural}/{id}/deactivate` Deactivate a record with controller method deactivate.
+    8. `PATCH /{table-name-in-plural}/{id}/activate` Activate a record with controller method activate.
+2. Max SQL query limit is 100 for every request.
+3. Make sure to check if the object already exists before creating a new one by getting the object using findOneById method in create, update, remove, activate, deactivate, and restore endpoints.
 4. When updating ignore the current object id when checking for existence.
 5. Always keep response logic in controller, business logic in service, and data access layer in repository.
 6. Use `UuidParam` and `IntParam` common decorators from `@/shared/decorators` to validate and document id parameters inside controllers.
@@ -42,7 +43,7 @@ A skill to implement CRUD api endpoints for any `table module`.
 3. Always create a find dto to validate request query params and document it in swagger.
 4. Use `ApiPaginationResponseDto`, `ApiResponseDto`, and `BaseResponseDto` from `@/shared/dto` to create response DTOs.
 5. Use shared decorators from `@/shared/decorators/swagger` to document api endpoints.
-6. Use `ApiCreatedSuccessResponse` for create, update, and findOneById  controller methods.
+6. Use `ApiCreatedSuccessResponse` for create and `ApiSuccessResponse` for update, and findOneById  controller methods.
 7. Use `ApiSuccessResponseNoData` for remove, restore, deactivate, and activate controller method.
 
 ## findAll endpoint

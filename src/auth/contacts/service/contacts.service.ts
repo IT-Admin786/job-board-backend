@@ -29,7 +29,7 @@ export class ContactsService {
     const { password, ...rest } = createContactDto;
     const passwordHash = await argon2.hash(password);
 
-    return this.contactRepository.create({ ...rest, passwordHash });
+    return this.contactRepository.create({ ...rest, password: passwordHash });
   }
 
   async findAll(dto: FindContactDto) {

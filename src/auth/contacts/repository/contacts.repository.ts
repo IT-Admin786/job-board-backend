@@ -1,4 +1,4 @@
-import { Injectable, InternalServerErrorException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 
@@ -9,12 +9,7 @@ import {
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactUniqueFields } from '@/auth/contacts/type';
-import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
-
-type CreateContactData = Omit<CreateContactDto, 'password'> & {
-  passwordHash: string;
-};
 
 @Injectable()
 export class ContactRepository {
@@ -23,18 +18,12 @@ export class ContactRepository {
     private readonly repository: Repository<ContactEntity>,
   ) {}
 
-  async create(dto: CreateContactData) {
+  async create(dto: CreateContactDto) {
     const newContact = this.repository.create(dto);
-    const savedContact = await this.repository.save(newContact);
-    const contact = await this.findOneById(savedContact.contactId);
-
-    if (!contact) {
-      throw new InternalServerErrorException(
-        'Failed to load newly created contact',
-      );
-    }
-
-    return contact;
+    return await this.repository.save({
+      ...newContact,
+      passwordHash: dto.password,
+    });
   }
 
   findConflict(fields: ContactUniqueFields, ignoreId?: string) {
@@ -103,24 +92,14 @@ export class ContactRepository {
       });
     }
 
-    switch (dto.deactivated) {
-      case ActiveStatusEnum.ACTIVE:
-        queryBuilder.andWhere('contact.deactivatedAt IS NULL');
+    switch (dto.status) {
+      case ActiveStatusEnum.ALL:
         break;
       case ActiveStatusEnum.INACTIVE:
         queryBuilder.andWhere('contact.deactivatedAt IS NOT NULL');
         break;
-    }
-
-    const page = Math.max(dto.page || 0, 1);
-    const limit = Math.min(
-      Math.max(dto.limit || 0, DEFAULT_PAGE_LIMIT),
-      MAX_PAGE_LIMIT,
-    );
-
-    if (limit) {
-      const skipPages = (page - 1) * limit;
-      queryBuilder.skip(skipPages).take(limit);
+      default:
+        queryBuilder.andWhere('contact.deactivatedAt IS NULL');
     }
 
     return queryBuilder.getManyAndCount();

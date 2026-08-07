@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional } from 'class-validator';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 
 export function getOptionalDecorators(
   example?: string,
@@ -42,7 +42,10 @@ export function paginate<Entity extends ObjectLiteral>(
 ) {
   const page = Math.max(reqPage || 0, 1);
 
-  const limit = Math.max(reqLimit || DEFAULT_PAGE_LIMIT, 0);
+  const limit = Math.min(
+    Math.max(reqLimit || DEFAULT_PAGE_LIMIT, 0),
+    MAX_PAGE_LIMIT,
+  );
 
   const entitiesToSkip = (page - 1) * limit;
   queryBuilder.skip(entitiesToSkip).take(limit);

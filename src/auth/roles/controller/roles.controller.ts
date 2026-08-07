@@ -69,7 +69,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Find one role based on role id',
   })
-  @ApiCreatedSuccessResponse(RoleResponseDto, 'Role fetched successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role fetched successfully')
   async findOneById(
     @UuidParam('roleId') roleId: string,
   ): Promise<ApiResponseDto<RoleEntity>> {
@@ -86,7 +86,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Update role data',
   })
-  @ApiCreatedSuccessResponse(RoleResponseDto, 'Role updated successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role activated successfully')
   async update(
     @UuidParam('roleId') roleId: string,
     @Body() updateRoleDto: UpdateRoleDto,
@@ -117,7 +117,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Deactivate a role',
   })
-  @ApiCreatedSuccessResponse(RoleResponseDto, 'Role updated successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role updated successfully')
   async deactivate(@UuidParam('roleId') roleId: string) {
     const updatedRole = await this.rolesService.deactivate(roleId);
 
@@ -132,7 +132,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Activate a role',
   })
-  @ApiCreatedSuccessResponse(RoleResponseDto, 'Role updated successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role deactivated successfully')
   async activate(@UuidParam('roleId') roleId: string) {
     const updatedRole = await this.rolesService.activate(roleId);
     return {

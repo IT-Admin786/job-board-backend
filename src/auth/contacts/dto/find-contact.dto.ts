@@ -26,5 +26,5 @@ export class FindContactDto extends BaseFilterRequestDto {
   })
   @IsOptional()
   @IsEnum(ActiveStatusEnum)
-  deactivated?: ActiveStatusEnum;
+  status?: ActiveStatusEnum;
 }

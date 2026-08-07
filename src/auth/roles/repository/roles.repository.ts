@@ -45,7 +45,7 @@ export class RoleRepository {
       query.andWhere('role.priority = :priority', { priority: dto.priority });
     }
 
-    switch (dto.deactivated) {
+    switch (dto.status) {
       case ActiveStatusEnum.ACTIVE:
         query.andWhere('role.deactivatedAt IS NULL');
         break;
