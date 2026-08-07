@@ -74,6 +74,14 @@ export class RoleRepository {
   }
 
   update(role: RoleEntity, dto: UpdateRoleDto) {
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        role.deactivatedAt = new Date();
+      } else {
+        role.deactivatedAt = null;
+      }
+    }
+
     this.repository.merge(role, dto);
     return this.repository.save(role);
   }

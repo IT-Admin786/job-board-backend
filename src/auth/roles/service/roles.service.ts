@@ -8,7 +8,6 @@ import { CreateRoleDto, UpdateRoleDto } from '@/auth/roles/dto';
 import { FindRoleDto } from '@/auth/roles/dto/find-role.dto';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RoleRepository } from '@/auth/roles/repository';
-import { ApiResponseDto } from '@/shared/dto';
 
 @Injectable()
 export class RolesService {
@@ -28,8 +27,8 @@ export class RolesService {
     return this.roleRepository.findAll(dto);
   }
 
-  async findOneById(id: string) {
-    const role = await this.roleRepository.findOneById(id);
+  async findOneById(id: string, withDeleted?: boolean) {
+    const role = await this.roleRepository.findOneById(id, withDeleted);
 
     if (!role) {
       throw new NotFoundException('Role not found');
@@ -84,31 +83,13 @@ export class RolesService {
     return this.roleRepository.activate(role);
   }
 
-  async remove(id: string): Promise<ApiResponseDto> {
-    const role = await this.roleRepository.findOneById(id);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
-
+  async remove(id: string) {
+    await this.findOneById(id);
     await this.roleRepository.delete(id);
-    return {
-      success: true,
-      message: 'Role deleted successfully',
-    };
   }
 
-  async restore(id: string): Promise<ApiResponseDto> {
-    const role = await this.roleRepository.findOneById(id, true);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
-
+  async restore(id: string) {
+    await this.findOneById(id, true);
     await this.roleRepository.restore(id);
-    return {
-      success: true,
-      message: 'Role restored successfully',
-    };
   }
 }
