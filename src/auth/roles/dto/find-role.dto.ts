@@ -17,5 +17,5 @@ export class FindRoleDto extends BaseFilterRequestDto {
   })
   @IsEnum(ActiveStatusEnum)
   @IsOptional()
-  deactivated?: ActiveStatusEnum;
+  status?: ActiveStatusEnum;
 }

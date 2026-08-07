@@ -86,7 +86,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Update role data',
   })
-  @ApiSuccessResponse(RoleResponseDto, 'Role updated successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role activated successfully')
   async update(
     @UuidParam('roleId') roleId: string,
     @Body() updateRoleDto: UpdateRoleDto,
@@ -132,7 +132,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Activate a role',
   })
-  @ApiSuccessResponse(RoleResponseDto, 'Role updated successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role deactivated successfully')
   async activate(@UuidParam('roleId') roleId: string) {
     const updatedRole = await this.rolesService.activate(roleId);
     return {

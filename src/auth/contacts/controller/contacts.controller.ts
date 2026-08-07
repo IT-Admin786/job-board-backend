@@ -1,42 +1,157 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Patch,
+  Post,
+  Put,
+  Query,
 } from '@nestjs/common';
-import { ContactsService } from '@/auth/contacts/service/contacts.service';
-import { CreateContactDto } from '@/auth/contacts/dto/create-contact.dto';
-import { UpdateContactDto } from '@/auth/contacts/dto/update-contact.dto';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import {
+  ContactResponseDto,
+  CreateContactDto,
+  FindContactDto,
+  UpdateContactDto,
+} from '@/auth/contacts/dto';
+import { ContactEntity } from '@/auth/contacts/entity';
+import { ContactsService } from '@/auth/contacts/service';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  ApiSuccessResponseNoData,
+  UuidParam,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('contacts')
+@ApiTags('Contacts')
 export class ContactsController {
   constructor(private readonly contactsService: ContactsService) {}
 
   @Post()
-  create(@Body() createContactDto: CreateContactDto) {
-    return this.contactsService.create(createContactDto);
+  @ApiOperation({ summary: 'Create a new contact' })
+  @ApiCreatedSuccessResponse(ContactResponseDto, 'Contact created successfully')
+  async create(
+    @Body() createContactDto: CreateContactDto,
+  ): Promise<ApiResponseDto<ContactEntity>> {
+    const contact = await this.contactsService.create(createContactDto);
+
+    return {
+      success: true,
+      message: 'Contact created successfully',
+      data: contact,
+    };
   }
 
   @Get()
-  findAll() {
-    return this.contactsService.findAll();
+  @ApiOperation({ summary: 'Find contacts based on filters' })
+  @ApiPaginationResponse(ContactResponseDto, 'Contacts fetched successfully')
+  async findAll(
+    @Query() findContactDto: FindContactDto,
+  ): Promise<ApiPaginationResponseDto<ContactEntity>> {
+    const { data, total } = await this.contactsService.findAll(findContactDto);
+
+    return {
+      success: true,
+      message: 'Contacts fetched successfully',
+      data,
+      total,
+    };
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.contactsService.findOne(+id);
+  @Get(':contactId')
+  @ApiOperation({ summary: 'Find one contact based on contact id' })
+  @ApiSuccessResponse(ContactResponseDto, 'Contact fetched successfully')
+  async findOneById(
+    @UuidParam('contactId') contactId: string,
+  ): Promise<ApiResponseDto<ContactEntity>> {
+    const contact = await this.contactsService.findOneById(contactId);
+
+    return {
+      success: true,
+      message: 'Contact fetched successfully',
+      data: contact,
+    };
   }
 
-  @Patch(':id')
-  update(@Param('id') id: string, @Body() updateContactDto: UpdateContactDto) {
-    return this.contactsService.update(+id, updateContactDto);
+  @Put(':contactId')
+  @ApiOperation({ summary: 'Update contact data' })
+  @ApiSuccessResponse(ContactResponseDto, 'Contact updated successfully')
+  async update(
+    @UuidParam('contactId') contactId: string,
+    @Body() updateContactDto: UpdateContactDto,
+  ): Promise<ApiResponseDto<ContactEntity>> {
+    const contact = await this.contactsService.update(
+      contactId,
+      updateContactDto,
+    );
+
+    return {
+      success: true,
+      message: 'Contact updated successfully',
+      data: contact,
+    };
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.contactsService.remove(+id);
+  @Delete(':contactId')
+  @ApiOperation({ summary: 'Soft delete a contact' })
+  @ApiSuccessResponseNoData('Contact deleted successfully')
+  async remove(
+    @UuidParam('contactId') contactId: string,
+  ): Promise<ApiResponseDto> {
+    await this.contactsService.remove(contactId);
+
+    return {
+      success: true,
+      message: 'Contact deleted successfully',
+    };
+  }
+
+  @Patch(':contactId/restore')
+  @ApiOperation({ summary: 'Restore a soft deleted contact' })
+  @ApiSuccessResponseNoData('Contact restored successfully')
+  async restore(
+    @UuidParam('contactId') contactId: string,
+  ): Promise<ApiResponseDto> {
+    await this.contactsService.restore(contactId);
+
+    return {
+      success: true,
+      message: 'Contact restored successfully',
+    };
+  }
+
+  @Patch(':contactId/deactivate')
+  @ApiOperation({ summary: 'Deactivate a contact' })
+  @ApiSuccessResponse(ContactResponseDto, 'Contact deactivated successfully')
+  async deactivate(
+    @UuidParam('contactId') contactId: string,
+  ): Promise<ApiResponseDto<ContactEntity>> {
+    const contact = await this.contactsService.deactivate(contactId);
+
+    return {
+      success: true,
+      message: 'Contact deactivated successfully',
+      data: contact,
+    };
+  }
+
+  @Patch(':contactId/activate')
+  @ApiOperation({ summary: 'Activate a contact' })
+  @ApiSuccessResponse(ContactResponseDto, 'Contact activated successfully')
+  async activate(
+    @UuidParam('contactId') contactId: string,
+  ): Promise<ApiResponseDto<ContactEntity>> {
+    const contact = await this.contactsService.activate(contactId);
+
+    return {
+      success: true,
+      message: 'Contact activated successfully',
+      data: contact,
+    };
   }
 }
