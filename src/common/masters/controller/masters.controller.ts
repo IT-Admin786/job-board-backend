@@ -98,25 +98,27 @@ export class MastersController {
 
   @Patch(':masterId/activate')
   @ApiOperation({ summary: 'Activate the master' })
-  @ApiSuccessResponseNoData('Master activated successfully')
+  @ApiSuccessResponse(MasterResponseDto, 'Master activated successfully')
   async activate(@UuidParam('masterId') masterId: string) {
-    await this.mastersService.activate(masterId);
+    const master = await this.mastersService.activate(masterId);
 
     return {
       success: true,
       message: 'Master activated successfully',
+      data: master,
     };
   }
 
   @Patch(':masterId/deactivate')
   @ApiOperation({ summary: 'Deactivate the master' })
-  @ApiSuccessResponseNoData('Master deactivated successfully')
+  @ApiSuccessResponse(MasterResponseDto, 'Master deactivated successfully')
   async deactivate(@UuidParam('masterId') masterId: string) {
-    await this.mastersService.deactivate(masterId);
+    const master = await this.mastersService.deactivate(masterId);
 
     return {
       success: true,
       message: 'Master deactivated successfully',
+      data: master,
     };
   }
 
