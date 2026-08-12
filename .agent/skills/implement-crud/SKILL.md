@@ -43,8 +43,8 @@ A skill to implement CRUD api endpoints for any `table module`.
 3. Always create a find dto to validate request query params and document it in swagger.
 4. Use `ApiPaginationResponseDto`, `ApiResponseDto`, and `BaseResponseDto` from `@/shared/dto` to create response DTOs.
 5. Use shared decorators from `@/shared/decorators/swagger` to document api endpoints.
-6. Use `ApiCreatedSuccessResponse` for create and `ApiSuccessResponse` for update, and findOneById  controller methods.
-7. Use `ApiSuccessResponseNoData` for remove, restore, deactivate, and activate controller method.
+6. Use `ApiCreatedSuccessResponse` for create and `ApiSuccessResponse` for update, findOneById, activate, and deactivate controller methods.
+7. Use `ApiSuccessResponseNoData` for remove, restore controller method.
 
 ## findAll endpoint
 

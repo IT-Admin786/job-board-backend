@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 
-import {
-  CreateContactDto,
-  FindContactDto,
-  UpdateContactDto,
-} from '@/auth/contacts/dto';
+import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
-import { ContactUniqueFields } from '@/auth/contacts/type';
+import {
+  ContactUniqueFields,
+  CreateContactRepoDto,
+  UpdateContactRepoDto,
+} from '@/auth/contacts/type';
 import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
@@ -18,12 +18,9 @@ export class ContactRepository {
     private readonly repository: Repository<ContactEntity>,
   ) {}
 
-  async create(dto: CreateContactDto) {
+  async create(dto: CreateContactRepoDto) {
     const newContact = this.repository.create(dto);
-    return await this.repository.save({
-      ...newContact,
-      passwordHash: dto.password,
-    });
+    return await this.repository.save(newContact);
   }
 
   findConflict(fields: ContactUniqueFields, ignoreId?: string) {
@@ -114,7 +111,7 @@ export class ContactRepository {
     });
   }
 
-  update(contact: ContactEntity, dto: UpdateContactDto) {
+  update(contact: ContactEntity, dto: UpdateContactRepoDto) {
     this.repository.merge(contact, dto);
     return this.repository.save(contact);
   }
