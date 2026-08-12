@@ -26,10 +26,21 @@ export class ContactsService {
     await this.rolesService.findOneById(createContactDto.roleId);
     await this.checkForConflicts(createContactDto);
 
-    const { password, ...rest } = createContactDto;
+    const { password, deactivated, ...rest } = createContactDto;
     const passwordHash = await argon2.hash(password);
+    let deactivatedAt: Date | null = null;
 
-    return this.contactRepository.create({ ...rest, password: passwordHash });
+    if (deactivated !== undefined && deactivated === true) {
+      deactivatedAt = new Date();
+    } else {
+      deactivatedAt = null;
+    }
+
+    return this.contactRepository.create({
+      ...rest,
+      passwordHash,
+      deactivatedAt,
+    });
   }
 
   async findAll(dto: FindContactDto) {
@@ -56,7 +67,13 @@ export class ContactsService {
 
     await this.checkForConflicts(updateContactDto, contact.contactId);
 
-    return this.contactRepository.update(contact, updateContactDto);
+    const { deactivated, ...updateDto } = updateContactDto;
+    const deactivatedAt = deactivated ? new Date() : null;
+
+    return this.contactRepository.update(contact, {
+      ...updateDto,
+      deactivatedAt,
+    });
   }
 
   async deactivate(id: string): Promise<ContactEntity> {

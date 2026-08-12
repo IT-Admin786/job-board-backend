@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsEnum,
   IsInt,
   IsOptional,
@@ -152,6 +153,14 @@ export class CreateContactDto {
   @IsOptional()
   @IsInt()
   creditsBeyondDegree?: number;
+
+  @ApiPropertyOptional({
+    description: 'Deactivated status of the contact',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  deactivated?: boolean;
 
   @ApiProperty({
     description: 'Role id assigned to the contact',
