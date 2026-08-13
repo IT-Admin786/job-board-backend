@@ -46,11 +46,13 @@ export class RoleRepository {
     }
 
     switch (dto.status) {
-      case ActiveStatusEnum.ACTIVE:
-        query.andWhere('role.deactivatedAt IS NULL');
+      case ActiveStatusEnum.ALL:
         break;
       case ActiveStatusEnum.INACTIVE:
         query.andWhere('role.deactivatedAt IS NOT NULL');
+        break;
+      default:
+        query.andWhere('role.deactivatedAt IS NULL');
         break;
     }
 
