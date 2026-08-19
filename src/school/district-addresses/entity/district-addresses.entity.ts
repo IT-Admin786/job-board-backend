@@ -7,14 +7,18 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { DistrictEntity } from '@/school/entity/districts.entity';
-import { BaseAddressEntity } from '@/shared/entity';
+import { CityEntity } from '@/common/cities/entity';
 import { CountryEntity } from '@/common/countries/entity';
 import { StateEntity } from '@/common/states/entity';
-import { CityEntity } from '@/common/cities/entity';
+import { DistrictEntity } from '@/school/entity/districts.entity';
+import { BaseAddressEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'district_addresses' })
 @Index('IDX_SCHOOL_DISTRICT_ADDRESSES_DELETED_AT', ['deletedAt'])
+@Index('UQ_DISTRICT_ADDRESS_DISTRICT_ID_LABEL', ['districtId', 'label'], {
+  unique: true,
+  where: '"label" IS NOT NULL',
+})
 export class DistrictAddressEntity extends BaseAddressEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'district_address_id' })
   districtAddressId: string;

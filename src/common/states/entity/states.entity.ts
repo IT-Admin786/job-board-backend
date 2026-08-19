@@ -15,7 +15,7 @@ import { CityEntity } from '@/common/cities/entity';
 import { CountryEntity } from '@/common/countries/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { DistrictAddressEntity } from '@/school/district-addresses/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 

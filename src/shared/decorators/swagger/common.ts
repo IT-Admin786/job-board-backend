@@ -3,12 +3,14 @@ import { Transform } from 'class-transformer';
 import {
   IsDateString,
   IsEmail,
+  IsNumber,
   IsString,
   Length,
   Matches,
 } from 'class-validator';
 
 import { onlyNumeric } from '@/shared/constants/regex';
+import { IsGeoCoordinates } from '@/shared/decorators/typeorm';
 import { FieldOptions } from '@/shared/types';
 import { getOptionalDecorators } from '@/shared/utils';
 
@@ -74,4 +76,34 @@ export function DateField(options: FieldOptions) {
     options.optional,
   );
   return applyDecorators(...optionalDecorators, IsDateString());
+}
+
+export function StringField(options: FieldOptions) {
+  const decorators = getOptionalDecorators(
+    options.example,
+    options.description,
+    options.optional,
+  );
+
+  return applyDecorators(...decorators, IsString());
+}
+
+export function NumberField(options: FieldOptions<number>) {
+  const decorators = getOptionalDecorators(
+    options.example,
+    options.description,
+    options.optional,
+  );
+
+  return applyDecorators(...decorators, IsNumber());
+}
+
+export function CoordinatesField(options: FieldOptions<[number, number]>) {
+  const decorators = getOptionalDecorators(
+    options.example,
+    options.description,
+    options.optional,
+  );
+
+  return applyDecorators(...decorators, IsGeoCoordinates());
 }

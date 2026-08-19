@@ -11,7 +11,7 @@ import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { StateEntity } from '@/common/states/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { DistrictAddressEntity } from '@/school/district-addresses/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 

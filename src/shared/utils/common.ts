@@ -1,11 +1,12 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional } from 'class-validator';
-import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
+import { BaseAddressFilterRequestDto } from '@/shared/dto';
 
-export function getOptionalDecorators(
-  example?: string,
+export function getOptionalDecorators<T = string>(
+  example?: T,
   description?: string,
   optional?: boolean,
 ) {
@@ -49,6 +50,58 @@ export function paginate<Entity extends ObjectLiteral>(
 
   const entitiesToSkip = (page - 1) * limit;
   queryBuilder.skip(entitiesToSkip).take(limit);
+
+  return queryBuilder;
+}
+
+export function applyAddressFilters<Entity extends ObjectLiteral>(
+  queryBuilder: SelectQueryBuilder<Entity>,
+  alias: string,
+  query: BaseAddressFilterRequestDto,
+) {
+  if (query.search) {
+    const search = `%${query.search}%`;
+
+    queryBuilder.andWhere(
+      new Brackets((qb) => {
+        qb.orWhere(`${alias}.label ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.addressLine1 ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.addressLine2 ILIKE :search`, {
+          search,
+        });
+      }),
+    );
+  }
+
+  if (query.cityId) {
+    queryBuilder.andWhere(`${alias}.cityId = :cityId`, {
+      cityId: query.cityId,
+    });
+  }
+
+  if (query.stateId) {
+    queryBuilder.andWhere(`${alias}.stateId = :stateId`, {
+      stateId: query.stateId,
+    });
+  }
+
+  if (query.countryId) {
+    queryBuilder.andWhere(`${alias}.countryId = :countryId`, {
+      countryId: query.countryId,
+    });
+  }
+
+  if (query.zipCode) {
+    queryBuilder.andWhere(`${alias}.zipCode = :zipCode`, {
+      zipCode: query.zipCode,
+    });
+  }
 
   return queryBuilder;
 }

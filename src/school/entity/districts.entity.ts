@@ -6,8 +6,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { DistrictAddressEntity } from '@/school/district-addresses/entity';
 import { SchoolEntity } from '@/school/entity/schools.entity';
-import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'districts' })
