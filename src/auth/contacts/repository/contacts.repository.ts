@@ -70,6 +70,8 @@ export class ContactRepository {
   findAll(dto: FindContactDto) {
     const queryBuilder = this.repository.createQueryBuilder('contact');
 
+    queryBuilder.leftJoinAndSelect('contact.role', 'role');
+
     if (dto.search) {
       queryBuilder.andWhere(
         '(contact.firstName ILIKE :search OR contact.lastName ILIKE :search OR contact.email ILIKE :search)',

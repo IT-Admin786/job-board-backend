@@ -2,6 +2,7 @@ import {
   Column,
   Entity,
   Index,
+  JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -177,6 +178,7 @@ export class ContactEntity extends BaseEntity {
   deactivatedAt: Date | null;
 
   @ManyToOne(() => RoleEntity, (role) => role.contacts)
+  @JoinColumn({ name: 'role_id' })
   role: RoleEntity;
 
   // Relations
