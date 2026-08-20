@@ -56,5 +56,5 @@ export class FindCountryDto extends BaseFilterRequestDto {
   })
   @IsOptional()
   @IsEnum(ActiveStatusEnum)
-  activeStatus?: ActiveStatusEnum;
+  status?: ActiveStatusEnum;
 }

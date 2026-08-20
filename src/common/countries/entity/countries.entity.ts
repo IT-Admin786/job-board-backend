@@ -55,7 +55,6 @@ export class CountryEntity extends BaseEntity {
     name: 'deactivated_at',
     type: 'timestamp',
     nullable: true,
-    select: false,
   })
   deactivatedAt: Date | null;
 

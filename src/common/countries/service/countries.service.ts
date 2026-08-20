@@ -39,7 +39,20 @@ export class CountriesService {
       iso3Code: dto.iso3Code,
     });
 
-    return await this.countryRepository.create(dto);
+    let deactivatedAt: Date | null = null;
+
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        deactivatedAt = new Date();
+      } else {
+        deactivatedAt = null;
+      }
+    }
+
+    return await this.countryRepository.create({
+      ...dto,
+      deactivatedAt,
+    });
   }
 
   async update(countryId: number, dto: UpdateCountryDto) {
@@ -54,7 +67,17 @@ export class CountriesService {
       country.countryId,
     );
 
-    return this.countryRepository.update(country, dto);
+    let deactivatedAt: Date | null = country.deactivatedAt;
+
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        deactivatedAt = new Date();
+      } else {
+        deactivatedAt = null;
+      }
+    }
+
+    return this.countryRepository.update(country, { ...dto, deactivatedAt });
   }
 
   async activate(countryId: number) {

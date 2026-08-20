@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsBoolean,
+  IsOptional,
+  IsString,
+  MaxLength,
+  MinLength,
+} from 'class-validator';
 
 export class CreateCountryDto {
   @ApiProperty({
@@ -54,4 +60,12 @@ export class CreateCountryDto {
   @IsString()
   @IsOptional()
   timezone?: string;
+
+  @ApiProperty({
+    description: 'Deactivated status of the country',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  deactivated: boolean;
 }

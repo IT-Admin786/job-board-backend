@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 
-import type {
-  CreateCountryDto,
-  FindCountryDto,
-  UpdateCountryDto,
-} from '@/common/countries/dto';
+import type { FindCountryDto } from '@/common/countries/dto';
 import { CountryEntity } from '@/common/countries/entity';
-import { CountryFindOne } from '@/common/countries/types';
+import {
+  CountryCreate,
+  CountryFindOne,
+  CountryUpdate,
+} from '@/common/countries/types';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -52,9 +52,9 @@ export class CountryRepository {
       });
     }
 
-    if (dto.activeStatus === ActiveStatusEnum.INACTIVE) {
+    if (dto.status === ActiveStatusEnum.INACTIVE) {
       queryBuilder.andWhere('country.deactivatedAt IS NOT NULL');
-    } else if (dto.activeStatus !== ActiveStatusEnum.ALL) {
+    } else if (dto.status !== ActiveStatusEnum.ALL) {
       queryBuilder.andWhere('country.deactivatedAt IS NULL');
     }
 
@@ -106,12 +106,12 @@ export class CountryRepository {
     });
   }
 
-  async create(dto: CreateCountryDto) {
+  async create(dto: CountryCreate) {
     const newCountry = this.repository.create(dto);
     return this.repository.save(newCountry);
   }
 
-  async update(country: CountryEntity, dto: UpdateCountryDto) {
+  async update(country: CountryEntity, dto: CountryUpdate) {
     this.repository.merge(country, dto);
     return this.repository.save(country);
   }
