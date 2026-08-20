@@ -40,9 +40,9 @@ export class StateRepository {
       });
     }
 
-    if (dto.activeStatus === ActiveStatusEnum.INACTIVE) {
+    if (dto.status === ActiveStatusEnum.INACTIVE) {
       queryBuilder.andWhere('state.deactivatedAt IS NOT NULL');
-    } else if (dto.activeStatus !== ActiveStatusEnum.ALL) {
+    } else if (dto.status !== ActiveStatusEnum.ALL) {
       queryBuilder.andWhere('state.deactivatedAt IS NULL');
     }
 

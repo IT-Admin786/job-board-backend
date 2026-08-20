@@ -37,5 +37,5 @@ export class FindCityDto extends BaseFilterRequestDto {
   })
   @IsOptional()
   @IsEnum(ActiveStatusEnum)
-  activeStatus?: ActiveStatusEnum;
+  status?: ActiveStatusEnum;
 }

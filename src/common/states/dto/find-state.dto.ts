@@ -1,4 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsEnum,
   IsNumber,
@@ -7,7 +8,6 @@ import {
   MaxLength,
   MinLength,
 } from 'class-validator';
-import { Type } from 'class-transformer';
 
 import { BaseFilterRequestDto } from '@/shared/dto';
 import { ActiveStatusEnum } from '@/shared/types';
@@ -39,5 +39,5 @@ export class FindStateDto extends BaseFilterRequestDto {
   })
   @IsOptional()
   @IsEnum(ActiveStatusEnum)
-  activeStatus?: ActiveStatusEnum;
+  status?: ActiveStatusEnum;
 }
