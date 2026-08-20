@@ -27,7 +27,7 @@ import {
 import type { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('countries')
-@ApiTags('Countries')
+@ApiTags('Countries (Completed)')
 export class CountriesController {
   constructor(private readonly countriesService: CountriesService) {}
 

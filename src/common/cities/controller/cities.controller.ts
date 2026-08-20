@@ -1,33 +1,33 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
-  Query,
+  Get,
+  Param,
+  Patch,
+  Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { CitiesService } from '@/common/cities/service';
 import {
   CityResponseDto,
   CreateCityDto,
   FindCityDto,
   UpdateCityDto,
 } from '@/common/cities/dto';
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import { CityEntity } from '@/common/cities/entity';
+import { CitiesService } from '@/common/cities/service';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
   ApiSuccessResponse,
 } from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('cities')
-@ApiTags('Cities')
+@ApiTags('Cities (Completed)')
 export class CitiesController {
   constructor(private readonly citiesService: CitiesService) {}
 

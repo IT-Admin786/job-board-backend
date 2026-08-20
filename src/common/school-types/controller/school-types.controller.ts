@@ -28,7 +28,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('school-types')
-@ApiTags('School Types')
+@ApiTags('School Types (Completed)')
 export class SchoolTypesController {
   constructor(private readonly schoolTypesService: SchoolTypesService) {}
 

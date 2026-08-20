@@ -8,7 +8,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   CreateRoleDto,
@@ -27,6 +27,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('roles')
+@ApiTags('Roles (Completed)')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 

@@ -28,7 +28,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('certification-area-types')
-@ApiTags('Certification Area Type')
+@ApiTags('Certification Area Type (Completed)')
 export class CertificationAreaTypesController {
   constructor(
     private readonly certificationAreaTypesService: CertificationAreaTypesService,

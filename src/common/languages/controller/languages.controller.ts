@@ -27,7 +27,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('languages')
-@ApiTags('Languages')
+@ApiTags('Languages (Completed)')
 export class LanguagesController {
   constructor(private readonly languagesService: LanguagesService) {}
 

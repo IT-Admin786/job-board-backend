@@ -1,33 +1,33 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
-  Query,
+  Get,
+  Param,
+  Patch,
+  Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { StatesService } from '@/common/states/service';
 import {
   CreateStateDto,
   FindStateDto,
   StateResponseDto,
   UpdateStateDto,
 } from '@/common/states/dto';
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import { StateEntity } from '@/common/states/entity';
+import { StatesService } from '@/common/states/service';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
   ApiSuccessResponse,
 } from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('states')
-@ApiTags('States')
+@ApiTags('States (Completed)')
 export class StatesController {
   constructor(private readonly statesService: StatesService) {}
 
