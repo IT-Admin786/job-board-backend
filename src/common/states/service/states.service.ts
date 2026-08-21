@@ -38,7 +38,17 @@ export class StatesService {
       code: dto.code,
     });
 
-    return await this.stateRepository.create(dto);
+    let deactivatedAt: Date | null = null;
+
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        deactivatedAt = new Date();
+      } else {
+        deactivatedAt = null;
+      }
+    }
+
+    return await this.stateRepository.create({ ...dto, deactivatedAt });
   }
 
   async update(stateId: number, dto: UpdateStateDto) {
@@ -52,7 +62,17 @@ export class StatesService {
       state.stateId,
     );
 
-    return this.stateRepository.update(state, dto);
+    let deactivatedAt: Date | null = null;
+
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        deactivatedAt = new Date();
+      } else {
+        deactivatedAt = null;
+      }
+    }
+
+    return this.stateRepository.update(state, { ...dto, deactivatedAt });
   }
 
   async activate(stateId: number) {

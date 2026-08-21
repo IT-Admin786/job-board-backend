@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsNumber,
   IsOptional,
   IsString,
@@ -35,4 +36,12 @@ export class CreateCityDto {
   @MaxLength(20)
   @MinLength(2)
   code?: string;
+
+  @ApiProperty({
+    description: 'Deactivated status of the city',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  deactivated: boolean;
 }

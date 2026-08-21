@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 
-import { CreateCityDto, FindCityDto, UpdateCityDto } from '@/common/cities/dto';
+import { FindCityDto } from '@/common/cities/dto';
 import { CityEntity } from '@/common/cities/entity';
-import { CityFindOne } from '@/common/cities/types';
+import { CityCreate, CityFindOne, CityUpdate } from '@/common/cities/types';
 import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
 
@@ -89,12 +89,12 @@ export class CityRepository {
     });
   }
 
-  async create(dto: CreateCityDto) {
+  async create(dto: CityCreate) {
     const newCity = this.repository.create(dto);
     return this.repository.save(newCity);
   }
 
-  async update(city: CityEntity, dto: UpdateCityDto) {
+  async update(city: CityEntity, dto: CityUpdate) {
     this.repository.merge(city, dto);
     return this.repository.save(city);
   }

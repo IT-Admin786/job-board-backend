@@ -2,13 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository } from 'typeorm';
 
-import {
-  CreateStateDto,
-  FindStateDto,
-  UpdateStateDto,
-} from '@/common/states/dto';
+import { FindStateDto } from '@/common/states/dto';
 import { StateEntity } from '@/common/states/entity';
-import { StateFindOne } from '@/common/states/types';
+import { StateCreate, StateFindOne, StateUpdate } from '@/common/states/types';
 import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
 
@@ -94,12 +90,12 @@ export class StateRepository {
     });
   }
 
-  async create(dto: CreateStateDto) {
+  async create(dto: StateCreate) {
     const newState = this.repository.create(dto);
     return this.repository.save(newState);
   }
 
-  async update(state: StateEntity, dto: UpdateStateDto) {
+  async update(state: StateEntity, dto: StateUpdate) {
     this.repository.merge(state, dto);
     return this.repository.save(state);
   }

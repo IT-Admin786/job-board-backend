@@ -34,7 +34,17 @@ export class CitiesService {
       code: dto.code,
     });
 
-    return await this.cityRepository.create(dto);
+    let deactivatedAt: Date | null = null;
+
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        deactivatedAt = new Date();
+      } else {
+        deactivatedAt = null;
+      }
+    }
+
+    return await this.cityRepository.create({ ...dto, deactivatedAt });
   }
 
   async update(cityId: number, dto: UpdateCityDto) {
@@ -48,7 +58,17 @@ export class CitiesService {
       city.cityId,
     );
 
-    return this.cityRepository.update(city, dto);
+    let deactivatedAt: Date | null = null;
+
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        deactivatedAt = new Date();
+      } else {
+        deactivatedAt = null;
+      }
+    }
+
+    return this.cityRepository.update(city, { ...dto, deactivatedAt });
   }
 
   async activate(cityId: number) {

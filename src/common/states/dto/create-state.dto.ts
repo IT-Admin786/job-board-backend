@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsNumber,
   IsOptional,
   IsString,
@@ -35,4 +36,12 @@ export class CreateStateDto {
   @Type(() => Number)
   @IsNumber()
   countryId: number;
+
+  @ApiProperty({
+    description: 'Deactivated status of the state',
+    example: false,
+  })
+  @IsOptional()
+  @IsBoolean()
+  deactivated: boolean;
 }
