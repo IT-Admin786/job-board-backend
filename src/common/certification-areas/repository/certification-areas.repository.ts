@@ -9,7 +9,7 @@ import {
 } from '@/common/certification-areas/dto';
 import { CertificationAreaEntity } from '@/common/certification-areas/entity';
 import { CertificationAreaFindOne } from '@/common/certification-areas/types';
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class CertificationAreaRepository {
@@ -28,13 +28,7 @@ export class CertificationAreaRepository {
       });
     }
 
-    const page = Math.max(dto.page || 0, 1);
-    const limit = Math.max(dto.limit || 0, DEFAULT_PAGE_LIMIT);
-
-    if (limit) {
-      const skipPages = (page - 1) * limit;
-      queryBuilder.skip(skipPages).limit(limit);
-    }
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return await queryBuilder.getManyAndCount();
   }
