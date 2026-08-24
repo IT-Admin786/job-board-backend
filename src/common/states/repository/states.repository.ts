@@ -5,8 +5,8 @@ import { Brackets, Repository } from 'typeorm';
 import { FindStateDto } from '@/common/states/dto';
 import { StateEntity } from '@/common/states/entity';
 import { StateCreate, StateFindOne, StateUpdate } from '@/common/states/types';
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class StateRepository {
@@ -42,13 +42,7 @@ export class StateRepository {
       queryBuilder.andWhere('state.deactivatedAt IS NULL');
     }
 
-    const page = Math.max(dto.page || 0, 1);
-    const limit = Math.max(dto.limit || 0, DEFAULT_PAGE_LIMIT);
-
-    if (limit) {
-      const skipPages = (page - 1) * limit;
-      queryBuilder.skip(skipPages).limit(limit);
-    }
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return await queryBuilder.getManyAndCount();
   }
