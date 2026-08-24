@@ -28,9 +28,9 @@ export class MasterRepository {
       });
     }
 
-    if (dto.activeStatus === ActiveStatusEnum.INACTIVE) {
+    if (dto.status === ActiveStatusEnum.INACTIVE) {
       queryBuilder.andWhere('master.deactivatedAt IS NOT NULL');
-    } else if (dto.activeStatus !== ActiveStatusEnum.ALL) {
+    } else if (dto.status !== ActiveStatusEnum.ALL) {
       queryBuilder.andWhere('master.deactivatedAt IS NULL');
     }
 

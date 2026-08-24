@@ -12,5 +12,5 @@ export class FindMasterDto extends BaseFilterRequestDto {
   })
   @IsOptional()
   @IsEnum(ActiveStatusEnum)
-  activeStatus?: ActiveStatusEnum;
+  status?: ActiveStatusEnum;
 }
