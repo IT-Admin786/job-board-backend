@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 
-import { DistrictAddressesModule } from './district-addresses/district-addresses.module';
+import { AddressesModule } from './addresses/addresses.module';
 
 @Module({
-  imports: [DistrictAddressesModule],
+  imports: [AddressesModule],
 })
 export class SchoolModule {}

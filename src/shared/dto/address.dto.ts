@@ -6,13 +6,7 @@ import {
 } from '@/shared/decorators';
 import { CoordinateType } from '@/shared/types';
 
-export class BaseAddressRequestDto {
-  @NameField({
-    description: 'address label',
-    example: 'Permanent address',
-  })
-  label: string;
-
+export class BaseAddressRequestWithoutLabelDto {
   @StringField({
     description: 'address line 1',
     example: 'Navi Mumbai',
@@ -56,4 +50,12 @@ export class BaseAddressRequestDto {
     optional: true,
   })
   coordinates: CoordinateType | null;
+}
+
+export class BaseAddressRequestDto extends BaseAddressRequestWithoutLabelDto {
+  @NameField({
+    description: 'address label',
+    example: 'Permanent address',
+  })
+  label: string;
 }

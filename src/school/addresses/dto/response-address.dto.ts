@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 
 import { BaseAddressResponseDto } from '@/shared/dto';
 
-export class DistrictAddressResponseDto extends BaseAddressResponseDto {
+export class AddressResponseDto extends BaseAddressResponseDto {
   @ApiProperty({})
   districtAddressId: string;
 
