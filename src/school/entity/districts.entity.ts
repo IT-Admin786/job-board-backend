@@ -2,11 +2,12 @@ import {
   Column,
   Entity,
   Index,
+  JoinColumn,
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { DistrictAddressEntity } from '@/school/district-addresses/entity';
+import { AddressEntity } from '@/school/addresses/entity';
 import { SchoolEntity } from '@/school/entity/schools.entity';
 import { BaseEntity } from '@/shared/entity';
 
@@ -21,6 +22,9 @@ export class DistrictEntity extends BaseEntity {
   @Column({ name: 'name', type: 'varchar', length: 255, unique: true })
   name: string;
 
+  @Column('uuid', { name: 'address_id', nullable: true })
+  addressId: string;
+
   // Relations
 
   @OneToMany(() => SchoolEntity, (school) => school.district, {
@@ -28,13 +32,10 @@ export class DistrictEntity extends BaseEntity {
   })
   schools: SchoolEntity[];
 
-  @OneToMany(
-    () => DistrictAddressEntity,
-    (districtAddress) => districtAddress.district,
-    {
-      nullable: false,
-      onDelete: 'RESTRICT',
-    },
-  )
-  addresses: DistrictAddressEntity[];
+  @OneToMany(() => AddressEntity, (address) => address.district, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'address_id' })
+  addresses: AddressEntity[];
 }

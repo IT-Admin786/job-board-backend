@@ -1,21 +1,21 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
-import { DistrictAddressEntity } from '@/school/district-addresses/entity';
+import { AddressEntity } from '@/school/addresses/entity';
 import { createTestingModule } from '@/shared/modules';
-import { DistrictAddressRepository } from './district-addresses.repository';
+import { AddressRepository } from './addresses.repository';
 
-describe('DistrictAddressRepository Integration Test', () => {
-  let service: DistrictAddressRepository;
+describe('AddressRepository Integration Test', () => {
+  let service: AddressRepository;
   let dataSource: DataSource;
 
   beforeAll(async () => {
     const module = await createTestingModule({
-      entities: [DistrictAddressEntity],
-      providers: [DistrictAddressRepository],
+      entities: [AddressEntity],
+      providers: [AddressRepository],
     });
 
-    service = module.get(DistrictAddressRepository);
+    service = module.get(AddressRepository);
     dataSource = module.get(getDataSourceToken('postgres'));
   });
 

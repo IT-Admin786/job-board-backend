@@ -15,7 +15,7 @@ import { CityEntity } from '@/common/cities/entity';
 import { CountryEntity } from '@/common/countries/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { DistrictAddressEntity } from '@/school/district-addresses/entity';
+import { AddressEntity } from '@/school/addresses/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -58,10 +58,10 @@ export class StateEntity extends BaseEntity {
   })
   cities: CityEntity[] | null;
 
-  @OneToMany(() => DistrictAddressEntity, (address) => address.state, {
+  @OneToMany(() => AddressEntity, (address) => address.state, {
     nullable: true,
   })
-  districtAddresses: DistrictAddressEntity[] | null;
+  addresses: AddressEntity[] | null;
 
   @OneToMany(() => JobAddressEntity, (address) => address.state, {
     nullable: true,
