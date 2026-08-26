@@ -14,7 +14,7 @@ import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { StateEntity } from '@/common/states/entity';
 import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { DistrictAddressEntity } from '@/school/district-addresses/entity';
+import { AddressEntity } from '@/school/addresses/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -46,10 +46,10 @@ export class CityEntity extends BaseEntity {
   @JoinColumn({ name: 'state_id' })
   state: StateEntity;
 
-  @OneToMany(() => DistrictAddressEntity, (address) => address.city, {
+  @OneToMany(() => AddressEntity, (address) => address.city, {
     nullable: true,
   })
-  districtAddresses: DistrictAddressEntity[] | null;
+  addresses: AddressEntity[] | null;
 
   @OneToMany(() => JobAddressEntity, (address) => address.city, {
     nullable: true,
