@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 
 import { AddressEntity } from '@/school/addresses/entity';
-import { SchoolEntity } from '@/school/entity/schools.entity';
+import { SchoolEntity } from '@/school/schools/entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'districts' })
@@ -33,10 +33,9 @@ export class DistrictEntity extends BaseEntity {
   })
   schools: SchoolEntity[];
 
-  @ManyToOne(() => AddressEntity, (address) => address.district, {
-    nullable: false,
+  @ManyToOne(() => AddressEntity, (address) => address.districts, {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'address_id' })
-  addresses: AddressEntity[];
+  addresses: AddressEntity;
 }
