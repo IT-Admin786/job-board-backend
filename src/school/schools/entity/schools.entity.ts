@@ -10,7 +10,8 @@ import {
 
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
-import { DistrictEntity } from '@/school/entity/districts.entity';
+import { AddressEntity } from '@/school/addresses/entity';
+import { DistrictEntity } from '@/school/districts/entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'schools' })
@@ -28,7 +29,7 @@ export class SchoolEntity extends BaseEntity {
   @Column({ name: 'description', type: 'text', nullable: true })
   description: string | null;
 
-  @Column({ name: 'slug', type: 'varchar', length: 255 })
+  @Column({ name: 'slug', type: 'varchar', length: 255, unique: true })
   slug: string;
 
   @Column({ name: 'website', type: 'text', nullable: true })
@@ -45,14 +46,6 @@ export class SchoolEntity extends BaseEntity {
   marketingSubscribedAt: Date | null;
 
   @Column({
-    name: 'contact_mobile_country_code',
-    type: 'varchar',
-    length: 10,
-    nullable: true,
-  })
-  contactMobileCountryCode: string | null;
-
-  @Column({
     name: 'contact_mobile',
     type: 'varchar',
     length: 20,
@@ -60,7 +53,16 @@ export class SchoolEntity extends BaseEntity {
   })
   contactMobile: string | null;
 
+  @Column('uuid', { name: 'address_id', nullable: true })
+  addressId: string | null;
+
   // Relations
+
+  @ManyToOne(() => AddressEntity, (address) => address.schools, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'address_id' })
+  addresses: AddressEntity;
 
   @ManyToOne(() => DistrictEntity, (district) => district.schools, {
     nullable: false,

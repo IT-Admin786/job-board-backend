@@ -5,6 +5,7 @@ import {
   IsEmail,
   IsNumber,
   IsString,
+  IsUUID,
   Length,
   Matches,
 } from 'class-validator';
@@ -86,6 +87,16 @@ export function StringField(options: FieldOptions) {
   );
 
   return applyDecorators(...decorators, IsString());
+}
+
+export function UuidField(options: FieldOptions) {
+  const decorators = getOptionalDecorators(
+    options.example,
+    options.description,
+    options.optional,
+  );
+
+  return applyDecorators(...decorators, IsUUID());
 }
 
 export function NumberField(options: FieldOptions<number>) {

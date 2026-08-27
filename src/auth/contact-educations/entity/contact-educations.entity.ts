@@ -9,7 +9,7 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { SchoolTypeEntity } from '@/common/school-types/entity';
-import { SchoolEntity } from '@/school/entity/schools.entity';
+import { SchoolEntity } from '@/school/schools/entity';
 import { BaseEducationEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'contact_educations' })

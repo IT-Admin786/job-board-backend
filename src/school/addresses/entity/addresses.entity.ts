@@ -10,7 +10,8 @@ import {
 import { CityEntity } from '@/common/cities/entity';
 import { CountryEntity } from '@/common/countries/entity';
 import { StateEntity } from '@/common/states/entity';
-import { DistrictEntity } from '@/school/entity/districts.entity';
+import { DistrictEntity } from '@/school/districts/entity';
+import { SchoolEntity } from '@/school/schools/entity';
 import { BaseAddressWithoutLabelEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'addresses' })
@@ -21,7 +22,10 @@ export class AddressEntity extends BaseAddressWithoutLabelEntity {
 
   // Relations
   @OneToMany(() => DistrictEntity, (district) => district.addresses)
-  district: DistrictEntity;
+  districts: DistrictEntity[];
+
+  @OneToMany(() => SchoolEntity, (school) => school.addresses)
+  schools: SchoolEntity[];
 
   @ManyToOne(() => CountryEntity, (country) => country.addresses, {
     nullable: false,
