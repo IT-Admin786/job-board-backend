@@ -17,6 +17,13 @@ export class RoleRepository {
 
   create(dto: CreateRoleDto) {
     const newRole = this.repository.create(dto);
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        newRole.deactivatedAt = new Date();
+      } else {
+        newRole.deactivatedAt = null;
+      }
+    }
     return this.repository.save(newRole);
   }
 

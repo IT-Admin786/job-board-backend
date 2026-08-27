@@ -1,3 +1,4 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsOptional } from 'class-validator';
 import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
@@ -104,4 +105,18 @@ export function applyAddressFilters<Entity extends ObjectLiteral>(
   }
 
   return queryBuilder;
+}
+
+export async function handleForeignKeyNotFound(
+  callback: () => Promise<unknown>,
+  message: string,
+) {
+  try {
+    await callback();
+  } catch (e) {
+    if (e instanceof NotFoundException) {
+      throw new BadRequestException(message);
+    }
+    throw e;
+  }
 }
