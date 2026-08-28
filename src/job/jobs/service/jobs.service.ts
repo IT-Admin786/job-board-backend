@@ -1,7 +1,12 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { ContactsService } from '@/auth/contacts/service';
-import { CreateJobDto, FindJobDto, UpdateJobDto } from '@/job/jobs/dto';
+import {
+  CreateJobDto,
+  FindJobDto,
+  FindJobPublicDto,
+  UpdateJobDto,
+} from '@/job/jobs/dto';
 import { JobRepository } from '@/job/jobs/repository';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
@@ -18,6 +23,12 @@ export class JobsService {
 
   async findAll(dto: FindJobDto) {
     const [jobs, total] = await this.jobRepository.findAll(dto);
+
+    return { data: jobs, total };
+  }
+
+  async findAllPublic(dto: FindJobPublicDto) {
+    const [jobs, total] = await this.jobRepository.findAllPublic(dto);
 
     return { data: jobs, total };
   }

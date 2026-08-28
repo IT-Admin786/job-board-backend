@@ -5,27 +5,32 @@ import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BaseAddressFilterRequestDto } from '@/shared/dto';
+import { CoordinatesDto } from '@/shared/dto/swagger';
+import { FieldOptions } from '@/shared/types';
 
 export function getOptionalDecorators<T = string>(
   example?: T,
-  description?: string,
-  optional?: boolean,
+  description?: FieldOptions['description'],
+  optional?: FieldOptions['optional'],
+  type?: FieldOptions['type'],
 ) {
   const decorators: PropertyDecorator[] = [];
 
   if (optional) {
     decorators.push(
       ApiPropertyOptional({
-        description: description,
-        example: example,
+        description,
+        example,
+        type,
       }),
     );
     decorators.push(IsOptional());
   } else {
     decorators.push(
       ApiProperty({
-        description: description,
-        example: example,
+        description,
+        example,
+        type,
       }),
     );
   }
@@ -119,4 +124,25 @@ export async function handleForeignKeyNotFound(
     }
     throw e;
   }
+}
+
+export function getRadialWhereClause<Entity extends ObjectLiteral>(
+  query: SelectQueryBuilder<Entity>,
+  geoColumn: string,
+  coordinates: CoordinatesDto,
+  radialDistanceInMeters?: number,
+) {
+  const { longitude, latitude } = coordinates;
+  query.where(
+    `ST_DWithin(${geoColumn}::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)`,
+    {
+      lng: longitude,
+      lat: latitude,
+      radius: milesToMeters(radialDistanceInMeters || 25),
+    },
+  );
+}
+
+export function milesToMeters(miles: number) {
+  return miles * 1609.34;
 }

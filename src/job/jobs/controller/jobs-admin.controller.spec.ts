@@ -17,10 +17,10 @@ import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolRepository } from '@/school/schools/repository';
 import { SchoolsService } from '@/school/schools/service';
 import { createTestingModule } from '@/shared/modules';
-import { JobsController } from './jobs.controller';
+import { JobsAdminController } from './jobs-admin.controller';
 
 describe('JobsController', () => {
-  let controller: JobsController;
+  let controller: JobsAdminController;
   let dataSource: DataSource;
 
   beforeAll(async () => {
@@ -32,7 +32,7 @@ describe('JobsController', () => {
         RoleEntity,
         SchoolEntity,
       ],
-      controllers: [JobsController],
+      controllers: [JobsAdminController],
       providers: [
         JobsService,
         JobRepository,
@@ -47,7 +47,7 @@ describe('JobsController', () => {
       ],
     });
 
-    controller = module.get(JobsController);
+    controller = module.get(JobsAdminController);
     dataSource = module.get(getDataSourceToken('postgres'));
   });
 

@@ -2,7 +2,7 @@ import { Column } from 'typeorm';
 
 import { GeoSpatialColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { PointType } from '@/shared/types';
+import type { PointType } from '@/shared/types';
 
 export class BaseAddressWithoutLabelEntity extends BaseEntity {
   @Column({ name: 'address_line_1', type: 'text', nullable: true })
@@ -24,7 +24,7 @@ export class BaseAddressWithoutLabelEntity extends BaseEntity {
   zipCode: string;
 
   @GeoSpatialColumn()
-  location: PointType | null;
+  location: PointType;
 }
 
 export class BaseAddressEntity extends BaseAddressWithoutLabelEntity {

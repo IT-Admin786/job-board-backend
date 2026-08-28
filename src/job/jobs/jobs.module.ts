@@ -2,12 +2,12 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ContactsModule } from '@/auth/contacts/contacts.module';
-import { JobsController } from '@/job/jobs/controller';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { JobsService } from '@/job/jobs/service';
 import { AddressesModule } from '@/school/addresses/addresses.module';
 import { SchoolsModule } from '@/school/schools/schools.module';
+import { JobsAdminController, JobsPublicController } from './controller';
 
 @Module({
   imports: [
@@ -16,7 +16,7 @@ import { SchoolsModule } from '@/school/schools/schools.module';
     ContactsModule,
     AddressesModule,
   ],
-  controllers: [JobsController],
+  controllers: [JobsAdminController, JobsPublicController],
   providers: [JobsService, JobRepository],
   exports: [JobsService],
 })

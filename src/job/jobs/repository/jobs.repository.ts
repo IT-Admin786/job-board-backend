@@ -2,9 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { CreateJobDto, FindJobDto, UpdateJobDto } from '@/job/jobs/dto';
+import {
+  CreateJobDto,
+  FindJobDto,
+  FindJobPublicDto,
+  UpdateJobDto,
+} from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
-import { paginate } from '@/shared/utils';
+import { AddressEntity } from '@/school/addresses/entity';
+import { getRadialWhereClause, paginate } from '@/shared/utils';
 
 @Injectable()
 export class JobRepository {
@@ -33,6 +39,40 @@ export class JobRepository {
     }
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return await queryBuilder.getManyAndCount();
+  }
+
+  async findAllPublic({
+    radialDistanceInMiles,
+    search,
+    page,
+    limit,
+    coordinates,
+  }: FindJobPublicDto) {
+    const queryBuilder = this.repository.createQueryBuilder('job');
+
+    if (search) {
+      queryBuilder.andWhere('job.title ILIKE :title', {
+        title: `%${search}%`,
+      });
+    }
+
+    if (coordinates) {
+      queryBuilder.innerJoinAndSelect(
+        AddressEntity,
+        'address',
+        'address.address_id = job.address_id',
+      );
+      getRadialWhereClause(
+        queryBuilder,
+        'address.location',
+        coordinates,
+        radialDistanceInMiles,
+      );
+    }
+
+    paginate(queryBuilder, { reqPage: page, reqLimit: limit });
 
     return await queryBuilder.getManyAndCount();
   }
