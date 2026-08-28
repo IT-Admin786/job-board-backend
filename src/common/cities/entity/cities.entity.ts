@@ -12,7 +12,6 @@ import {
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { StateEntity } from '@/common/states/entity';
-import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { NameColumn } from '@/shared/decorators';
@@ -50,11 +49,6 @@ export class CityEntity extends BaseEntity {
     nullable: true,
   })
   addresses: AddressEntity[] | null;
-
-  @OneToMany(() => JobAddressEntity, (address) => address.city, {
-    nullable: true,
-  })
-  jobAddresses: JobAddressEntity[] | null;
 
   @OneToMany(() => JobApplicationAddressEntity, (address) => address.city, {
     nullable: true,

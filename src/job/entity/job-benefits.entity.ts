@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 
 import { BenefitEntity } from '@/job/benefits/entity';
-import { JobEntity } from '@/job/entity/jobs.entity';
+import { JobEntity } from '@/job/jobs/entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_benefits' })

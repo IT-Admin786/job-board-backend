@@ -13,7 +13,6 @@ import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { CityEntity } from '@/common/cities/entity';
 import { CountryEntity } from '@/common/countries/entity';
-import { JobAddressEntity } from '@/job/entity/job-addresses.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { NameColumn } from '@/shared/decorators';
@@ -62,11 +61,6 @@ export class StateEntity extends BaseEntity {
     nullable: true,
   })
   addresses: AddressEntity[] | null;
-
-  @OneToMany(() => JobAddressEntity, (address) => address.state, {
-    nullable: true,
-  })
-  jobAddresses: JobAddressEntity[] | null;
 
   @OneToMany(() => JobApplicationAddressEntity, (address) => address.state, {
     nullable: true,

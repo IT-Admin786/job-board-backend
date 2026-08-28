@@ -1,0 +1,144 @@
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+import { ContactEntity } from '@/auth/contacts/entity';
+import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
+import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
+import { JobTypeEntity } from '@/job/entity/job-types.entity';
+import {
+  JobContractTypeEnum,
+  JobLocationTypeEnum,
+  JobPayCycleEnum,
+  JobStatusEnum,
+} from '@/job/types';
+import { AddressEntity } from '@/school/addresses/entity';
+import { BaseEntity } from '@/shared/entity';
+
+@Entity({ schema: 'job', name: 'jobs' })
+@Index('IDX_JOBS_DELETED_AT', ['deletedAt'])
+export class JobEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'job_id' })
+  jobId: string;
+
+  @Column({ name: 'manager_id', type: 'uuid' })
+  managerId: string;
+
+  @Column({ name: 'school_id', type: 'uuid' })
+  schoolId: string;
+
+  @Column({ name: 'address_id', type: 'uuid' })
+  addressId: string;
+
+  @Column({ name: 'title', type: 'varchar', length: 255 })
+  title: string;
+
+  @Column({ name: 'description', type: 'text' })
+  description: string;
+
+  @Column({ name: 'no_of_positions', type: 'int', nullable: true })
+  noOfPositions: number | null;
+
+  @Column({
+    name: 'apply_from_url',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  applyFromUrl: string | null;
+
+  @Column({
+    name: 'location_type',
+    type: 'enum',
+    enum: JobLocationTypeEnum,
+    nullable: true,
+  })
+  locationType: JobLocationTypeEnum | null;
+
+  @Column({
+    name: 'contract_type',
+    type: 'enum',
+    enum: JobContractTypeEnum,
+    nullable: true,
+  })
+  contractType: JobContractTypeEnum | null;
+
+  @Column({ name: 'min_pay', type: 'bigint', nullable: true })
+  minPay: number | null;
+
+  @Column({ name: 'max_pay', type: 'bigint', nullable: true })
+  maxPay: number | null;
+
+  @Column({
+    name: 'show_pay_by',
+    type: 'enum',
+    enum: JobPayCycleEnum,
+    nullable: true,
+  })
+  showPayBy: JobPayCycleEnum | null;
+
+  @Column({
+    name: 'payment_cycle',
+    type: 'enum',
+    enum: JobPayCycleEnum,
+    nullable: true,
+  })
+  paymentCycle: JobPayCycleEnum | null;
+
+  @Column({ name: 'urgently_needed', type: 'boolean', nullable: true })
+  urgentlyNeeded: boolean | null;
+
+  @Column({
+    name: 'status',
+    type: 'enum',
+    enum: JobStatusEnum,
+    default: JobStatusEnum.PENDING,
+  })
+  status: JobStatusEnum | null;
+
+  @Column({ name: 'expected_hours', type: 'int', nullable: true })
+  expectedHours: number | null;
+
+  @Column({ name: 'posted_on', type: 'date', nullable: true })
+  postedOn: Date | null;
+
+  @Column({ name: 'expires_at', type: 'date', nullable: true })
+  expiresAt: Date | null;
+
+  // Relations
+
+  @ManyToOne(() => ContactEntity, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'manager_id' })
+  manager: ContactEntity;
+
+  @ManyToOne(() => AddressEntity, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'address_id' })
+  address: AddressEntity;
+
+  @OneToMany(() => JobBenefitEntity, (benefit) => benefit.job, {
+    nullable: true,
+  })
+  benefits: JobBenefitEntity[];
+
+  @OneToMany(() => JobTypeEntity, (type) => type.job, {
+    nullable: true,
+  })
+  types: JobTypeEntity[];
+
+  @OneToMany(() => JobLanguageEntity, (language) => language.job, {
+    nullable: true,
+  })
+  languages: JobLanguageEntity[];
+}

@@ -7,10 +7,10 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { BaseEntity } from '@/shared/entity';
-import { NameColumn } from '@/shared/decorators';
-import { JobEntity } from '@/job/entity/jobs.entity';
 import { LanguageEntity } from '@/common/languages/entity';
+import { JobEntity } from '@/job/jobs/entity';
+import { NameColumn } from '@/shared/decorators';
+import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_languages' })
 @Index('IDX_JOB_LANGUAGES_DELETED_AT', ['deletedAt'])

@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional, IsString } from 'class-validator';
 
 import { CreateRoleDtoTransform } from '@/auth/roles/type';
 import { IsAlphaWithSpaces } from '@/shared/decorators';
@@ -27,6 +27,7 @@ export class CreateRoleDto {
     example: false,
   })
   @IsOptional()
+  @IsBoolean()
   deactivated: boolean;
 
   @ApiProperty({

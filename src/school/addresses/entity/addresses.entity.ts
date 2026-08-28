@@ -10,6 +10,7 @@ import {
 import { CityEntity } from '@/common/cities/entity';
 import { CountryEntity } from '@/common/countries/entity';
 import { StateEntity } from '@/common/states/entity';
+import { JobEntity } from '@/job/jobs/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 import { SchoolEntity } from '@/school/schools/entity';
 import { BaseAddressWithoutLabelEntity } from '@/shared/entity';
@@ -26,6 +27,9 @@ export class AddressEntity extends BaseAddressWithoutLabelEntity {
 
   @OneToMany(() => SchoolEntity, (school) => school.addresses)
   schools: SchoolEntity[];
+
+  @OneToMany(() => JobEntity, (job) => job.address)
+  jobs: JobEntity[];
 
   @ManyToOne(() => CountryEntity, (country) => country.addresses, {
     nullable: false,
