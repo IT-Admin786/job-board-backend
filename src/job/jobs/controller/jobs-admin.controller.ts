@@ -27,9 +27,9 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
-@Controller('jobs')
+@Controller('admin/jobs')
 @ApiTags('Jobs (Completed)')
-export class JobsController {
+export class JobsAdminController {
   constructor(private readonly jobsService: JobsService) {}
 
   @Get()

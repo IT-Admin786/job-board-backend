@@ -1,5 +1,5 @@
 import { applyDecorators } from '@nestjs/common';
-import { Transform } from 'class-transformer';
+import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsDateString,
   IsEmail,
@@ -8,10 +8,11 @@ import {
   IsUUID,
   Length,
   Matches,
+  ValidateNested,
 } from 'class-validator';
 
 import { onlyNumeric } from '@/shared/constants/regex';
-import { IsGeoCoordinates } from '@/shared/decorators/typeorm';
+import { CoordinatesDto } from '@/shared/dto/swagger';
 import { FieldOptions } from '@/shared/types';
 import { getOptionalDecorators } from '@/shared/utils';
 
@@ -109,12 +110,23 @@ export function NumberField(options: FieldOptions<number>) {
   return applyDecorators(...decorators, IsNumber());
 }
 
-export function CoordinatesField(options: FieldOptions<[number, number]>) {
+export function CoordinatesField(options: FieldOptions<string>) {
   const decorators = getOptionalDecorators(
     options.example,
     options.description,
     options.optional,
+    options.type,
   );
 
-  return applyDecorators(...decorators, IsGeoCoordinates());
+  return applyDecorators(
+    ...decorators,
+    Transform(({ value }: { value?: string | null }) => {
+      if (typeof value !== 'string') return value;
+      const [latitude, longitude] = value
+        .split(',')
+        .map((coord) => Number(coord.trim()));
+      return plainToInstance(CoordinatesDto, { latitude, longitude });
+    }),
+    ValidateNested(),
+  );
 }

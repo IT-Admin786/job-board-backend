@@ -4,7 +4,7 @@ import {
   NumberField,
   StringField,
 } from '@/shared/decorators';
-import { CoordinateType } from '@/shared/types';
+import { CoordinatesDto } from './swagger';
 
 export class BaseAddressRequestWithoutLabelDto {
   @StringField({
@@ -46,10 +46,9 @@ export class BaseAddressRequestWithoutLabelDto {
 
   @CoordinatesField({
     description: 'coordinates',
-    example: [10, 10],
-    optional: true,
+    example: '37.77,-122.42',
   })
-  coordinates: CoordinateType | null;
+  coordinates: CoordinatesDto;
 }
 
 export class BaseAddressRequestDto extends BaseAddressRequestWithoutLabelDto {

@@ -6,7 +6,8 @@ import {
   UpdateAddressDto,
 } from '@/school/addresses/dto';
 import { AddressRepository } from '@/school/addresses/repository';
-import { CoordinateType, PointType } from '@/shared/types';
+import { CoordinatesDto } from '@/shared/dto/swagger';
+import { PointType } from '@/shared/types';
 
 @Injectable()
 export class AddressesService {
@@ -66,14 +67,10 @@ export class AddressesService {
 
   // ====== Helper functions ======
 
-  createLocationFromCoordinates(
-    coordinates: CoordinateType | null,
-  ): PointType | null {
-    if (!coordinates) return null;
-
+  createLocationFromCoordinates(coordinates: CoordinatesDto): PointType {
     return {
       type: 'Point',
-      coordinates,
+      coordinates: [coordinates.longitude, coordinates.latitude],
     };
   }
 }
