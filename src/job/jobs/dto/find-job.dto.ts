@@ -6,27 +6,12 @@ import { CoordinatesField, StringField, UuidField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
 
-export class FindJobDto extends BaseFilterRequestDto {
-  @UuidField({
-    description: 'school id',
-  })
-  schoolId?: string;
-
-  @ApiPropertyOptional({
-    description: 'job status',
-    enum: JobStatusEnum,
-  })
-  @IsOptional()
-  @IsEnum(JobStatusEnum)
-  status?: JobStatusEnum;
-}
-
 export class FindJobPublicDto extends BaseFilterRequestDto {
   @StringField({
-    description: 'category field',
+    description: 'job category id',
     optional: true,
   })
-  category?: string;
+  jobCategoryId?: string;
 
   @CoordinatesField({
     description: 'coordinates in *latitude,longitude* format',
@@ -43,4 +28,20 @@ export class FindJobPublicDto extends BaseFilterRequestDto {
   @IsOptional()
   @IsNumber()
   radialDistanceInMiles?: number;
+}
+
+export class FindJobDto extends FindJobPublicDto {
+  @UuidField({
+    description: 'school id',
+    optional: true,
+  })
+  schoolId?: string;
+
+  @ApiPropertyOptional({
+    description: 'job status',
+    enum: JobStatusEnum,
+  })
+  @IsOptional()
+  @IsEnum(JobStatusEnum)
+  status?: JobStatusEnum;
 }

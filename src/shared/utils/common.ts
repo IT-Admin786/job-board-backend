@@ -19,18 +19,10 @@ export function getOptionalDecorators(
   const decorators: PropertyDecorator[] = [];
 
   if (optional) {
-    decorators.push(
-      ApiPropertyOptional({
-        ...propertyOptions,
-      }),
-    );
+    decorators.push(ApiPropertyOptional(propertyOptions));
     decorators.push(IsOptional());
   } else {
-    decorators.push(
-      ApiProperty({
-        ...propertyOptions,
-      }),
-    );
+    decorators.push(ApiProperty(propertyOptions));
   }
   return decorators;
 }

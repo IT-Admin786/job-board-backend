@@ -35,6 +35,12 @@ export class CreateJobDto {
   })
   addressId: string;
 
+  @UuidField({
+    description: 'job category id the job belongs to',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+  })
+  jobCategoryId: string;
+
   @NameField({
     description: 'job title',
     example: 'Special Education Teacher',
