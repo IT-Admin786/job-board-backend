@@ -76,6 +76,16 @@ export class JobCategoriesService {
     });
   }
 
+  async activate(jobCategoryId: string) {
+    const jobCategory = await this.findById(jobCategoryId);
+    return this.jobCategoryRepository.activate(jobCategory);
+  }
+
+  async deactivate(jobCategoryId: string) {
+    const jobCategory = await this.findById(jobCategoryId);
+    return this.jobCategoryRepository.deactivate(jobCategory);
+  }
+
   async delete(jobCategoryId: string) {
     return this.jobCategoryRepository.delete(jobCategoryId);
   }

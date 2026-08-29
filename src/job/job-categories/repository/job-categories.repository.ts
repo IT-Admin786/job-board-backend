@@ -74,6 +74,16 @@ export class JobCategoryRepository {
     return this.repository.save(jobCategory);
   }
 
+  async deactivate(jobCategory: JobCategoryEntity) {
+    jobCategory.deactivatedAt = new Date();
+    return this.repository.save(jobCategory);
+  }
+
+  async activate(jobCategory: JobCategoryEntity) {
+    jobCategory.deactivatedAt = null;
+    return this.repository.save(jobCategory);
+  }
+
   async delete(jobCategoryId: string) {
     return this.repository.softDelete({ jobCategoryId });
   }
