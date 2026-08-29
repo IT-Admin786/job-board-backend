@@ -1,5 +1,9 @@
 import { BadRequestException, NotFoundException } from '@nestjs/common';
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiPropertyOptions,
+} from '@nestjs/swagger';
 import { IsOptional } from 'class-validator';
 import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
@@ -8,31 +12,17 @@ import { BaseAddressFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
 import { FieldOptions } from '@/shared/types';
 
-export function getOptionalDecorators<T = string>(
-  example?: T,
-  description?: FieldOptions['description'],
+export function getOptionalDecorators(
   optional?: FieldOptions['optional'],
-  type?: FieldOptions['type'],
+  propertyOptions?: ApiPropertyOptions,
 ) {
   const decorators: PropertyDecorator[] = [];
 
   if (optional) {
-    decorators.push(
-      ApiPropertyOptional({
-        description,
-        example,
-        type,
-      }),
-    );
+    decorators.push(ApiPropertyOptional(propertyOptions));
     decorators.push(IsOptional());
   } else {
-    decorators.push(
-      ApiProperty({
-        description,
-        example,
-        type,
-      }),
-    );
+    decorators.push(ApiProperty(propertyOptions));
   }
   return decorators;
 }

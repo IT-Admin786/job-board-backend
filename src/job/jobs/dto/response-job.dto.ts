@@ -19,6 +19,9 @@ export class JobResponseDto extends BaseResponseDto {
   schoolId: string;
 
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  jobCategoryId: string;
+
+  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   addressId: string;
 
   @ApiProperty({ example: 'Special Education Teacher' })

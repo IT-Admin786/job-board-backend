@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 
 import {
   CreateJobDto,
@@ -22,17 +22,13 @@ export class JobRepository {
   async findAll(dto: FindJobDto) {
     const queryBuilder = this.repository.createQueryBuilder('job');
 
-    if (dto.search) {
-      queryBuilder.andWhere('job.title ILIKE :title', {
-        title: `%${dto.search}%`,
-      });
-    }
-
     if (dto.schoolId) {
       queryBuilder.andWhere('job.schoolId = :schoolId', {
         schoolId: dto.schoolId,
       });
     }
+
+    this.applyCommonJobFilters(queryBuilder, 'job', dto);
 
     if (dto.status) {
       queryBuilder.andWhere('job.status = :status', { status: dto.status });
@@ -43,36 +39,12 @@ export class JobRepository {
     return await queryBuilder.getManyAndCount();
   }
 
-  async findAllPublic({
-    radialDistanceInMiles,
-    search,
-    page,
-    limit,
-    coordinates,
-  }: FindJobPublicDto) {
+  async findAllPublic(dto: FindJobPublicDto) {
     const queryBuilder = this.repository.createQueryBuilder('job');
 
-    if (search) {
-      queryBuilder.andWhere('job.title ILIKE :title', {
-        title: `%${search}%`,
-      });
-    }
+    this.applyCommonJobFilters(queryBuilder, 'job', dto);
 
-    if (coordinates) {
-      queryBuilder.innerJoinAndSelect(
-        AddressEntity,
-        'address',
-        'address.address_id = job.address_id',
-      );
-      getRadialWhereClause(
-        queryBuilder,
-        'address.location',
-        coordinates,
-        radialDistanceInMiles,
-      );
-    }
-
-    paginate(queryBuilder, { reqPage: page, reqLimit: limit });
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return await queryBuilder.getManyAndCount();
   }
@@ -104,5 +76,41 @@ export class JobRepository {
   async restore(job: JobEntity) {
     job.deletedAt = null;
     return this.repository.save(job);
+  }
+
+  // ====== Helper functions ======
+
+  private applyCommonJobFilters(
+    queryBuilder: SelectQueryBuilder<JobEntity>,
+    alias: string,
+    dto: FindJobPublicDto,
+  ) {
+    if (dto.search) {
+      queryBuilder.andWhere(`${alias}.title ILIKE :title`, {
+        title: `%${dto.search}%`,
+      });
+    }
+
+    if (dto.jobCategoryId) {
+      queryBuilder.andWhere(`${alias}.jobCategoryId  = :jobCategoryId`, {
+        jobCategoryId: dto.jobCategoryId,
+      });
+    }
+
+    if (dto.coordinates) {
+      queryBuilder.innerJoinAndSelect(
+        AddressEntity,
+        'address',
+        `address.addressId = ${alias}.addressId`,
+      );
+      getRadialWhereClause(
+        queryBuilder,
+        'address.location',
+        dto.coordinates,
+        dto.radialDistanceInMiles,
+      );
+    }
+
+    return queryBuilder;
   }
 }
