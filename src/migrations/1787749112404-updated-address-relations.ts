@@ -29,6 +29,9 @@ export class UpdatedAddressRelations1787749112404 implements MigrationInterface 
       `ALTER TABLE "job"."job_references" ALTER COLUMN "address_line_1" DROP NOT NULL`,
     );
     await queryRunner.query(
+      `ALTER TABLE "school"."districts" ADD "address_id" uuid`,
+    );
+    await queryRunner.query(
       `ALTER TABLE "school"."districts" ADD CONSTRAINT "FK_05895423f65069eaeb317a22b1b" FOREIGN KEY ("address_id") REFERENCES "school"."addresses"("address_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
   }
@@ -36,6 +39,9 @@ export class UpdatedAddressRelations1787749112404 implements MigrationInterface 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
       `ALTER TABLE "school"."districts" DROP CONSTRAINT "FK_05895423f65069eaeb317a22b1b"`,
+    );
+    await queryRunner.query(
+      `ALTER TABLE "school"."districts" DROP COLUMN "address_id"`,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_references" ALTER COLUMN "address_line_1" SET NOT NULL`,
