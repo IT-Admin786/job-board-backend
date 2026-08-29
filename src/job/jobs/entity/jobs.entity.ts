@@ -12,6 +12,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobTypeEntity } from '@/job/entity/job-types.entity';
+import { JobCategoryEntity } from '@/job/job-categories/entity';
 import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
@@ -32,6 +33,9 @@ export class JobEntity extends BaseEntity {
 
   @Column({ name: 'school_id', type: 'uuid' })
   schoolId: string;
+
+  @Column({ name: 'job_category_id', type: 'uuid' })
+  jobCategoryId: string;
 
   @Column({ name: 'address_id', type: 'uuid' })
   addressId: string;
@@ -112,6 +116,12 @@ export class JobEntity extends BaseEntity {
   expiresAt: Date | null;
 
   // Relations
+
+  @ManyToOne(() => JobCategoryEntity, (category) => category.jobs, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'job_category_id' })
+  category: JobCategoryEntity;
 
   @ManyToOne(() => ContactEntity, {
     nullable: false,

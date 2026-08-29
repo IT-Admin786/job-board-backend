@@ -13,6 +13,7 @@ import { JobTypeEntity } from '@/job/entity/job-types.entity';
 import { TypeEntity } from '@/job/entity/types.entity';
 import { BenefitsModule } from './benefits/benefits.module';
 import { JobCertificationEntity } from './entity/job-certifications.entity';
+import { JobCategoriesModule } from './job-categories/job-categories.module';
 import { JobsModule } from './jobs/jobs.module';
 
 @Module({
@@ -35,6 +36,7 @@ import { JobsModule } from './jobs/jobs.module';
     ),
     BenefitsModule,
     JobsModule,
+    JobCategoriesModule,
   ],
 })
 export class JobModule {}
