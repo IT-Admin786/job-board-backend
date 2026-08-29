@@ -1,12 +1,7 @@
-import {
-  CoordinatesField,
-  NameField,
-  NumberField,
-  StringField,
-} from '@/shared/decorators';
+import { NameField, NumberField, StringField } from '@/shared/decorators';
 import { CoordinatesDto } from './swagger';
 
-export class BaseAddressRequestWithoutLabelDto {
+export class BaseAddressRequestWithoutLabelDto extends CoordinatesDto {
   @StringField({
     description: 'address line 1',
     example: 'Navi Mumbai',
@@ -43,12 +38,6 @@ export class BaseAddressRequestWithoutLabelDto {
     example: '401504',
   })
   zipCode: string;
-
-  @CoordinatesField({
-    description: 'coordinates',
-    example: '37.77,-122.42',
-  })
-  coordinates: CoordinatesDto;
 }
 
 export class BaseAddressRequestDto extends BaseAddressRequestWithoutLabelDto {

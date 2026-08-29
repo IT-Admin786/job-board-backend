@@ -30,7 +30,11 @@ export class AddressesService {
   }
 
   async create(dto: CreateAddressDto) {
-    const location = this.createLocationFromCoordinates(dto.coordinates);
+    const coordinates: CoordinatesDto = {
+      latitude: dto.latitude,
+      longitude: dto.longitude,
+    };
+    const location = this.createLocationFromCoordinates(coordinates);
 
     return await this.addressRepository.create({
       ...dto,
@@ -41,9 +45,16 @@ export class AddressesService {
   async update(addressId: string, dto: UpdateAddressDto) {
     const address = await this.findById(addressId);
 
-    const location = dto.coordinates
-      ? this.createLocationFromCoordinates(dto.coordinates)
-      : address.location;
+    let location: PointType | undefined;
+
+    if (dto.latitude && dto.longitude) {
+      const coordinates: CoordinatesDto = {
+        latitude: dto.latitude,
+        longitude: dto.longitude,
+      };
+
+      location = this.createLocationFromCoordinates(coordinates);
+    }
 
     return this.addressRepository.update(address, {
       ...dto,
