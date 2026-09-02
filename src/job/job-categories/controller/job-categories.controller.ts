@@ -10,7 +10,6 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { CountryResponseDto } from '@/common/countries/dto';
 import {
   CreateJobCategoryDto,
   FindJobCategoryDto,
@@ -113,7 +112,10 @@ export class JobCategoriesController {
 
   @Patch(':jobCategoryId/activate')
   @ApiOperation({ summary: 'Activate the job-category' })
-  @ApiSuccessResponse(CountryResponseDto, 'Job-category activated successfully')
+  @ApiSuccessResponse(
+    JobCategoryResponseDto,
+    'Job-category activated successfully',
+  )
   async activate(
     @UuidParam('jobCategoryId') jobCategoryId: string,
   ): Promise<ApiResponseDto<JobCategoryEntity>> {
@@ -129,7 +131,7 @@ export class JobCategoriesController {
   @Patch(':jobCategoryId/deactivate')
   @ApiOperation({ summary: 'Deactivate the jobCategory' })
   @ApiSuccessResponse(
-    CountryResponseDto,
+    JobCategoryResponseDto,
     'Job-category deactivated successfully',
   )
   async deactivate(

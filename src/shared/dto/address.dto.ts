@@ -1,4 +1,4 @@
-import { NameField, NumberField, StringField } from '@/shared/decorators';
+import { NameField, StringField } from '@/shared/decorators';
 import { CoordinatesDto } from './swagger';
 
 export class BaseAddressRequestWithoutLabelDto extends CoordinatesDto {
@@ -15,23 +15,23 @@ export class BaseAddressRequestWithoutLabelDto extends CoordinatesDto {
   })
   addressLine2: string | null;
 
-  @NumberField({
-    description: 'country id',
-    example: 1,
+  @StringField({
+    description: 'country',
+    example: 'India',
   })
-  countryId: number;
+  country: string;
 
-  @NumberField({
-    description: 'state id',
-    example: 1,
+  @StringField({
+    description: 'state',
+    example: 'Maharashtra',
   })
-  stateId: number;
+  state: string;
 
-  @NumberField({
-    description: 'city id',
-    example: 1,
+  @StringField({
+    description: 'city',
+    example: 'Navi Mumbai',
   })
-  cityId: number;
+  city: string;
 
   @StringField({
     description: 'zipcode',

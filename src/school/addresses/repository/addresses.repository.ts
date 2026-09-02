@@ -17,7 +17,9 @@ export class AddressRepository {
   async findAll(dto: FindAddressDto) {
     const queryBuilder = this.repository.createQueryBuilder('address');
 
-    applyAddressFilters(queryBuilder, 'address', dto);
+    applyAddressFilters(queryBuilder, 'address', dto, {
+      hasLabel: false,
+    });
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
