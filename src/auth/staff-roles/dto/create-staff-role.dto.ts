@@ -1,10 +1,14 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
-import { IsBoolean, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsOptional } from 'class-validator';
 
 import { CreateStaffRoleDtoTransform } from '@/auth/staff-roles/types';
 import { IsAlphaWithSpaces } from '@/shared/decorators';
-import { NameField } from '@/shared/decorators/swagger/common';
+import {
+  NameField,
+  NumberField,
+  StringField,
+} from '@/shared/decorators/swagger/common';
 
 export class CreateStaffRoleDto {
   @NameField({
@@ -15,12 +19,12 @@ export class CreateStaffRoleDto {
   @IsAlphaWithSpaces()
   name: string;
 
-  @ApiProperty({
+  @NumberField({
     description: 'Priority of the staff role',
     example: 10,
+    optional: true,
   })
-  @IsOptional()
-  priority: number;
+  priority?: number;
 
   @ApiProperty({
     description: 'Deactivated status of the staff role',
@@ -28,13 +32,12 @@ export class CreateStaffRoleDto {
   })
   @IsOptional()
   @IsBoolean()
-  deactivated: boolean;
+  deactivated?: boolean;
 
-  @ApiProperty({
+  @StringField({
     description: 'Description of the staff role',
     example: 'This staff role is for this, and that',
+    optional: true,
   })
-  @IsOptional()
-  @IsString()
-  description: string;
+  description?: string;
 }

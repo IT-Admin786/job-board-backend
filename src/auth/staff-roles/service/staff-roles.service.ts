@@ -53,40 +53,30 @@ export class StaffRolesService {
   }
 
   async update(id: string, updateStaffRoleDto: UpdateStaffRoleDto) {
-    const staffRole = await this.staffRoleRepository.findOneById(id);
+    const staffRole = await this.findOneById(id);
 
-    if (!staffRole) {
-      throw new NotFoundException('Staff role not found');
-    }
+    if (updateStaffRoleDto.name && updateStaffRoleDto.name !== staffRole.name) {
+      const staffRoleExists = await this.staffRoleRepository.exists(
+        updateStaffRoleDto.name,
+        id,
+      );
 
-    const staffRoleExists = await this.staffRoleRepository.exists(
-      staffRole.name,
-      id,
-    );
-
-    if (staffRoleExists) {
-      throw new ConflictException('Staff role already exists');
+      if (staffRoleExists) {
+        throw new ConflictException('Staff role already exists');
+      }
     }
 
     return await this.staffRoleRepository.update(staffRole, updateStaffRoleDto);
   }
 
   async deactivate(id: string): Promise<StaffRoleEntity> {
-    const staffRole = await this.staffRoleRepository.findOneById(id);
-
-    if (!staffRole) {
-      throw new NotFoundException('Staff role not found');
-    }
+    const staffRole = await this.findOneById(id);
 
     return await this.staffRoleRepository.deactivate(staffRole);
   }
 
   async activate(id: string): Promise<StaffRoleEntity> {
-    const staffRole = await this.staffRoleRepository.findOneById(id);
-
-    if (!staffRole) {
-      throw new NotFoundException('Staff role not found');
-    }
+    const staffRole = await this.findOneById(id);
 
     return this.staffRoleRepository.activate(staffRole);
   }

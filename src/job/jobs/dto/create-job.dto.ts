@@ -81,7 +81,7 @@ export class CreateJobDto {
     example: 'Bachelors degree in Education',
     optional: true,
   })
-  preferred_qualifications?: string;
+  preferredQualifications?: string;
 
   @StringField({
     description: 'benefits',

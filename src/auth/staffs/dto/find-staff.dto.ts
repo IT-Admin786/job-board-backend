@@ -1,22 +1,17 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsUUID } from 'class-validator';
-
+import { StatusField, UuidField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 import { ActiveStatusEnum } from '@/shared/types';
 
 export class FindStaffDto extends BaseFilterRequestDto {
-  @ApiPropertyOptional({
+  @UuidField({
     description: 'Staff role id assigned to the staff member',
+    optional: true,
   })
-  @IsOptional()
-  @IsUUID()
   staffRoleId?: string;
 
-  @ApiPropertyOptional({
+  @StatusField({
     description: 'Status of the staff member',
-    enum: ActiveStatusEnum,
+    optional: true,
   })
-  @IsOptional()
-  @IsEnum(ActiveStatusEnum)
   status?: ActiveStatusEnum;
 }

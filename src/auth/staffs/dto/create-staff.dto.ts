@@ -1,14 +1,13 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsOptional,
-  IsString,
-  IsUrl,
-  IsUUID,
-  MinLength,
-} from 'class-validator';
+import { MinLength } from 'class-validator';
 
-import { EmailField, NameField } from '@/shared/decorators';
+import {
+  BooleanField,
+  EmailField,
+  NameField,
+  StringField,
+  UrlField,
+  UuidField,
+} from '@/shared/decorators';
 
 export class CreateStaffDto {
   @NameField({
@@ -23,34 +22,31 @@ export class CreateStaffDto {
   })
   email: string;
 
-  @ApiProperty({
+  @StringField({
     description: 'Password for the staff account',
     example: 'S3curePass!',
   })
-  @IsString()
   @MinLength(8)
   password: string;
 
-  @ApiPropertyOptional({
+  @UrlField({
     description: 'Profile URL of the staff member',
     example: 'https://everyspecialchild.com/staff/jane-smith',
+    optional: true,
   })
-  @IsOptional()
-  @IsUrl()
   profileUrl?: string;
 
-  @ApiPropertyOptional({
+  @BooleanField({
     description: 'Deactivated status of the staff member',
     example: false,
+    optional: true,
   })
-  @IsOptional()
-  @IsBoolean()
   deactivated?: boolean;
 
-  @ApiProperty({
+  @UuidField({
     description: 'Staff role id assigned to the staff member',
     example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
+    optional: true,
   })
-  @IsUUID()
   staffRoleId: string;
 }

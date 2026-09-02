@@ -48,37 +48,30 @@ export class RolesService {
   }
 
   async update(id: string, updateRoleDto: UpdateRoleDto) {
-    const role = await this.roleRepository.findOneById(id);
+    const role = await this.findOneById(id);
 
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
+    if (updateRoleDto.name && updateRoleDto.name !== role.name) {
+      const roleExists = await this.roleRepository.exists(
+        updateRoleDto.name,
+        id,
+      );
 
-    const roleExists = await this.roleRepository.exists(role.name, id);
-
-    if (roleExists) {
-      throw new ConflictException('Role already exists');
+      if (roleExists) {
+        throw new ConflictException('Role already exists');
+      }
     }
 
     return await this.roleRepository.update(role, updateRoleDto);
   }
 
   async deactivate(id: string): Promise<RoleEntity> {
-    const role = await this.roleRepository.findOneById(id);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
+    const role = await this.findOneById(id);
 
     return await this.roleRepository.deactivate(role);
   }
 
   async activate(id: string): Promise<RoleEntity> {
-    const role = await this.roleRepository.findOneById(id);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
+    const role = await this.findOneById(id);
 
     return this.roleRepository.activate(role);
   }

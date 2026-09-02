@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { StaffEntity } from '@/auth/staffs/entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobTypeEntity } from '@/job/entity/job-types.entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
@@ -29,10 +30,10 @@ export class JobEntity extends BaseEntity {
   jobId: string;
 
   @Column({ name: 'manager_id', type: 'uuid', nullable: true })
-  managerId: string;
+  managerId: string | null;
 
   @Column({ name: 'staff_manager_id', type: 'uuid', nullable: true })
-  staffManagerId: string;
+  staffManagerId: string | null;
 
   @Column({ name: 'school_id', type: 'uuid' })
   schoolId: string;
@@ -41,7 +42,7 @@ export class JobEntity extends BaseEntity {
   jobCategoryId: string;
 
   @Column({ name: 'address_id', type: 'uuid', nullable: true })
-  addressId: string;
+  addressId: string | null;
 
   @Column({ name: 'title', type: 'varchar', length: 255 })
   title: string;
@@ -150,6 +151,12 @@ export class JobEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'manager_id' })
   manager: ContactEntity;
+
+  @ManyToOne(() => StaffEntity, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  staffManager: StaffEntity;
 
   @ManyToOne(() => AddressEntity, {
     nullable: false,

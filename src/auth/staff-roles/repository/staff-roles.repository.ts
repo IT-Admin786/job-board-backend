@@ -36,7 +36,7 @@ export class StaffRoleRepository {
       whereQuery.staffRoleId = Not(ignoreId);
     }
 
-    return this.repository.findOne({
+    return this.repository.exists({
       where: whereQuery,
     });
   }
