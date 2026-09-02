@@ -50,19 +50,26 @@ export function paginate<Entity extends ObjectLiteral>(
   return queryBuilder;
 }
 
+type ApplyAddressFiltersOptions = {
+  hasLabel?: boolean;
+};
+
 export function applyAddressFilters<Entity extends ObjectLiteral>(
   queryBuilder: SelectQueryBuilder<Entity>,
   alias: string,
   query: BaseAddressFilterRequestDto,
+  options?: ApplyAddressFiltersOptions,
 ) {
   if (query.search) {
     const search = `%${query.search}%`;
+    const { hasLabel = true } = options ?? {};
 
     queryBuilder.andWhere(
       new Brackets((qb) => {
-        qb.orWhere(`${alias}.label ILIKE :search`, {
-          search,
-        });
+        if (hasLabel)
+          qb.orWhere(`${alias}.label ILIKE :search`, {
+            search,
+          });
 
         qb.orWhere(`${alias}.addressLine1 ILIKE :search`, {
           search,
@@ -71,25 +78,49 @@ export function applyAddressFilters<Entity extends ObjectLiteral>(
         qb.orWhere(`${alias}.addressLine2 ILIKE :search`, {
           search,
         });
+
+        qb.orWhere(`${alias}.city ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.state ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.country ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.zipCode ILIKE :search`, {
+          search,
+        });
       }),
     );
   }
+  if (query.coordinates) {
+    getRadialWhereClause(
+      queryBuilder,
+      `${alias}.location`,
+      query.coordinates,
+      query.radialDistanceInMiles,
+    );
+  }
 
-  if (query.cityId) {
-    queryBuilder.andWhere(`${alias}.cityId = :cityId`, {
-      cityId: query.cityId,
+  if (query.city) {
+    queryBuilder.andWhere(`${alias}.city ILIKE :city`, {
+      city: query.city,
     });
   }
 
-  if (query.stateId) {
-    queryBuilder.andWhere(`${alias}.stateId = :stateId`, {
-      stateId: query.stateId,
+  if (query.state) {
+    queryBuilder.andWhere(`${alias}.state ILIKE :state`, {
+      state: query.state,
     });
   }
 
-  if (query.countryId) {
-    queryBuilder.andWhere(`${alias}.countryId = :countryId`, {
-      countryId: query.countryId,
+  if (query.country) {
+    queryBuilder.andWhere(`${alias}.country ILIKE :country`, {
+      country: query.country,
     });
   }
 
