@@ -36,5 +36,5 @@ export class CreateRoleDto {
   })
   @IsOptional()
   @IsString()
-  description: string;
+  description?: string;
 }

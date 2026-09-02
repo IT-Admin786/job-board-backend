@@ -21,7 +21,15 @@ export class AddressRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          city: true,
+          state: true,
+          country: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async findById(addressId: string, withDeleted: boolean = false) {

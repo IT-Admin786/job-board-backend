@@ -48,8 +48,10 @@ export class JobsService {
       async () => await this.addressService.findById(dto.addressId),
       'Address not found',
     );
+
     await handleForeignKeyNotFound(
-      async () => await this.contactService.findOneById(dto.managerId),
+      async () =>
+        dto.managerId && (await this.contactService.findOneById(dto.managerId)),
       'Manager not found',
     );
     await handleForeignKeyNotFound(

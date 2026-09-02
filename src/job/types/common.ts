@@ -34,3 +34,8 @@ export enum JobPayCycleEnum {
   MONTHLY = 'monthly',
   YEARLY = 'yearly',
 }
+
+export enum JobShowPayByEnum {
+  HOURLY = 'hourly',
+  ANNUALLY = 'annually',
+}
