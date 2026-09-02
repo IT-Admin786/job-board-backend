@@ -7,6 +7,7 @@ import {
   IsEnum,
   IsNumber,
   IsString,
+  IsUrl,
   IsUUID,
   Length,
   Matches,
@@ -123,6 +124,15 @@ export function BooleanField(options: FieldOptions<boolean>) {
   });
 
   return applyDecorators(...decorators, IsBoolean());
+}
+
+export function UrlField(options: FieldOptions<string>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+
+  return applyDecorators(...decorators, IsUrl());
 }
 
 export function StatusField(options: FieldOptions) {

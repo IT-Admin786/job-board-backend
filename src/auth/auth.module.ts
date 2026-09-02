@@ -10,6 +10,8 @@ import { ContactReferencesModule } from '@/auth/contact-references/contact-refer
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { RolePermissionsModule } from './role-permissions/role-permissions.module';
 import { RolesModule } from './roles/roles.module';
+import { StaffRolesModule } from './staff-roles/staff-roles.module';
+import { StaffsModule } from './staffs/staffs.module';
 
 @Module({
   imports: [
@@ -23,6 +25,8 @@ import { RolesModule } from './roles/roles.module';
     ContactEmploymentHistoriesModule,
     RolePermissionsModule,
     RolesModule,
+    StaffRolesModule,
+    StaffsModule,
   ],
 })
 export class AuthModule {}

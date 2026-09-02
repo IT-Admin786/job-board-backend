@@ -12,6 +12,7 @@ import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
   JobPayCycleEnum,
+  JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
 import { NameField, StringField, UuidField } from '@/shared/decorators';
@@ -20,8 +21,15 @@ export class CreateJobDto {
   @UuidField({
     description: 'manager id the job belongs to',
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    optional: true,
   })
-  managerId: string;
+  managerId?: string;
+
+  @UuidField({
+    description: 'staff manager id the job belongs to',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+  })
+  staffManagerId: string;
 
   @UuidField({
     description: 'school id the job belongs to',
@@ -50,8 +58,44 @@ export class CreateJobDto {
   @StringField({
     description: 'job description',
     example: 'We are looking for a passionate special education teacher.',
+    optional: true,
   })
-  description: string;
+  description?: string;
+
+  @StringField({
+    description: 'job responsibilities',
+    example: 'We are looking for a passionate special education teacher.',
+    optional: true,
+  })
+  responsibilities?: string;
+
+  @StringField({
+    description: 'job requirements',
+    example: 'Bachelors degree in Education',
+    optional: true,
+  })
+  requirements?: string;
+
+  @StringField({
+    description: 'job qualification',
+    example: 'Bachelors degree in Education',
+    optional: true,
+  })
+  preferredQualifications?: string;
+
+  @StringField({
+    description: 'benefits',
+    example: 'Travel reimbursement',
+    optional: true,
+  })
+  benefits?: string;
+
+  @StringField({
+    description: 'work schedule',
+    example: '9:00 am to 5:00 pm',
+    optional: true,
+  })
+  workSchedule?: string;
 
   @ApiPropertyOptional({
     description: 'number of open positions',
@@ -109,8 +153,8 @@ export class CreateJobDto {
     example: JobPayCycleEnum.YEARLY,
   })
   @IsOptional()
-  @IsEnum(JobPayCycleEnum)
-  showPayBy?: JobPayCycleEnum;
+  @IsEnum(JobShowPayByEnum)
+  showPayBy?: JobShowPayByEnum;
 
   @ApiPropertyOptional({
     description: 'pay disbursement cycle',

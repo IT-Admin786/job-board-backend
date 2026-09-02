@@ -9,7 +9,7 @@ import {
 } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
-import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
+import { StaffEntity } from '@/auth/staffs/entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobTypeEntity } from '@/job/entity/job-types.entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
@@ -17,6 +17,7 @@ import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
   JobPayCycleEnum,
+  JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
@@ -28,8 +29,11 @@ export class JobEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_id' })
   jobId: string;
 
-  @Column({ name: 'manager_id', type: 'uuid' })
-  managerId: string;
+  @Column({ name: 'manager_id', type: 'uuid', nullable: true })
+  managerId: string | null;
+
+  @Column({ name: 'staff_manager_id', type: 'uuid', nullable: true })
+  staffManagerId: string | null;
 
   @Column({ name: 'school_id', type: 'uuid' })
   schoolId: string;
@@ -37,14 +41,29 @@ export class JobEntity extends BaseEntity {
   @Column({ name: 'job_category_id', type: 'uuid' })
   jobCategoryId: string;
 
-  @Column({ name: 'address_id', type: 'uuid' })
-  addressId: string;
+  @Column({ name: 'address_id', type: 'uuid', nullable: true })
+  addressId: string | null;
 
   @Column({ name: 'title', type: 'varchar', length: 255 })
   title: string;
 
-  @Column({ name: 'description', type: 'text' })
-  description: string;
+  @Column({ name: 'description', type: 'text', nullable: true })
+  description: string | null;
+
+  @Column({ name: 'responsibilities', type: 'text', nullable: true })
+  responsibilities: string | null;
+
+  @Column({ name: 'requirements', type: 'text', nullable: true })
+  requirements: string | null;
+
+  @Column({ name: 'preferred_qualifications', type: 'text', nullable: true })
+  preferredQualifications: string | null;
+
+  @Column({ name: 'work_schedule', type: 'text', nullable: true })
+  workSchedule: string | null;
+
+  @Column({ name: 'benefits', type: 'text', nullable: true })
+  benefits: string | null;
 
   @Column({ name: 'no_of_positions', type: 'int', nullable: true })
   noOfPositions: number | null;
@@ -82,10 +101,13 @@ export class JobEntity extends BaseEntity {
   @Column({
     name: 'show_pay_by',
     type: 'enum',
-    enum: JobPayCycleEnum,
+    enum: JobShowPayByEnum,
     nullable: true,
   })
-  showPayBy: JobPayCycleEnum | null;
+  showPayBy: JobShowPayByEnum | null;
+
+  @Column({ name: 'do_not_disclose_pay', type: 'boolean', nullable: true })
+  doNotDisclosePay: boolean | null;
 
   @Column({
     name: 'payment_cycle',
@@ -124,11 +146,17 @@ export class JobEntity extends BaseEntity {
   category: JobCategoryEntity;
 
   @ManyToOne(() => ContactEntity, {
-    nullable: false,
+    nullable: true,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'manager_id' })
   manager: ContactEntity;
+
+  @ManyToOne(() => StaffEntity, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  staffManager: StaffEntity;
 
   @ManyToOne(() => AddressEntity, {
     nullable: false,
@@ -136,11 +164,6 @@ export class JobEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'address_id' })
   address: AddressEntity;
-
-  @OneToMany(() => JobBenefitEntity, (benefit) => benefit.job, {
-    nullable: true,
-  })
-  benefits: JobBenefitEntity[];
 
   @OneToMany(() => JobTypeEntity, (type) => type.job, {
     nullable: true,
