@@ -11,14 +11,14 @@ export class BaseAddressWithoutLabelEntity extends BaseEntity {
   @Column({ name: 'address_line_2', type: 'text', nullable: true })
   addressLine2: string | null;
 
-  @Column({ name: 'country_id', type: 'integer' })
-  countryId: number;
+  @Column({ name: 'country', type: 'varchar', length: 100 })
+  country: string;
 
-  @Column({ name: 'state_id', type: 'integer' })
-  stateId: number;
+  @Column({ name: 'state', type: 'varchar', length: 100 })
+  state: string;
 
-  @Column({ name: 'city_id', type: 'integer' })
-  cityId: number;
+  @Column({ name: 'city', type: 'varchar', length: 100 })
+  city: string;
 
   @Column({ name: 'zip_code', type: 'varchar', length: 10 })
   zipCode: string;

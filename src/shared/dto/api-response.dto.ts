@@ -53,14 +53,14 @@ export class BaseAddressResponseDto extends BaseResponseDto {
   @ApiPropertyOptional({ example: 'Sector 20' })
   addressLine2: string | null;
 
-  @ApiProperty({ example: 1 })
-  countryId: number;
+  @ApiProperty({ example: 'India' })
+  country: string;
 
-  @ApiProperty({ example: 1 })
-  stateId: number;
+  @ApiProperty({ example: 'Maharashtra' })
+  state: string;
 
-  @ApiProperty({ example: 1 })
-  cityId: number;
+  @ApiProperty({ example: 'Navi Mumbai' })
+  city: string;
 
   @ApiProperty({ example: '401504' })
   zipCode: string;
