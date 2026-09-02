@@ -1,5 +1,12 @@
-import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import {
+  Column,
+  Entity,
+  Index,
+  OneToMany,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
 
+import { StaffEntity } from '@/auth/staffs/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -26,4 +33,7 @@ export class StaffRoleEntity extends BaseEntity {
 
   @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
   deactivatedAt: Date | null;
+
+  @OneToMany(() => StaffEntity, (staff) => staff.staffRole)
+  staffs: StaffEntity[];
 }

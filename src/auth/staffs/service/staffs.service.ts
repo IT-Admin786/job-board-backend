@@ -1,0 +1,122 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import argon2 from 'argon2';
+
+import { StaffRolesService } from '@/auth/staff-roles/service';
+import {
+  CreateStaffDto,
+  FindStaffDto,
+  UpdateStaffDto,
+} from '@/auth/staffs/dto';
+import { StaffEntity } from '@/auth/staffs/entity';
+import { StaffRepository } from '@/auth/staffs/repository';
+
+@Injectable()
+export class StaffsService {
+  constructor(
+    private readonly staffRepository: StaffRepository,
+    private readonly staffRolesService: StaffRolesService,
+  ) {}
+
+  async create(createStaffDto: CreateStaffDto) {
+    await this.staffRolesService.findOneById(createStaffDto.staffRoleId);
+    await this.checkForConflicts(createStaffDto.email);
+
+    const { password, deactivated, ...rest } = createStaffDto;
+    const passwordHash = await argon2.hash(password);
+    const deactivatedAt = deactivated ? new Date() : null;
+
+    return this.staffRepository.create({
+      ...rest,
+      passwordHash,
+      deactivatedAt,
+    });
+  }
+
+  findAll(dto: FindStaffDto) {
+    return this.staffRepository.findAll(dto);
+  }
+
+  async findOneById(id: string, withDeleted?: boolean): Promise<StaffEntity> {
+    const staff = await this.staffRepository.findOneById(id, withDeleted);
+
+    if (!staff) {
+      throw new NotFoundException('Staff member not found');
+    }
+
+    return staff;
+  }
+
+  async findOneByEmail(email: string): Promise<StaffEntity> {
+    const staff = await this.staffRepository.findOneByEmail(email);
+
+    if (!staff) {
+      throw new NotFoundException('Staff member not found');
+    }
+
+    return staff;
+  }
+
+  async update(id: string, updateStaffDto: UpdateStaffDto) {
+    const staff = await this.findOneById(id);
+
+    if (
+      updateStaffDto.staffRoleId &&
+      updateStaffDto.staffRoleId !== staff.staffRoleId
+    ) {
+      await this.staffRolesService.findOneById(updateStaffDto.staffRoleId);
+    }
+
+    if (updateStaffDto.email && updateStaffDto.email !== staff.email) {
+      await this.checkForConflicts(updateStaffDto.email, id);
+    }
+
+    const { deactivated, ...updateDto } = updateStaffDto;
+    const deactivatedAt =
+      deactivated !== undefined
+        ? deactivated
+          ? new Date()
+          : null
+        : staff.deactivatedAt;
+
+    return this.staffRepository.update(staff, {
+      ...updateDto,
+      deactivatedAt,
+    });
+  }
+
+  async deactivate(id: string): Promise<StaffEntity> {
+    const staff = await this.findOneById(id);
+    return this.staffRepository.deactivate(staff);
+  }
+
+  async activate(id: string): Promise<StaffEntity> {
+    const staff = await this.findOneById(id);
+    return this.staffRepository.activate(staff);
+  }
+
+  async remove(id: string) {
+    await this.findOneById(id);
+    await this.staffRepository.delete(id);
+  }
+
+  async restore(id: string) {
+    await this.findOneById(id, true);
+    await this.staffRepository.restore(id);
+  }
+
+  // ====== Helper functions ======
+
+  private async checkForConflicts(email: string, ignoreId?: string) {
+    const conflictingStaff = await this.staffRepository.exists(email, ignoreId);
+
+    if (conflictingStaff) {
+      throw new ConflictException(
+        'A staff member with this email already exists',
+      );
+    }
+  }
+}

@@ -1,0 +1,110 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { FindOptionsWhere, Not, Repository } from 'typeorm';
+
+import { FindStaffDto } from '@/auth/staffs/dto';
+import { StaffEntity } from '@/auth/staffs/entity';
+import { CreateStaffRepoDto, UpdateStaffRepoDto } from '@/auth/staffs/types';
+import { ActiveStatusEnum } from '@/shared/types';
+import { paginate } from '@/shared/utils';
+
+@Injectable()
+export class StaffRepository {
+  constructor(
+    @InjectRepository(StaffEntity, 'postgres')
+    private readonly repository: Repository<StaffEntity>,
+  ) {}
+
+  create(dto: CreateStaffRepoDto) {
+    const newStaff = this.repository.create(dto);
+    return this.repository.save(newStaff);
+  }
+
+  exists(email: string, ignoreId?: string) {
+    const whereQuery: FindOptionsWhere<StaffEntity> = {
+      email: email,
+    };
+
+    if (ignoreId) {
+      whereQuery.staffId = Not(ignoreId);
+    }
+
+    return this.repository.findOne({
+      where: whereQuery,
+    });
+  }
+
+  findAll(dto: FindStaffDto) {
+    const query = this.repository.createQueryBuilder('staff');
+
+    query.leftJoinAndSelect('staff.staffRole', 'staffRole');
+
+    if (dto.search) {
+      query.andWhere(
+        '(staff.name ILIKE :search OR staff.email ILIKE :search)',
+        { search: `%${dto.search}%` },
+      );
+    }
+
+    if (dto.staffRoleId) {
+      query.andWhere('staff.staffRoleId = :staffRoleId', {
+        staffRoleId: dto.staffRoleId,
+      });
+    }
+
+    switch (dto.status) {
+      case ActiveStatusEnum.ALL:
+        break;
+      case ActiveStatusEnum.INACTIVE:
+        query.andWhere('staff.deactivatedAt IS NOT NULL');
+        break;
+      default:
+        query.andWhere('staff.deactivatedAt IS NULL');
+        break;
+    }
+
+    paginate(query, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return query.getManyAndCount();
+  }
+
+  findOneById(id: string, withDeleted: boolean = false) {
+    return this.repository.findOne({
+      where: {
+        staffId: id,
+      },
+      withDeleted,
+    });
+  }
+
+  findOneByEmail(email: string) {
+    return this.repository.findOne({
+      where: {
+        email: email,
+      },
+    });
+  }
+
+  update(staff: StaffEntity, dto: UpdateStaffRepoDto) {
+    this.repository.merge(staff, dto);
+    return this.repository.save(staff);
+  }
+
+  deactivate(staff: StaffEntity) {
+    staff.deactivatedAt = new Date();
+    return this.repository.save(staff);
+  }
+
+  activate(staff: StaffEntity) {
+    staff.deactivatedAt = null;
+    return this.repository.save(staff);
+  }
+
+  delete(id: string) {
+    return this.repository.softDelete({ staffId: id });
+  }
+
+  restore(id: string) {
+    return this.repository.restore({ staffId: id });
+  }
+}

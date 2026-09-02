@@ -28,9 +28,8 @@ export class CreateJobDto {
   @UuidField({
     description: 'staff manager id the job belongs to',
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    optional: true,
   })
-  staffManagerId?: string;
+  staffManagerId: string;
 
   @UuidField({
     description: 'school id the job belongs to',
