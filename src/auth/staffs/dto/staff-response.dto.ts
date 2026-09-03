@@ -9,8 +9,11 @@ export class StaffResponseDto extends BaseResponseDto {
   @ApiProperty({ example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590' })
   staffRoleId: string;
 
-  @ApiProperty({ example: 'Jane Smith' })
-  name: string;
+  @ApiProperty({ example: 'Jane' })
+  firstName: string;
+
+  @ApiProperty({ example: 'Smith' })
+  lastName: string;
 
   @ApiProperty({ example: 'jane.smith@everyspecialchild.com' })
   email: string;

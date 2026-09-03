@@ -11,14 +11,21 @@ import {
 
 export class CreateStaffDto {
   @NameField({
-    description: 'Name of the staff member',
-    example: 'Jane Smith',
+    description: 'First name of the staff member',
+    example: 'Vikrant',
   })
-  name: string;
+  firstName: string;
+
+  @NameField({
+    description: 'Last name of the staff member',
+    example: 'Tiwari',
+    optional: true,
+  })
+  lastName?: string;
 
   @EmailField({
     description: 'Email of the staff member',
-    example: 'jane.smith@everyspecialchild.com',
+    example: 'vikrant@everyspecialchild.com',
   })
   email: string;
 
@@ -31,7 +38,7 @@ export class CreateStaffDto {
 
   @UrlField({
     description: 'Profile URL of the staff member',
-    example: 'https://everyspecialchild.com/staff/jane-smith',
+    example: 'https://job-board.com/image-url',
     optional: true,
   })
   profileUrl?: string;

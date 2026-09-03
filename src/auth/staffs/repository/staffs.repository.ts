@@ -4,7 +4,7 @@ import { FindOptionsWhere, Not, Repository } from 'typeorm';
 
 import { FindStaffDto } from '@/auth/staffs/dto';
 import { StaffEntity } from '@/auth/staffs/entity';
-import { CreateStaffRepoDto, UpdateStaffRepoDto } from '@/auth/staffs/types';
+import { RepoCreateStaff, RepoUpdateStaff } from '@/auth/staffs/types';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -15,7 +15,7 @@ export class StaffRepository {
     private readonly repository: Repository<StaffEntity>,
   ) {}
 
-  create(dto: CreateStaffRepoDto) {
+  create(dto: RepoCreateStaff) {
     const newStaff = this.repository.create(dto);
     return this.repository.save(newStaff);
   }
@@ -41,7 +41,7 @@ export class StaffRepository {
 
     if (dto.search) {
       query.andWhere(
-        '(staff.name ILIKE :search OR staff.email ILIKE :search)',
+        `(CONCAT(staff.firstName, ' ', staff.lastName) ILIKE :search  OR staff.email ILIKE :search)`,
         { search: `%${dto.search}%` },
       );
     }
@@ -85,7 +85,7 @@ export class StaffRepository {
     });
   }
 
-  update(staff: StaffEntity, dto: UpdateStaffRepoDto) {
+  update(staff: StaffEntity, dto: RepoUpdateStaff) {
     this.repository.merge(staff, dto);
     return this.repository.save(staff);
   }
