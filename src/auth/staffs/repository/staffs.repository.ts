@@ -4,7 +4,7 @@ import { FindOptionsWhere, Not, Repository } from 'typeorm';
 
 import { FindStaffDto } from '@/auth/staffs/dto';
 import { StaffEntity } from '@/auth/staffs/entity';
-import { CreateStaffRepo, UpdateStaffRepo } from '@/auth/staffs/types/dto';
+import { RepoCreateStaff, RepoUpdateStaff } from '@/auth/staffs/types';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -15,7 +15,7 @@ export class StaffRepository {
     private readonly repository: Repository<StaffEntity>,
   ) {}
 
-  create(dto: CreateStaffRepo) {
+  create(dto: RepoCreateStaff) {
     const newStaff = this.repository.create(dto);
     return this.repository.save(newStaff);
   }
@@ -85,7 +85,7 @@ export class StaffRepository {
     });
   }
 
-  update(staff: StaffEntity, dto: UpdateStaffRepo) {
+  update(staff: StaffEntity, dto: RepoUpdateStaff) {
     this.repository.merge(staff, dto);
     return this.repository.save(staff);
   }

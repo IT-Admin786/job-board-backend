@@ -19,8 +19,9 @@ export class CreateStaffDto {
   @NameField({
     description: 'Last name of the staff member',
     example: 'Tiwari',
+    optional: true,
   })
-  lastName: string;
+  lastName?: string;
 
   @EmailField({
     description: 'Email of the staff member',

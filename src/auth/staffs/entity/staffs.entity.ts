@@ -27,8 +27,8 @@ export class StaffEntity extends BaseEntity {
   @NameColumn({ name: 'firstname' })
   firstName: string;
 
-  @NameColumn({ name: 'lastname' })
-  lastName: string;
+  @NameColumn({ name: 'lastname', nullable: true })
+  lastName: string | null;
 
   @EmailColumn({ name: 'email' })
   email: string;
