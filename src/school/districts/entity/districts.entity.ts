@@ -37,5 +37,5 @@ export class DistrictEntity extends BaseEntity {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'address_id' })
-  addresses: AddressEntity;
+  address: AddressEntity;
 }

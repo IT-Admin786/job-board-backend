@@ -19,7 +19,9 @@ export class DistrictRepository {
   ) {}
 
   async findAll(dto: FindDistrictDto) {
-    const queryBuilder = this.repository.createQueryBuilder('district');
+    const queryBuilder = this.repository
+      .createQueryBuilder('district')
+      .leftJoinAndSelect('district.address', 'address');
 
     if (dto.search) {
       queryBuilder.andWhere('district.name ILIKE :search', {
@@ -32,8 +34,9 @@ export class DistrictRepository {
     return queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: DistrictFindOne, ignoreId?: string) {
+  async exists(dto: DistrictFindOne, ignoreId?: string) {
     const queryBuilder = this.repository.createQueryBuilder('district');
+
     queryBuilder.where('district.name = :name', { name: dto.name });
 
     if (ignoreId) {
@@ -42,13 +45,16 @@ export class DistrictRepository {
       });
     }
 
-    return queryBuilder.getOne();
+    return queryBuilder.getExists();
   }
 
   async findById(districtId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: {
         districtId,
+      },
+      relations: {
+        address: true,
       },
       withDeleted,
     });

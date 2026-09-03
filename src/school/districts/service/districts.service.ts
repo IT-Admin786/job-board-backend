@@ -72,12 +72,12 @@ export class DistrictsService {
   // ====== Helper functions ======
 
   async checkExistingDistrict(dto: DistrictFindOne, ignoreId?: string) {
-    const existingDistrict = await this.districtRepository.findOne(
+    const existingDistrict = await this.districtRepository.exists(
       dto,
       ignoreId,
     );
 
-    if (existingDistrict !== null) {
+    if (existingDistrict) {
       throw new ConflictException(`District with same name already exists`);
     }
   }
