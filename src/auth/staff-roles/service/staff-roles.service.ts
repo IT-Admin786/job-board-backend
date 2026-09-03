@@ -22,7 +22,12 @@ export class StaffRolesService {
       throw new ConflictException('Staff role already exists');
     }
 
-    return this.staffRoleRepository.create(createStaffRoleDto);
+    const deactivatedAt = createStaffRoleDto.deactivated ? new Date() : null;
+
+    return this.staffRoleRepository.create({
+      ...createStaffRoleDto,
+      deactivatedAt,
+    });
   }
 
   findAll(dto: FindStaffRoleDto) {
@@ -66,7 +71,18 @@ export class StaffRolesService {
       }
     }
 
-    return await this.staffRoleRepository.update(staffRole, updateStaffRoleDto);
+    let deactivatedAt: Date | null = null;
+    if (
+      updateStaffRoleDto.deactivated !== undefined &&
+      updateStaffRoleDto.deactivated
+    ) {
+      deactivatedAt = new Date();
+    }
+
+    return await this.staffRoleRepository.update(staffRole, {
+      ...updateStaffRoleDto,
+      deactivatedAt,
+    });
   }
 
   async deactivate(id: string): Promise<StaffRoleEntity> {

@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { FindOptionsWhere, Not, Repository } from 'typeorm';
 
-import { CreateStaffRoleDto, UpdateStaffRoleDto } from '@/auth/staff-roles/dto';
 import { FindStaffRoleDto } from '@/auth/staff-roles/dto/find-staff-role.dto';
 import { StaffRoleEntity } from '@/auth/staff-roles/entity';
+import {
+  RepoCreateStaffRole,
+  RepoUpdateStaffRole,
+} from '@/auth/staff-roles/types';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -15,15 +18,8 @@ export class StaffRoleRepository {
     private readonly repository: Repository<StaffRoleEntity>,
   ) {}
 
-  create(dto: CreateStaffRoleDto) {
+  create(dto: RepoCreateStaffRole) {
     const newStaffRole = this.repository.create(dto);
-    if (dto.deactivated !== undefined) {
-      if (dto.deactivated) {
-        newStaffRole.deactivatedAt = new Date();
-      } else {
-        newStaffRole.deactivatedAt = null;
-      }
-    }
     return this.repository.save(newStaffRole);
   }
 
@@ -89,15 +85,7 @@ export class StaffRoleRepository {
     });
   }
 
-  update(staffRole: StaffRoleEntity, dto: UpdateStaffRoleDto) {
-    if (dto.deactivated !== undefined) {
-      if (dto.deactivated) {
-        staffRole.deactivatedAt = new Date();
-      } else {
-        staffRole.deactivatedAt = null;
-      }
-    }
-
+  update(staffRole: StaffRoleEntity, dto: RepoUpdateStaffRole) {
     this.repository.merge(staffRole, dto);
     return this.repository.save(staffRole);
   }
