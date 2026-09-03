@@ -12,7 +12,7 @@ export class AddressEntity extends BaseAddressWithoutLabelEntity {
   addressId: string;
 
   // Relations
-  @OneToMany(() => DistrictEntity, (district) => district.addresses)
+  @OneToMany(() => DistrictEntity, (district) => district.address)
   districts: DistrictEntity[];
 
   @OneToMany(() => SchoolEntity, (school) => school.addresses)
