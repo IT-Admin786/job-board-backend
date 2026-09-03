@@ -24,8 +24,11 @@ export class StaffEntity extends BaseEntity {
   @Column('uuid', { name: 'staff_role_id' })
   staffRoleId: string;
 
-  @NameColumn({ name: 'name' })
-  name: string;
+  @NameColumn({ name: 'firstname' })
+  firstName: string;
+
+  @NameColumn({ name: 'lastname' })
+  lastName: string;
 
   @EmailColumn({ name: 'email' })
   email: string;
