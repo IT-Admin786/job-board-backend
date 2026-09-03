@@ -21,7 +21,7 @@ export class StaffsService {
     private readonly staffRolesService: StaffRolesService,
   ) {}
 
-  async create(createStaffDto: CreateStaffDto) {
+  async create(createStaffDto: CreateStaffDto): Promise<StaffEntity> {
     await this.staffRolesService.findOneById(createStaffDto.staffRoleId);
     await this.checkForConflicts(createStaffDto.email);
 
@@ -29,11 +29,13 @@ export class StaffsService {
     const passwordHash = await argon2.hash(password);
     const deactivatedAt = deactivated ? new Date() : null;
 
-    return this.staffRepository.create({
+    const staffRaw = await this.staffRepository.create({
       ...rest,
       passwordHash,
       deactivatedAt,
     });
+
+    return { ...staffRaw, passwordHash: 'hidden' };
   }
 
   findAll(dto: FindStaffDto) {
@@ -75,12 +77,11 @@ export class StaffsService {
     }
 
     const { deactivated, ...updateDto } = updateStaffDto;
-    const deactivatedAt =
-      deactivated !== undefined
-        ? deactivated
-          ? new Date()
-          : null
-        : staff.deactivatedAt;
+    let deactivatedAt: Date | null = null;
+
+    if (deactivated !== undefined && deactivated) {
+      deactivatedAt = new Date();
+    }
 
     return this.staffRepository.update(staff, {
       ...updateDto,
