@@ -27,7 +27,7 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
-@Controller('benefits')
+@Controller('admin/benefits')
 @ApiTags('Benefits')
 export class BenefitsController {
   constructor(private readonly benefitsService: BenefitsService) {}

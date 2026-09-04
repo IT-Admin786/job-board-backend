@@ -1,20 +1,22 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
-import { ContactAddressesService } from '@/auth/contact-addresses/service';
 import {
   CreateContactAddressDto,
   UpdateContactAddressDto,
 } from '@/auth/contact-addresses/dto';
+import { ContactAddressesService } from '@/auth/contact-addresses/service';
 
-@Controller('contact-addresses')
+@Controller('admin/contact-addresses')
+@ApiTags('Contact Addresses')
 export class ContactAddressesController {
   constructor(
     private readonly contactAddressesService: ContactAddressesService,

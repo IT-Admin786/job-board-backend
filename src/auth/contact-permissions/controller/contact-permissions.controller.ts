@@ -1,20 +1,22 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
+  Get,
+  Param,
+  Patch,
+  Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
-import { ContactPermissionsService } from '@/auth/contact-permissions/service';
 import {
   CreateContactPermissionDto,
   UpdateContactPermissionDto,
 } from '@/auth/contact-permissions/dto';
+import { ContactPermissionsService } from '@/auth/contact-permissions/service';
 
-@Controller('contact-permissions')
+@Controller('admin/contact-permissions')
+@ApiTags('Contact Permissions')
 export class ContactPermissionsController {
   constructor(
     private readonly contactPermissionsService: ContactPermissionsService,
