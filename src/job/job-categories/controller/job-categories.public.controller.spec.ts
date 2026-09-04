@@ -5,20 +5,20 @@ import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobCategoryRepository } from '@/job/job-categories/repository';
 import { JobCategoriesService } from '@/job/job-categories/service';
 import { createTestingModule } from '@/shared/modules';
-import { JobCategoriesController } from './job-categories.controller';
+import { JobCategoriesPublicController } from './job-categories.public.controller';
 
-describe('JobCategoriesController', () => {
-  let controller: JobCategoriesController;
+describe('JobCategoriesPublicController', () => {
+  let controller: JobCategoriesPublicController;
   let dataSource: DataSource;
 
   beforeAll(async () => {
     const module = await createTestingModule({
       entities: [JobCategoryEntity],
-      controllers: [JobCategoriesController],
+      controllers: [JobCategoriesPublicController],
       providers: [JobCategoryRepository, JobCategoriesService],
     });
 
-    controller = module.get(JobCategoriesController);
+    controller = module.get(JobCategoriesPublicController);
     dataSource = module.get(getDataSourceToken('postgres'));
   });
 

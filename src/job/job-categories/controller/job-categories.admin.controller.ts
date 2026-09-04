@@ -28,8 +28,8 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('admin/job-categories')
-@ApiTags('Job Categories (Completed)')
-export class JobCategoriesController {
+@ApiTags('Job Categories Admin (Completed)')
+export class JobCategoriesAdminController {
   constructor(private readonly jobCategoriesService: JobCategoriesService) {}
 
   @Get()

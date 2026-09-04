@@ -19,7 +19,10 @@ export class SchoolRepository {
   ) {}
 
   async findAll(dto: FindSchoolDto) {
-    const queryBuilder = this.repository.createQueryBuilder('school');
+    const queryBuilder = this.repository
+      .createQueryBuilder('school')
+      .leftJoinAndSelect('school.address', 'address')
+      .leftJoinAndSelect('school.district', 'district');
 
     if (dto.search) {
       queryBuilder.andWhere('school.name ILIKE :search', {
@@ -32,10 +35,35 @@ export class SchoolRepository {
     return queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: SchoolFindOne, ignoreId?: string) {
+  async exists(dto: SchoolFindOne, ignoreId?: string) {
     if (!dto.name && !dto.slug) return null;
 
     const queryBuilder = this.repository.createQueryBuilder('school');
+
+    if (dto.name) {
+      queryBuilder.andWhere('school.name = :name', { name: dto.name });
+    }
+
+    if (dto.slug) {
+      queryBuilder.andWhere('school.slug = :slug', { slug: dto.slug });
+    }
+
+    if (ignoreId) {
+      queryBuilder.andWhere('school.schoolId <> :schoolId', {
+        schoolId: ignoreId,
+      });
+    }
+
+    return queryBuilder.getOne();
+  }
+
+  async findOne(dto: SchoolFindOne, ignoreId?: string) {
+    if (!dto.name && !dto.slug) return null;
+
+    const queryBuilder = this.repository
+      .createQueryBuilder('school')
+      .leftJoinAndSelect('school.address', 'address')
+      .leftJoinAndSelect('school.district', 'district');
 
     if (dto.name) {
       queryBuilder.andWhere('school.name = :name', { name: dto.name });
@@ -58,6 +86,10 @@ export class SchoolRepository {
     return this.repository.findOne({
       where: {
         schoolId,
+      },
+      relations: {
+        address: true,
+        district: true,
       },
       withDeleted,
     });
