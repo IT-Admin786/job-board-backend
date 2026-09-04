@@ -27,7 +27,7 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
-@Controller('system-configs')
+@Controller('admin/system-configs')
 @ApiTags('System Configs (Completed)')
 export class SystemConfigsController {
   constructor(private readonly systemConfigService: SystemConfigsService) {}

@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
 import {
   CreateContactEmploymentHistoryDto,
@@ -14,7 +15,8 @@ import {
 } from '@/auth/contact-employment-histories/dto';
 import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
 
-@Controller('contact-employment-histories')
+@Controller('admin/contact-employment-histories')
+@ApiTags('Contact Employment Histories')
 export class ContactEmploymentHistoriesController {
   constructor(
     private readonly contactEmploymentHistoriesService: ContactEmploymentHistoriesService,

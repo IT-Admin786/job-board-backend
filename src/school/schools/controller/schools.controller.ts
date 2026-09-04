@@ -27,7 +27,7 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
-@Controller('schools')
+@Controller('admin/schools')
 @ApiTags('Schools')
 export class SchoolsController {
   constructor(private readonly schoolsService: SchoolsService) {}

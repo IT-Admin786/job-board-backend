@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
 import {
   CreateContactLanguageDto,
@@ -14,7 +15,8 @@ import {
 } from '@/auth/contact-languages/dto';
 import { ContactLanguagesService } from '@/auth/contact-languages/service';
 
-@Controller('contact-languages')
+@Controller('admin/contact-languages')
+@ApiTags('Contact Languages')
 export class ContactLanguagesController {
   constructor(
     private readonly contactLanguagesService: ContactLanguagesService,
