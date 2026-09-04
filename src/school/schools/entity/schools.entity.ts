@@ -62,7 +62,7 @@ export class SchoolEntity extends BaseEntity {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'address_id' })
-  addresses: AddressEntity;
+  address: AddressEntity;
 
   @ManyToOne(() => DistrictEntity, (district) => district.schools, {
     nullable: false,

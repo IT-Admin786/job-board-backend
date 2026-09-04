@@ -68,9 +68,9 @@ export class SchoolsService {
   // ====== Helper functions ======
 
   async checkExistingSchool(dto: SchoolFindOne, ignoreId?: string) {
-    const existingDistrict = await this.schoolRepository.findOne(dto, ignoreId);
+    const existingDistrict = await this.schoolRepository.exists(dto, ignoreId);
 
-    if (existingDistrict !== null) {
+    if (existingDistrict) {
       throw new ConflictException(
         `School with same name, or slug already exists`,
       );

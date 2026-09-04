@@ -1,3 +1,7 @@
+import { ApiProperty } from '@nestjs/swagger';
+
+import { AddressResponseDto } from '@/school/addresses/dto';
+import { DistrictResponseWithoutAddressDto } from '@/school/districts/dto';
 import { DateField, StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
@@ -32,4 +36,10 @@ export class SchoolResponseDto extends BaseResponseDto {
     description: 'contact mobile',
   })
   contactMobile: string | null;
+
+  @ApiProperty({})
+  address: AddressResponseDto;
+
+  @ApiProperty({})
+  district: DistrictResponseWithoutAddressDto;
 }
