@@ -15,7 +15,7 @@ export class AddressEntity extends BaseAddressWithoutLabelEntity {
   @OneToMany(() => DistrictEntity, (district) => district.address)
   districts: DistrictEntity[];
 
-  @OneToMany(() => SchoolEntity, (school) => school.addresses)
+  @OneToMany(() => SchoolEntity, (school) => school.address)
   schools: SchoolEntity[];
 
   @OneToMany(() => JobEntity, (job) => job.address)

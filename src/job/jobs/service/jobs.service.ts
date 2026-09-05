@@ -1,6 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { ContactsService } from '@/auth/contacts/service';
+import { StaffsService } from '@/auth/staffs/service';
 import {
   CreateJobDto,
   FindJobDto,
@@ -19,6 +20,7 @@ export class JobsService {
     private readonly addressService: AddressesService,
     private readonly contactService: ContactsService,
     private readonly schoolService: SchoolsService,
+    private readonly staffService: StaffsService,
   ) {}
 
   async findAll(dto: FindJobDto) {
@@ -56,7 +58,7 @@ export class JobsService {
     );
 
     await handleForeignKeyNotFound(
-      async () => await this.contactService.findOneById(dto.staffManagerId),
+      async () => await this.staffService.findOneById(dto.staffManagerId),
       'Staff Manager not found',
     );
     await handleForeignKeyNotFound(

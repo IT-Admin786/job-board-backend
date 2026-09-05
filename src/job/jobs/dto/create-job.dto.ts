@@ -4,6 +4,7 @@ import {
   IsDateString,
   IsEnum,
   IsInt,
+  IsNumber,
   IsOptional,
   IsUrl,
 } from 'class-validator';
@@ -15,7 +16,12 @@ import {
   JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
-import { NameField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  NameField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 
 export class CreateJobDto {
   @UuidField({
@@ -136,7 +142,7 @@ export class CreateJobDto {
     example: 40000,
   })
   @IsOptional()
-  @IsInt()
+  @IsNumber()
   minPay?: number;
 
   @ApiPropertyOptional({
@@ -144,7 +150,7 @@ export class CreateJobDto {
     example: 60000,
   })
   @IsOptional()
-  @IsInt()
+  @IsNumber()
   maxPay?: number;
 
   @ApiPropertyOptional({
@@ -181,6 +187,12 @@ export class CreateJobDto {
   @IsOptional()
   @IsEnum(JobStatusEnum)
   status?: JobStatusEnum;
+
+  @BooleanField({
+    description: 'whether the pay should be disclosed',
+    example: false,
+  })
+  doNotDisclosePay?: boolean;
 
   @ApiPropertyOptional({
     description: 'expected working hours',

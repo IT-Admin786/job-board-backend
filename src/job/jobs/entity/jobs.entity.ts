@@ -92,10 +92,10 @@ export class JobEntity extends BaseEntity {
   })
   contractType: JobContractTypeEnum | null;
 
-  @Column({ name: 'min_pay', type: 'bigint', nullable: true })
+  @Column({ name: 'min_pay', type: 'double precision', nullable: true })
   minPay: number | null;
 
-  @Column({ name: 'max_pay', type: 'bigint', nullable: true })
+  @Column({ name: 'max_pay', type: 'double precision', nullable: true })
   maxPay: number | null;
 
   @Column({
@@ -156,6 +156,7 @@ export class JobEntity extends BaseEntity {
     nullable: true,
     onDelete: 'RESTRICT',
   })
+  @JoinColumn({ name: 'staff_manager_id' })
   staffManager: StaffEntity;
 
   @ManyToOne(() => AddressEntity, {

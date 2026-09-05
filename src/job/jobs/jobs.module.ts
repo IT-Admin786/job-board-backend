@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ContactsModule } from '@/auth/contacts/contacts.module';
+import { StaffsModule } from '@/auth/staffs/staffs.module';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { JobsService } from '@/job/jobs/service';
@@ -15,6 +16,7 @@ import { JobsAdminController, JobsPublicController } from './controller';
     SchoolsModule,
     ContactsModule,
     AddressesModule,
+    StaffsModule,
   ],
   controllers: [JobsAdminController, JobsPublicController],
   providers: [JobsService, JobRepository],
