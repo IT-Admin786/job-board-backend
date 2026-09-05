@@ -18,6 +18,18 @@ export class SchoolRepository {
     private readonly repository: Repository<SchoolEntity>,
   ) {}
 
+  async count(dto: FindSchoolDto) {
+    const queryBuilder = this.repository.createQueryBuilder('school');
+
+    if (dto.search) {
+      queryBuilder.andWhere('school.name ILIKE :search', {
+        search: `%${dto.search}%`,
+      });
+    }
+
+    return queryBuilder.getCount();
+  }
+
   async findAll(dto: FindSchoolDto) {
     const queryBuilder = this.repository
       .createQueryBuilder('school')

@@ -2,11 +2,17 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsNumber, IsOptional } from 'class-validator';
 
 import { JobStatusEnum } from '@/job/types';
-import { CoordinatesField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanQueryField,
+  CoordinatesField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
+import { BooleanStatusEnum } from '@/shared/types';
 
-export class FindJobPublicDto extends BaseFilterRequestDto {
+export class CommonFindJobPublicDto extends BaseFilterRequestDto {
   @StringField({
     description: 'job category id',
     optional: true,
@@ -30,7 +36,16 @@ export class FindJobPublicDto extends BaseFilterRequestDto {
   radialDistanceInMiles?: number;
 }
 
-export class FindJobDto extends FindJobPublicDto {
+export class FindJobPublicDto extends CommonFindJobPublicDto {
+  @BooleanQueryField({
+    description: 'featured jobs',
+    example: BooleanStatusEnum.ALL,
+    optional: true,
+  })
+  featured?: BooleanStatusEnum;
+}
+
+export class FindJobDto extends CommonFindJobPublicDto {
   @UuidField({
     description: 'school id',
     optional: true,

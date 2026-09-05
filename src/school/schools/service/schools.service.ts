@@ -16,6 +16,10 @@ import { SchoolFindOne } from '@/school/schools/types';
 export class SchoolsService {
   constructor(private readonly schoolRepository: SchoolRepository) {}
 
+  async count(dto: FindSchoolDto) {
+    return await this.schoolRepository.count(dto);
+  }
+
   async findAll(dto: FindSchoolDto) {
     const [schools, total] = await this.schoolRepository.findAll(dto);
 
