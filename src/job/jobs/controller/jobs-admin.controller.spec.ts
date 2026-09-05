@@ -7,6 +7,12 @@ import { ContactsService } from '@/auth/contacts/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RoleRepository } from '@/auth/roles/repository';
 import { RolesService } from '@/auth/roles/service';
+import { StaffRoleEntity } from '@/auth/staff-roles/entity';
+import { StaffRoleRepository } from '@/auth/staff-roles/repository';
+import { StaffRolesService } from '@/auth/staff-roles/service';
+import { StaffEntity } from '@/auth/staffs/entity';
+import { StaffRepository } from '@/auth/staffs/repository';
+import { StaffsService } from '@/auth/staffs/service';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { JobsService } from '@/job/jobs/service';
@@ -31,6 +37,8 @@ describe('JobsController', () => {
         ContactEntity,
         RoleEntity,
         SchoolEntity,
+        StaffEntity,
+        StaffRoleEntity,
       ],
       controllers: [JobsAdminController],
       providers: [
@@ -44,6 +52,10 @@ describe('JobsController', () => {
         RolesService,
         SchoolRepository,
         SchoolsService,
+        StaffRepository,
+        StaffsService,
+        StaffRoleRepository,
+        StaffRolesService,
       ],
     });
 

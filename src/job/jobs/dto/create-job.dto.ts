@@ -191,6 +191,7 @@ export class CreateJobDto {
   @BooleanField({
     description: 'whether the pay should be disclosed',
     example: false,
+    optional: true,
   })
   doNotDisclosePay?: boolean;
 
