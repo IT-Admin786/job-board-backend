@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
 import {
   CreateContactCertificationDto,
@@ -14,7 +15,8 @@ import {
 } from '@/auth/contact-certifications/dto';
 import { ContactCertificationsService } from '@/auth/contact-certifications/service';
 
-@Controller('contact-certifications')
+@Controller('admin/contact-certifications')
+@ApiTags('Contact Certifications')
 export class ContactCertificationsController {
   constructor(
     private readonly contactCertificationsService: ContactCertificationsService,

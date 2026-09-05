@@ -1,3 +1,6 @@
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+
+import { AddressResponseDto } from '@/school/addresses/dto';
 import { StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
@@ -17,4 +20,12 @@ export class DistrictResponseDto extends BaseResponseDto {
     example: 'Meridian district',
   })
   name: string;
+
+  @ApiProperty({})
+  address: AddressResponseDto;
 }
+
+export class DistrictResponseWithoutAddressDto extends OmitType(
+  DistrictResponseDto,
+  ['address'] as const,
+) {}

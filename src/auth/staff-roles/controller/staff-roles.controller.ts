@@ -26,7 +26,7 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
-@Controller('/admin/staff-roles')
+@Controller('admin/staff-roles')
 @ApiTags('Staff Roles (Completed)')
 export class StaffRolesController {
   constructor(private readonly staffRolesService: StaffRolesService) {}
