@@ -21,6 +21,10 @@ export class JobsService {
     private readonly schoolService: SchoolsService,
   ) {}
 
+  async count(dto: FindJobDto) {
+    return await this.jobRepository.count(dto);
+  }
+
   async findAll(dto: FindJobDto) {
     const [jobs, total] = await this.jobRepository.findAll(dto);
 
