@@ -11,8 +11,6 @@ export class JobsPublicController {
 
   @Get()
   async findAll(@Query() dto: FindJobPublicDto) {
-    console.log('dto values: ', dto);
-
     return await this.jobService.findAllPublic(dto);
   }
 }
