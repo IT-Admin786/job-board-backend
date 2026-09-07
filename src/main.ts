@@ -1,16 +1,15 @@
 import { ValidationPipe } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
 import { AppModule } from './app.module';
+import { env } from './env';
 import { HttpExceptionFilter } from './global-exception.filter';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  const configService = app.get(ConfigService);
-  const apiVersion = configService.get<string>('API_VERSION', 'v1');
+  const apiVersion = env.API_VERSION;
 
   app.setGlobalPrefix(`/api/${apiVersion}`);
 
@@ -29,7 +28,7 @@ async function bootstrap() {
   );
 
   app.enableCors({
-    origin: ['http://localhost:9999'],
+    origin: env.ALLOWED_ORIGINS,
     credentials: true,
   });
 
@@ -44,6 +43,6 @@ async function bootstrap() {
   const document = SwaggerModule.createDocument(app, config);
   SwaggerModule.setup('api/docs', app, document);
 
-  await app.listen(process.env.PORT ?? 3000);
+  await app.listen(env.PORT ?? 3000);
 }
 void bootstrap();
