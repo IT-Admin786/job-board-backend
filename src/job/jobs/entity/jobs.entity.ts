@@ -137,6 +137,9 @@ export class JobEntity extends BaseEntity {
   @Column({ name: 'expires_at', type: 'date', nullable: true })
   expiresAt: Date | null;
 
+  @Column({ name: 'featured', type: 'boolean', default: false })
+  featured: boolean;
+
   // Relations
 
   @ManyToOne(() => JobCategoryEntity, (category) => category.jobs, {

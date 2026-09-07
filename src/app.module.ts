@@ -4,12 +4,12 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
-import { SchoolModule } from './school/school.module';
-import { JobModule } from './job/job.module';
-import { SubscriptionModule } from './subscription/subscription.module';
-import { PaymentModule } from './payment/payment.module';
-
 import databaseConfig from './config/database.config';
+import { GlobalModule } from './global/global.module';
+import { JobModule } from './job/job.module';
+import { PaymentModule } from './payment/payment.module';
+import { SchoolModule } from './school/school.module';
+import { SubscriptionModule } from './subscription/subscription.module';
 
 @Module({
   imports: [
@@ -42,6 +42,7 @@ import databaseConfig from './config/database.config';
     JobModule,
     SubscriptionModule,
     PaymentModule,
+    GlobalModule,
   ],
 })
 export class AppModule {}

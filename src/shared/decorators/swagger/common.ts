@@ -16,7 +16,11 @@ import {
 
 import { onlyNumeric } from '@/shared/constants/regex';
 import { CoordinatesDto } from '@/shared/dto/swagger';
-import { ActiveStatusEnum, FieldOptions } from '@/shared/types';
+import {
+  ActiveStatusEnum,
+  BooleanStatusEnum,
+  FieldOptions,
+} from '@/shared/types';
 import { getOptionalDecorators } from '@/shared/utils';
 
 export function NameField(options: FieldOptions<string>) {
@@ -124,6 +128,16 @@ export function BooleanField(options: FieldOptions<boolean>) {
   });
 
   return applyDecorators(...decorators, IsBoolean());
+}
+
+export function BooleanQueryField(options: FieldOptions<BooleanStatusEnum>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+    enum: BooleanStatusEnum,
+  });
+
+  return applyDecorators(...decorators, IsEnum(BooleanStatusEnum));
 }
 
 export function UrlField(options: FieldOptions<string>) {

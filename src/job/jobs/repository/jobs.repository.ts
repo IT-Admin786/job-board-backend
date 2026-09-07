@@ -10,6 +10,7 @@ import {
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
 import { AddressEntity } from '@/school/addresses/entity';
+import { BooleanStatusEnum } from '@/shared/types';
 import { getRadialWhereClause, paginate } from '@/shared/utils';
 
 @Injectable()
@@ -18,6 +19,24 @@ export class JobRepository {
     @InjectRepository(JobEntity, 'postgres')
     private readonly repository: Repository<JobEntity>,
   ) {}
+
+  async count(dto: FindJobDto) {
+    const queryBuilder = this.repository.createQueryBuilder('job');
+
+    if (dto.schoolId) {
+      queryBuilder.andWhere('job.schoolId = :schoolId', {
+        schoolId: dto.schoolId,
+      });
+    }
+
+    this.applyCommonJobFilters(queryBuilder, 'job', dto);
+
+    if (dto.status) {
+      queryBuilder.andWhere('job.status = :status', { status: dto.status });
+    }
+
+    return queryBuilder.getCount();
+  }
 
   async findAll(dto: FindJobDto) {
     const queryBuilder = this.repository.createQueryBuilder('job');
@@ -49,6 +68,14 @@ export class JobRepository {
     const queryBuilder = this.repository.createQueryBuilder('job');
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
+
+    if (dto.featured) {
+      if (dto.featured === BooleanStatusEnum.TRUE) {
+        queryBuilder.andWhere('job.featured = TRUE');
+      } else if (dto.featured === BooleanStatusEnum.FALSE) {
+        queryBuilder.andWhere('job.featured = FALSE');
+      }
+    }
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 

@@ -1,17 +1,19 @@
-import { Test } from '@nestjs/testing';
-import { ConfigModule, ConfigService } from '@nestjs/config';
-import { TypeOrmModule } from '@nestjs/typeorm';
 import { Provider, Type } from '@nestjs/common';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { Test } from '@nestjs/testing';
+import { TypeOrmModule } from '@nestjs/typeorm';
 
 import databaseConfig from '@/config/database.config';
 
 type TestingModuleProps = {
+  imports?: Type[];
   entities?: Type<object>[];
   providers?: Provider[];
   controllers?: Type[];
 };
 
 export async function createTestingModule({
+  imports,
   entities,
   providers,
   controllers,
@@ -39,6 +41,8 @@ export async function createTestingModule({
       }),
 
       TypeOrmModule.forFeature(entities, 'postgres'),
+
+      ...(imports || []),
     ],
     controllers,
     providers,
