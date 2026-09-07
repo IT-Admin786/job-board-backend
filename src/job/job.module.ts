@@ -9,7 +9,6 @@ import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobRecruitmentTimelineEntity } from '@/job/entity/job-recruitment-timelines.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
-import { JobTypeEntity } from '@/job/entity/job-types.entity';
 import { TypeEntity } from '@/job/entity/types.entity';
 import { BenefitsModule } from './benefits/benefits.module';
 import { JobCertificationEntity } from './entity/job-certifications.entity';
@@ -21,7 +20,6 @@ import { JobsModule } from './jobs/jobs.module';
     TypeOrmModule.forFeature(
       [
         JobLanguageEntity,
-        JobTypeEntity,
         TypeEntity,
         JobRecruitmentTimelineEntity,
         JobApplicationEntity,

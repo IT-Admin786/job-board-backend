@@ -18,6 +18,7 @@ import {
 } from '@/job/types';
 import {
   BooleanField,
+  IsSlug,
   NameField,
   StringField,
   UuidField,
@@ -60,6 +61,13 @@ export class CreateJobDto {
     example: 'Special Education Teacher',
   })
   title: string;
+
+  @NameField({
+    description: 'job slug',
+    example: 'special-education-teacher',
+  })
+  @IsSlug()
+  slug: string;
 
   @StringField({
     description: 'job description',
