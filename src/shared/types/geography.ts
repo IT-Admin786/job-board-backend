@@ -1,4 +1,6 @@
 export type PointType = {
   type: 'Point';
-  coordinates: [number, number]; // uses [longitude, latitude]
+  coordinates: CoordinateType;
 };
+
+export type CoordinateType = [number, number]; // uses [longitude, latitude]

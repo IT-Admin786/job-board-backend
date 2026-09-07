@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
 import {
   CreateRolePermissionDto,
@@ -14,7 +15,8 @@ import {
 } from '@/auth/role-permissions/dto';
 import { RolePermissionsService } from '@/auth/role-permissions/service';
 
-@Controller('role-permissions')
+@Controller('admin/role-permissions')
+@ApiTags('Role Permissions')
 export class RolePermissionsController {
   constructor(
     private readonly rolePermissionsService: RolePermissionsService,

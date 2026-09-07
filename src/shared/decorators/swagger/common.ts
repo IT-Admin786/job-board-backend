@@ -1,22 +1,180 @@
 import { applyDecorators } from '@nestjs/common';
-import { ApiProperty } from '@nestjs/swagger';
-import { IsOptional, IsString, Length } from 'class-validator';
+import { plainToInstance, Transform } from 'class-transformer';
+import {
+  IsBoolean,
+  IsDateString,
+  IsEmail,
+  IsEnum,
+  IsNumber,
+  IsString,
+  IsUrl,
+  IsUUID,
+  Length,
+  Matches,
+  ValidateNested,
+} from 'class-validator';
 
-import { FieldOptions } from '@/shared/types';
+import { onlyNumeric } from '@/shared/constants/regex';
+import { CoordinatesDto } from '@/shared/dto/swagger';
+import {
+  ActiveStatusEnum,
+  BooleanStatusEnum,
+  FieldOptions,
+} from '@/shared/types';
+import { getOptionalDecorators } from '@/shared/utils';
 
-export function NameField(options: FieldOptions) {
-  const decorators: PropertyDecorator[] = [
-    ApiProperty({
-      description: options.description,
+export function NameField(options: FieldOptions<string>) {
+  const decorators: PropertyDecorator[] = getOptionalDecorators(
+    options.optional,
+    {
       example: options.example,
-    }),
-    IsString(),
-    Length(2, 100),
-  ];
+      description: options.description,
+    },
+  );
 
-  if (options?.optional) {
-    decorators.push(IsOptional());
-  }
+  decorators.push(IsString());
+  decorators.push(Length(2, 100));
 
   return applyDecorators(...decorators);
+}
+
+export function EmailField(options: FieldOptions) {
+  const decorators: PropertyDecorator[] = getOptionalDecorators(
+    options.optional,
+    {
+      example: options.example,
+      description: options.description,
+    },
+  );
+
+  decorators.push(IsEmail());
+  decorators.push(
+    Transform(({ value }: { value: string }) => value.toLowerCase()),
+  );
+
+  return applyDecorators(...decorators);
+}
+
+export function MobileCountryCodeField(options: FieldOptions) {
+  const decorators: PropertyDecorator[] = getOptionalDecorators(
+    options.optional,
+    {
+      example: options.example,
+      description: options.description,
+    },
+  );
+
+  decorators.push(IsString());
+  decorators.push(Length(1, 10));
+  decorators.push(Matches(onlyNumeric));
+
+  return applyDecorators(...decorators);
+}
+
+export function MobileField(options: FieldOptions) {
+  const decorators: PropertyDecorator[] = getOptionalDecorators(
+    options.optional,
+    {
+      example: options.example,
+      description: options.description,
+    },
+  );
+  decorators.push(IsString());
+  decorators.push(Length(6, 20));
+  decorators.push(Matches(onlyNumeric));
+
+  return applyDecorators(...decorators);
+}
+
+export function DateField(options: FieldOptions) {
+  const optionalDecorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+  return applyDecorators(...optionalDecorators, IsDateString());
+}
+
+export function StringField(options: FieldOptions) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+
+  return applyDecorators(...decorators, IsString());
+}
+
+export function UuidField(options: FieldOptions) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+
+  return applyDecorators(...decorators, IsUUID());
+}
+
+export function NumberField(options: FieldOptions<number>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+
+  return applyDecorators(...decorators, IsNumber());
+}
+
+export function BooleanField(options: FieldOptions<boolean>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+
+  return applyDecorators(...decorators, IsBoolean());
+}
+
+export function BooleanQueryField(options: FieldOptions<BooleanStatusEnum>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+    enum: BooleanStatusEnum,
+  });
+
+  return applyDecorators(...decorators, IsEnum(BooleanStatusEnum));
+}
+
+export function UrlField(options: FieldOptions<string>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+
+  return applyDecorators(...decorators, IsUrl());
+}
+
+export function StatusField(options: FieldOptions) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+    enum: ActiveStatusEnum,
+  });
+
+  return applyDecorators(...decorators, IsEnum(ActiveStatusEnum));
+}
+
+export function CoordinatesField(options: FieldOptions<string>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+    type: options.type,
+  });
+
+  return applyDecorators(
+    ...decorators,
+    Transform(({ value }: { value?: string | null }) => {
+      if (typeof value !== 'string') return value;
+      const [latitude, longitude] = value
+        .split(',')
+        .map((coord) => Number(coord.trim()));
+      return plainToInstance(CoordinatesDto, { latitude, longitude });
+    }),
+    ValidateNested(),
+  );
 }

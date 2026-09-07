@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
-import { SchoolEntity } from '@/school/entity/schools.entity';
+import { SchoolEntity } from '@/school/schools/entity';
 import { BaseEmploymentHistoryEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'contact_employment_histories' })

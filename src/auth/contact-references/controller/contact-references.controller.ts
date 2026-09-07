@@ -7,6 +7,7 @@ import {
   Patch,
   Post,
 } from '@nestjs/common';
+import { ApiTags } from '@nestjs/swagger';
 
 import {
   CreateContactReferenceDto,
@@ -14,7 +15,8 @@ import {
 } from '@/auth/contact-references/dto';
 import { ContactReferencesService } from '@/auth/contact-references/service';
 
-@Controller('contact-references')
+@Controller('admin/contact-references')
+@ApiTags('Contact References')
 export class ContactReferencesController {
   constructor(
     private readonly contactReferencesService: ContactReferencesService,

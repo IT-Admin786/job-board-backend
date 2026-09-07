@@ -1,4 +1,6 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+
+import { PointType } from '@/shared/types';
 
 export class ApiResponseDto<T = undefined> {
   @ApiProperty({
@@ -39,4 +41,30 @@ export class BaseResponseDto {
 
   @ApiProperty({})
   updatedAt: Date;
+}
+
+export class BaseAddressResponseDto extends BaseResponseDto {
+  @ApiProperty({ example: 'Permanent address' })
+  label: string;
+
+  @ApiProperty({ example: 'Navi Mumbai' })
+  addressLine1: string;
+
+  @ApiPropertyOptional({ example: 'Sector 20' })
+  addressLine2: string | null;
+
+  @ApiProperty({ example: 'India' })
+  country: string;
+
+  @ApiProperty({ example: 'Maharashtra' })
+  state: string;
+
+  @ApiProperty({ example: 'Navi Mumbai' })
+  city: string;
+
+  @ApiProperty({ example: '401504' })
+  zipCode: string;
+
+  @ApiPropertyOptional({})
+  location: PointType | null;
 }

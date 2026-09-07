@@ -8,7 +8,6 @@ import { CreateRoleDto, UpdateRoleDto } from '@/auth/roles/dto';
 import { FindRoleDto } from '@/auth/roles/dto/find-role.dto';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RoleRepository } from '@/auth/roles/repository';
-import { ApiResponseDto } from '@/shared/dto';
 
 @Injectable()
 export class RolesService {
@@ -28,8 +27,8 @@ export class RolesService {
     return this.roleRepository.findAll(dto);
   }
 
-  async findOneById(id: string) {
-    const role = await this.roleRepository.findOneById(id);
+  async findOneById(id: string, withDeleted?: boolean) {
+    const role = await this.roleRepository.findOneById(id, withDeleted);
 
     if (!role) {
       throw new NotFoundException('Role not found');
@@ -49,66 +48,41 @@ export class RolesService {
   }
 
   async update(id: string, updateRoleDto: UpdateRoleDto) {
-    const role = await this.roleRepository.findOneById(id);
+    const role = await this.findOneById(id);
 
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
+    if (updateRoleDto.name && updateRoleDto.name !== role.name) {
+      const roleExists = await this.roleRepository.exists(
+        updateRoleDto.name,
+        id,
+      );
 
-    const roleExists = await this.roleRepository.exists(role.name, id);
-
-    if (roleExists) {
-      throw new ConflictException('Role already exists');
+      if (roleExists) {
+        throw new ConflictException('Role already exists');
+      }
     }
 
     return await this.roleRepository.update(role, updateRoleDto);
   }
 
   async deactivate(id: string): Promise<RoleEntity> {
-    const role = await this.roleRepository.findOneById(id);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
+    const role = await this.findOneById(id);
 
     return await this.roleRepository.deactivate(role);
   }
 
   async activate(id: string): Promise<RoleEntity> {
-    const role = await this.roleRepository.findOneById(id);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
+    const role = await this.findOneById(id);
 
     return this.roleRepository.activate(role);
   }
 
-  async remove(id: string): Promise<ApiResponseDto> {
-    const role = await this.roleRepository.findOneById(id);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
-
+  async remove(id: string) {
+    await this.findOneById(id);
     await this.roleRepository.delete(id);
-    return {
-      success: true,
-      message: 'Role deleted successfully',
-    };
   }
 
-  async restore(id: string): Promise<ApiResponseDto> {
-    const role = await this.roleRepository.findOneById(id, true);
-
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
-
+  async restore(id: string) {
+    await this.findOneById(id, true);
     await this.roleRepository.restore(id);
-    return {
-      success: true,
-      message: 'Role restored successfully',
-    };
   }
 }

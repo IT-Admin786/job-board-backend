@@ -7,10 +7,10 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { BaseEducationEntity } from '@/shared/entity';
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
-import { SchoolEntity } from '@/school/entity/schools.entity';
-import { SchoolTypeEntity } from '@/common/entity/school-type.entity';
+import { SchoolTypeEntity } from '@/common/school-types/entity';
+import { SchoolEntity } from '@/school/schools/entity';
+import { BaseEducationEntity } from '@/shared/entity';
 
 @Entity({ schema: 'auth', name: 'contact_educations' })
 @Index('IDX_CONTACT_EDUCATION_DELETED_AT', ['deletedAt'])

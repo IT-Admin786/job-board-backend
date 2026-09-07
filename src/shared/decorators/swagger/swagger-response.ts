@@ -6,7 +6,14 @@ import {
   getSchemaPath,
 } from '@nestjs/swagger';
 
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+// NOTE: Added full path import to prevent the cyclic import error
+// Because dtos -> imports decorators
+// So to prevent dtos -> imports decorators -> import dtos
+// This happens because of index.ts import convention, because it starts to load all the files inside it
+import {
+  ApiPaginationResponseDto,
+  ApiResponseDto,
+} from '@/shared/dto/api-response.dto';
 
 export function ApiCreatedSuccessResponse<TModel extends Type<object>>(
   model: TModel,

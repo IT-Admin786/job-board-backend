@@ -1,0 +1,169 @@
+import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  ApiProperty,
+  ApiPropertyOptional,
+  ApiPropertyOptions,
+} from '@nestjs/swagger';
+import { IsOptional } from 'class-validator';
+import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
+import { BaseAddressFilterRequestDto } from '@/shared/dto';
+import { CoordinatesDto } from '@/shared/dto/swagger';
+import { FieldOptions } from '@/shared/types';
+
+export function getOptionalDecorators(
+  optional?: FieldOptions['optional'],
+  propertyOptions?: ApiPropertyOptions,
+) {
+  const decorators: PropertyDecorator[] = [];
+
+  if (optional) {
+    decorators.push(ApiPropertyOptional(propertyOptions));
+    decorators.push(IsOptional());
+  } else {
+    decorators.push(ApiProperty(propertyOptions));
+  }
+  return decorators;
+}
+
+export function paginate<Entity extends ObjectLiteral>(
+  queryBuilder: SelectQueryBuilder<Entity>,
+  {
+    reqPage,
+    reqLimit,
+  }: {
+    reqPage?: number;
+    reqLimit?: number;
+  },
+) {
+  const page = Math.max(reqPage || 0, 1);
+
+  const limit = Math.min(
+    Math.max(reqLimit || DEFAULT_PAGE_LIMIT, 0),
+    MAX_PAGE_LIMIT,
+  );
+
+  const entitiesToSkip = (page - 1) * limit;
+  queryBuilder.skip(entitiesToSkip).take(limit);
+
+  return queryBuilder;
+}
+
+type ApplyAddressFiltersOptions = {
+  hasLabel?: boolean;
+};
+
+export function applyAddressFilters<Entity extends ObjectLiteral>(
+  queryBuilder: SelectQueryBuilder<Entity>,
+  alias: string,
+  query: BaseAddressFilterRequestDto,
+  options?: ApplyAddressFiltersOptions,
+) {
+  if (query.search) {
+    const search = `%${query.search}%`;
+    const { hasLabel = true } = options ?? {};
+
+    queryBuilder.andWhere(
+      new Brackets((qb) => {
+        if (hasLabel)
+          qb.orWhere(`${alias}.label ILIKE :search`, {
+            search,
+          });
+
+        qb.orWhere(`${alias}.addressLine1 ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.addressLine2 ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.city ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.state ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.country ILIKE :search`, {
+          search,
+        });
+
+        qb.orWhere(`${alias}.zipCode ILIKE :search`, {
+          search,
+        });
+      }),
+    );
+  }
+  if (query.coordinates) {
+    getRadialWhereClause(
+      queryBuilder,
+      `${alias}.location`,
+      query.coordinates,
+      query.radialDistanceInMiles,
+    );
+  }
+
+  if (query.city) {
+    queryBuilder.andWhere(`${alias}.city ILIKE :city`, {
+      city: query.city,
+    });
+  }
+
+  if (query.state) {
+    queryBuilder.andWhere(`${alias}.state ILIKE :state`, {
+      state: query.state,
+    });
+  }
+
+  if (query.country) {
+    queryBuilder.andWhere(`${alias}.country ILIKE :country`, {
+      country: query.country,
+    });
+  }
+
+  if (query.zipCode) {
+    queryBuilder.andWhere(`${alias}.zipCode = :zipCode`, {
+      zipCode: query.zipCode,
+    });
+  }
+
+  return queryBuilder;
+}
+
+export async function handleForeignKeyNotFound(
+  callback: () => Promise<unknown>,
+  message: string,
+) {
+  try {
+    await callback();
+  } catch (e) {
+    if (e instanceof NotFoundException) {
+      throw new BadRequestException(message);
+    }
+    throw e;
+  }
+}
+
+export function getRadialWhereClause<Entity extends ObjectLiteral>(
+  query: SelectQueryBuilder<Entity>,
+  geoColumn: string,
+  coordinates: CoordinatesDto,
+  radialDistanceInMeters?: number,
+) {
+  const { longitude, latitude } = coordinates;
+  query.where(
+    `ST_DWithin(${geoColumn}::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)`,
+    {
+      lng: longitude,
+      lat: latitude,
+      radius: milesToMeters(radialDistanceInMeters || 25),
+    },
+  );
+}
+
+export function milesToMeters(miles: number) {
+  return miles * 1609.34;
+}

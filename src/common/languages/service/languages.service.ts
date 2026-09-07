@@ -10,6 +10,7 @@ import {
   UpdateLanguageDto,
 } from '@/common/languages/dto';
 import { LanguageRepository } from '@/common/languages/repository';
+import { LanguageFindOne } from '@/common/languages/types';
 
 @Injectable()
 export class LanguagesService {
@@ -32,34 +33,28 @@ export class LanguagesService {
   }
 
   async create(dto: CreateLanguageDto) {
-    const existingLanguage = await this.languageRepository.findOne({
+    await this.checkExistingLanguage({
       name: dto.name,
     });
-
-    if (existingLanguage !== null) {
-      throw new ConflictException(`Language with same name already exists`);
-    }
 
     return await this.languageRepository.create(dto);
   }
 
   async update(languageId: string, dto: UpdateLanguageDto) {
-    const language = await this.languageRepository.findById(languageId);
+    const language = await this.findById(languageId);
 
-    if (!language) {
-      throw new NotFoundException('Language not found');
-    }
+    await this.checkExistingLanguage(
+      {
+        name: dto.name,
+      },
+      language.languageId,
+    );
 
     return this.languageRepository.update(language, dto);
   }
 
   async delete(languageId: string) {
-    const language = await this.languageRepository.findById(languageId);
-
-    if (!language) {
-      throw new NotFoundException('Language not found');
-    }
-
+    const language = await this.findById(languageId);
     return this.languageRepository.delete(language);
   }
 
@@ -71,5 +66,18 @@ export class LanguagesService {
     }
 
     return this.languageRepository.restore(language);
+  }
+
+  // ====== Helper functions ======
+
+  async checkExistingLanguage(params: LanguageFindOne, ignoreId?: string) {
+    const existingLanguage = await this.languageRepository.findOne(
+      params,
+      ignoreId,
+    );
+
+    if (existingLanguage !== null) {
+      throw new ConflictException(`Language with same name already exists`);
+    }
   }
 }

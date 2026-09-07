@@ -1,34 +1,34 @@
 import {
-  Controller,
-  Get,
-  Post,
   Body,
-  Patch,
-  Param,
+  Controller,
   Delete,
-  Query,
+  Get,
+  Param,
   ParseUUIDPipe,
+  Patch,
+  Post,
   Put,
+  Query,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { SystemConfigsService } from '@/common/system-configs/service';
 import {
   CreateSystemConfigDto,
   FindSystemConfigDto,
   SystemConfigResponseDto,
   UpdateSystemConfigDto,
 } from '@/common/system-configs/dto';
+import { SystemConfigEntity } from '@/common/system-configs/entity';
+import { SystemConfigsService } from '@/common/system-configs/service';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
   ApiSuccessResponse,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import { SystemConfigEntity } from '@/common/system-configs/entity';
 
-@Controller('system-configs')
-@ApiTags('System Configs')
+@Controller('admin/system-configs')
+@ApiTags('System Configs (Completed)')
 export class SystemConfigsController {
   constructor(private readonly systemConfigService: SystemConfigsService) {}
 

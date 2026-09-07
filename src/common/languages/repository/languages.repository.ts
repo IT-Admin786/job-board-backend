@@ -2,14 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { LanguageEntity } from '@/common/languages/entity';
 import {
   CreateLanguageDto,
   FindLanguageDto,
   UpdateLanguageDto,
 } from '@/common/languages/dto';
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import { LanguageEntity } from '@/common/languages/entity';
 import { LanguageFindOne } from '@/common/languages/types';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class LanguageRepository {
@@ -27,22 +27,23 @@ export class LanguageRepository {
       });
     }
 
-    const page = Math.max(dto.page || 0, 1);
-    const limit = Math.max(dto.limit || 0, DEFAULT_PAGE_LIMIT);
-
-    if (limit) {
-      const skipPages = (page - 1) * limit;
-      queryBuilder.skip(skipPages).limit(limit);
-    }
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return await queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: LanguageFindOne) {
+  async findOne(dto: LanguageFindOne, ignoreId?: string) {
+    if (!dto.name) return null;
     const queryBuilder = this.repository.createQueryBuilder('language');
 
     if (dto.name) {
       queryBuilder.orWhere('language.name ILIKE :name', { name: dto.name });
+    }
+
+    if (ignoreId) {
+      queryBuilder.andWhere('language.languageId <> :languageId', {
+        languageId: ignoreId,
+      });
     }
 
     return queryBuilder.getOne();

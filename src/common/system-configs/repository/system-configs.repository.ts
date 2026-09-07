@@ -2,15 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
-import { SystemConfigEntity } from '@/common/system-configs/entity';
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
 import {
   CreateSystemConfigDto,
   FindSystemConfigDto,
   UpdateSystemConfigDto,
 } from '@/common/system-configs/dto';
-import { ActiveStatusEnum, BooleanStatusEnum } from '@/shared/types';
+import { SystemConfigEntity } from '@/common/system-configs/entity';
 import { SystemConfigFindOne } from '@/common/system-configs/types';
+import { ActiveStatusEnum, BooleanStatusEnum } from '@/shared/types';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class SystemConfigRepository {
@@ -48,23 +48,24 @@ export class SystemConfigRepository {
       queryBuilder.andWhere('systemConfig.deactivatedAt IS NULL');
     }
 
-    const page = Math.max(dto.page || 0, 1);
-    const limit = Math.max(dto.limit || 0, DEFAULT_PAGE_LIMIT);
-
-    if (limit) {
-      const skipPages = (page - 1) * limit;
-      queryBuilder.skip(skipPages).limit(limit);
-    }
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return await queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: SystemConfigFindOne) {
+  async findOne(dto: SystemConfigFindOne, ignoreId?: string) {
+    if (!dto.configKey) return null;
     const queryBuilder = this.repository.createQueryBuilder('systemConfig');
 
     if (dto.configKey) {
       queryBuilder.orWhere('systemConfig.configKey ILIKE :configKey', {
         configKey: dto.configKey,
+      });
+    }
+
+    if (ignoreId) {
+      queryBuilder.andWhere('systemConfig.systemConfigId <> :systemConfigId', {
+        systemConfigId: ignoreId,
       });
     }
 

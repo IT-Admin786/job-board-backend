@@ -6,6 +6,7 @@ import { CreateRoleDto, UpdateRoleDto } from '@/auth/roles/dto';
 import { FindRoleDto } from '@/auth/roles/dto/find-role.dto';
 import { RoleEntity } from '@/auth/roles/entity';
 import { ActiveStatusEnum } from '@/shared/types';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class RoleRepository {
@@ -16,6 +17,13 @@ export class RoleRepository {
 
   create(dto: CreateRoleDto) {
     const newRole = this.repository.create(dto);
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        newRole.deactivatedAt = new Date();
+      } else {
+        newRole.deactivatedAt = null;
+      }
+    }
     return this.repository.save(newRole);
   }
 
@@ -44,14 +52,18 @@ export class RoleRepository {
       query.andWhere('role.priority = :priority', { priority: dto.priority });
     }
 
-    switch (dto.deactivated) {
-      case ActiveStatusEnum.ACTIVE:
-        query.andWhere('role.deactivatedAt IS NULL');
+    switch (dto.status) {
+      case ActiveStatusEnum.ALL:
         break;
       case ActiveStatusEnum.INACTIVE:
         query.andWhere('role.deactivatedAt IS NOT NULL');
         break;
+      default:
+        query.andWhere('role.deactivatedAt IS NULL');
+        break;
     }
+
+    paginate(query, { reqPage: dto.page, reqLimit: dto.limit });
 
     return query.getManyAndCount();
   }
@@ -74,6 +86,14 @@ export class RoleRepository {
   }
 
   update(role: RoleEntity, dto: UpdateRoleDto) {
+    if (dto.deactivated !== undefined) {
+      if (dto.deactivated) {
+        role.deactivatedAt = new Date();
+      } else {
+        role.deactivatedAt = null;
+      }
+    }
+
     this.repository.merge(role, dto);
     return this.repository.save(role);
   }

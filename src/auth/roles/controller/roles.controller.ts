@@ -8,7 +8,7 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiOperation } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   CreateRoleDto,
@@ -26,7 +26,8 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
-@Controller('roles')
+@Controller('admin/roles')
+@ApiTags('Roles (Completed)')
 export class RolesController {
   constructor(private readonly rolesService: RolesService) {}
 
@@ -86,7 +87,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Update role data',
   })
-  @ApiSuccessResponse(RoleResponseDto, 'Role updated successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role activated successfully')
   async update(
     @UuidParam('roleId') roleId: string,
     @Body() updateRoleDto: UpdateRoleDto,
@@ -132,7 +133,7 @@ export class RolesController {
   @ApiOperation({
     summary: 'Activate a role',
   })
-  @ApiSuccessResponse(RoleResponseDto, 'Role updated successfully')
+  @ApiSuccessResponse(RoleResponseDto, 'Role deactivated successfully')
   async activate(@UuidParam('roleId') roleId: string) {
     const updatedRole = await this.rolesService.activate(roleId);
     return {

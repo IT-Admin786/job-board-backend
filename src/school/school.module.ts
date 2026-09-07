@@ -1,16 +1,10 @@
 import { Module } from '@nestjs/common';
-import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { SchoolEntity } from '@/school/entity/schools.entity';
-import { DistrictEntity } from '@/school/entity/districts.entity';
-import { DistrictAddressEntity } from '@/school/entity/district-addresses.entity';
+import { AddressesModule } from './addresses/addresses.module';
+import { DistrictsModule } from './districts/districts.module';
+import { SchoolsModule } from './schools/schools.module';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature(
-      [SchoolEntity, DistrictEntity, DistrictAddressEntity],
-      'postgres',
-    ),
-  ],
+  imports: [AddressesModule, DistrictsModule, SchoolsModule],
 })
 export class SchoolModule {}

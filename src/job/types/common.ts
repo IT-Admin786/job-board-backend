@@ -13,9 +13,29 @@ export enum JobApplicationStatusEnum {
   REJECTED = 'rejected',
 }
 
-export enum JobContractDurationEnum {
-  DAYS = 'days',
-  WEEKS = 'weeks',
-  MONTHS = 'months',
-  YEARS = 'years',
+export enum JobLocationTypeEnum {
+  REMOTE = 'remote',
+  ON_SITE = 'on_site',
+  HYBRID = 'hybrid',
+}
+
+export enum JobContractTypeEnum {
+  FULL_TIME = 'full_time',
+  PART_TIME = 'part_time',
+  CONTRACT = 'contract',
+  TEMPORARY = 'temporary',
+  INTERNSHIP = 'internship',
+}
+
+export enum JobPayCycleEnum {
+  HOURLY = 'hourly',
+  DAILY = 'daily',
+  WEEKLY = 'weekly',
+  MONTHLY = 'monthly',
+  YEARLY = 'yearly',
+}
+
+export enum JobShowPayByEnum {
+  HOURLY = 'hourly',
+  ANNUALLY = 'annually',
 }

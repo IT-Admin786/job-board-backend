@@ -13,9 +13,9 @@ export class FindRoleDto extends BaseFilterRequestDto {
   priority?: number;
 
   @ApiPropertyOptional({
-    description: 'Deactivated status of the role',
+    description: 'Status of the role',
   })
   @IsEnum(ActiveStatusEnum)
   @IsOptional()
-  deactivated?: ActiveStatusEnum;
+  status?: ActiveStatusEnum;
 }

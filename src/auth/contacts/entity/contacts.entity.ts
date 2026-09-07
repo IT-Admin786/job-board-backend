@@ -2,6 +2,7 @@ import {
   Column,
   Entity,
   Index,
+  JoinColumn,
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
@@ -107,10 +108,10 @@ export class ContactEntity extends BaseEntity {
   alternateWorkEmailVerifiedAt: Date | null;
 
   @MobileCountryCodeColumn({ name: 'mobile_country_code' })
-  mobileCountryCode: number;
+  mobileCountryCode: string;
 
   @MobileColumn({ name: 'mobile' })
-  mobile: number;
+  mobile: string;
 
   @Column({ name: 'mobile_verified_at', type: 'timestamp', nullable: true })
   mobileVerifiedAt: Date | null;
@@ -119,10 +120,10 @@ export class ContactEntity extends BaseEntity {
     name: 'alternate_mobile_country_code',
     nullable: true,
   })
-  alternateMobileCountryCode: number | null;
+  alternateMobileCountryCode: string | null;
 
   @MobileColumn({ name: 'alternate_mobile', nullable: true })
-  alternateMobile: number | null;
+  alternateMobile: string | null;
 
   @Column({
     name: 'alternate_mobile_verified_at',
@@ -132,10 +133,10 @@ export class ContactEntity extends BaseEntity {
   alternateMobileVerifiedAt: Date | null;
 
   @MobileCountryCodeColumn({ name: 'work_mobile_country_code', nullable: true })
-  workMobileCountryCode: number | null;
+  workMobileCountryCode: string | null;
 
   @MobileColumn({ name: 'work_mobile', type: 'varchar', nullable: true })
-  workMobile: number | null;
+  workMobile: string | null;
 
   @Column({
     name: 'work_mobile_verified_at',
@@ -144,7 +145,12 @@ export class ContactEntity extends BaseEntity {
   })
   workMobileVerifiedAt: Date | null;
 
-  @Column({ name: 'password_hash', type: 'varchar', length: 255 })
+  @Column({
+    name: 'password_hash',
+    type: 'varchar',
+    length: 255,
+    select: false,
+  })
   passwordHash: string;
 
   @Column({ name: 'gender', type: 'enum', enum: GenderEnum, nullable: true })
@@ -162,13 +168,17 @@ export class ContactEntity extends BaseEntity {
   @Column({ name: 'registered_at', type: 'timestamp', nullable: true })
   registeredAt: Date | null;
 
-  @Column({ name: 'last_logged_at', type: 'timestamp' })
+  @Column({ name: 'last_logged_at', type: 'timestamp', nullable: true })
   lastLoggedAt: Date | null;
 
   @Column('uuid', { name: 'role_id' })
   roleId: string;
 
+  @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
+  deactivatedAt: Date | null;
+
   @ManyToOne(() => RoleEntity, (role) => role.contacts)
+  @JoinColumn({ name: 'role_id' })
   role: RoleEntity;
 
   // Relations
