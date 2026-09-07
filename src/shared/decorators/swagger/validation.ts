@@ -16,6 +16,16 @@ export function IsAlpha(options?: ValidationOptions) {
   return applyDecorators(Matches(onlyAlpha, options));
 }
 
+export function IsSlug(options?: ValidationOptions) {
+  const message = (args: ValidationArguments) => {
+    return `${args.property} must be a valid slug`;
+  };
+
+  return applyDecorators(
+    Matches(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, { message, ...options }),
+  );
+}
+
 export function IsAlphaWithSpaces(options?: ValidationOptions) {
   const message = (args: ValidationArguments) => {
     return `${args.property} must be only alpha characters with spaces`;

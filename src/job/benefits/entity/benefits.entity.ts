@@ -1,6 +1,5 @@
-import { Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import { Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
-import { JobBenefitEntity } from '@/job/entity/job-benefits.entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -12,11 +11,4 @@ export class BenefitEntity extends BaseEntity {
 
   @NameColumn({ name: 'name', length: 255, unique: true })
   name: string;
-
-  // Relations
-
-  @OneToMany(() => JobBenefitEntity, (jobBenefit) => jobBenefit.benefit, {
-    nullable: true,
-  })
-  jobBenefits: JobBenefitEntity[] | null;
 }

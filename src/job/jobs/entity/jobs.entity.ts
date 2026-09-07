@@ -11,7 +11,6 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity';
 import { StaffEntity } from '@/auth/staffs/entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
-import { JobTypeEntity } from '@/job/entity/job-types.entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
 import {
   JobContractTypeEnum,
@@ -46,6 +45,9 @@ export class JobEntity extends BaseEntity {
 
   @Column({ name: 'title', type: 'varchar', length: 255 })
   title: string;
+
+  @Column({ name: 'slug', type: 'varchar', length: 255 })
+  slug: string;
 
   @Column({ name: 'description', type: 'text', nullable: true })
   description: string | null;
@@ -168,11 +170,6 @@ export class JobEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'address_id' })
   address: AddressEntity;
-
-  @OneToMany(() => JobTypeEntity, (type) => type.job, {
-    nullable: true,
-  })
-  types: JobTypeEntity[];
 
   @OneToMany(() => JobLanguageEntity, (language) => language.job, {
     nullable: true,
