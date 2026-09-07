@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { Not, Repository, SelectQueryBuilder } from 'typeorm';
 
+import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import {
   CreateJobDto,
   FindJobDto,
@@ -9,6 +10,7 @@ import {
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
+import { JobApplicationStatusEnum } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { BooleanStatusEnum } from '@/shared/types';
 import { getRadialWhereClause, paginate } from '@/shared/utils';
@@ -18,6 +20,8 @@ export class JobRepository {
   constructor(
     @InjectRepository(JobEntity, 'postgres')
     private readonly repository: Repository<JobEntity>,
+    @InjectRepository(JobApplicationEntity, 'postgres')
+    private readonly applicationRepository: Repository<JobApplicationEntity>,
   ) {}
 
   async count(dto: FindJobDto) {
@@ -113,6 +117,50 @@ export class JobRepository {
       ])
       .where('job.slug = :slug', { slug })
       .getOne();
+  }
+
+  async findSimilar(job: JobEntity, limit: number = 3) {
+    if (!job.address?.location) {
+      return [];
+    }
+
+    const [longitude, latitude] = job.address.location.coordinates;
+
+    const queryBuilder = this.repository
+      .createQueryBuilder('job')
+      .leftJoinAndSelect('job.address', 'address')
+      .leftJoinAndSelect('job.school', 'school');
+
+    getRadialWhereClause(
+      queryBuilder,
+      'address.location',
+      { latitude, longitude },
+      25,
+    );
+
+    queryBuilder
+      .andWhere('job.jobCategoryId = :jobCategoryId', {
+        jobCategoryId: job.jobCategoryId,
+      })
+      .andWhere('job.jobId != :jobId', { jobId: job.jobId })
+      .addSelect(
+        'ST_Distance(address.location, ST_SetSRID(ST_MakePoint(:destLongitude, :destLatitude), 4326)::geography)',
+        'distance',
+      )
+      .setParameters({ destLongitude: longitude, destLatitude: latitude })
+      .orderBy('distance', 'ASC')
+      .take(limit);
+
+    return queryBuilder.getMany();
+  }
+
+  async countApplicants(jobId: string) {
+    return this.applicationRepository.count({
+      where: {
+        jobId,
+        status: Not(JobApplicationStatusEnum.DRAFT),
+      },
+    });
   }
 
   async create(dto: CreateJobDto) {

@@ -117,6 +117,17 @@ export class JobStaffManagerResponseDto {
   profileUrl: string | null;
 }
 
+export class JobSimilarResponseDto extends JobResponseDto {
+  @ApiProperty({ example: 'special-education-teacher' })
+  slug: string;
+
+  @ApiProperty({})
+  address: AddressResponseDto;
+
+  @ApiProperty({})
+  school: SchoolResponseDto;
+}
+
 export class JobPublicDetailResponseDto extends JobResponseDto {
   @ApiProperty({ example: 'special-education-teacher' })
   slug: string;
@@ -160,4 +171,10 @@ export class JobPublicDetailResponseDto extends JobResponseDto {
 
   @ApiPropertyOptional({})
   staffManager: JobStaffManagerResponseDto | null;
+
+  @ApiProperty({ type: [JobSimilarResponseDto] })
+  similarJobs: JobSimilarResponseDto[];
+
+  @ApiProperty({ example: 84 })
+  applicantsCount: number;
 }

@@ -2,8 +2,7 @@ import { Controller, Get, Param, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { FindJobPublicDto, JobPublicDetailResponseDto } from '@/job/jobs/dto';
-import { JobEntity } from '@/job/jobs/entity';
-import { JobsService } from '@/job/jobs/service';
+import { JobDetail, JobsService } from '@/job/jobs/service';
 import { ApiSuccessResponse } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
@@ -25,7 +24,7 @@ export class JobsPublicController {
   )
   async findBySlug(
     @Param('slug') slug: string,
-  ): Promise<ApiResponseDto<JobEntity>> {
+  ): Promise<ApiResponseDto<JobDetail>> {
     const job = await this.jobService.findBySlugPublic(slug);
 
     return {

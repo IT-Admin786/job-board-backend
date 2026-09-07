@@ -8,10 +8,16 @@ import {
   FindJobPublicDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
+import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
+
+export type JobDetail = JobEntity & {
+  similarJobs: JobEntity[];
+  applicantsCount: number;
+};
 
 @Injectable()
 export class JobsService {
@@ -49,14 +55,19 @@ export class JobsService {
     return job;
   }
 
-  async findBySlugPublic(slug: string) {
+  async findBySlugPublic(slug: string): Promise<JobDetail> {
     const job = await this.jobRepository.findBySlug(slug);
 
     if (!job) {
       throw new NotFoundException('Job not found');
     }
 
-    return job;
+    const [similarJobs, applicantsCount] = await Promise.all([
+      this.jobRepository.findSimilar(job),
+      this.jobRepository.countApplicants(job.jobId),
+    ]);
+
+    return { ...job, similarJobs, applicantsCount };
   }
 
   async create(dto: CreateJobDto) {
