@@ -22,10 +22,22 @@ export class BaseAddressRequestWithoutLabelDto extends CoordinatesDto {
   country: string;
 
   @StringField({
+    description: 'country code',
+    example: 'IND',
+  })
+  countryCode: string;
+
+  @StringField({
     description: 'state',
     example: 'Maharashtra',
   })
   state: string;
+
+  @StringField({
+    description: 'state code',
+    example: 'MH',
+  })
+  stateCode: string;
 
   @StringField({
     description: 'city',
