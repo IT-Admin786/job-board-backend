@@ -14,8 +14,14 @@ export class BaseAddressWithoutLabelEntity extends BaseEntity {
   @Column({ name: 'country', type: 'varchar', length: 100 })
   country: string;
 
+  @Column({ name: 'country_code', type: 'varchar', length: 3 })
+  countryCode: string;
+
   @Column({ name: 'state', type: 'varchar', length: 100 })
   state: string;
+
+  @Column({ name: 'state_code', type: 'varchar', length: 10 })
+  stateCode: string;
 
   @Column({ name: 'city', type: 'varchar', length: 100 })
   city: string;
