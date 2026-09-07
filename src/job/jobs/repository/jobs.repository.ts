@@ -55,7 +55,13 @@ export class JobRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return await queryBuilder.getManyAndCount();
+    return await queryBuilder
+      .setFindOptions({
+        relations: {
+          category: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async findAllPublic(dto: FindJobPublicDto) {

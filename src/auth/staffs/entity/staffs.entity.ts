@@ -4,10 +4,12 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
 import { StaffRoleEntity } from '@/auth/staff-roles/entity';
+import { JobEntity } from '@/job/jobs/entity';
 import { EmailColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -52,4 +54,9 @@ export class StaffEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'staff_role_id' })
   staffRole: StaffRoleEntity;
+
+  @OneToMany(() => JobEntity, (job) => job.staffManager, {
+    nullable: true,
+  })
+  jobs: JobEntity;
 }

@@ -44,7 +44,13 @@ export class SchoolRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          address: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async exists(dto: SchoolFindOne, ignoreId?: string) {
