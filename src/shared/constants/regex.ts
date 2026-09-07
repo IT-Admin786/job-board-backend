@@ -7,3 +7,5 @@ export const onlyAlphaNumeric = /^[a-zA-Z0-9]+$/;
 export const onlyAlphaNumericWithSpaces = /^[a-zA-Z0-9\s]+$/;
 
 export const onlyNumeric = /^[0-9]+$/;
+
+export const onlySlug = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;

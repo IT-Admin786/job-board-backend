@@ -4,7 +4,7 @@ import { setSeederFactory } from 'typeorm-extension';
 import { slugify } from '@/database/utils/slugify';
 import { SchoolEntity } from '@/school/schools/entity';
 
-export type SchoolFactoryMeta = {
+type SchoolFactoryMeta = {
   districtId: string;
   addressId: string;
   city: string;
@@ -17,7 +17,7 @@ setSeederFactory(SchoolEntity, (meta) => {
 
   const level = faker.helpers.arrayElement(SCHOOL_LEVELS);
   const name = `${seed.city} ${faker.person.lastName()} ${level} School`;
-  const slug = `${slugify(name)}-${faker.string.alphanumeric(6).toLowerCase()}`;
+  const slug = slugify(`${name}-${faker.string.alphanumeric(6)}`);
 
   const school = new SchoolEntity();
   school.name = name;

@@ -1,7 +1,7 @@
 import { faker } from '@faker-js/faker';
 import { setSeederFactory } from 'typeorm-extension';
 
-import type { UsSchoolDistrictSeed } from '@/database/data/us-school-districts.data';
+import { UsSchoolDistrictSeed } from '@/database/types/us-school-destrict';
 import { AddressEntity } from '@/school/addresses/entity';
 
 setSeederFactory(AddressEntity, (meta) => {

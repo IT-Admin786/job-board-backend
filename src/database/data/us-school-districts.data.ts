@@ -1,14 +1,4 @@
-export type UsSchoolDistrictSeed = {
-  name: string;
-  city: string;
-  state: string;
-  stateCode: string;
-  zipCode: string;
-  country: string;
-  countryCode: string;
-  latitude: number;
-  longitude: number;
-};
+import { UsSchoolDistrictSeed } from '@/database/types/us-school-destrict';
 
 /**
  * Curated set of real US school districts (name + home-office city/state/zip
