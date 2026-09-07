@@ -42,6 +42,13 @@ jobs:
 
             fi
 
+            echo "Loading NVM..."
+            export NVM_DIR="$HOME/.nvm"
+
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+                source "$NVM_DIR/nvm.sh"
+            fi
+
             echo "Deploy folder: $APP_DIR"
             cd "$APP_DIR"
 
