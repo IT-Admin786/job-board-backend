@@ -91,6 +91,30 @@ export class JobRepository {
     });
   }
 
+  async findBySlug(slug: string) {
+    return this.repository
+      .createQueryBuilder('job')
+      .leftJoinAndSelect('job.category', 'category')
+      .leftJoinAndSelect('job.address', 'address')
+      .leftJoinAndSelect('job.school', 'school')
+      .leftJoin('job.manager', 'manager')
+      .addSelect([
+        'manager.contactId',
+        'manager.firstName',
+        'manager.lastName',
+        'manager.profileUrl',
+      ])
+      .leftJoin('job.staffManager', 'staffManager')
+      .addSelect([
+        'staffManager.staffId',
+        'staffManager.firstName',
+        'staffManager.lastName',
+        'staffManager.profileUrl',
+      ])
+      .where('job.slug = :slug', { slug })
+      .getOne();
+  }
+
   async create(dto: CreateJobDto) {
     const newJob = this.repository.create(dto);
     return this.repository.save(newJob);

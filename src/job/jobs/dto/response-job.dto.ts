@@ -1,11 +1,14 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+import { JobCategoryResponseDto } from '@/job/job-categories/dto';
 import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
   JobPayCycleEnum,
   JobStatusEnum,
 } from '@/job/types';
+import { AddressResponseDto } from '@/school/addresses/dto';
+import { SchoolResponseDto } from '@/school/schools/dto';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobResponseDto extends BaseResponseDto {
@@ -82,4 +85,79 @@ export class JobResponseDto extends BaseResponseDto {
 
   @ApiPropertyOptional({ example: '2026-09-01' })
   expiresAt: Date | null;
+}
+
+export class JobManagerResponseDto {
+  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  contactId: string;
+
+  @ApiProperty({ example: 'John' })
+  firstName: string;
+
+  @ApiProperty({ example: 'Doe' })
+  lastName: string;
+
+  @ApiPropertyOptional({ example: 'https://johndoe.com/profile' })
+  profileUrl: string | null;
+}
+
+export class JobStaffManagerResponseDto {
+  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  staffId: string;
+
+  @ApiProperty({ example: 'Jane' })
+  firstName: string;
+
+  @ApiProperty({ example: 'Smith' })
+  lastName: string;
+
+  @ApiPropertyOptional({
+    example: 'https://everyspecialchild.com/staff/jane-smith',
+  })
+  profileUrl: string | null;
+}
+
+export class JobPublicDetailResponseDto extends JobResponseDto {
+  @ApiProperty({ example: 'special-education-teacher' })
+  slug: string;
+
+  @ApiPropertyOptional({
+    example: 'Assist students with individualized education plans.',
+  })
+  responsibilities: string | null;
+
+  @ApiPropertyOptional({
+    example: '4+ years of experience in special education.',
+  })
+  requirements: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Experience with IEP software is a plus.',
+  })
+  preferredQualifications: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Monday to Friday, 8 AM to 3 PM.',
+  })
+  workSchedule: string | null;
+
+  @ApiPropertyOptional({
+    example: 'Health insurance, paid time off, and retirement plan.',
+  })
+  benefits: string | null;
+
+  @ApiProperty({})
+  category: JobCategoryResponseDto;
+
+  @ApiProperty({})
+  address: AddressResponseDto;
+
+  @ApiProperty({})
+  school: SchoolResponseDto;
+
+  @ApiPropertyOptional({})
+  manager: JobManagerResponseDto | null;
+
+  @ApiPropertyOptional({})
+  staffManager: JobStaffManagerResponseDto | null;
 }

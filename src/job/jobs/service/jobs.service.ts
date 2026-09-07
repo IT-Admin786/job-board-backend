@@ -49,6 +49,16 @@ export class JobsService {
     return job;
   }
 
+  async findBySlugPublic(slug: string) {
+    const job = await this.jobRepository.findBySlug(slug);
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    return job;
+  }
+
   async create(dto: CreateJobDto) {
     await handleForeignKeyNotFound(
       async () => await this.addressService.findById(dto.addressId),
