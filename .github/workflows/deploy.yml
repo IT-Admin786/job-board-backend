@@ -1,0 +1,83 @@
+name: Rolenaro Backed Deployment
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Deploy using ssh
+        uses: appleboy/ssh-action@master
+        with:
+          host: ${{ secrets.HOST }}
+          username: ${{ secrets.USERNAME }}
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          port: ${{ secrets.PORT }}
+
+          script: |
+            set -e
+            
+            BRANCH="${{ github.ref_name }}"
+            echo "Deploying branch: $BRANCH"
+
+            echo "Connected to $(hostname)"
+            whoami
+
+            if [ "$BRANCH" = "dev" ]; then
+              APP_DIR="/var/www/job-board/job-board-backend-dev" #
+              PM2="job-board-backend-dev"
+
+            elif [ "$BRANCH" = "main" ]; then
+              APP_DIR="/var/www/job-board/job-board-backend" #
+              PM2="job-board-backend"
+
+            else
+              echo "Unknown branch: $BRANCH"
+              exit 1
+
+            fi
+
+            echo "Loading NVM..."
+            export NVM_DIR="$HOME/.nvm"
+
+            if [ -s "$NVM_DIR/nvm.sh" ]; then
+                source "$NVM_DIR/nvm.sh"
+            fi
+
+            echo "Deploy folder: $APP_DIR"
+            cd "$APP_DIR"
+
+            echo "Current branch:"
+            git branch --show-current
+
+            echo "Fetching latest changes..."
+            git fetch origin
+
+            echo "Deploying..."
+            git pull --ff-only origin "$BRANCH"
+
+            echo "Use project node version..."
+            nvm use
+
+            echo "Installing dependencies..."
+            npm ci
+
+            echo "Buidling code..."
+            npm run build
+
+            echo "Running migration..."
+            npm run "migration:run"
+
+            echo "Serving build..."
+            pm2 restart "$PM2"
+
+            echo "Reset the node version to system..."
+            nvm use system
+
+            echo "Deployment completed successfully."
+
