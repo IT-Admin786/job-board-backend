@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
+import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   CreateJobDto,
   FindJobDto,
@@ -18,6 +19,7 @@ import { handleForeignKeyNotFound } from '@/shared/utils';
 export class JobsService {
   constructor(
     private readonly jobRepository: JobRepository,
+    private readonly jobApplicationRepository: JobApplicationRepository,
     private readonly addressService: AddressesService,
     private readonly contactService: ContactsService,
     private readonly schoolService: SchoolsService,
@@ -59,7 +61,7 @@ export class JobsService {
 
     const [similarJobs, applicantsCount] = await Promise.all([
       this.jobRepository.findSimilar(job),
-      this.jobRepository.countApplicants(job.jobId),
+      this.jobApplicationRepository.countApplicants(job.jobId),
     ]);
 
     return { ...job, similarJobs, applicantsCount };

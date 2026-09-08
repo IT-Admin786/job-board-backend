@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository, SelectQueryBuilder } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import {
   CreateJobDto,
   FindJobDto,
@@ -10,7 +9,6 @@ import {
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
-import { JobApplicationStatusEnum } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
@@ -24,8 +22,6 @@ export class JobRepository {
   constructor(
     @InjectRepository(JobEntity, 'postgres')
     private readonly repository: Repository<JobEntity>,
-    @InjectRepository(JobApplicationEntity, 'postgres')
-    private readonly applicationRepository: Repository<JobApplicationEntity>,
   ) {}
 
   async count(dto: FindJobDto) {
@@ -162,15 +158,6 @@ export class JobRepository {
       .take(limit);
 
     return queryBuilder.getMany();
-  }
-
-  async countApplicants(jobId: string) {
-    return this.applicationRepository.count({
-      where: {
-        jobId,
-        status: Not(JobApplicationStatusEnum.DRAFT),
-      },
-    });
   }
 
   async create(dto: CreateJobDto) {
