@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StaffResponseDto } from '@/auth/staffs/dto';
@@ -11,14 +11,18 @@ import {
 } from '@/job/types';
 import { AddressResponseDto } from '@/school/addresses/dto';
 import { SchoolResponseDto } from '@/school/schools/dto';
+import { StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobId: string;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
-  managerId: string;
+  @StringField({
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    optional: true,
+  })
+  managerId?: string;
 
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   schoolId: string;
@@ -32,61 +36,62 @@ export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ example: 'Special Education Teacher' })
   title: string;
 
-  @ApiProperty({
+  @StringField({
     example: 'We are looking for a passionate special education teacher.',
+    optional: true,
   })
-  description: string;
+  description?: string;
 
   @ApiPropertyOptional({ example: 2 })
-  noOfPositions: number | null;
+  noOfPositions?: number;
 
   @ApiPropertyOptional({ example: 'https://example.com/apply' })
-  applyFromUrl: string | null;
+  applyFromUrl?: string;
 
   @ApiPropertyOptional({
     enum: JobLocationTypeEnum,
     example: JobLocationTypeEnum.REMOTE,
   })
-  locationType: JobLocationTypeEnum | null;
+  locationType?: JobLocationTypeEnum;
 
   @ApiPropertyOptional({
     enum: JobContractTypeEnum,
     example: JobContractTypeEnum.FULL_TIME,
   })
-  contractType: JobContractTypeEnum | null;
+  contractType?: JobContractTypeEnum;
 
   @ApiPropertyOptional({ example: 40000 })
-  minPay: number | null;
+  minPay?: number;
 
   @ApiPropertyOptional({ example: 60000 })
-  maxPay: number | null;
+  maxPay?: number;
 
   @ApiPropertyOptional({
     enum: JobPayCycleEnum,
     example: JobPayCycleEnum.MONTHLY,
   })
-  showPayBy: JobPayCycleEnum | null;
+  showPayBy?: JobPayCycleEnum;
 
   @ApiPropertyOptional({
     enum: JobPayCycleEnum,
     example: JobPayCycleEnum.HOURLY,
   })
-  paymentCycle: JobPayCycleEnum | null;
+  paymentCycle?: JobPayCycleEnum;
 
   @ApiPropertyOptional({ example: false })
-  urgentlyNeeded: boolean | null;
+  urgentlyNeeded?: boolean;
 
   @ApiProperty({ enum: JobStatusEnum, example: JobStatusEnum.PENDING })
-  status: JobStatusEnum | null;
+  status?: JobStatusEnum;
 
   @ApiPropertyOptional({ example: 40 })
-  expectedHours: number | null;
+  expectedHours?: number;
 
   @ApiPropertyOptional({ example: '2026-08-01' })
-  postedOn: Date | null;
+  postedOn?: Date;
 
   @ApiPropertyOptional({ example: '2026-09-01' })
-  expiresAt: Date | null;
+  expiresAt?: Date;
 
   @ApiPropertyOptional({
     example: 'Assist students with individualized education plans.',
@@ -112,20 +117,6 @@ export class JobResponseDto extends BaseResponseDto {
     example: 'Health insurance, paid time off, and retirement plan.',
   })
   benefits?: string;
-}
-
-export class JobSimilarResponseDto extends JobResponseDto {
-  @ApiProperty({ example: 'special-education-teacher' })
-  slug: string;
-
-  @ApiProperty()
-  address: AddressResponseDto;
-
-  @ApiProperty()
-  school: SchoolResponseDto;
-}
-
-export class JobPublicDetailResponseDto extends JobResponseDto {
   @ApiProperty({ example: 'special-education-teacher' })
   slug: string;
 
@@ -138,14 +129,20 @@ export class JobPublicDetailResponseDto extends JobResponseDto {
   @ApiProperty()
   school: SchoolResponseDto;
 
-  @ApiPropertyOptional()
-  manager: ContactResponseDto | null;
+  @ApiProperty()
+  staffManager: StaffResponseDto;
 
-  @ApiPropertyOptional()
-  staffManager: StaffResponseDto | null;
+  @ApiProperty()
+  manager: ContactResponseDto;
+}
 
-  @ApiProperty({ type: [JobSimilarResponseDto] })
-  similarJobs: JobSimilarResponseDto[];
+class JobResponseOmit extends OmitType(JobResponseDto, [
+  'manager',
+  'staffManager',
+]) {}
+export class JobPublicDetailResponseDto extends JobResponseOmit {
+  @ApiProperty({ type: [JobResponseOmit] })
+  similarJobs: JobResponseOmit[];
 
   @ApiProperty({ example: 84 })
   applicantsCount: number;
