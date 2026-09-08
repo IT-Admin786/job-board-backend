@@ -13,7 +13,11 @@ import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { BooleanStatusEnum } from '@/shared/types';
-import { getRadialWhereClause, paginate } from '@/shared/utils';
+import {
+  getDistanceSelect,
+  getRadialWhereClause,
+  paginate,
+} from '@/shared/utils';
 
 @Injectable()
 export class JobRepository {
@@ -98,24 +102,30 @@ export class JobRepository {
   async findBySlug(slug: string) {
     return this.repository
       .createQueryBuilder('job')
-      .leftJoinAndSelect('job.category', 'category')
-      .leftJoinAndSelect('job.address', 'address')
-      .leftJoinAndSelect('job.school', 'school')
-      .leftJoin('job.manager', 'manager')
-      .addSelect([
-        'manager.contactId',
-        'manager.firstName',
-        'manager.lastName',
-        'manager.profileUrl',
-      ])
-      .leftJoin('job.staffManager', 'staffManager')
-      .addSelect([
-        'staffManager.staffId',
-        'staffManager.firstName',
-        'staffManager.lastName',
-        'staffManager.profileUrl',
-      ])
       .where('job.slug = :slug', { slug })
+      .setFindOptions({
+        relations: {
+          category: true,
+          address: true,
+          school: true,
+          manager: true,
+          staffManager: true,
+        },
+        select: {
+          manager: {
+            contactId: true,
+            firstName: true,
+            lastName: true,
+            profileUrl: true,
+          },
+          staffManager: {
+            staffId: true,
+            firstName: true,
+            lastName: true,
+            profileUrl: true,
+          },
+        },
+      })
       .getOne();
   }
 
@@ -138,17 +148,17 @@ export class JobRepository {
       25,
     );
 
+    const distanceAlias = getDistanceSelect(queryBuilder, 'address.location', {
+      latitude,
+      longitude,
+    });
+
     queryBuilder
       .andWhere('job.jobCategoryId = :jobCategoryId', {
         jobCategoryId: job.jobCategoryId,
       })
       .andWhere('job.jobId != :jobId', { jobId: job.jobId })
-      .addSelect(
-        'ST_Distance(address.location, ST_SetSRID(ST_MakePoint(:destLongitude, :destLatitude), 4326)::geography)',
-        'distance',
-      )
-      .setParameters({ destLongitude: longitude, destLatitude: latitude })
-      .orderBy('distance', 'ASC')
+      .orderBy(distanceAlias, 'ASC')
       .take(limit);
 
     return queryBuilder.getMany();

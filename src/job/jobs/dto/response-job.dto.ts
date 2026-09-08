@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+import { ContactResponseDto } from '@/auth/contacts/dto';
+import { StaffResponseDto } from '@/auth/staffs/dto';
 import { JobCategoryResponseDto } from '@/job/job-categories/dto';
 import {
   JobContractTypeEnum,
@@ -85,46 +87,41 @@ export class JobResponseDto extends BaseResponseDto {
 
   @ApiPropertyOptional({ example: '2026-09-01' })
   expiresAt: Date | null;
-}
-
-export class JobManagerResponseDto {
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
-  contactId: string;
-
-  @ApiProperty({ example: 'John' })
-  firstName: string;
-
-  @ApiProperty({ example: 'Doe' })
-  lastName: string;
-
-  @ApiPropertyOptional({ example: 'https://johndoe.com/profile' })
-  profileUrl: string | null;
-}
-
-export class JobStaffManagerResponseDto {
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
-  staffId: string;
-
-  @ApiProperty({ example: 'Jane' })
-  firstName: string;
-
-  @ApiProperty({ example: 'Smith' })
-  lastName: string;
 
   @ApiPropertyOptional({
-    example: 'https://everyspecialchild.com/staff/jane-smith',
+    example: 'Assist students with individualized education plans.',
   })
-  profileUrl: string | null;
+  responsibilities?: string;
+
+  @ApiPropertyOptional({
+    example: '4+ years of experience in special education.',
+  })
+  requirements?: string;
+
+  @ApiPropertyOptional({
+    example: 'Experience with IEP software is a plus.',
+  })
+  preferredQualifications?: string;
+
+  @ApiPropertyOptional({
+    example: 'Monday to Friday, 8 AM to 3 PM.',
+  })
+  workSchedule?: string;
+
+  @ApiPropertyOptional({
+    example: 'Health insurance, paid time off, and retirement plan.',
+  })
+  benefits?: string;
 }
 
 export class JobSimilarResponseDto extends JobResponseDto {
   @ApiProperty({ example: 'special-education-teacher' })
   slug: string;
 
-  @ApiProperty({})
+  @ApiProperty()
   address: AddressResponseDto;
 
-  @ApiProperty({})
+  @ApiProperty()
   school: SchoolResponseDto;
 }
 
@@ -132,45 +129,20 @@ export class JobPublicDetailResponseDto extends JobResponseDto {
   @ApiProperty({ example: 'special-education-teacher' })
   slug: string;
 
-  @ApiPropertyOptional({
-    example: 'Assist students with individualized education plans.',
-  })
-  responsibilities: string | null;
-
-  @ApiPropertyOptional({
-    example: '4+ years of experience in special education.',
-  })
-  requirements: string | null;
-
-  @ApiPropertyOptional({
-    example: 'Experience with IEP software is a plus.',
-  })
-  preferredQualifications: string | null;
-
-  @ApiPropertyOptional({
-    example: 'Monday to Friday, 8 AM to 3 PM.',
-  })
-  workSchedule: string | null;
-
-  @ApiPropertyOptional({
-    example: 'Health insurance, paid time off, and retirement plan.',
-  })
-  benefits: string | null;
-
-  @ApiProperty({})
+  @ApiProperty()
   category: JobCategoryResponseDto;
 
-  @ApiProperty({})
+  @ApiProperty()
   address: AddressResponseDto;
 
-  @ApiProperty({})
+  @ApiProperty()
   school: SchoolResponseDto;
 
-  @ApiPropertyOptional({})
-  manager: JobManagerResponseDto | null;
+  @ApiPropertyOptional()
+  manager: ContactResponseDto | null;
 
-  @ApiPropertyOptional({})
-  staffManager: JobStaffManagerResponseDto | null;
+  @ApiPropertyOptional()
+  staffManager: StaffResponseDto | null;
 
   @ApiProperty({ type: [JobSimilarResponseDto] })
   similarJobs: JobSimilarResponseDto[];

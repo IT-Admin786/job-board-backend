@@ -8,16 +8,11 @@ import {
   FindJobPublicDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
-import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
+import { JobDetail } from '@/job/jobs/types';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
-
-export type JobDetail = JobEntity & {
-  similarJobs: JobEntity[];
-  applicantsCount: number;
-};
 
 @Injectable()
 export class JobsService {
