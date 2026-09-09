@@ -20,6 +20,7 @@ import {
   JobStatusEnum,
 } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
+import { SchoolEntity } from '@/school/schools/entity';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
@@ -170,6 +171,13 @@ export class JobEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'address_id' })
   address: AddressEntity;
+
+  @ManyToOne(() => SchoolEntity, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'school_id' })
+  school: SchoolEntity;
 
   @OneToMany(() => JobLanguageEntity, (language) => language.job, {
     nullable: true,

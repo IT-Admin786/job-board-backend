@@ -88,6 +88,13 @@ export class JobRepository {
         jobId,
       },
       withDeleted,
+      relations: {
+        school: true,
+        category: true,
+        address: true,
+        manager: true,
+        staffManager: true,
+      },
     });
   }
 

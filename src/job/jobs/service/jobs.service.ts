@@ -8,6 +8,7 @@ import {
   FindJobPublicDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
+import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
@@ -73,7 +74,7 @@ export class JobsService {
     return await this.jobRepository.create(dto);
   }
 
-  async update(jobId: string, dto: UpdateJobDto) {
+  async update(jobId: string, dto: UpdateJobDto): Promise<JobEntity> {
     const job = await this.findById(jobId);
 
     await handleForeignKeyNotFound(
@@ -87,13 +88,23 @@ export class JobsService {
         dto.managerId && (await this.contactService.findOneById(dto.managerId)),
       'Manager not found',
     );
+
     await handleForeignKeyNotFound(
       async () =>
-        dto.schoolId && (await this.schoolService.findById(dto.schoolId)),
-      'School not found',
+        dto.staffManagerId &&
+        (await this.staffService.findOneById(dto.staffManagerId)),
+      'Staff Manager not found',
     );
 
-    return this.jobRepository.update(job, dto);
+    await handleForeignKeyNotFound(async () => {
+      if (dto.schoolId) {
+        const school = await this.schoolService.findById(dto.schoolId);
+        job.school = school;
+        return school;
+      }
+    }, 'School not found');
+
+    return await this.jobRepository.update(job, dto);
   }
 
   async delete(jobId: string) {
