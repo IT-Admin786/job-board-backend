@@ -2,6 +2,7 @@ import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
+import { JobApplicationService } from '@/job/job-application/service';
 import {
   CreateJobDto,
   FindJobDto,
@@ -10,6 +11,7 @@ import {
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
+import { JobDetail } from '@/job/jobs/types';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -22,6 +24,7 @@ export class JobsService {
     private readonly contactService: ContactsService,
     private readonly schoolService: SchoolsService,
     private readonly staffService: StaffsService,
+    private readonly jobApplicationService: JobApplicationService,
   ) {}
 
   async count(dto: FindJobDto) {
@@ -48,6 +51,21 @@ export class JobsService {
     }
 
     return job;
+  }
+
+  async findBySlugPublic(slug: string): Promise<JobDetail> {
+    const job = await this.jobRepository.findBySlug(slug);
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const [similarJobs, applicantsCount] = await Promise.all([
+      this.jobRepository.findSimilar(job),
+      this.jobApplicationService.countApplicants(job.jobId),
+    ]);
+
+    return { ...job, similarJobs, applicantsCount };
   }
 
   async create(dto: CreateJobDto) {

@@ -11,7 +11,11 @@ import {
 import { JobEntity } from '@/job/jobs/entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { BooleanStatusEnum } from '@/shared/types';
-import { getRadialWhereClause, paginate } from '@/shared/utils';
+import {
+  getDistanceSelect,
+  getRadialWhereClause,
+  paginate,
+} from '@/shared/utils';
 
 @Injectable()
 export class JobRepository {
@@ -96,6 +100,71 @@ export class JobRepository {
         staffManager: true,
       },
     });
+  }
+
+  async findBySlug(slug: string) {
+    return this.repository
+      .createQueryBuilder('job')
+      .where('job.slug = :slug', { slug })
+      .setFindOptions({
+        relations: {
+          category: true,
+          address: true,
+          school: true,
+          manager: true,
+          staffManager: true,
+        },
+        select: {
+          manager: {
+            contactId: true,
+            firstName: true,
+            lastName: true,
+            profileUrl: true,
+          },
+          staffManager: {
+            staffId: true,
+            firstName: true,
+            lastName: true,
+            profileUrl: true,
+          },
+        },
+      })
+      .getOne();
+  }
+
+  async findSimilar(job: JobEntity, limit: number = 3) {
+    if (!job.address?.location) {
+      return [];
+    }
+
+    const [longitude, latitude] = job.address.location.coordinates;
+
+    const queryBuilder = this.repository
+      .createQueryBuilder('job')
+      .leftJoinAndSelect('job.address', 'address')
+      .leftJoinAndSelect('job.school', 'school');
+
+    getRadialWhereClause(
+      queryBuilder,
+      'address.location',
+      { latitude, longitude },
+      25,
+    );
+
+    const distanceAlias = getDistanceSelect(queryBuilder, 'address.location', {
+      latitude,
+      longitude,
+    });
+
+    queryBuilder
+      .andWhere('job.jobCategoryId = :jobCategoryId', {
+        jobCategoryId: job.jobCategoryId,
+      })
+      .andWhere('job.jobId != :jobId', { jobId: job.jobId })
+      .orderBy(distanceAlias, 'ASC')
+      .take(limit);
+
+    return queryBuilder.getMany();
   }
 
   async create(dto: CreateJobDto) {
