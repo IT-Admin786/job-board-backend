@@ -10,7 +10,7 @@ import {
   onlyAlphaNumeric,
   onlyAlphaNumericWithSpaces,
   onlyAlphaWithSpaces,
-  onlySlug,
+  slugRegex,
 } from '@/shared/constants/regex';
 
 export function IsAlpha(options?: ValidationOptions) {
@@ -22,7 +22,7 @@ export function IsSlug(options?: ValidationOptions) {
     return `${args.property} must be a valid slug`;
   };
 
-  return applyDecorators(Matches(onlySlug, { message, ...options }));
+  return applyDecorators(Matches(slugRegex, { message, ...options }));
 }
 
 export function IsAlphaWithSpaces(options?: ValidationOptions) {
