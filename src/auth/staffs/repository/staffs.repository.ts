@@ -65,7 +65,13 @@ export class StaffRepository {
 
     paginate(query, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return query.getManyAndCount();
+    return query
+      .setFindOptions({
+        relations: {
+          staffRole: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   findOneById(id: string, withDeleted: boolean = false) {

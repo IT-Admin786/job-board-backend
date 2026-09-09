@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 
 @Injectable()
-export class JobApplicationService {
+export class JobApplicationsService {
   constructor(
     private readonly jobApplicationRepository: JobApplicationRepository,
   ) {}

@@ -1,1 +1,1 @@
-export * from './job-application.repository';
+export * from './job-applications.repository';

@@ -2,7 +2,7 @@ import { setSeederFactory } from 'typeorm-extension';
 
 import { DistrictEntity } from '@/school/districts/entity';
 
-export type DistrictFactoryMeta = {
+type DistrictFactoryMeta = {
   name: string;
   addressId: string;
 };

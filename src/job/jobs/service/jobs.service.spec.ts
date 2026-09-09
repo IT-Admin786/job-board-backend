@@ -3,7 +3,8 @@ import { DataSource } from 'typeorm';
 
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { StaffsModule } from '@/auth/staffs/staffs.module';
-import { JobApplicationModule } from '@/job/job-application/job-application.module';
+import { JobApplicationsModule } from '@/job/job-application/job-applications.module';
+import { JobCategoriesModule } from '@/job/job-categories/job-categories.module';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { AddressesModule } from '@/school/addresses/addresses.module';
@@ -22,7 +23,8 @@ describe('JobsService', () => {
         ContactsModule,
         SchoolsModule,
         StaffsModule,
-        JobApplicationModule,
+        JobApplicationsModule,
+        JobCategoriesModule,
       ],
       entities: [JobEntity],
       providers: [JobRepository, JobsService],
