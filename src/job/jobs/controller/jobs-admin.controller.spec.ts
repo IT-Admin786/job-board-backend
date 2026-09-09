@@ -3,6 +3,7 @@ import { DataSource } from 'typeorm';
 
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { StaffsModule } from '@/auth/staffs/staffs.module';
+import { JobApplicationModule } from '@/job/job-application/job-application.module';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { JobsService } from '@/job/jobs/service';
@@ -17,7 +18,13 @@ describe('JobsController', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
-      imports: [SchoolsModule, ContactsModule, AddressesModule, StaffsModule],
+      imports: [
+        SchoolsModule,
+        ContactsModule,
+        AddressesModule,
+        StaffsModule,
+        JobApplicationModule,
+      ],
       entities: [JobEntity],
       controllers: [JobsAdminController],
       providers: [JobsService, JobRepository],

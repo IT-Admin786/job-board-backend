@@ -167,3 +167,21 @@ export function getRadialWhereClause<Entity extends ObjectLiteral>(
 export function milesToMeters(miles: number) {
   return miles * 1609.34;
 }
+
+export function getDistanceSelect<Entity extends ObjectLiteral>(
+  query: SelectQueryBuilder<Entity>,
+  geoColumn: string,
+  coordinates: CoordinatesDto,
+  alias: string = 'distance',
+) {
+  const { longitude, latitude } = coordinates;
+
+  query.addSelect(
+    `ST_Distance(${geoColumn}::geography, ST_SetSRID(ST_MakePoint(:destLongitude, :destLatitude), 4326)::geography)`,
+    alias,
+  );
+
+  query.setParameters({ destLongitude: longitude, destLatitude: latitude });
+
+  return alias;
+}
