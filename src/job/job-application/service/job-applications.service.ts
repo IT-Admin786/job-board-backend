@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 
-import { JobApplicationsRepository } from '@/job/job-application/repository';
+import { JobApplicationRepository } from '@/job/job-application/repository';
 
 @Injectable()
 export class JobApplicationsService {
   constructor(
-    private readonly jobApplicationRepository: JobApplicationsRepository,
+    private readonly jobApplicationRepository: JobApplicationRepository,
   ) {}
 
   async countApplicants(jobId: string) {

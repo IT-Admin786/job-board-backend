@@ -6,7 +6,7 @@ import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 
 @Injectable()
-export class JobApplicationsRepository {
+export class JobApplicationRepository {
   constructor(
     @InjectRepository(JobApplicationEntity, 'postgres')
     private readonly repository: Repository<JobApplicationEntity>,

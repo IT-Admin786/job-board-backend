@@ -11,7 +11,7 @@ import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { TypeEntity } from '@/job/entity/types.entity';
 import { BenefitsModule } from './benefits/benefits.module';
 import { JobCertificationEntity } from './entity/job-certifications.entity';
-import { JobApplicationsModule } from './job-application/job-application.module';
+import { JobApplicationsModule } from './job-application/job-applications.module';
 import { JobCategoriesModule } from './job-categories/job-categories.module';
 import { JobsModule } from './jobs/jobs.module';
 

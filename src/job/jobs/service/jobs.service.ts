@@ -97,11 +97,13 @@ export class JobsService {
   async update(jobId: string, dto: UpdateJobDto): Promise<JobEntity> {
     const job = await this.findById(jobId);
 
-    await handleForeignKeyNotFound(
-      async () =>
-        dto?.addressId && (await this.addressService.findById(dto.addressId)),
-      'Address not found',
-    );
+    await handleForeignKeyNotFound(async () => {
+      if (dto?.addressId) {
+        const address = await this.addressService.findById(dto.addressId);
+        job.address = address;
+        return address;
+      }
+    }, 'Address not found');
 
     await handleForeignKeyNotFound(async () => {
       if (dto.jobCategoryId) {
@@ -113,18 +115,23 @@ export class JobsService {
       }
     }, 'Job Category not found');
 
-    await handleForeignKeyNotFound(
-      async () =>
-        dto.managerId && (await this.contactService.findOneById(dto.managerId)),
-      'Manager not found',
-    );
+    await handleForeignKeyNotFound(async () => {
+      if (dto.managerId) {
+        const manager = await this.contactService.findOneById(dto.managerId);
+        job.manager = manager;
+        return manager;
+      }
+    }, 'Manager not found');
 
     await handleForeignKeyNotFound(async () => {
       if (dto.staffManagerId) {
         const staffManager = await this.staffService.findOneById(
           dto.staffManagerId,
         );
+
         job.staffManager = staffManager;
+
+        return staffManager;
       }
     }, 'Staff Manager not found');
 
