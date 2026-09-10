@@ -32,18 +32,13 @@ export class JobApplicationResponseDto extends BaseResponseDto {
     example: 'D',
     optional: true,
   })
-  middleName?: string | null;
+  middleName?: string;
 
   @NameField({
     example: 'Doe',
     optional: true,
   })
-  lastName?: string | null;
-
-  @StringField({
-    example: '1',
-  })
-  primaryMobileCountryCode: string;
+  lastName?: string;
 
   @StringField({
     example: '9998887777',
@@ -53,7 +48,7 @@ export class JobApplicationResponseDto extends BaseResponseDto {
   @StringField({
     optional: true,
   })
-  coverLetter?: string | null;
+  coverLetter?: string;
 
   @ApiProperty({
     enum: JobApplicationStatusEnum,
@@ -64,15 +59,15 @@ export class JobApplicationResponseDto extends BaseResponseDto {
   @DateField({
     optional: true,
   })
-  appliedAt?: Date | null;
+  appliedAt?: Date;
 
   @DateField({
     optional: true,
   })
-  reviewedAt?: Date | null;
+  reviewedAt?: Date;
 
   @StringField({
     optional: true,
   })
-  remark?: string | null;
+  remark?: string;
 }

@@ -1,34 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, FindOptionsSelect, Not, Repository } from 'typeorm';
+import { Brackets, Not, Repository } from 'typeorm';
 
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { FindJobApplicationDto } from '@/job/job-application/dto';
 import { JobApplicationStatusUpdate } from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { paginate } from '@/shared/utils';
-
-const ADMIN_SAFE_SELECT: FindOptionsSelect<JobApplicationEntity> = {
-  jobApplicationId: true,
-  jobId: true,
-  contactId: true,
-  firstName: true,
-  middleName: true,
-  lastName: true,
-  primaryMobileCountryCode: true,
-  primaryMobile: true,
-  coverLetter: true,
-  status: true,
-  appliedAt: true,
-  reviewedAt: true,
-  remark: true,
-  createdAt: true,
-  updatedAt: true,
-};
-
-const ADMIN_SAFE_COLUMNS = Object.keys(
-  ADMIN_SAFE_SELECT,
-) as (keyof JobApplicationEntity)[];
 
 @Injectable()
 export class JobApplicationRepository {
@@ -47,9 +25,7 @@ export class JobApplicationRepository {
   }
 
   async findAll(dto: FindJobApplicationDto) {
-    const queryBuilder = this.repository
-      .createQueryBuilder('jobApplication')
-      .select(ADMIN_SAFE_COLUMNS.map((column) => `jobApplication.${column}`));
+    const queryBuilder = this.repository.createQueryBuilder('jobApplication');
 
     if (dto.search) {
       const search = `%${dto.search}%`;
@@ -58,7 +34,11 @@ export class JobApplicationRepository {
         new Brackets((qb) => {
           qb.orWhere('jobApplication.firstName ILIKE :search', { search })
             .orWhere('jobApplication.middleName ILIKE :search', { search })
-            .orWhere('jobApplication.lastName ILIKE :search', { search });
+            .orWhere('jobApplication.lastName ILIKE :search', { search })
+            .orWhere(
+              `CONCAT_WS(' ', jobApplication.firstName, jobApplication.middleName, jobApplication.lastName) ILIKE :search`,
+              { search },
+            );
         }),
       );
     }
@@ -90,7 +70,6 @@ export class JobApplicationRepository {
     return this.repository.findOne({
       where: { jobApplicationId },
       withDeleted,
-      select: ADMIN_SAFE_SELECT,
     });
   }
 

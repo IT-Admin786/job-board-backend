@@ -1,9 +1,7 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import {
   FindJobApplicationDto,
-  JobApplicationResponseDto,
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
 import { JobApplicationRepository } from '@/job/job-application/repository';
@@ -19,20 +17,13 @@ export class JobApplicationsService {
   }
 
   async findAll(dto: FindJobApplicationDto) {
-    const [jobApplications, total] =
-      await this.jobApplicationRepository.findAll(dto);
+    const [data, total] = await this.jobApplicationRepository.findAll(dto);
 
-    return {
-      data: jobApplications.map((jobApplication) =>
-        this.toResponseDto(jobApplication),
-      ),
-      total,
-    };
+    return { data, total };
   }
 
   async findById(jobApplicationId: string) {
-    const jobApplication = await this.findOneOrFail(jobApplicationId);
-    return this.toResponseDto(jobApplication);
+    return this.findOneOrFail(jobApplicationId);
   }
 
   async updateStatus(
@@ -44,7 +35,7 @@ export class JobApplicationsService {
     await this.jobApplicationRepository.updateStatus(jobApplicationId, {
       status: dto.status,
       remark: dto.remark ?? jobApplication.remark,
-      reviewedAt: new Date(),
+      reviewedAt: jobApplication.reviewedAt ?? new Date(),
     });
 
     return this.findById(jobApplicationId);
@@ -61,27 +52,5 @@ export class JobApplicationsService {
     }
 
     return jobApplication;
-  }
-
-  private toResponseDto(
-    jobApplication: JobApplicationEntity,
-  ): JobApplicationResponseDto {
-    return {
-      jobApplicationId: jobApplication.jobApplicationId,
-      jobId: jobApplication.jobId,
-      contactId: jobApplication.contactId,
-      firstName: jobApplication.firstName,
-      middleName: jobApplication.middleName,
-      lastName: jobApplication.lastName,
-      primaryMobileCountryCode: jobApplication.primaryMobileCountryCode,
-      primaryMobile: jobApplication.primaryMobile,
-      coverLetter: jobApplication.coverLetter,
-      status: jobApplication.status,
-      appliedAt: jobApplication.appliedAt,
-      reviewedAt: jobApplication.reviewedAt,
-      remark: jobApplication.remark,
-      createdAt: jobApplication.createdAt,
-      updatedAt: jobApplication.updatedAt,
-    } as JobApplicationResponseDto;
   }
 }

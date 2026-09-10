@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import {
   FindJobApplicationDto,
   JobApplicationResponseDto,
@@ -31,7 +32,7 @@ export class JobApplicationsAdminController {
   )
   async findAll(
     @Query() dto: FindJobApplicationDto,
-  ): Promise<ApiPaginationResponseDto<JobApplicationResponseDto>> {
+  ): Promise<ApiPaginationResponseDto<JobApplicationEntity>> {
     const { data, total } = await this.jobApplicationsService.findAll(dto);
 
     return {
@@ -52,7 +53,7 @@ export class JobApplicationsAdminController {
   )
   async findById(
     @UuidParam('jobApplicationId') jobApplicationId: string,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const jobApplication =
       await this.jobApplicationsService.findById(jobApplicationId);
 
@@ -74,7 +75,7 @@ export class JobApplicationsAdminController {
   async updateStatus(
     @UuidParam('jobApplicationId') jobApplicationId: string,
     @Body() dto: UpdateJobApplicationStatusDto,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const jobApplication = await this.jobApplicationsService.updateStatus(
       jobApplicationId,
       dto,
