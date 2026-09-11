@@ -21,6 +21,13 @@ export class JobCategoryEntity extends BaseEntity {
   name: string;
 
   @Column({
+    name: 'image_url',
+    type: 'varchar',
+    nullable: true,
+  })
+  imageUrl: string | null;
+
+  @Column({
     name: 'deactivated_at',
     type: 'timestamp',
     nullable: true,

@@ -7,21 +7,16 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import {
-  GenderColumn,
-  MobileColumn,
-  MobileCountryCodeColumn,
-  NameColumn,
-} from '@/shared/decorators';
-import { GenderEnum } from '@/shared/types';
-import { JobApplicationStatusEnum } from '@/job/types';
+import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
-import { BaseEntity } from '@/shared/entity';
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
+import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
-import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
+import { JobApplicationStatusEnum } from '@/job/types';
+import { GenderColumn, MobileColumn, NameColumn } from '@/shared/decorators';
+import { BaseEntity } from '@/shared/entity';
+import { GenderEnum } from '@/shared/types';
 
 @Entity({ schema: 'job', name: 'job_applications' })
 export class JobApplicationEntity extends BaseEntity {
@@ -49,17 +44,8 @@ export class JobApplicationEntity extends BaseEntity {
   @Column({ name: 'social_security_number', type: 'varchar', length: 255 })
   socialSecurityNumber: string; // It is like PAN card number in USA
 
-  @MobileCountryCodeColumn({ name: 'primary_mobile_country_code' })
-  primaryMobileCountryCode: string;
-
   @MobileColumn({ name: 'primary_mobile' })
   primaryMobile: string;
-
-  @MobileCountryCodeColumn({
-    name: 'alternate_mobile_country_code',
-    nullable: true,
-  })
-  alternateMobileCountryCode: string | null;
 
   @MobileColumn({ name: 'alternate_mobile', nullable: true })
   alternateMobile: string | null;

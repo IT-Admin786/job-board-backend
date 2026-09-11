@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
@@ -13,6 +17,7 @@ import {
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import { JobDetail } from '@/job/jobs/types';
+import { JobStatusEnum } from '@/job/types';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -76,20 +81,7 @@ export class JobsService {
       'Address not found',
     );
 
-    await handleForeignKeyNotFound(
-      async () =>
-        dto.managerId && (await this.contactService.findOneById(dto.managerId)),
-      'Manager not found',
-    );
-
-    await handleForeignKeyNotFound(
-      async () => await this.staffService.findOneById(dto.staffManagerId),
-      'Staff Manager not found',
-    );
-    await handleForeignKeyNotFound(
-      async () => await this.schoolService.findById(dto.schoolId),
-      'School not found',
-    );
+    await this.commonJobValidations(dto);
 
     return await this.jobRepository.create(dto);
   }
@@ -97,51 +89,7 @@ export class JobsService {
   async update(jobId: string, dto: UpdateJobDto): Promise<JobEntity> {
     const job = await this.findById(jobId);
 
-    await handleForeignKeyNotFound(async () => {
-      if (dto?.addressId) {
-        const address = await this.addressService.findById(dto.addressId);
-        job.address = address;
-        return address;
-      }
-    }, 'Address not found');
-
-    await handleForeignKeyNotFound(async () => {
-      if (dto.jobCategoryId) {
-        const jobCategory = await this.jobCategoryService.findById(
-          dto.jobCategoryId,
-        );
-        job.category = jobCategory;
-        return jobCategory;
-      }
-    }, 'Job Category not found');
-
-    await handleForeignKeyNotFound(async () => {
-      if (dto.managerId) {
-        const manager = await this.contactService.findOneById(dto.managerId);
-        job.manager = manager;
-        return manager;
-      }
-    }, 'Manager not found');
-
-    await handleForeignKeyNotFound(async () => {
-      if (dto.staffManagerId) {
-        const staffManager = await this.staffService.findOneById(
-          dto.staffManagerId,
-        );
-
-        job.staffManager = staffManager;
-
-        return staffManager;
-      }
-    }, 'Staff Manager not found');
-
-    await handleForeignKeyNotFound(async () => {
-      if (dto.schoolId) {
-        const school = await this.schoolService.findById(dto.schoolId);
-        job.school = school;
-        return school;
-      }
-    }, 'School not found');
+    await this.commonJobValidations(dto, job);
 
     return await this.jobRepository.update(job, dto);
   }
@@ -159,5 +107,78 @@ export class JobsService {
     }
 
     return this.jobRepository.restore(job);
+  }
+
+  async commonJobValidations<T extends UpdateJobDto>(dto: T, job?: JobEntity) {
+    await handleForeignKeyNotFound(async () => {
+      if (dto?.addressId) {
+        const address = await this.addressService.findById(dto.addressId);
+        if (job) job.address = address;
+        return address;
+      }
+    }, 'Address not found');
+
+    await handleForeignKeyNotFound(async () => {
+      if (dto.jobCategoryId) {
+        const jobCategory = await this.jobCategoryService.findById(
+          dto.jobCategoryId,
+        );
+        if (job) job.category = jobCategory;
+        return jobCategory;
+      }
+    }, 'Job Category not found');
+
+    await handleForeignKeyNotFound(async () => {
+      if (dto.managerId) {
+        const manager = await this.contactService.findOneById(dto.managerId);
+        if (job) job.manager = manager;
+        return manager;
+      }
+    }, 'Manager not found');
+
+    await handleForeignKeyNotFound(async () => {
+      if (dto.staffManagerId) {
+        const staffManager = await this.staffService.findOneById(
+          dto.staffManagerId,
+        );
+
+        if (job) job.staffManager = staffManager;
+
+        return staffManager;
+      }
+    }, 'Staff Manager not found');
+
+    await handleForeignKeyNotFound(async () => {
+      if (dto.schoolId) {
+        const school = await this.schoolService.findById(dto.schoolId);
+        if (job) job.school = school;
+        return school;
+      }
+    }, 'School not found');
+
+    if (
+      dto.postedOn &&
+      dto.expiresAt &&
+      new Date(dto.postedOn) > new Date(dto.expiresAt)
+    ) {
+      throw new BadRequestException(
+        'Posted date cannot be after expiration date',
+      );
+    } else if (
+      dto.status &&
+      dto.status !== JobStatusEnum.PENDING &&
+      !dto.postedOn
+    ) {
+      throw new BadRequestException(
+        'Posted date is required for non-pending jobs',
+      );
+    } else if (
+      job?.status === JobStatusEnum.PENDING &&
+      dto.status === JobStatusEnum.PAUSED
+    ) {
+      throw new BadRequestException(
+        'Job cannot be set to paused from pending status',
+      );
+    }
   }
 }

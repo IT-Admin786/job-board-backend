@@ -1,4 +1,4 @@
-import { StringField, UuidField } from '@/shared/decorators';
+import { StringField, UrlField, UuidField } from '@/shared/decorators';
 
 export class CreateSchoolDto {
   @UuidField({ description: 'district id' })
@@ -17,14 +17,14 @@ export class CreateSchoolDto {
   @StringField({ description: 'slug', example: 'meridian-school-1' })
   slug: string;
 
-  @StringField({
+  @UrlField({
     description: 'website',
     example: 'https://example.com',
     optional: true,
   })
   website?: string;
 
-  @StringField({
+  @UrlField({
     description: 'logo url',
     example: 'https://example.com',
     optional: true,
