@@ -1,24 +1,24 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
+import { SystemConfigEntity } from '@/common/system-configs/entity';
+import { SystemConfigRepository } from '@/common/system-configs/repository';
 import { SystemConfigsService } from '@/common/system-configs/service';
 import { createTestingModule } from '@/shared/modules';
-import { SystemConfigEntity } from '../entity';
-import { SystemConfigRepository } from '../repository';
-import { SystemConfigsController } from './system-configs.controller';
+import { SystemConfigsPublicController } from './system-configs-public.controller';
 
-describe('SystemConfigsController', () => {
-  let controller: SystemConfigsController;
+describe('SystemConfigsPublicController', () => {
+  let controller: SystemConfigsPublicController;
   let dataSource: DataSource;
 
   beforeAll(async () => {
     const module = await createTestingModule({
       entities: [SystemConfigEntity],
-      controllers: [SystemConfigsController],
+      controllers: [SystemConfigsPublicController],
       providers: [SystemConfigsService, SystemConfigRepository],
     });
 
-    controller = module.get(SystemConfigsController);
+    controller = module.get(SystemConfigsPublicController);
     dataSource = module.get(getDataSourceToken('postgres'));
   });
 

@@ -53,6 +53,19 @@ export class SystemConfigRepository {
     return await queryBuilder.getManyAndCount();
   }
 
+  async findAllPublic() {
+    const queryBuilder = this.repository.createQueryBuilder();
+    return await queryBuilder
+      .setFindOptions({
+        select: {
+          configKey: true,
+          configValue: true,
+          inputType: true,
+        },
+      })
+      .getManyAndCount();
+  }
+
   async findOne(dto: SystemConfigFindOne, ignoreId?: string) {
     if (!dto.configKey) return null;
     const queryBuilder = this.repository.createQueryBuilder('systemConfig');
