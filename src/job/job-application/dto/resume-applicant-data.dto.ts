@@ -1,0 +1,113 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
+
+import {
+  DateField,
+  MobileField,
+  NameField,
+  NumberField,
+  StringField,
+} from '@/shared/decorators';
+import { GenderEnum } from '@/shared/types';
+
+/**
+ * Whitelisted view of a parsed resume, restricted to fields that either
+ * exist on JobApplicationEntity (src/job/entity/job-applications.entity.ts)
+ * or are explicitly required for this resume-read step. The parser may
+ * compute other information internally, but only these fields are ever
+ * allowed to reach the API response — see ResumeUploadService and
+ * mapParsedResumeToJobApplicationFields.
+ *
+ * email has no job_applications column (it belongs to the separate
+ * ContactEntity) but is included as a parser-only field because this step
+ * explicitly requires it. skills is deliberately NOT included — it has no
+ * column anywhere in the schema and isn't required for this step.
+ *
+ * gender/dob are included because the parser only ever populates them from
+ * an explicit, unambiguous label in the resume text (e.g. "Gender: Female",
+ * "Date of Birth: 1990-01-15") — never inferred from a name, photo, or any
+ * other circumstantial cue. See ResumeParserService.extractGender/extractDob.
+ *
+ * Other workflow/legal job_applications columns (status, reviewedBy,
+ * reviewedAt, appliedAt, remark, agreeToTerms, eSignature,
+ * socialSecurityNumber, ethnicity, referralSource, isAuthorizedToWork,
+ * willingToRelocate, hasWorkedHereBefore) are intentionally never populated
+ * here — none of them can be honestly derived from resume content.
+ *
+ * Every field below is `T | null` (never optional/undefined): the parser
+ * always returns an explicit null for missing data, never omits the key.
+ */
+export class ResumeApplicantDataDto {
+  @NameField({
+    example: 'John',
+    description: 'Maps to JobApplicationEntity.firstName.',
+    optional: true,
+  })
+  firstName: string | null;
+
+  @NameField({
+    example: 'D',
+    description: 'Maps to JobApplicationEntity.middleName.',
+    optional: true,
+  })
+  middleName: string | null;
+
+  @NameField({
+    example: 'Doe',
+    description: 'Maps to JobApplicationEntity.lastName.',
+    optional: true,
+  })
+  lastName: string | null;
+
+  @ApiPropertyOptional({
+    example: 'john.smith@example.com',
+    nullable: true,
+    description:
+      'Not a job_applications column (email belongs to ContactEntity) — included because this resume-read step explicitly requires it. EmailField is not used here: its lowercase-transform decorator assumes a non-null string, which is unsafe for a field that is legitimately null whenever OCR/parsing finds no email.',
+  })
+  email: string | null;
+
+  @MobileField({
+    example: '5551234567',
+    description: 'Maps to JobApplicationEntity.primaryMobile.',
+    optional: true,
+  })
+  primaryMobile: string | null;
+
+  @MobileField({
+    example: '5559876543',
+    description: 'Maps to JobApplicationEntity.alternateMobile.',
+    optional: true,
+  })
+  alternateMobile: string | null;
+
+  @NumberField({
+    example: 5,
+    description: 'Maps to JobApplicationEntity.yearsOfExperience.',
+    optional: true,
+  })
+  yearsOfExperience: number | null;
+
+  @ApiPropertyOptional({
+    enum: GenderEnum,
+    example: GenderEnum.FEMALE,
+    nullable: true,
+    description:
+      'Maps to JobApplicationEntity.gender. Only populated from an explicit "Gender:"/"Sex:" label in the resume — never inferred.',
+  })
+  gender: GenderEnum | null;
+
+  @DateField({
+    example: '1990-01-15',
+    description:
+      'Maps to JobApplicationEntity.dob. Only populated from an explicit "Date of Birth:"/"DOB:" label with an unambiguous format — never inferred.',
+    optional: true,
+  })
+  dob: string | null;
+
+  @StringField({
+    description:
+      'Maps to JobApplicationEntity.coverLetter. A resume is not a cover letter, so this is always null unless the applicant provides one separately.',
+    optional: true,
+  })
+  coverLetter: string | null;
+}

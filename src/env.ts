@@ -21,6 +21,19 @@ export const serverSchema = {
     .string()
     .optional()
     .transform((value) => value?.split(',').map((env) => env.trim())),
+
+  RESUME_MALWARE_SCAN_REQUIRED: z
+    .enum(['true', 'false'])
+    .optional()
+    .default('false')
+    .transform((value) => value === 'true'),
+
+  // Optional local directory containing a pre-provisioned eng.traineddata.
+  // When unset, the OCR engine downloads and caches the language model from
+  // its default CDN on first use — see ResumeTextExtractorService. Set this
+  // in network-restricted/air-gapped deployments to avoid that runtime
+  // network dependency entirely.
+  RESUME_OCR_LANG_DATA_PATH: z.string().min(1).optional(),
 };
 
 export const env = createEnv({
