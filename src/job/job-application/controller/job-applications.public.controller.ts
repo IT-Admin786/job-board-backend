@@ -15,8 +15,8 @@ import {
 } from '@/job/job-application/constants';
 import { ResumeApplicantDataDto } from '@/job/job-application/dto';
 import { ResumeUploadExceptionFilter } from '@/job/job-application/filters/resume-upload-exception.filter';
-import { ResumeUploadService } from '@/job/job-application/service/resume';
-import { mapParsedResumeToJobApplicationFields } from '@/job/job-application/service/resume/resume-job-application-mapper.util';
+import { ResumeUploadService } from '@/job/job-application/service';
+import { mapParsedResumeToJobApplicationFields } from '@/job/job-application/utils/resume-job-application-mapper.util';
 import { ApiSuccessResponse } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 

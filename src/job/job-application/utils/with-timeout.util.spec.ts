@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { withTimeout } from '@/job/job-application/service/resume/with-timeout.util';
+import { withTimeout } from '@/job/job-application/utils/with-timeout.util';
 
 describe('withTimeout', () => {
   it('resolves with the value when the promise settles before the timeout', async () => {

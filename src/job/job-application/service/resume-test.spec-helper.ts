@@ -179,6 +179,33 @@ export function buildFakeDocxZipBuffer(): Buffer {
   ]);
 }
 
+/** A structurally valid (but otherwise blank) JPEG: real SOI/SOF0 header declaring the given dimensions, no actual image data. */
+export function buildMinimalJpegBuffer(width = 800, height = 600): Buffer {
+  const segment = Buffer.alloc(15);
+  segment.writeUInt16BE(0xffd8, 0); // SOI
+  segment.writeUInt16BE(0xffc0, 2); // SOF0
+  segment.writeUInt16BE(11, 4); // segment length (excludes the FFC0 marker itself)
+  segment.writeUInt8(8, 6); // precision
+  segment.writeUInt16BE(height, 7);
+  segment.writeUInt16BE(width, 9);
+  segment.writeUInt8(1, 11); // 1 component
+  segment.writeUInt8(1, 12); // component id
+  segment.writeUInt8(0x22, 13); // sampling factors
+  segment.writeUInt8(0, 14); // quant table id
+  return segment;
+}
+
+/** A structurally valid (but otherwise blank) PNG: real signature + IHDR chunk declaring the given dimensions, no actual pixel data. */
+export function buildMinimalPngBuffer(width = 800, height = 400): Buffer {
+  const header = Buffer.alloc(24);
+  header.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a], 0); // signature
+  header.writeUInt32BE(13, 8); // IHDR chunk data length
+  header.write('IHDR', 12, 'ascii');
+  header.writeUInt32BE(width, 16);
+  header.writeUInt32BE(height, 20);
+  return header;
+}
+
 export function buildMulterFile(
   overrides: Partial<Express.Multer.File> = {},
 ): Express.Multer.File {

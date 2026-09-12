@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { sanitizeAndValidateResumeFileName } from '@/job/job-application/service/resume/resume-filename-validator.util';
+import { sanitizeAndValidateResumeFileName } from '@/job/job-application/utils/resume-filename-validator.util';
 
 describe('sanitizeAndValidateResumeFileName', () => {
   it('returns the basename for a normal filename', () => {

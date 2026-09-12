@@ -5,7 +5,7 @@ import {
   MAX_IMAGE_DIMENSION_PX,
   MAX_IMAGE_PIXELS,
   UNSAFE_IMAGE_MESSAGE,
-} from '@/job/job-application/service/resume/resume-image-validation.constants';
+} from '@/job/job-application/service/resume-image-validation.constants';
 
 // PNG stores width/height in plaintext at a fixed offset — the IHDR chunk is
 // always the very first chunk, immediately after the 8-byte PNG signature —

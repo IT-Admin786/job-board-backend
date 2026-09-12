@@ -1,25 +1,34 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { BadRequestException } from '@nestjs/common';
+import { createWorker } from 'tesseract.js';
 import WordExtractor from 'word-extractor';
 
 import {
   buildMinimalDocxBuffer,
+  buildMinimalJpegBuffer,
   buildMinimalPdfBuffer,
+  buildMinimalPngBuffer,
   buildMulterFile,
-} from '@/job/job-application/service/resume/resume-test.spec-helper';
-import { ResumeTextExtractorService } from '@/job/job-application/service/resume/resume-text-extractor.service';
+} from '@/job/job-application/service/resume-test.spec-helper';
+import { ResumeTextExtractorService } from '@/job/job-application/service/resume-text-extractor.service';
 import {
   ResumeFileFormatEnum,
   TextExtractionStatusEnum,
 } from '@/job/job-application/types';
 
-const FIXTURES_DIR = join(__dirname, '__fixtures__');
-function readFixture(name: string): Buffer {
-  return readFileSync(join(FIXTURES_DIR, name));
-}
-
 jest.mock('word-extractor');
+jest.mock('tesseract.js');
+
+const mockedCreateWorker = createWorker as jest.MockedFunction<
+  typeof createWorker
+>;
+
+/** Stubs the OCR engine so tests exercise the extractor's own logic (dimension gating, timeout, trimming) rather than tesseract's actual recognition quality. */
+function mockOcrText(text: string): void {
+  mockedCreateWorker.mockResolvedValue({
+    recognize: jest.fn().mockResolvedValue({ data: { text } }),
+    terminate: jest.fn().mockResolvedValue(undefined),
+  } as unknown as Awaited<ReturnType<typeof createWorker>>);
+}
 
 describe('ResumeTextExtractorService', () => {
   let service: ResumeTextExtractorService;
@@ -117,11 +126,12 @@ describe('ResumeTextExtractorService', () => {
     });
   });
 
-  describe('JPEG OCR (real tesseract.js engine, no mocking)', () => {
-    it('runs OCR and extracts visible text from a real JPEG resume', async () => {
-      const file = buildMulterFile({
-        buffer: readFixture('synthetic-resume-complete.jpg'),
-      });
+  describe('JPEG OCR (tesseract.js engine mocked)', () => {
+    it('runs OCR and extracts visible text from a JPEG resume', async () => {
+      mockOcrText(
+        'John Smith\njohn.smith@example.com\n555 123 4567\nSkills: Java',
+      );
+      const file = buildMulterFile({ buffer: buildMinimalJpegBuffer() });
       const result = await service.extract(file, ResumeFileFormatEnum.JPEG);
 
       expect(result.status).toBe(TextExtractionStatusEnum.SUCCESS);
@@ -129,39 +139,36 @@ describe('ResumeTextExtractorService', () => {
       expect(result.text).toContain('john.smith@example.com');
       expect(result.text).toContain('555 123 4567');
       expect(result.text).toContain('Java');
-    }, 30_000);
+    });
 
     it('extracts only what is visible from a partial JPEG resume', async () => {
-      const file = buildMulterFile({
-        buffer: readFixture('synthetic-resume-partial.jpg'),
-      });
+      mockOcrText('John Smith\njohn@example.com');
+      const file = buildMulterFile({ buffer: buildMinimalJpegBuffer() });
       const result = await service.extract(file, ResumeFileFormatEnum.JPEG);
 
       expect(result.status).toBe(TextExtractionStatusEnum.SUCCESS);
       expect(result.text).toContain('John Smith');
       expect(result.text).toContain('john@example.com');
-    }, 30_000);
+    });
 
     it('succeeds with empty/near-empty text for a blank image rather than fabricating content', async () => {
-      const file = buildMulterFile({
-        buffer: readFixture('synthetic-resume-blank.jpg'),
-      });
+      mockOcrText('');
+      const file = buildMulterFile({ buffer: buildMinimalJpegBuffer() });
       const result = await service.extract(file, ResumeFileFormatEnum.JPEG);
 
       expect(result.status).toBe(TextExtractionStatusEnum.SUCCESS);
       expect(result.text.trim().length).toBeLessThan(5);
-    }, 30_000);
+    });
 
     it('extracts script-like/shell-like text as inert plain text, never executing it', async () => {
-      const file = buildMulterFile({
-        buffer: readFixture('synthetic-resume-malicious-text.jpg'),
-      });
+      mockOcrText('<script>alert(1)</script>\nrm -rf /');
+      const file = buildMulterFile({ buffer: buildMinimalJpegBuffer() });
       const result = await service.extract(file, ResumeFileFormatEnum.JPEG);
 
       expect(result.status).toBe(TextExtractionStatusEnum.SUCCESS);
       expect(result.text).toContain('<script>alert(1)</script>');
       expect(result.text.toLowerCase()).toContain('rm -rf');
-    }, 30_000);
+    });
 
     it('rejects a JPEG whose header declares implausible/decompression-bomb-style dimensions before running OCR', async () => {
       const bombHeader = Buffer.alloc(15);
@@ -180,17 +187,16 @@ describe('ResumeTextExtractorService', () => {
     });
   });
 
-  describe('PNG OCR (real tesseract.js engine, no mocking)', () => {
-    it('runs OCR and extracts visible text from a real PNG resume', async () => {
-      const file = buildMulterFile({
-        buffer: readFixture('synthetic-resume-complete.png'),
-      });
+  describe('PNG OCR (tesseract.js engine mocked)', () => {
+    it('runs OCR and extracts visible text from a PNG resume', async () => {
+      mockOcrText('John Smith\njohn.smith@example.com');
+      const file = buildMulterFile({ buffer: buildMinimalPngBuffer() });
       const result = await service.extract(file, ResumeFileFormatEnum.PNG);
 
       expect(result.status).toBe(TextExtractionStatusEnum.SUCCESS);
       expect(result.text).toContain('John Smith');
       expect(result.text).toContain('john.smith@example.com');
-    }, 30_000);
+    });
 
     it('rejects a PNG whose header declares implausible/decompression-bomb-style dimensions before running OCR', async () => {
       const bombHeader = Buffer.alloc(24);

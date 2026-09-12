@@ -9,7 +9,7 @@ import {
   ResumeParserService,
   ResumeTextExtractorService,
   ResumeUploadService,
-} from '@/job/job-application/service/resume';
+} from '@/job/job-application/service';
 import {
   JobApplicationsAdminController,
   JobApplicationsPublicController,

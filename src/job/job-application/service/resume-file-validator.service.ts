@@ -5,14 +5,12 @@ import {
   findResumeFileTypeDefinition,
   RESUME_MAX_FILE_SIZE_BYTES,
 } from '@/job/job-application/constants';
-import { validateDocxStructure } from '@/job/job-application/service/resume/resume-docx-structure-validator.util';
-import { sanitizeAndValidateResumeFileName } from '@/job/job-application/service/resume/resume-filename-validator.util';
-import { ResumeFileFormatEnum } from '@/job/job-application/types';
-
-export interface ValidatedResumeFile {
-  format: ResumeFileFormatEnum;
-  fileName: string;
-}
+import {
+  ResumeFileFormatEnum,
+  ValidatedResumeFile,
+} from '@/job/job-application/types';
+import { validateDocxStructure } from '@/job/job-application/utils/resume-docx-structure-validator.util';
+import { sanitizeAndValidateResumeFileName } from '@/job/job-application/utils/resume-filename-validator.util';
 
 @Injectable()
 export class ResumeFileValidatorService {

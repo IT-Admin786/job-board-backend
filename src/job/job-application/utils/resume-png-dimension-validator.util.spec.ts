@@ -1,10 +1,6 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { BadRequestException } from '@nestjs/common';
 
-import { validatePngDimensions } from '@/job/job-application/service/resume/resume-png-dimension-validator.util';
-
-const FIXTURES_DIR = join(__dirname, '__fixtures__');
+import { validatePngDimensions } from '@/job/job-application/utils/resume-png-dimension-validator.util';
 
 function buildFakePngHeader(width: number, height: number): Buffer {
   const header = Buffer.alloc(24);
@@ -18,9 +14,7 @@ function buildFakePngHeader(width: number, height: number): Buffer {
 
 describe('validatePngDimensions', () => {
   it('accepts a genuine, well-formed PNG', () => {
-    const buffer = readFileSync(
-      join(FIXTURES_DIR, 'synthetic-resume-complete.png'),
-    );
+    const buffer = buildFakePngHeader(800, 400);
     expect(() => validatePngDimensions(buffer)).not.toThrow();
   });
 

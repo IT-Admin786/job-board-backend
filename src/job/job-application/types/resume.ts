@@ -22,6 +22,11 @@ export interface ResumeTextExtractionResult {
   text: string;
 }
 
+export interface ValidatedResumeFile {
+  format: ResumeFileFormatEnum;
+  fileName: string;
+}
+
 /**
  * Fields the resume parser can extract. Most are named and shaped to match
  * their counterparts on JobApplicationEntity

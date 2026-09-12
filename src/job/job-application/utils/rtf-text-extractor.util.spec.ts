@@ -1,4 +1,4 @@
-import { extractTextFromRtf } from '@/job/job-application/service/resume/rtf-text-extractor.util';
+import { extractTextFromRtf } from '@/job/job-application/utils/rtf-text-extractor.util';
 
 describe('extractTextFromRtf', () => {
   it('extracts plain text from a minimal RTF document', () => {

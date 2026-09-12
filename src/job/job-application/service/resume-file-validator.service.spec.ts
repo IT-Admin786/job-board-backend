@@ -1,20 +1,14 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { BadRequestException } from '@nestjs/common';
 
 import { RESUME_MAX_FILE_SIZE_BYTES } from '@/job/job-application/constants';
-import { ResumeFileValidatorService } from '@/job/job-application/service/resume/resume-file-validator.service';
+import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import {
   buildMinimalDocxBuffer,
   buildMinimalPdfBuffer,
+  buildMinimalPngBuffer,
   buildMulterFile,
-} from '@/job/job-application/service/resume/resume-test.spec-helper';
+} from '@/job/job-application/service/resume-test.spec-helper';
 import { ResumeFileFormatEnum } from '@/job/job-application/types';
-
-const FIXTURES_DIR = join(__dirname, '__fixtures__');
-function readFixture(name: string): Buffer {
-  return readFileSync(join(FIXTURES_DIR, name));
-}
 
 describe('ResumeFileValidatorService', () => {
   let service: ResumeFileValidatorService;
@@ -148,7 +142,7 @@ describe('ResumeFileValidatorService', () => {
   });
 
   it('accepts a valid PNG', () => {
-    const buffer = readFixture('synthetic-resume-complete.png');
+    const buffer = buildMinimalPngBuffer();
     const file = buildMulterFile({
       originalname: 'resume.png',
       mimetype: 'image/png',

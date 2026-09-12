@@ -1,4 +1,4 @@
-import { ResumeParserService } from '@/job/job-application/service/resume/resume-parser.service';
+import { ResumeParserService } from '@/job/job-application/service/resume-parser.service';
 import { GenderEnum } from '@/shared/types';
 
 describe('ResumeParserService', () => {

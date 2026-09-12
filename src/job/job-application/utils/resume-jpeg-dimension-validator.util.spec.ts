@@ -1,10 +1,6 @@
-import { readFileSync } from 'fs';
-import { join } from 'path';
 import { BadRequestException } from '@nestjs/common';
 
-import { validateJpegDimensions } from '@/job/job-application/service/resume/resume-jpeg-dimension-validator.util';
-
-const FIXTURES_DIR = join(__dirname, '__fixtures__');
+import { validateJpegDimensions } from '@/job/job-application/utils/resume-jpeg-dimension-validator.util';
 
 function buildFakeSofSegment(width: number, height: number): Buffer {
   const segment = Buffer.alloc(19);
@@ -23,9 +19,7 @@ function buildFakeSofSegment(width: number, height: number): Buffer {
 
 describe('validateJpegDimensions', () => {
   it('accepts a genuine, well-formed JPEG', () => {
-    const buffer = readFileSync(
-      join(FIXTURES_DIR, 'synthetic-resume-complete.jpg'),
-    );
+    const buffer = buildFakeSofSegment(800, 600);
     expect(() => validateJpegDimensions(buffer)).not.toThrow();
   });
 

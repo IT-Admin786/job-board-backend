@@ -7,15 +7,15 @@ import { PDFParse } from 'pdf-parse';
 import { createWorker } from 'tesseract.js';
 import WordExtractor from 'word-extractor';
 
-import { validateJpegDimensions } from '@/job/job-application/service/resume/resume-jpeg-dimension-validator.util';
-import { validatePngDimensions } from '@/job/job-application/service/resume/resume-png-dimension-validator.util';
-import { extractTextFromRtf } from '@/job/job-application/service/resume/rtf-text-extractor.util';
-import { withTimeout } from '@/job/job-application/service/resume/with-timeout.util';
 import {
   ResumeFileFormatEnum,
   ResumeTextExtractionResult,
   TextExtractionStatusEnum,
 } from '@/job/job-application/types';
+import { validateJpegDimensions } from '@/job/job-application/utils/resume-jpeg-dimension-validator.util';
+import { validatePngDimensions } from '@/job/job-application/utils/resume-png-dimension-validator.util';
+import { extractTextFromRtf } from '@/job/job-application/utils/rtf-text-extractor.util';
+import { withTimeout } from '@/job/job-application/utils/with-timeout.util';
 
 const MIN_MEANINGFUL_PDF_TEXT_LENGTH = 20;
 const EXTRACTION_TIMEOUT_MS = 15_000;

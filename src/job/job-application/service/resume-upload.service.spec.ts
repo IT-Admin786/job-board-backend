@@ -1,14 +1,14 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { ResumeFileValidatorService } from '@/job/job-application/service/resume/resume-file-validator.service';
+import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import {
   ResumeMalwareScannerService,
   ResumeMalwareScanStatusEnum,
-} from '@/job/job-application/service/resume/resume-malware-scanner.service';
-import { ResumeParserService } from '@/job/job-application/service/resume/resume-parser.service';
-import { buildMulterFile } from '@/job/job-application/service/resume/resume-test.spec-helper';
-import { ResumeTextExtractorService } from '@/job/job-application/service/resume/resume-text-extractor.service';
-import { ResumeUploadService } from '@/job/job-application/service/resume/resume-upload.service';
+} from '@/job/job-application/service/resume-malware-scanner.service';
+import { ResumeParserService } from '@/job/job-application/service/resume-parser.service';
+import { buildMulterFile } from '@/job/job-application/service/resume-test.spec-helper';
+import { ResumeTextExtractorService } from '@/job/job-application/service/resume-text-extractor.service';
+import { ResumeUploadService } from '@/job/job-application/service/resume-upload.service';
 import {
   ResumeFileFormatEnum,
   TextExtractionStatusEnum,

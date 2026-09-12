@@ -1,8 +1,8 @@
 import { BadRequestException } from '@nestjs/common';
 import { createWorker } from 'tesseract.js';
 
-import { buildMulterFile } from '@/job/job-application/service/resume/resume-test.spec-helper';
-import { ResumeTextExtractorService } from '@/job/job-application/service/resume/resume-text-extractor.service';
+import { buildMulterFile } from '@/job/job-application/service/resume-test.spec-helper';
+import { ResumeTextExtractorService } from '@/job/job-application/service/resume-text-extractor.service';
 import { ResumeFileFormatEnum } from '@/job/job-application/types';
 
 jest.mock('tesseract.js', () => ({ createWorker: jest.fn() }));

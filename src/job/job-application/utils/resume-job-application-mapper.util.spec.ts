@@ -1,5 +1,5 @@
-import { mapParsedResumeToJobApplicationFields } from '@/job/job-application/service/resume/resume-job-application-mapper.util';
 import { ParsedResumeFields } from '@/job/job-application/types';
+import { mapParsedResumeToJobApplicationFields } from '@/job/job-application/utils/resume-job-application-mapper.util';
 import { GenderEnum } from '@/shared/types';
 
 function buildParsed(

@@ -1,10 +1,10 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { validateDocxStructure } from '@/job/job-application/service/resume/resume-docx-structure-validator.util';
 import {
   buildFakeDocxZipBuffer,
   buildMinimalDocxBuffer,
-} from '@/job/job-application/service/resume/resume-test.spec-helper';
+} from '@/job/job-application/service/resume-test.spec-helper';
+import { validateDocxStructure } from '@/job/job-application/utils/resume-docx-structure-validator.util';
 
 describe('validateDocxStructure', () => {
   it('accepts a genuine, well-formed DOCX', () => {

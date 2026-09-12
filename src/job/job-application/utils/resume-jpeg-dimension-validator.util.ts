@@ -5,7 +5,7 @@ import {
   MAX_IMAGE_DIMENSION_PX,
   MAX_IMAGE_PIXELS,
   UNSAFE_IMAGE_MESSAGE,
-} from '@/job/job-application/service/resume/resume-image-validation.constants';
+} from '@/job/job-application/service/resume-image-validation.constants';
 
 // Reads just the JPEG header markers to find the frame's declared width/height
 // (SOF marker) without decoding any pixel data, so a malicious file can never

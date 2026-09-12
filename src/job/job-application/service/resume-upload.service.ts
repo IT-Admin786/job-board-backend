@@ -5,14 +5,14 @@ import {
   Logger,
 } from '@nestjs/common';
 
-import { ResumeFileValidatorService } from '@/job/job-application/service/resume/resume-file-validator.service';
+import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import {
   ResumeMalwareScannerService,
   ResumeMalwareScanResult,
   ResumeMalwareScanStatusEnum,
-} from '@/job/job-application/service/resume/resume-malware-scanner.service';
-import { ResumeParserService } from '@/job/job-application/service/resume/resume-parser.service';
-import { ResumeTextExtractorService } from '@/job/job-application/service/resume/resume-text-extractor.service';
+} from '@/job/job-application/service/resume-malware-scanner.service';
+import { ResumeParserService } from '@/job/job-application/service/resume-parser.service';
+import { ResumeTextExtractorService } from '@/job/job-application/service/resume-text-extractor.service';
 import {
   ParsedResumeFields,
   TextExtractionStatusEnum,

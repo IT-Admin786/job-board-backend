@@ -51,7 +51,7 @@ export class JobApplicationEntity extends BaseEntity {
   alternateMobile?: string;
 
   @Column({ name: 'is_authorized_to_work', type: 'bool' })
-  isAuthorizedToWork?: boolean;
+  isAuthorizedToWork: boolean;
 
   @Column({ name: 'willing_to_relocate', type: 'bool', nullable: true })
   willingToRelocate?: boolean;

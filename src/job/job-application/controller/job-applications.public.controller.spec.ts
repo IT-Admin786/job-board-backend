@@ -1,9 +1,8 @@
-import { readFileSync } from 'fs';
 import type { Server } from 'net';
-import { join } from 'path';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
+import { createWorker } from 'tesseract.js';
 
 import { HttpExceptionFilter } from '@/global-exception.filter';
 import { JobApplicationsPublicController } from '@/job/job-application/controller/job-applications.public.controller';
@@ -13,16 +12,27 @@ import {
   ResumeParserService,
   ResumeTextExtractorService,
   ResumeUploadService,
-} from '@/job/job-application/service/resume';
-import { ResumeMalwareScanStatusEnum } from '@/job/job-application/service/resume/resume-malware-scanner.service';
+} from '@/job/job-application/service';
+import { ResumeMalwareScanStatusEnum } from '@/job/job-application/service/resume-malware-scanner.service';
 import {
   buildMinimalDocxBuffer,
+  buildMinimalJpegBuffer,
   buildMinimalPdfBuffer,
-} from '@/job/job-application/service/resume/resume-test.spec-helper';
+  buildMinimalPngBuffer,
+} from '@/job/job-application/service/resume-test.spec-helper';
 
-const FIXTURES_DIR = join(__dirname, '..', 'service', 'resume', '__fixtures__');
-function readJpegFixture(name: string): Buffer {
-  return readFileSync(join(FIXTURES_DIR, name));
+jest.mock('tesseract.js');
+
+const mockedCreateWorker = createWorker as jest.MockedFunction<
+  typeof createWorker
+>;
+
+/** Stubs the OCR engine so these HTTP tests exercise the upload pipeline (validation, security checks, response mapping) without depending on tesseract's actual recognition of checked-in image fixtures. */
+function mockOcrText(text: string): void {
+  mockedCreateWorker.mockResolvedValue({
+    recognize: jest.fn().mockResolvedValue({ data: { text } }),
+    terminate: jest.fn().mockResolvedValue(undefined),
+  } as unknown as Awaited<ReturnType<typeof createWorker>>);
 }
 
 const ENDPOINT = '/api/v1/job-applications/resume/upload';
@@ -253,9 +263,10 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
     });
 
     it('accepts a valid JPEG resume and extracts fields via OCR', async () => {
+      mockOcrText('John Smith\n555 123 4567');
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', readJpegFixture('synthetic-resume-complete.jpg'), {
+        .attach('resume', buildMinimalJpegBuffer(), {
           filename: 'resume.jpg',
           contentType: 'image/jpeg',
         });
@@ -266,12 +277,13 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       expect(body.data?.firstName).toBe('John');
       expect(body.data?.lastName).toBe('Smith');
       expect(body.data?.primaryMobile).toContain('5551234567');
-    }, 30_000);
+    });
 
     it('accepts a valid PNG resume and extracts fields via OCR', async () => {
+      mockOcrText('John Smith\njohn.smith@example.com');
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', readJpegFixture('synthetic-resume-complete.png'), {
+        .attach('resume', buildMinimalPngBuffer(), {
           filename: 'resume.png',
           contentType: 'image/png',
         });
@@ -282,7 +294,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       expect(body.data?.firstName).toBe('John');
       expect(body.data?.lastName).toBe('Smith');
       expect(body.data?.email).toBe('john.smith@example.com');
-    }, 30_000);
+    });
 
     it('rejects a fake PNG (correct extension, invalid signature)', async () => {
       const response = await request(httpServer())
@@ -297,9 +309,10 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
     });
 
     it('extracts only what is visible in a partial JPEG resume, leaving the rest undefined', async () => {
+      mockOcrText('John Smith');
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', readJpegFixture('synthetic-resume-partial.jpg'), {
+        .attach('resume', buildMinimalJpegBuffer(), {
           filename: 'resume.jpg',
           contentType: 'image/jpeg',
         });
@@ -311,12 +324,13 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       expect(body.data?.primaryMobile).toBeUndefined();
       expect(body.data?.alternateMobile).toBeUndefined();
       expect(body.data?.yearsOfExperience).toBeUndefined();
-    }, 30_000);
+    });
 
     it('returns no populated fields for a blank JPEG rather than fabricating data', async () => {
+      mockOcrText('');
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', readJpegFixture('synthetic-resume-blank.jpg'), {
+        .attach('resume', buildMinimalJpegBuffer(), {
           filename: 'resume.jpg',
           contentType: 'image/jpeg',
         });
@@ -326,19 +340,16 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       // Every field is undefined, and undefined properties are dropped
       // during JSON serialization, so the response's data object is empty.
       expect(body.data).toEqual({});
-    }, 30_000);
+    });
 
     it('treats script-like/shell-like text found inside a JPEG (via OCR) as inert plain text', async () => {
+      mockOcrText('<script>alert(1)</script>\nrm -rf /');
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach(
-          'resume',
-          readJpegFixture('synthetic-resume-malicious-text.jpg'),
-          {
-            filename: 'resume.jpg',
-            contentType: 'image/jpeg',
-          },
-        );
+        .attach('resume', buildMinimalJpegBuffer(), {
+          filename: 'resume.jpg',
+          contentType: 'image/jpeg',
+        });
       const body = parseBody(response);
 
       expect(response.status).toBeLessThan(300);
@@ -347,11 +358,11 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       // the key assertion is that OCR text is only ever parsed as data, and
       // the request completes normally rather than executing anything.
       expect(body.data?.firstName).toBeUndefined();
-    }, 30_000);
+    });
 
     it('rejects an oversized JPEG (>= 5MB) the same way as any other oversized resume', async () => {
       const oversized = Buffer.concat([
-        readJpegFixture('synthetic-resume-complete.jpg'),
+        buildMinimalJpegBuffer(),
         Buffer.alloc(5 * 1024 * 1024, 'a'),
       ]);
 
@@ -376,7 +387,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
 
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', readJpegFixture('synthetic-resume-complete.jpg'), {
+        .attach('resume', buildMinimalJpegBuffer(), {
           filename: 'resume.jpg',
           contentType: 'image/jpeg',
         });
