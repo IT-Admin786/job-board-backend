@@ -75,6 +75,8 @@ export const RESUME_ALLOWED_MIME_TYPES = RESUME_FILE_TYPE_DEFINITIONS.flatMap(
   (definition) => definition.mimeTypes,
 );
 
+export const RESUME_ACCEPTED_FORMATS = RESUME_ALLOWED_EXTENSIONS.join(', ');
+
 export function findResumeFileTypeDefinition(
   extension: string,
 ): ResumeFileTypeDefinition | undefined {

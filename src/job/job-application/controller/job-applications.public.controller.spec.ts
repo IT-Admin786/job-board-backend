@@ -138,10 +138,10 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       expect(body.data?.lastName).toBe('Doe');
       expect(body.data?.primaryMobile).toBe('5551234567');
       expect(body.data?.yearsOfExperience).toBe(5);
-      // No "Gender:"/"Date of Birth:" label in this fixture, so both stay
-      // undefined (and are dropped from the JSON response).
-      expect(body.data?.gender).toBeUndefined();
-      expect(body.data?.dob).toBeUndefined();
+      // No "Gender:"/"Date of Birth:" label in this fixture, so both come
+      // back as explicit null rather than a fabricated value.
+      expect(body.data?.gender).toBeNull();
+      expect(body.data?.dob).toBeNull();
     });
 
     it('returns the complete phone number over HTTP, never truncated to 8 digits (regression)', async () => {
@@ -177,7 +177,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       expect(body.data?.linkedinUrl).toBe('https://linkedin.com/in/jane-doe');
     });
 
-    it('omits linkedinUrl from the HTTP response when the resume has no LinkedIn URL', async () => {
+    it('returns linkedinUrl as null when the resume has no LinkedIn URL', async () => {
       const buffer = buildMinimalPdfBuffer('Jane Doe\njane.doe@example.com');
 
       const response = await request(httpServer())
@@ -189,7 +189,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       const body = parseBody(response);
 
       expect(response.status).toBeLessThan(300);
-      expect(body.data?.linkedinUrl).toBeUndefined();
+      expect(body.data?.linkedinUrl).toBeNull();
     });
 
     it('extracts gender and date of birth only when explicitly labeled in the resume', async () => {
@@ -308,7 +308,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       expect(parseBody(response).success).toBe(false);
     });
 
-    it('extracts only what is visible in a partial JPEG resume, leaving the rest undefined', async () => {
+    it('extracts only what is visible in a partial JPEG resume, leaving the rest null', async () => {
       mockOcrText('John Smith');
       const response = await request(httpServer())
         .post(ENDPOINT)
@@ -321,12 +321,12 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       expect(response.status).toBeLessThan(300);
       expect(body.data?.firstName).toBe('John');
       expect(body.data?.lastName).toBe('Smith');
-      expect(body.data?.primaryMobile).toBeUndefined();
-      expect(body.data?.alternateMobile).toBeUndefined();
-      expect(body.data?.yearsOfExperience).toBeUndefined();
+      expect(body.data?.primaryMobile).toBeNull();
+      expect(body.data?.alternateMobile).toBeNull();
+      expect(body.data?.yearsOfExperience).toBeNull();
     });
 
-    it('returns no populated fields for a blank JPEG rather than fabricating data', async () => {
+    it('returns every field as null for a blank JPEG rather than fabricating data', async () => {
       mockOcrText('');
       const response = await request(httpServer())
         .post(ENDPOINT)
@@ -337,9 +337,20 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       const body = parseBody(response);
 
       expect(response.status).toBeLessThan(300);
-      // Every field is undefined, and undefined properties are dropped
-      // during JSON serialization, so the response's data object is empty.
-      expect(body.data).toEqual({});
+      // Nothing was extracted, so every approved field is explicitly null
+      // rather than fabricated or silently omitted.
+      expect(body.data).toEqual({
+        firstName: null,
+        middleName: null,
+        lastName: null,
+        email: null,
+        primaryMobile: null,
+        alternateMobile: null,
+        yearsOfExperience: null,
+        gender: null,
+        dob: null,
+        linkedinUrl: null,
+      });
     });
 
     it('treats script-like/shell-like text found inside a JPEG (via OCR) as inert plain text', async () => {
@@ -357,7 +368,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       // Neither a name nor a phone number, so it never populates any field —
       // the key assertion is that OCR text is only ever parsed as data, and
       // the request completes normally rather than executing anything.
-      expect(body.data?.firstName).toBeUndefined();
+      expect(body.data?.firstName).toBeNull();
     });
 
     it('rejects an oversized JPEG (>= 5MB) the same way as any other oversized resume', async () => {
@@ -445,17 +456,30 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
         });
       const body = parseBody(response);
 
+      // Every approved field is always present (as null when not extracted)
+      // and nothing else — no extractedText/ssn/panNumber/bankAccount/
+      // creditCard or any other unapproved key ever leaks into the response.
       expect(Object.keys(body.data ?? {}).sort()).toEqual(
-        ['email', 'firstName', 'lastName', 'primaryMobile'].sort(),
+        [
+          'firstName',
+          'middleName',
+          'lastName',
+          'email',
+          'primaryMobile',
+          'alternateMobile',
+          'yearsOfExperience',
+          'gender',
+          'dob',
+          'linkedinUrl',
+        ].sort(),
       );
 
       // This fixture has no explicit "Gender:"/"Date of Birth:" label, so
-      // both stay undefined (and are dropped from the JSON response)
-      // even though the field names themselves are approved.
+      // both come back as explicit null rather than a fabricated value.
       // The email is legitimately extracted — it's the applicant's own
       // contact info, not a leak.
-      expect(body.data?.gender).toBeUndefined();
-      expect(body.data?.dob).toBeUndefined();
+      expect(body.data?.gender).toBeNull();
+      expect(body.data?.dob).toBeNull();
       expect(body.data?.email).toBe('jane.doe@example.com');
 
       const raw = JSON.stringify(body);
