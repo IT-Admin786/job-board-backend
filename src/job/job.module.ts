@@ -12,7 +12,10 @@ import { TypeEntity } from '@/job/entity/types.entity';
 import { BenefitsModule } from './benefits/benefits.module';
 import { JobCertificationEntity } from './entity/job-certifications.entity';
 import { JobApplicationsModule } from './job-application/job-applications.module';
+import { JobBenefitTemplatesModule } from './job-benefit-templates/job-benefit-templates.module';
 import { JobCategoriesModule } from './job-categories/job-categories.module';
+import { JobProfileTemplatesModule } from './job-profile-templates/job-profile-templates.module';
+import { JobProfilesModule } from './job-profiles/job-profiles.module';
 import { JobsModule } from './jobs/jobs.module';
 
 @Module({
@@ -35,7 +38,9 @@ import { JobsModule } from './jobs/jobs.module';
     JobsModule,
     JobCategoriesModule,
     JobApplicationsModule,
-    JobCategoriesModule,
+    JobProfilesModule,
+    JobProfileTemplatesModule,
+    JobBenefitTemplatesModule,
   ],
 })
 export class JobModule {}
