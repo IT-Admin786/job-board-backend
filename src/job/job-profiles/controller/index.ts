@@ -1,1 +1,1 @@
-export * from './job-profiles.controller';
+export * from './job-profiles-admin.controller';

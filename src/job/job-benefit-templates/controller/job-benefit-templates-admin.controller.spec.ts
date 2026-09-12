@@ -5,7 +5,7 @@ import { JobBenefitTemplateEntity } from '@/job/job-benefit-templates/entity';
 import { JobBenefitTemplateRepository } from '@/job/job-benefit-templates/repository';
 import { JobBenefitTemplatesService } from '@/job/job-benefit-templates/service';
 import { createTestingModule } from '@/shared/modules';
-import { JobBenefitTemplatesController } from './job-benefit-templates.controller';
+import { JobBenefitTemplatesController } from './job-benefit-templates-admin.controller';
 
 describe('JobBenefitTemplatesController', () => {
   let controller: JobBenefitTemplatesController;

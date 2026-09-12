@@ -28,7 +28,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('admin/job-profile-templates')
-@ApiTags('Job Profile Templates')
+@ApiTags('Job Profile Templates (Completed)')
 export class JobProfileTemplatesController {
   constructor(
     private readonly jobProfileTemplatesService: JobProfileTemplatesService,
@@ -36,11 +36,11 @@ export class JobProfileTemplatesController {
 
   @Get()
   @ApiOperation({
-    summary: 'Find job-profile-templates based on filters',
+    summary: 'Find job profile templates based on filters',
   })
   @ApiPaginationResponse(
     JobProfileTemplateResponseDto,
-    'Job-profile-templates fetched successfully',
+    'Job profile templates fetched successfully',
   )
   async findAll(
     @Query() dto: FindJobProfileTemplateDto,
@@ -49,7 +49,7 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-templates fetched successfully',
+      message: 'Job profile templates fetched successfully',
       data,
       total,
     };
@@ -57,11 +57,11 @@ export class JobProfileTemplatesController {
 
   @Get(':jobProfileTemplateId')
   @ApiOperation({
-    summary: 'Find job-profile-template based on job profile template id',
+    summary: 'Find job profile template based on job profile template id',
   })
   @ApiSuccessResponse(
     JobProfileTemplateResponseDto,
-    'Job-profile-template found successfully',
+    'Job profile template found successfully',
   )
   async findById(
     @UuidParam('jobProfileTemplateId') jobProfileTemplateId: string,
@@ -71,16 +71,16 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-template found successfully',
+      message: 'Job profile template found successfully',
       data: jobProfileTemplate,
     };
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create new job-profile-template' })
+  @ApiOperation({ summary: 'Create new job profile template' })
   @ApiCreatedSuccessResponse(
     JobProfileTemplateResponseDto,
-    'Job-profile-template created successfully',
+    'Job profile template created successfully',
   )
   async create(
     @Body() dto: CreateJobProfileTemplateDto,
@@ -90,16 +90,16 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-template created successfully',
+      message: 'Job profile template created successfully',
       data: jobProfileTemplate,
     };
   }
 
   @Put(':jobProfileTemplateId')
-  @ApiOperation({ summary: 'Update job-profile-template data' })
+  @ApiOperation({ summary: 'Update job profile template data' })
   @ApiSuccessResponse(
     JobProfileTemplateResponseDto,
-    'Job-profile-template updated successfully',
+    'Job profile template updated successfully',
   )
   async update(
     @UuidParam('jobProfileTemplateId') jobProfileTemplateId: string,
@@ -112,16 +112,16 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-template updated successfully',
+      message: 'Job profile template updated successfully',
       data: jobProfileTemplate,
     };
   }
 
   @Patch(':jobProfileTemplateId/activate')
-  @ApiOperation({ summary: 'Activate the job-profile-template' })
+  @ApiOperation({ summary: 'Activate the job profile template' })
   @ApiSuccessResponse(
     JobProfileTemplateResponseDto,
-    'Job-profile-template activated successfully',
+    'Job profile template activated successfully',
   )
   async activate(
     @UuidParam('jobProfileTemplateId') jobProfileTemplateId: string,
@@ -131,16 +131,16 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-template activated successfully',
+      message: 'Job profile template activated successfully',
       data: jobProfileTemplate,
     };
   }
 
   @Patch(':jobProfileTemplateId/deactivate')
-  @ApiOperation({ summary: 'Deactivate the job-profile-template' })
+  @ApiOperation({ summary: 'Deactivate the job profile template' })
   @ApiSuccessResponse(
     JobProfileTemplateResponseDto,
-    'Job-profile-template deactivated successfully',
+    'Job profile template deactivated successfully',
   )
   async deactivate(
     @UuidParam('jobProfileTemplateId') jobProfileTemplateId: string,
@@ -150,14 +150,14 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-template deactivated successfully',
+      message: 'Job profile template deactivated successfully',
       data: jobProfileTemplate,
     };
   }
 
   @Delete(':jobProfileTemplateId')
-  @ApiOperation({ summary: 'Delete job-profile-template data' })
-  @ApiSuccessResponseNoData('Job-profile-template deleted successfully')
+  @ApiOperation({ summary: 'Delete job profile template data' })
+  @ApiSuccessResponseNoData('Job profile template deleted successfully')
   async delete(
     @UuidParam('jobProfileTemplateId') jobProfileTemplateId: string,
   ): Promise<ApiResponseDto> {
@@ -165,13 +165,13 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-template deleted successfully',
+      message: 'Job profile template deleted successfully',
     };
   }
 
   @Patch(':jobProfileTemplateId/restore')
-  @ApiOperation({ summary: 'Restore job-profile-template data' })
-  @ApiSuccessResponseNoData('Job-profile-template restored successfully')
+  @ApiOperation({ summary: 'Restore job profile template data' })
+  @ApiSuccessResponseNoData('Job profile template restored successfully')
   async restore(
     @UuidParam('jobProfileTemplateId') jobProfileTemplateId: string,
   ): Promise<ApiResponseDto> {
@@ -179,7 +179,7 @@ export class JobProfileTemplatesController {
 
     return {
       success: true,
-      message: 'Job-profile-template restored successfully',
+      message: 'Job profile template restored successfully',
     };
   }
 }

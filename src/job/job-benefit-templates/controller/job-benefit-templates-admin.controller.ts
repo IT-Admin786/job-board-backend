@@ -28,7 +28,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('admin/job-benefit-templates')
-@ApiTags('Job Benefit Templates')
+@ApiTags('Job Benefit Templates (Completed)')
 export class JobBenefitTemplatesController {
   constructor(
     private readonly jobBenefitTemplatesService: JobBenefitTemplatesService,
@@ -36,11 +36,11 @@ export class JobBenefitTemplatesController {
 
   @Get()
   @ApiOperation({
-    summary: 'Find job-benefit-templates based on filters',
+    summary: 'Find job benefit templates based on filters',
   })
   @ApiPaginationResponse(
     JobBenefitTemplateResponseDto,
-    'Job-benefit-templates fetched successfully',
+    'Job benefit templates fetched successfully',
   )
   async findAll(
     @Query() dto: FindJobBenefitTemplateDto,
@@ -49,7 +49,7 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-templates fetched successfully',
+      message: 'Job benefit templates fetched successfully',
       data,
       total,
     };
@@ -57,11 +57,11 @@ export class JobBenefitTemplatesController {
 
   @Get(':jobBenefitTemplateId')
   @ApiOperation({
-    summary: 'Find job-benefit-template based on job benefit template id',
+    summary: 'Find job benefit template based on job benefit template id',
   })
   @ApiSuccessResponse(
     JobBenefitTemplateResponseDto,
-    'Job-benefit-template found successfully',
+    'Job benefit template found successfully',
   )
   async findById(
     @UuidParam('jobBenefitTemplateId') jobBenefitTemplateId: string,
@@ -71,16 +71,16 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-template found successfully',
+      message: 'Job benefit template found successfully',
       data: jobBenefitTemplate,
     };
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create new job-benefit-template' })
+  @ApiOperation({ summary: 'Create new job benefit template' })
   @ApiCreatedSuccessResponse(
     JobBenefitTemplateResponseDto,
-    'Job-benefit-template created successfully',
+    'Job benefit template created successfully',
   )
   async create(
     @Body() dto: CreateJobBenefitTemplateDto,
@@ -90,16 +90,16 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-template created successfully',
+      message: 'Job benefit template created successfully',
       data: jobBenefitTemplate,
     };
   }
 
   @Put(':jobBenefitTemplateId')
-  @ApiOperation({ summary: 'Update job-benefit-template data' })
+  @ApiOperation({ summary: 'Update job benefit template data' })
   @ApiSuccessResponse(
     JobBenefitTemplateResponseDto,
-    'Job-benefit-template updated successfully',
+    'Job benefit template updated successfully',
   )
   async update(
     @UuidParam('jobBenefitTemplateId') jobBenefitTemplateId: string,
@@ -112,16 +112,16 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-template updated successfully',
+      message: 'Job benefit template updated successfully',
       data: jobBenefitTemplate,
     };
   }
 
   @Patch(':jobBenefitTemplateId/activate')
-  @ApiOperation({ summary: 'Activate the job-benefit-template' })
+  @ApiOperation({ summary: 'Activate the job benefit template' })
   @ApiSuccessResponse(
     JobBenefitTemplateResponseDto,
-    'Job-benefit-template activated successfully',
+    'Job benefit template activated successfully',
   )
   async activate(
     @UuidParam('jobBenefitTemplateId') jobBenefitTemplateId: string,
@@ -131,16 +131,16 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-template activated successfully',
+      message: 'Job benefit template activated successfully',
       data: jobBenefitTemplate,
     };
   }
 
   @Patch(':jobBenefitTemplateId/deactivate')
-  @ApiOperation({ summary: 'Deactivate the job-benefit-template' })
+  @ApiOperation({ summary: 'Deactivate the job benefit template' })
   @ApiSuccessResponse(
     JobBenefitTemplateResponseDto,
-    'Job-benefit-template deactivated successfully',
+    'Job benefit template deactivated successfully',
   )
   async deactivate(
     @UuidParam('jobBenefitTemplateId') jobBenefitTemplateId: string,
@@ -150,14 +150,14 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-template deactivated successfully',
+      message: 'Job benefit template deactivated successfully',
       data: jobBenefitTemplate,
     };
   }
 
   @Delete(':jobBenefitTemplateId')
-  @ApiOperation({ summary: 'Delete job-benefit-template data' })
-  @ApiSuccessResponseNoData('Job-benefit-template deleted successfully')
+  @ApiOperation({ summary: 'Delete job benefit template data' })
+  @ApiSuccessResponseNoData('Job benefit template deleted successfully')
   async delete(
     @UuidParam('jobBenefitTemplateId') jobBenefitTemplateId: string,
   ): Promise<ApiResponseDto> {
@@ -165,13 +165,13 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-template deleted successfully',
+      message: 'Job benefit template deleted successfully',
     };
   }
 
   @Patch(':jobBenefitTemplateId/restore')
-  @ApiOperation({ summary: 'Restore job-benefit-template data' })
-  @ApiSuccessResponseNoData('Job-benefit-template restored successfully')
+  @ApiOperation({ summary: 'Restore job benefit template data' })
+  @ApiSuccessResponseNoData('Job benefit template restored successfully')
   async restore(
     @UuidParam('jobBenefitTemplateId') jobBenefitTemplateId: string,
   ): Promise<ApiResponseDto> {
@@ -179,7 +179,7 @@ export class JobBenefitTemplatesController {
 
     return {
       success: true,
-      message: 'Job-benefit-template restored successfully',
+      message: 'Job benefit template restored successfully',
     };
   }
 }

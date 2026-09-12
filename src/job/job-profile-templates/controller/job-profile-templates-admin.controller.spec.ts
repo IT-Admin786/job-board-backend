@@ -8,7 +8,7 @@ import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobProfileRepository } from '@/job/job-profiles/repository';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import { createTestingModule } from '@/shared/modules';
-import { JobProfileTemplatesController } from './job-profile-templates.controller';
+import { JobProfileTemplatesController } from './job-profile-templates-admin.controller';
 
 describe('JobProfileTemplatesController', () => {
   let controller: JobProfileTemplatesController;

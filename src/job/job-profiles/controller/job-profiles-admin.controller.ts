@@ -28,17 +28,17 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('admin/job-profiles')
-@ApiTags('Job Profiles')
+@ApiTags('Job Profiles (Completed)')
 export class JobProfilesController {
   constructor(private readonly jobProfilesService: JobProfilesService) {}
 
   @Get()
   @ApiOperation({
-    summary: 'Find job-profiles based on filters',
+    summary: 'Find job profiles based on filters',
   })
   @ApiPaginationResponse(
     JobProfileResponseDto,
-    'Job-profiles fetched successfully',
+    'Job profiles fetched successfully',
   )
   async findAll(
     @Query() dto: FindJobProfileDto,
@@ -47,15 +47,15 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profiles fetched successfully',
+      message: 'Job profiles fetched successfully',
       data,
       total,
     };
   }
 
   @Get(':jobProfileId')
-  @ApiOperation({ summary: 'Find job-profile based on job profile id' })
-  @ApiSuccessResponse(JobProfileResponseDto, 'Job-profile found successfully')
+  @ApiOperation({ summary: 'Find job profile based on job profile id' })
+  @ApiSuccessResponse(JobProfileResponseDto, 'Job profile found successfully')
   async findById(
     @UuidParam('jobProfileId') jobProfileId: string,
   ): Promise<ApiResponseDto<JobProfileEntity>> {
@@ -63,16 +63,16 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profile found successfully',
+      message: 'Job profile found successfully',
       data: jobProfile,
     };
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create new job-profile' })
+  @ApiOperation({ summary: 'Create new job profile' })
   @ApiCreatedSuccessResponse(
     JobProfileResponseDto,
-    'Job-profile created successfully',
+    'Job profile created successfully',
   )
   async create(
     @Body() dto: CreateJobProfileDto,
@@ -81,14 +81,14 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profile created successfully',
+      message: 'Job profile created successfully',
       data: jobProfile,
     };
   }
 
   @Put(':jobProfileId')
-  @ApiOperation({ summary: 'Update job-profile data' })
-  @ApiSuccessResponse(JobProfileResponseDto, 'Job-profile updated successfully')
+  @ApiOperation({ summary: 'Update job profile data' })
+  @ApiSuccessResponse(JobProfileResponseDto, 'Job profile updated successfully')
   async update(
     @UuidParam('jobProfileId') jobProfileId: string,
     @Body() dto: UpdateJobProfileDto,
@@ -97,16 +97,16 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profile updated successfully',
+      message: 'Job profile updated successfully',
       data: jobProfile,
     };
   }
 
   @Patch(':jobProfileId/activate')
-  @ApiOperation({ summary: 'Activate the job-profile' })
+  @ApiOperation({ summary: 'Activate the job profile' })
   @ApiSuccessResponse(
     JobProfileResponseDto,
-    'Job-profile activated successfully',
+    'Job profile activated successfully',
   )
   async activate(
     @UuidParam('jobProfileId') jobProfileId: string,
@@ -115,16 +115,16 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profile activated successfully',
+      message: 'Job profile activated successfully',
       data: jobProfile,
     };
   }
 
   @Patch(':jobProfileId/deactivate')
-  @ApiOperation({ summary: 'Deactivate the job-profile' })
+  @ApiOperation({ summary: 'Deactivate the job profile' })
   @ApiSuccessResponse(
     JobProfileResponseDto,
-    'Job-profile deactivated successfully',
+    'Job profile deactivated successfully',
   )
   async deactivate(
     @UuidParam('jobProfileId') jobProfileId: string,
@@ -133,14 +133,14 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profile deactivated successfully',
+      message: 'Job profile deactivated successfully',
       data: jobProfile,
     };
   }
 
   @Delete(':jobProfileId')
-  @ApiOperation({ summary: 'Delete job-profile data' })
-  @ApiSuccessResponseNoData('Job-profile deleted successfully')
+  @ApiOperation({ summary: 'Delete job profile data' })
+  @ApiSuccessResponseNoData('Job profile deleted successfully')
   async delete(
     @UuidParam('jobProfileId') jobProfileId: string,
   ): Promise<ApiResponseDto> {
@@ -148,13 +148,13 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profile deleted successfully',
+      message: 'Job profile deleted successfully',
     };
   }
 
   @Patch(':jobProfileId/restore')
-  @ApiOperation({ summary: 'Restore job-profile data' })
-  @ApiSuccessResponseNoData('Job-profile restored successfully')
+  @ApiOperation({ summary: 'Restore job profile data' })
+  @ApiSuccessResponseNoData('Job profile restored successfully')
   async restore(
     @UuidParam('jobProfileId') jobProfileId: string,
   ): Promise<ApiResponseDto> {
@@ -162,7 +162,7 @@ export class JobProfilesController {
 
     return {
       success: true,
-      message: 'Job-profile restored successfully',
+      message: 'Job profile restored successfully',
     };
   }
 }

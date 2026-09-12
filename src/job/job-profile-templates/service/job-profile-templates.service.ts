@@ -59,12 +59,15 @@ export class JobProfileTemplatesService {
   async update(jobProfileTemplateId: string, dto: UpdateJobProfileTemplateDto) {
     const jobProfileTemplate = await this.findById(jobProfileTemplateId);
 
-    if (dto.jobProfileId) {
-      await handleForeignKeyNotFound(
-        async () => await this.jobProfilesService.findById(dto.jobProfileId!),
-        'Job profile not found',
-      );
-    }
+    await handleForeignKeyNotFound(async () => {
+      if (dto.jobProfileId) {
+        const profile = await this.jobProfilesService.findById(
+          dto.jobProfileId,
+        );
+
+        if (jobProfileTemplate) jobProfileTemplate.profile = profile;
+      }
+    }, 'Job profile not found');
 
     if (dto.jobProfileId || dto.type) {
       await this.checkExistingJobProfileTemplate(

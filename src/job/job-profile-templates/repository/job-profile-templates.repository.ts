@@ -49,7 +49,13 @@ export class JobProfileTemplateRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          profile: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async findOne(dto: JobProfileTemplateFindOne, ignoreId?: string) {
@@ -69,13 +75,20 @@ export class JobProfileTemplateRepository {
       );
     }
 
-    return queryBuilder.getOne();
+    return queryBuilder
+      .setFindOptions({
+        relations: { profile: true },
+      })
+      .getOne();
   }
 
   async findById(jobProfileTemplateId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: {
         jobProfileTemplateId,
+      },
+      relations: {
+        profile: true,
       },
       withDeleted,
     });

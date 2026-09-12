@@ -1,1 +1,1 @@
-export * from './job-benefit-templates.controller';
+export * from './job-benefit-templates-admin.controller';
