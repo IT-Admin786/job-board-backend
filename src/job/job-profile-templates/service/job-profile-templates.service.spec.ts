@@ -3,9 +3,7 @@ import { DataSource } from 'typeorm';
 
 import { JobProfileTemplateEntity } from '@/job/job-profile-templates/entity';
 import { JobProfileTemplateRepository } from '@/job/job-profile-templates/repository';
-import { JobProfileEntity } from '@/job/job-profiles/entity';
-import { JobProfileRepository } from '@/job/job-profiles/repository';
-import { JobProfilesService } from '@/job/job-profiles/service';
+import { JobProfilesModule } from '@/job/job-profiles/job-profiles.module';
 import { createTestingModule } from '@/shared/modules';
 import { JobProfileTemplatesService } from './job-profile-templates.service';
 
@@ -15,13 +13,9 @@ describe('JobProfileTemplatesService', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
-      entities: [JobProfileTemplateEntity, JobProfileEntity],
-      providers: [
-        JobProfileTemplateRepository,
-        JobProfileTemplatesService,
-        JobProfileRepository,
-        JobProfilesService,
-      ],
+      entities: [JobProfileTemplateEntity],
+      imports: [JobProfilesModule],
+      providers: [JobProfileTemplateRepository, JobProfileTemplatesService],
     });
 
     service = module.get(JobProfileTemplatesService);

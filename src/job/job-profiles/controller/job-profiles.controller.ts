@@ -28,7 +28,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('admin/job-profiles')
-@ApiTags('Job Profiles')
+@ApiTags('Job Profiles (Completed)')
 export class JobProfilesController {
   constructor(private readonly jobProfilesService: JobProfilesService) {}
 

@@ -28,7 +28,7 @@ import {
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('admin/job-benefit-templates')
-@ApiTags('Job Benefit Templates')
+@ApiTags('Job Benefit Templates (Completed)')
 export class JobBenefitTemplatesController {
   constructor(
     private readonly jobBenefitTemplatesService: JobBenefitTemplatesService,
