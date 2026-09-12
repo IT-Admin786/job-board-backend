@@ -6,6 +6,7 @@ import {
   NameField,
   NumberField,
   StringField,
+  UrlField,
 } from '@/shared/decorators';
 import { GenderEnum } from '@/shared/types';
 
@@ -110,4 +111,12 @@ export class ResumeApplicantDataDto {
     optional: true,
   })
   coverLetter?: string;
+
+  @UrlField({
+    example: 'https://www.linkedin.com/in/john-doe',
+    description:
+      'Maps to JobApplicationEntity.linkedinUrl. Only populated from an actual LinkedIn profile URL found in the resume text — never fabricated.',
+    optional: true,
+  })
+  linkedinUrl?: string;
 }

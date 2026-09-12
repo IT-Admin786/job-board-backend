@@ -27,5 +27,6 @@ export function mapParsedResumeToJobApplicationFields(
     yearsOfExperience: parsed.yearsOfExperience ?? undefined,
     gender: parsed.gender ?? undefined,
     dob: parsed.dob ?? undefined,
+    linkedinUrl: parsed.linkedinUrl ?? undefined,
   };
 }

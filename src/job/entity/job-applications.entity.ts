@@ -82,6 +82,9 @@ export class JobApplicationEntity extends BaseEntity {
   @Column({ name: 'cover_letter', type: 'text', nullable: true })
   coverLetter?: string;
 
+  @Column({ name: 'linkedin_url', type: 'text', nullable: true })
+  linkedinUrl?: string;
+
   @Column({ name: 'agree_to_terms', type: 'bool' })
   agreeToTerms: boolean;
 

@@ -43,6 +43,11 @@ export interface ResumeTextExtractionResult {
  * in the resume text (e.g. "Gender: Female", "Date of Birth: 1990-01-15") —
  * never inferred from a name, photo, or any other circumstantial cue. See
  * ResumeParserService.extractGender/extractDob.
+ *
+ * linkedinUrl has no job_applications column of its own required by resume
+ * parsing — it maps to JobApplicationEntity.linkedinUrl when present. It is
+ * only ever populated from an actual LinkedIn profile URL found in the text
+ * (with or without a scheme/"www." prefix) — never fabricated.
  */
 export interface ParsedResumeFields {
   firstName: string | null;
@@ -54,4 +59,5 @@ export interface ParsedResumeFields {
   yearsOfExperience: number | null;
   gender: GenderEnum | null;
   dob: string | null;
+  linkedinUrl: string | null;
 }

@@ -15,6 +15,7 @@ function buildParsed(
     yearsOfExperience: null,
     gender: null,
     dob: null,
+    linkedinUrl: null,
     ...overrides,
   };
 }
@@ -31,6 +32,7 @@ describe('mapParsedResumeToJobApplicationFields', () => {
       yearsOfExperience: 5,
       gender: GenderEnum.FEMALE,
       dob: '1990-01-15',
+      linkedinUrl: 'https://www.linkedin.com/in/john-smith',
     });
 
     expect(mapParsedResumeToJobApplicationFields(parsed)).toEqual({
@@ -43,6 +45,7 @@ describe('mapParsedResumeToJobApplicationFields', () => {
       yearsOfExperience: 5,
       gender: GenderEnum.FEMALE,
       dob: '1990-01-15',
+      linkedinUrl: 'https://www.linkedin.com/in/john-smith',
     });
   });
 
@@ -57,6 +60,7 @@ describe('mapParsedResumeToJobApplicationFields', () => {
       yearsOfExperience: undefined,
       gender: undefined,
       dob: undefined,
+      linkedinUrl: undefined,
     });
   });
 
@@ -88,7 +92,24 @@ describe('mapParsedResumeToJobApplicationFields', () => {
         'middleName',
         'primaryMobile',
         'yearsOfExperience',
+        'linkedinUrl',
       ].sort(),
+    );
+  });
+
+  it('converts a null linkedinUrl from the parser to undefined on the DTO', () => {
+    const parsed = buildParsed({ linkedinUrl: null });
+    expect(
+      mapParsedResumeToJobApplicationFields(parsed).linkedinUrl,
+    ).toBeUndefined();
+  });
+
+  it('forwards a successfully extracted linkedinUrl unchanged', () => {
+    const parsed = buildParsed({
+      linkedinUrl: 'https://www.linkedin.com/in/jane-doe',
+    });
+    expect(mapParsedResumeToJobApplicationFields(parsed).linkedinUrl).toBe(
+      'https://www.linkedin.com/in/jane-doe',
     );
   });
 });

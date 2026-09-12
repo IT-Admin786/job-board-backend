@@ -40,6 +40,7 @@ interface ResumeUploadResponseBody {
     yearsOfExperience?: number;
     gender?: string;
     dob?: string;
+    linkedinUrl?: string;
   };
 }
 
@@ -131,6 +132,54 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       // undefined (and are dropped from the JSON response).
       expect(body.data?.gender).toBeUndefined();
       expect(body.data?.dob).toBeUndefined();
+    });
+
+    it('returns the complete phone number over HTTP, never truncated to 8 digits (regression)', async () => {
+      const buffer = buildMinimalPdfBuffer('Jane Doe\n+91 9876543210');
+
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('resume', buffer, {
+          filename: 'resume.pdf',
+          contentType: 'application/pdf',
+        });
+      const body = parseBody(response);
+
+      expect(response.status).toBeLessThan(300);
+      expect(body.data?.primaryMobile).toBe('9876543210');
+      expect(body.data?.primaryMobile).not.toBe('98765432');
+    });
+
+    it('extracts and normalizes a LinkedIn URL over HTTP when present', async () => {
+      const buffer = buildMinimalPdfBuffer(
+        'Jane Doe\nLinkedIn: linkedin.com/in/jane-doe',
+      );
+
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('resume', buffer, {
+          filename: 'resume.pdf',
+          contentType: 'application/pdf',
+        });
+      const body = parseBody(response);
+
+      expect(response.status).toBeLessThan(300);
+      expect(body.data?.linkedinUrl).toBe('https://linkedin.com/in/jane-doe');
+    });
+
+    it('omits linkedinUrl from the HTTP response when the resume has no LinkedIn URL', async () => {
+      const buffer = buildMinimalPdfBuffer('Jane Doe\njane.doe@example.com');
+
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('resume', buffer, {
+          filename: 'resume.pdf',
+          contentType: 'application/pdf',
+        });
+      const body = parseBody(response);
+
+      expect(response.status).toBeLessThan(300);
+      expect(body.data?.linkedinUrl).toBeUndefined();
     });
 
     it('extracts gender and date of birth only when explicitly labeled in the resume', async () => {

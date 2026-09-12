@@ -63,6 +63,49 @@ describe('ResumeParserService', () => {
     expect(result.primaryMobile).toBe('5551234567');
   });
 
+  describe('phone number extraction — full number preserved, never truncated', () => {
+    it('extracts a full 10-digit Indian mobile number with a "+91" country code and a space', () => {
+      const result = service.parse('John Doe\n+91 9876543210');
+      expect(result.primaryMobile).toBe('9876543210');
+      expect(result.primaryMobile).toHaveLength(10);
+    });
+
+    it('extracts a full 10-digit Indian mobile number with a "+91-" country code and a dash', () => {
+      const result = service.parse('John Doe\n+91-9876543210');
+      expect(result.primaryMobile).toBe('9876543210');
+    });
+
+    it('extracts a bare 10-digit Indian mobile number with no country code', () => {
+      const result = service.parse('John Doe\n9876543210');
+      expect(result.primaryMobile).toBe('9876543210');
+    });
+
+    it('extracts a full US number with a "+1" country code and space-separated groups', () => {
+      const result = service.parse('John Doe\n+1 415 555 2671');
+      expect(result.primaryMobile).toBe('4155552671');
+    });
+
+    it('extracts a full UK number with a "+44" country code and space-separated groups', () => {
+      const result = service.parse('John Doe\n+44 20 7946 0958');
+      expect(result.primaryMobile).toBe('2079460958');
+    });
+
+    it('never truncates an unbroken national number down to 8 digits (regression)', () => {
+      // Previously, an earlier version of PHONE_REGEX capped the trailing
+      // digit run at 4+4=8 digits, silently dropping the last 2 digits of
+      // any unbroken 10-digit number such as this one.
+      const result = service.parse('John Doe\n+91 9876543210');
+      expect(result.primaryMobile).not.toBe('98765432');
+      expect(result.primaryMobile).toBe('9876543210');
+    });
+
+    it('returns null when no phone number is present', () => {
+      const result = service.parse('John Doe\njohn@example.com');
+      expect(result.primaryMobile).toBeNull();
+      expect(result.alternateMobile).toBeNull();
+    });
+  });
+
   it('never mistakes a work-experience year range for a phone number', () => {
     const result = service.parse(
       'John Doe\nAcme Corp, 2021-2023\nSenior Engineer',
@@ -240,6 +283,51 @@ describe('ResumeParserService', () => {
     });
   });
 
+  describe('linkedinUrl — found anywhere in the text, never fabricated', () => {
+    it('extracts a full "https://www.linkedin.com" URL as-is', () => {
+      const result = service.parse(
+        'John Doe\nhttps://www.linkedin.com/in/john-doe',
+      );
+      expect(result.linkedinUrl).toBe('https://www.linkedin.com/in/john-doe');
+    });
+
+    it('extracts a "https://linkedin.com" URL (no "www.") as-is', () => {
+      const result = service.parse(
+        'John Doe\nhttps://linkedin.com/in/john-doe',
+      );
+      expect(result.linkedinUrl).toBe('https://linkedin.com/in/john-doe');
+    });
+
+    it('normalizes a scheme-less "www.linkedin.com" URL to an https:// URL', () => {
+      const result = service.parse('John Doe\nwww.linkedin.com/in/john-doe');
+      expect(result.linkedinUrl).toBe('https://www.linkedin.com/in/john-doe');
+    });
+
+    it('normalizes a bare "linkedin.com" URL (no scheme, no "www.") to an https:// URL', () => {
+      const result = service.parse('John Doe\nlinkedin.com/in/john-doe');
+      expect(result.linkedinUrl).toBe('https://linkedin.com/in/john-doe');
+    });
+
+    it('does not require the literal label "LinkedIn:"', () => {
+      const result = service.parse(
+        'John Doe\nProfile: https://www.linkedin.com/in/john-doe',
+      );
+      expect(result.linkedinUrl).toBe('https://www.linkedin.com/in/john-doe');
+    });
+
+    it('still extracts the URL when it does have a "LinkedIn:" label', () => {
+      const result = service.parse(
+        'John Doe\nLinkedIn: https://www.linkedin.com/in/john-doe',
+      );
+      expect(result.linkedinUrl).toBe('https://www.linkedin.com/in/john-doe');
+    });
+
+    it('returns null rather than fabricating a URL when none is present', () => {
+      const result = service.parse('John Doe\njohn@example.com');
+      expect(result.linkedinUrl).toBeNull();
+    });
+  });
+
   it('returns all-null fields when nothing can be found', () => {
     const result = service.parse('   \n   \n');
     expect(result).toEqual({
@@ -252,6 +340,7 @@ describe('ResumeParserService', () => {
       yearsOfExperience: null,
       gender: null,
       dob: null,
+      linkedinUrl: null,
     });
   });
 
@@ -266,6 +355,7 @@ describe('ResumeParserService', () => {
       yearsOfExperience: null,
       gender: null,
       dob: null,
+      linkedinUrl: null,
     });
   });
 
@@ -334,6 +424,7 @@ describe('ResumeParserService', () => {
           'gender',
           'dob',
           'email',
+          'linkedinUrl',
         ].sort(),
       );
     });

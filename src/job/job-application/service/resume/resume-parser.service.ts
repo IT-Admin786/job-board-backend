@@ -4,8 +4,24 @@ import { ParsedResumeFields } from '@/job/job-application/types';
 import { GenderEnum } from '@/shared/types';
 
 const EMAIL_REGEX = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/;
+// Matches an optional "+<country code>" prefix, an optional parenthesized
+// area code, then a run of digits (6-14 of them, each optionally followed by
+// a single space/dot/dash separator) plus one final digit — i.e. 7-15 digits
+// total, however they're grouped/separated. The separator class is
+// deliberately space/dot/dash only (never bare \s) so a match can never span
+// a newline and glue two unrelated lines together.
+//
+// This intentionally does NOT cap the trailing digit run at 8 (4+4) the way
+// an earlier version of this regex did — that cap silently truncated any
+// unbroken national number (e.g. "9876543210") to its first 8 digits. See
+// extractPhones/looksLikePhoneNumber for the length/shape validation that
+// keeps this permissive match from over-matching unrelated numeric text.
 const PHONE_REGEX =
-  /(\+\d{1,3}[\s.-]?)?(\(\d{2,4}\)[\s.-]?|\d{2,4}[\s.-])?\d{3,4}[\s.-]?\d{3,4}/g;
+  /(\+\d{1,3}[ .-]?)?(\(\d{1,4}\)[ .-]?)?(?:\d[ .-]?){6,14}\d/g;
+// Matches a LinkedIn profile URL with or without a scheme/"www." prefix, not
+// requiring the literal label "LinkedIn:" — see extractLinkedinUrl.
+const LINKEDIN_REGEX =
+  /(?:https?:\/\/)?(?:www\.)?linkedin\.com\/in\/[A-Za-z0-9\-_%]+/i;
 const SSN_SHAPE_REGEX = /^\d{3}-\d{2}-\d{4}$/;
 // e.g. "2021-2023" or "2021 - 2023" in a work-experience date range — never a
 // phone number, even though it's numerically shaped like one.
@@ -118,6 +134,7 @@ export class ResumeParserService {
       yearsOfExperience: this.extractYearsOfExperience(text),
       gender: this.extractGender(nonEmptyLines),
       dob: this.extractDob(nonEmptyLines),
+      linkedinUrl: this.extractLinkedinUrl(text),
     };
   }
 
@@ -132,6 +149,7 @@ export class ResumeParserService {
       yearsOfExperience: null,
       gender: null,
       dob: null,
+      linkedinUrl: null,
     };
   }
 
@@ -194,6 +212,21 @@ export class ResumeParserService {
     }
 
     return true;
+  }
+
+  /**
+   * Finds a LinkedIn profile URL anywhere in the text — no literal "LinkedIn:"
+   * label is required, since the URL itself is unambiguous. Normalizes a
+   * scheme-less match (e.g. "linkedin.com/in/john-doe") to an "https://" URL
+   * so the result is always a well-formed absolute URL; a match that already
+   * has a scheme is returned as-is.
+   */
+  private extractLinkedinUrl(text: string): string | null {
+    const match = LINKEDIN_REGEX.exec(text);
+    if (!match) return null;
+
+    const url = match[0];
+    return /^https?:\/\//i.test(url) ? url : `https://${url}`;
   }
 
   private extractName(lines: string[]): {
