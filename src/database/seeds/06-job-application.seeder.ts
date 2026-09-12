@@ -107,7 +107,6 @@ export class JobApplicationSeeder implements Seeder {
       application.lastName = contact.lastName;
       application.hasWorkedHereBefore = false;
       application.socialSecurityNumber = '000-00-0000';
-      application.primaryMobileCountryCode = '1';
       application.primaryMobile = contact.mobile;
       application.isAuthorizedToWork = true;
       application.willingToRelocate = i % 2 === 0;
@@ -161,7 +160,6 @@ export class JobApplicationSeeder implements Seeder {
         contact.firstName = applicant.firstName;
         contact.lastName = applicant.lastName;
         contact.email = applicant.email;
-        contact.mobileCountryCode = '1';
         contact.mobile = applicant.mobile;
         contact.passwordHash = await argon2.hash('Demo@12345');
         contact.roleId = roleId;

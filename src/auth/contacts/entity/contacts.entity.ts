@@ -17,12 +17,7 @@ import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
-import {
-  EmailColumn,
-  MobileColumn,
-  MobileCountryCodeColumn,
-  NameColumn,
-} from '@/shared/decorators';
+import { EmailColumn, MobileColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { GenderEnum } from '@/shared/types';
 
@@ -107,20 +102,11 @@ export class ContactEntity extends BaseEntity {
   })
   alternateWorkEmailVerifiedAt: Date | null;
 
-  @MobileCountryCodeColumn({ name: 'mobile_country_code' })
-  mobileCountryCode: string;
-
   @MobileColumn({ name: 'mobile' })
   mobile: string;
 
   @Column({ name: 'mobile_verified_at', type: 'timestamp', nullable: true })
   mobileVerifiedAt: Date | null;
-
-  @MobileCountryCodeColumn({
-    name: 'alternate_mobile_country_code',
-    nullable: true,
-  })
-  alternateMobileCountryCode: string | null;
 
   @MobileColumn({ name: 'alternate_mobile', nullable: true })
   alternateMobile: string | null;
@@ -131,9 +117,6 @@ export class ContactEntity extends BaseEntity {
     nullable: true,
   })
   alternateMobileVerifiedAt: Date | null;
-
-  @MobileCountryCodeColumn({ name: 'work_mobile_country_code', nullable: true })
-  workMobileCountryCode: string | null;
 
   @MobileColumn({ name: 'work_mobile', type: 'varchar', nullable: true })
   workMobile: string | null;

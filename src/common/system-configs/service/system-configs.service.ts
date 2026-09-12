@@ -25,6 +25,12 @@ export class SystemConfigsService {
     return { data: systemConfigs, total };
   }
 
+  async findAllPublic() {
+    const [systemConfigs, total] =
+      await this.systemConfigRepository.findAllPublic();
+    return { data: systemConfigs, total };
+  }
+
   async findById(systemConfigId: string) {
     const systemConfig =
       await this.systemConfigRepository.findById(systemConfigId);
