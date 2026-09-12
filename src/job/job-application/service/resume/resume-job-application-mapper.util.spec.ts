@@ -39,34 +39,30 @@ describe('mapParsedResumeToJobApplicationFields', () => {
       lastName: 'Smith',
       email: 'john.smith@example.com',
       primaryMobile: '5551234567',
-      alternateMobile: null,
+      alternateMobile: undefined,
       yearsOfExperience: 5,
       gender: GenderEnum.FEMALE,
       dob: '1990-01-15',
-      coverLetter: null,
     });
   });
 
-  it('returns null for every field when the resume yielded no data', () => {
+  it('converts every field to undefined when the resume yielded no data', () => {
     expect(mapParsedResumeToJobApplicationFields(buildParsed())).toEqual({
-      firstName: null,
-      middleName: null,
-      lastName: null,
-      email: null,
-      primaryMobile: null,
-      alternateMobile: null,
-      yearsOfExperience: null,
-      gender: null,
-      dob: null,
-      coverLetter: null,
+      firstName: undefined,
+      middleName: undefined,
+      lastName: undefined,
+      email: undefined,
+      primaryMobile: undefined,
+      alternateMobile: undefined,
+      yearsOfExperience: undefined,
+      gender: undefined,
+      dob: undefined,
     });
   });
 
-  it('always maps coverLetter to null — a resume is never treated as a cover letter', () => {
-    const parsed = buildParsed({ firstName: 'John' });
-    expect(
-      mapParsedResumeToJobApplicationFields(parsed).coverLetter,
-    ).toBeNull();
+  it('converts a null dob from the parser to undefined on the DTO', () => {
+    const parsed = buildParsed({ dob: null });
+    expect(mapParsedResumeToJobApplicationFields(parsed).dob).toBeUndefined();
   });
 
   it('never forwards fields beyond the approved response subset, even if the parser output carries extras', () => {
@@ -84,7 +80,6 @@ describe('mapParsedResumeToJobApplicationFields', () => {
     expect(Object.keys(result).sort()).toEqual(
       [
         'alternateMobile',
-        'coverLetter',
         'dob',
         'email',
         'firstName',

@@ -42,21 +42,21 @@ export class ResumeApplicantDataDto {
     description: 'Maps to JobApplicationEntity.firstName.',
     optional: true,
   })
-  firstName: string | null;
+  firstName?: string;
 
   @NameField({
     example: 'D',
     description: 'Maps to JobApplicationEntity.middleName.',
     optional: true,
   })
-  middleName: string | null;
+  middleName?: string;
 
   @NameField({
     example: 'Doe',
     description: 'Maps to JobApplicationEntity.lastName.',
     optional: true,
   })
-  lastName: string | null;
+  lastName?: string;
 
   @ApiPropertyOptional({
     example: 'john.smith@example.com',
@@ -64,28 +64,28 @@ export class ResumeApplicantDataDto {
     description:
       'Not a job_applications column (email belongs to ContactEntity) — included because this resume-read step explicitly requires it. EmailField is not used here: its lowercase-transform decorator assumes a non-null string, which is unsafe for a field that is legitimately null whenever OCR/parsing finds no email.',
   })
-  email: string | null;
+  email?: string;
 
   @MobileField({
     example: '5551234567',
     description: 'Maps to JobApplicationEntity.primaryMobile.',
     optional: true,
   })
-  primaryMobile: string | null;
+  primaryMobile?: string;
 
   @MobileField({
     example: '5559876543',
     description: 'Maps to JobApplicationEntity.alternateMobile.',
     optional: true,
   })
-  alternateMobile: string | null;
+  alternateMobile?: string;
 
   @NumberField({
     example: 5,
     description: 'Maps to JobApplicationEntity.yearsOfExperience.',
     optional: true,
   })
-  yearsOfExperience: number | null;
+  yearsOfExperience?: number;
 
   @ApiPropertyOptional({
     enum: GenderEnum,
@@ -94,7 +94,7 @@ export class ResumeApplicantDataDto {
     description:
       'Maps to JobApplicationEntity.gender. Only populated from an explicit "Gender:"/"Sex:" label in the resume — never inferred.',
   })
-  gender: GenderEnum | null;
+  gender?: GenderEnum;
 
   @DateField({
     example: '1990-01-15',
@@ -102,12 +102,12 @@ export class ResumeApplicantDataDto {
       'Maps to JobApplicationEntity.dob. Only populated from an explicit "Date of Birth:"/"DOB:" label with an unambiguous format — never inferred.',
     optional: true,
   })
-  dob: string | null;
+  dob?: string;
 
   @StringField({
     description:
       'Maps to JobApplicationEntity.coverLetter. A resume is not a cover letter, so this is always null unless the applicant provides one separately.',
     optional: true,
   })
-  coverLetter: string | null;
+  coverLetter?: string;
 }

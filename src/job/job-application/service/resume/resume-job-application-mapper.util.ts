@@ -18,18 +18,14 @@ export function mapParsedResumeToJobApplicationFields(
   parsed: ParsedResumeFields,
 ): ResumeApplicantDataDto {
   return {
-    firstName: parsed.firstName,
-    middleName: parsed.middleName,
-    lastName: parsed.lastName,
-    email: parsed.email,
-    primaryMobile: parsed.primaryMobile,
-    alternateMobile: parsed.alternateMobile,
-    yearsOfExperience: parsed.yearsOfExperience,
-    gender: parsed.gender,
-    dob: parsed.dob,
-    // coverLetter is a distinct, intentionally-written document the applicant
-    // submits with an application — a resume is not one, so this is never
-    // synthesized from resume content.
-    coverLetter: null,
+    firstName: parsed.firstName ?? undefined,
+    middleName: parsed.middleName ?? undefined,
+    lastName: parsed.lastName ?? undefined,
+    email: parsed.email ?? undefined,
+    primaryMobile: parsed.primaryMobile ?? undefined,
+    alternateMobile: parsed.alternateMobile ?? undefined,
+    yearsOfExperience: parsed.yearsOfExperience ?? undefined,
+    gender: parsed.gender ?? undefined,
+    dob: parsed.dob ?? undefined,
   };
 }
