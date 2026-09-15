@@ -8,6 +8,7 @@ import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
 import { JobApplicationsService } from '@/job/job-application/service';
 import { JobCategoriesService } from '@/job/job-categories/service';
+import { JobProfilesService } from '@/job/job-profiles/service';
 import {
   CreateJobDto,
   FindJobDto,
@@ -32,6 +33,7 @@ export class JobsService {
     private readonly staffService: StaffsService,
     private readonly jobApplicationService: JobApplicationsService,
     private readonly jobCategoryService: JobCategoriesService,
+    private readonly jobProfileService: JobProfilesService,
   ) {}
 
   async count(dto: FindJobDto) {
@@ -147,6 +149,17 @@ export class JobsService {
         return staffManager;
       }
     }, 'Staff Manager not found');
+
+    await handleForeignKeyNotFound(async () => {
+      if (dto.jobProfileId) {
+        const jobProfile = await this.jobProfileService.findById(
+          dto.jobProfileId,
+        );
+        if (job) job.profile = jobProfile;
+
+        return jobProfile;
+      }
+    }, 'Job Profile not found');
 
     await handleForeignKeyNotFound(async () => {
       if (dto.schoolId) {

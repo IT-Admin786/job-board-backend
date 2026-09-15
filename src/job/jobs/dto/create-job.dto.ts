@@ -56,6 +56,13 @@ export class CreateJobDto {
   })
   jobCategoryId: string;
 
+  @UuidField({
+    description: 'job profile id the job belongs to',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    optional: true,
+  })
+  jobProfileId?: string;
+
   @NameField({
     description: 'job title',
     example: 'Special Education Teacher',
