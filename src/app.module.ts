@@ -8,6 +8,7 @@ import { GlobalModule } from './global/global.module';
 import { JobModule } from './job/job.module';
 import { PaymentModule } from './payment/payment.module';
 import { SchoolModule } from './school/school.module';
+import { FileUploadModule } from './shared/modules';
 import { SubscriptionModule } from './subscription/subscription.module';
 
 @Module({
@@ -33,6 +34,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
     SubscriptionModule,
     PaymentModule,
     GlobalModule,
+    FileUploadModule,
   ],
 })
 export class AppModule {}
