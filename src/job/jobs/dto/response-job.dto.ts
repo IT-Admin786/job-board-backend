@@ -3,6 +3,7 @@ import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StaffResponseDto } from '@/auth/staffs/dto';
 import { JobCategoryResponseDto } from '@/job/job-categories/dto';
+import { JobProfileResponseDto } from '@/job/job-profiles/dto';
 import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
@@ -29,6 +30,12 @@ export class JobResponseDto extends BaseResponseDto {
 
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobCategoryId: string;
+
+  @StringField({
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    optional: true,
+  })
+  jobProfileId?: string;
 
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   addressId: string;
@@ -122,6 +129,9 @@ export class JobResponseDto extends BaseResponseDto {
 
   @ApiProperty()
   category: JobCategoryResponseDto;
+
+  @ApiPropertyOptional()
+  profile?: JobProfileResponseDto;
 
   @ApiProperty()
   address: AddressResponseDto;

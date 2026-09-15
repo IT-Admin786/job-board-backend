@@ -57,12 +57,19 @@ export class JobRepository {
       queryBuilder.andWhere('job.status = :status', { status: dto.status });
     }
 
+    if (dto.jobProfileId) {
+      queryBuilder.andWhere('job.jobProfileId = :jobProfileId', {
+        jobProfileId: dto.jobProfileId,
+      });
+    }
+
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return await queryBuilder
       .setFindOptions({
         relations: {
           category: true,
+          profile: true,
         },
       })
       .getManyAndCount();
@@ -95,6 +102,7 @@ export class JobRepository {
       relations: {
         school: true,
         category: true,
+        profile: true,
         address: true,
         manager: true,
         staffManager: true,
