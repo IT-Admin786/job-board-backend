@@ -4,7 +4,7 @@ import z from 'zod';
 
 import { FileUploadProviderEnum } from '@/shared/types';
 
-config();
+config({ quiet: true });
 
 export const serverSchema = {
   NODE_ENV: z
