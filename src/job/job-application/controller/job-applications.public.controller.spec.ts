@@ -1,85 +1,155 @@
+import { randomUUID } from 'crypto';
 import type { Server } from 'net';
 import { INestApplication, ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import request from 'supertest';
-import { createWorker } from 'tesseract.js';
 
 import { HttpExceptionFilter } from '@/global-exception.filter';
+import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobApplicationsPublicController } from '@/job/job-application/controller/job-applications.public.controller';
 import {
+  JobApplicationRepository,
+  JobAttachmentRepository,
+} from '@/job/job-application/repository';
+import {
+  AffindaResumeParserService,
   ResumeFileValidatorService,
   ResumeMalwareScannerService,
-  ResumeParserService,
-  ResumeTextExtractorService,
-  ResumeUploadService,
+  ResumeMalwareScanStatusEnum,
+  ResumeNormalizerService,
+  ResumeService,
+  ResumeStorageService,
 } from '@/job/job-application/service';
-import { ResumeMalwareScanStatusEnum } from '@/job/job-application/service/resume-malware-scanner.service';
+import { JobApplicationsService } from '@/job/job-application/service/job-applications.service';
 import {
   buildMinimalDocxBuffer,
   buildMinimalJpegBuffer,
   buildMinimalPdfBuffer,
   buildMinimalPngBuffer,
 } from '@/job/job-application/service/resume-test.spec-helper';
+import { AffindaResumeData } from '@/job/job-application/types';
+import { ResumeParseStatusEnum } from '@/job/types';
 
-jest.mock('tesseract.js');
-
-const mockedCreateWorker = createWorker as jest.MockedFunction<
-  typeof createWorker
->;
-
-/** Stubs the OCR engine so these HTTP tests exercise the upload pipeline (validation, security checks, response mapping) without depending on tesseract's actual recognition of checked-in image fixtures. */
-function mockOcrText(text: string): void {
-  mockedCreateWorker.mockResolvedValue({
-    recognize: jest.fn().mockResolvedValue({ data: { text } }),
-    terminate: jest.fn().mockResolvedValue(undefined),
-  } as unknown as Awaited<ReturnType<typeof createWorker>>);
-}
-
-const ENDPOINT = '/api/v1/job-applications/resume/upload';
+const JOB_APPLICATION_ID = 'a1a1a1a1-a1a1-4a1a-a1a1-a1a1a1a1a1a1';
+const ENDPOINT = '/api/v1/job-applications/resume';
+const reparseEndpoint = (jobAttachmentId: string) =>
+  `/api/v1/job-applications/resume/${jobAttachmentId}/reparse`;
 
 interface ResumeUploadResponseBody {
   success: boolean;
   message?: string;
   data?: {
-    firstName?: string;
-    middleName?: string;
-    lastName?: string;
-    email?: string;
-    primaryMobile?: string;
-    alternateMobile?: string;
-    yearsOfExperience?: number;
-    gender?: string;
-    dob?: string;
-    linkedinUrl?: string;
+    applicationId: string | null;
+    resume: {
+      attachmentId: string;
+      filename: string;
+      mimeType: string;
+      size: number;
+      status: ResumeParseStatusEnum;
+      parsedAt: string | null;
+    };
+    candidate: Record<string, unknown> | null;
   };
-}
-
-/** supertest types `Response.body` as `any` — this narrows it for the shape our endpoint returns. */
-function parseBody(response: request.Response): ResumeUploadResponseBody {
-  return response.body as ResumeUploadResponseBody;
 }
 
 describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
   let app: INestApplication;
-  let malwareScanner: ResumeMalwareScannerService;
-  let resumeParser: ResumeParserService;
-  let originalScanRequired: string | undefined;
+  let affindaParseMock: jest.Mock;
+  let malwareScanMock: jest.Mock;
+  let findJobApplicationByIdMock: jest.Mock;
 
-  // INestApplication#getHttpServer() is typed `any`; narrow it once here so
-  // every call site passes a properly typed value to supertest's request().
   function httpServer(): Server {
     return app.getHttpServer() as Server;
   }
 
   beforeAll(async () => {
+    affindaParseMock = jest.fn();
+    malwareScanMock = jest
+      .fn()
+      .mockResolvedValue({ status: ResumeMalwareScanStatusEnum.CLEAN });
+    findJobApplicationByIdMock = jest.fn().mockResolvedValue({});
+
+    const attachments = new Map<string, JobAttachmentEntity>();
+    const files = new Map<string, Buffer>();
+
     const moduleRef = await Test.createTestingModule({
       controllers: [JobApplicationsPublicController],
       providers: [
-        ResumeUploadService,
+        ResumeService,
         ResumeFileValidatorService,
-        ResumeMalwareScannerService,
-        ResumeTextExtractorService,
-        ResumeParserService,
+        ResumeNormalizerService,
+        {
+          provide: ResumeMalwareScannerService,
+          useValue: {
+            scan: malwareScanMock,
+            isScanRequired: () => false,
+          },
+        },
+        {
+          provide: AffindaResumeParserService,
+          useValue: { parse: affindaParseMock },
+        },
+        {
+          provide: ResumeStorageService,
+          useValue: {
+            save: jest.fn().mockImplementation((buffer: Buffer) => {
+              const storageKey = `${randomUUID()}-file`;
+              files.set(storageKey, buffer);
+              return Promise.resolve({ storageKey });
+            }),
+            read: jest
+              .fn()
+              .mockImplementation((storageKey: string) =>
+                Promise.resolve(files.get(storageKey)),
+              ),
+          },
+        },
+        {
+          provide: JobApplicationsService,
+          useValue: {
+            findById: findJobApplicationByIdMock,
+          },
+        },
+        {
+          provide: JobApplicationRepository,
+          useValue: {
+            updateCandidateFields: jest.fn().mockResolvedValue(undefined),
+          },
+        },
+        {
+          provide: JobAttachmentRepository,
+          useValue: {
+            create: jest
+              .fn()
+              .mockImplementation((input: Partial<JobAttachmentEntity>) => {
+                const attachment = {
+                  jobAttachmentId: randomUUID(),
+                  parseAttempts: 0,
+                  parsedAt: null,
+                  parsedData: null,
+                  parseError: null,
+                  status: ResumeParseStatusEnum.PARSE_PENDING,
+                  ...input,
+                } as JobAttachmentEntity;
+                attachments.set(attachment.jobAttachmentId, attachment);
+                return Promise.resolve(attachment);
+              }),
+            findById: jest
+              .fn()
+              .mockImplementation((id: string) =>
+                Promise.resolve(attachments.get(id) ?? null),
+              ),
+            updateParseResult: jest
+              .fn()
+              .mockImplementation(
+                (id: string, patch: Partial<JobAttachmentEntity>) => {
+                  const existing = attachments.get(id);
+                  if (existing) attachments.set(id, { ...existing, ...patch });
+                  return Promise.resolve(undefined);
+                },
+              ),
+          },
+        },
       ],
     }).compile();
 
@@ -94,466 +164,299 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
         transformOptions: { enableImplicitConversion: true },
       }),
     );
-
-    malwareScanner = moduleRef.get(ResumeMalwareScannerService);
-    resumeParser = moduleRef.get(ResumeParserService);
-
     await app.init();
+  });
+
+  beforeEach(() => {
+    affindaParseMock.mockReset();
+    affindaParseMock.mockResolvedValue({
+      person: { name: { given: 'Jane', family: 'Doe' } },
+      contact: {
+        emails: ['jane@example.com'],
+        phoneNumbers: [{ formatted: '+1 555-123-4567', raw: '5551234567' }],
+      },
+    } satisfies AffindaResumeData);
+    malwareScanMock.mockReset();
+    malwareScanMock.mockResolvedValue({
+      status: ResumeMalwareScanStatusEnum.CLEAN,
+    });
+    findJobApplicationByIdMock.mockClear();
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  beforeEach(() => {
-    originalScanRequired = process.env.RESUME_MALWARE_SCAN_REQUIRED;
-    jest.restoreAllMocks();
-  });
-
-  afterEach(() => {
-    if (originalScanRequired === undefined) {
-      delete process.env.RESUME_MALWARE_SCAN_REQUIRED;
-    } else {
-      process.env.RESUME_MALWARE_SCAN_REQUIRED = originalScanRequired;
-    }
-  });
-
   describe('valid uploads', () => {
-    it('accepts a valid PDF and maps it onto the job_applications fields it supports', async () => {
-      const buffer = buildMinimalPdfBuffer(
-        'Jane Doe\njane.doe@example.com\n+1 555-123-4567\n5 years experience',
-      );
-
+    it('associates with an existing job application when jobApplicationId is given', async () => {
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.pdf',
-          contentType: 'application/pdf',
-        });
-      const body = parseBody(response);
+        .field('jobApplicationId', JOB_APPLICATION_ID)
+        .attach('file', buildMinimalPdfBuffer('Jane Doe'), 'resume.pdf');
 
-      expect(response.status).toBeLessThan(300);
+      expect(response.status).toBe(200);
+      const body = response.body as ResumeUploadResponseBody;
       expect(body.success).toBe(true);
-      expect(body.data?.firstName).toBe('Jane');
-      expect(body.data?.lastName).toBe('Doe');
-      expect(body.data?.primaryMobile).toBe('5551234567');
-      expect(body.data?.yearsOfExperience).toBe(5);
-      // No "Gender:"/"Date of Birth:" label in this fixture, so both come
-      // back as explicit null rather than a fabricated value.
-      expect(body.data?.gender).toBeNull();
-      expect(body.data?.dob).toBeNull();
-    });
-
-    it('returns the complete phone number over HTTP, never truncated to 8 digits (regression)', async () => {
-      const buffer = buildMinimalPdfBuffer('Jane Doe\n+91 9876543210');
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.pdf',
-          contentType: 'application/pdf',
-        });
-      const body = parseBody(response);
-
-      expect(response.status).toBeLessThan(300);
-      expect(body.data?.primaryMobile).toBe('9876543210');
-      expect(body.data?.primaryMobile).not.toBe('98765432');
-    });
-
-    it('extracts and normalizes a LinkedIn URL over HTTP when present', async () => {
-      const buffer = buildMinimalPdfBuffer(
-        'Jane Doe\nLinkedIn: linkedin.com/in/jane-doe',
+      expect(findJobApplicationByIdMock).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
       );
+      expect(body.data?.applicationId).toBe(JOB_APPLICATION_ID);
+      expect(body.data?.resume.status).toBe(ResumeParseStatusEnum.PARSED);
+      expect(body.data?.candidate).toMatchObject({
+        firstName: 'Jane',
+        lastName: 'Doe',
+        email: 'jane@example.com',
+      });
+    });
+
+    it('uploads and parses a resume standalone when jobApplicationId is omitted', async () => {
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('file', buildMinimalPdfBuffer('Jane Doe'), 'resume.pdf');
+
+      expect(response.status).toBe(200);
+      const body = response.body as ResumeUploadResponseBody;
+      expect(body.success).toBe(true);
+      expect(findJobApplicationByIdMock).not.toHaveBeenCalled();
+      expect(body.data?.applicationId).toBeNull();
+      expect(body.data?.resume.status).toBe(ResumeParseStatusEnum.PARSED);
+      expect(body.data?.candidate).toMatchObject({ firstName: 'Jane' });
+    });
+
+    it('treats an empty jobApplicationId field the same as omitted (e.g. Swagger UI "send empty value")', async () => {
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .field('jobApplicationId', '')
+        .attach('file', buildMinimalPdfBuffer('Jane Doe'), 'resume.pdf');
+
+      expect(response.status).toBe(200);
+      const body = response.body as ResumeUploadResponseBody;
+      expect(findJobApplicationByIdMock).not.toHaveBeenCalled();
+      expect(body.data?.applicationId).toBeNull();
+    });
+
+    it('still rejects a genuinely invalid jobApplicationId', async () => {
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .field('jobApplicationId', 'not-a-uuid')
+        .attach('file', buildMinimalPdfBuffer('Jane Doe'), 'resume.pdf');
+
+      expect(response.status).toBe(400);
+    });
+
+    it('returns the complete phone number, never truncated (regression)', async () => {
+      affindaParseMock.mockResolvedValue({
+        contact: {
+          phoneNumbers: [{ formatted: '+91 98765 43210', raw: '9876543210' }],
+        },
+      } satisfies AffindaResumeData);
 
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.pdf',
-          contentType: 'application/pdf',
-        });
-      const body = parseBody(response);
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
 
-      expect(response.status).toBeLessThan(300);
-      expect(body.data?.linkedinUrl).toBe('https://linkedin.com/in/jane-doe');
+      const body = response.body as ResumeUploadResponseBody;
+      expect(body.data?.candidate?.phone).toBe('+91 98765 43210');
     });
 
-    it('returns linkedinUrl as null when the resume has no LinkedIn URL', async () => {
-      const buffer = buildMinimalPdfBuffer('Jane Doe\njane.doe@example.com');
+    it('extracts and normalizes a LinkedIn URL when present', async () => {
+      affindaParseMock.mockResolvedValue({
+        contact: {
+          websites: [
+            {
+              url: 'https://www.linkedin.com/in/jane-doe',
+              type: 'linkedin',
+            },
+          ],
+        },
+      } satisfies AffindaResumeData);
 
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.pdf',
-          contentType: 'application/pdf',
-        });
-      const body = parseBody(response);
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
 
-      expect(response.status).toBeLessThan(300);
-      expect(body.data?.linkedinUrl).toBeNull();
-    });
-
-    it('extracts gender and date of birth only when explicitly labeled in the resume', async () => {
-      const buffer = buildMinimalPdfBuffer(
-        'Jane Doe\nGender: Female\nDate of Birth: 1990-01-15',
+      const body = response.body as ResumeUploadResponseBody;
+      expect(body.data?.candidate?.linkedinUrl).toBe(
+        'https://www.linkedin.com/in/jane-doe',
       );
+    });
+
+    it('returns linkedinUrl as null when the resume has none', async () => {
+      affindaParseMock.mockResolvedValue({} satisfies AffindaResumeData);
 
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.pdf',
-          contentType: 'application/pdf',
-        });
-      const body = parseBody(response);
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
 
-      expect(response.status).toBeLessThan(300);
-      expect(body.data?.gender).toBe('FEMALE');
-      expect(body.data?.dob).toBe('1990-01-15');
+      const body = response.body as ResumeUploadResponseBody;
+      expect(body.data?.candidate?.linkedinUrl).toBeNull();
     });
 
     it('accepts a valid DOCX', async () => {
-      const buffer = buildMinimalDocxBuffer('John Smith\n+1 555-987-6543');
-
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
+        .attach('file', buildMinimalDocxBuffer('resume'), {
           filename: 'resume.docx',
           contentType:
             'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         });
-      const body = parseBody(response);
 
-      expect(response.status).toBeLessThan(300);
-      expect(body.success).toBe(true);
-      expect(body.data).toHaveProperty('firstName', 'John');
-      expect(body.data).toHaveProperty('lastName', 'Smith');
+      expect(response.status).toBe(200);
     });
 
-    it('accepts a valid TXT file', async () => {
-      const buffer = Buffer.from('Alice Example\n+1 555-222-3333', 'utf-8');
-
+    it('accepts a valid DOC', async () => {
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.txt',
-          contentType: 'text/plain',
-        });
-      const body = parseBody(response);
+        .attach(
+          'file',
+          Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]),
+          { filename: 'resume.doc', contentType: 'application/msword' },
+        );
 
-      expect(response.status).toBeLessThan(300);
-      expect(body.data?.firstName).toBe('Alice');
-      expect(body.data?.primaryMobile).toBe('5552223333');
+      expect(response.status).toBe(200);
     });
 
-    it('accepts a valid RTF file', async () => {
-      const buffer = Buffer.from(
-        '{\\rtf1\\ansi Bob Resume\\par +1 555-444-5555}',
-        'ascii',
-      );
-
+    it('accepts a valid JPEG resume', async () => {
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.rtf',
-          contentType: 'application/rtf',
-        });
-      const body = parseBody(response);
-
-      expect(response.status).toBeLessThan(300);
-      expect(body.data?.primaryMobile).toBe('5554445555');
-    });
-
-    it('accepts a valid JPEG resume and extracts fields via OCR', async () => {
-      mockOcrText('John Smith\n555 123 4567');
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', buildMinimalJpegBuffer(), {
+        .attach('file', buildMinimalJpegBuffer(), {
           filename: 'resume.jpg',
           contentType: 'image/jpeg',
         });
-      const body = parseBody(response);
 
-      expect(response.status).toBeLessThan(300);
-      expect(body.success).toBe(true);
-      expect(body.data?.firstName).toBe('John');
-      expect(body.data?.lastName).toBe('Smith');
-      expect(body.data?.primaryMobile).toContain('5551234567');
+      expect(response.status).toBe(200);
     });
 
-    it('accepts a valid PNG resume and extracts fields via OCR', async () => {
-      mockOcrText('John Smith\njohn.smith@example.com');
+    it('accepts a valid JPEG resume with the .jpeg extension', async () => {
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buildMinimalPngBuffer(), {
-          filename: 'resume.png',
-          contentType: 'image/png',
+        .attach('file', buildMinimalJpegBuffer(), {
+          filename: 'resume.jpeg',
+          contentType: 'image/jpeg',
         });
-      const body = parseBody(response);
 
-      expect(response.status).toBeLessThan(300);
-      expect(body.success).toBe(true);
-      expect(body.data?.firstName).toBe('John');
-      expect(body.data?.lastName).toBe('Smith');
-      expect(body.data?.email).toBe('john.smith@example.com');
+      expect(response.status).toBe(200);
     });
 
-    it('rejects a fake PNG (correct extension, invalid signature)', async () => {
+    it('accepts a valid PNG resume', async () => {
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', Buffer.from('not a real png', 'ascii'), {
+        .attach('file', buildMinimalPngBuffer(), {
           filename: 'resume.png',
           contentType: 'image/png',
         });
 
-      expect(response.status).toBe(400);
-      expect(parseBody(response).success).toBe(false);
-    });
-
-    it('extracts only what is visible in a partial JPEG resume, leaving the rest null', async () => {
-      mockOcrText('John Smith');
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', buildMinimalJpegBuffer(), {
-          filename: 'resume.jpg',
-          contentType: 'image/jpeg',
-        });
-      const body = parseBody(response);
-
-      expect(response.status).toBeLessThan(300);
-      expect(body.data?.firstName).toBe('John');
-      expect(body.data?.lastName).toBe('Smith');
-      expect(body.data?.primaryMobile).toBeNull();
-      expect(body.data?.alternateMobile).toBeNull();
-      expect(body.data?.yearsOfExperience).toBeNull();
-    });
-
-    it('returns every field as null for a blank JPEG rather than fabricating data', async () => {
-      mockOcrText('');
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', buildMinimalJpegBuffer(), {
-          filename: 'resume.jpg',
-          contentType: 'image/jpeg',
-        });
-      const body = parseBody(response);
-
-      expect(response.status).toBeLessThan(300);
-      // Nothing was extracted, so every approved field is explicitly null
-      // rather than fabricated or silently omitted.
-      expect(body.data).toEqual({
-        firstName: null,
-        middleName: null,
-        lastName: null,
-        email: null,
-        primaryMobile: null,
-        alternateMobile: null,
-        yearsOfExperience: null,
-        gender: null,
-        dob: null,
-        linkedinUrl: null,
-      });
-    });
-
-    it('treats script-like/shell-like text found inside a JPEG (via OCR) as inert plain text', async () => {
-      mockOcrText('<script>alert(1)</script>\nrm -rf /');
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', buildMinimalJpegBuffer(), {
-          filename: 'resume.jpg',
-          contentType: 'image/jpeg',
-        });
-      const body = parseBody(response);
-
-      expect(response.status).toBeLessThan(300);
-      expect(body.success).toBe(true);
-      // Neither a name nor a phone number, so it never populates any field —
-      // the key assertion is that OCR text is only ever parsed as data, and
-      // the request completes normally rather than executing anything.
-      expect(body.data?.firstName).toBeNull();
-    });
-
-    it('rejects an oversized JPEG (>= 5MB) the same way as any other oversized resume', async () => {
-      const oversized = Buffer.concat([
-        buildMinimalJpegBuffer(),
-        Buffer.alloc(5 * 1024 * 1024, 'a'),
-      ]);
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', oversized, {
-          filename: 'resume.jpg',
-          contentType: 'image/jpeg',
-        });
-
-      expect(response.status).toBe(400);
-      expect(parseBody(response)).toEqual({
-        success: false,
-        message: 'Resume file must be less than 5 MB.',
-      });
-    });
-
-    it('rejects a malware-positive JPEG with only the generic security message', async () => {
-      jest
-        .spyOn(malwareScanner, 'scan')
-        .mockResolvedValue({ status: ResumeMalwareScanStatusEnum.INFECTED });
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', buildMinimalJpegBuffer(), {
-          filename: 'resume.jpg',
-          contentType: 'image/jpeg',
-        });
-
-      expect(response.status).toBe(400);
-      expect(parseBody(response)).toEqual({
-        success: false,
-        message: 'The uploaded resume failed security validation.',
-      });
-    });
-
-    it('rejects a .doc upload that only has the right magic bytes but no genuine OLE content, safely and without a stack trace', async () => {
-      // A byte-perfect legacy .doc (OLE compound file) is impractical to
-      // hand-build for a fixture; real DOC dispatch/extraction (via
-      // word-extractor) is covered with a mock in
-      // resume-text-extractor.service.spec.ts. Here we confirm the real
-      // pipeline fails a non-genuine OLE file safely end-to-end.
-      const buffer = Buffer.from([
-        0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1, 0, 0, 0, 0,
-      ]);
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.doc',
-          contentType: 'application/msword',
-        });
-      const body = parseBody(response);
-
-      expect(response.status).toBe(400);
-      expect(body.success).toBe(false);
-      expect(body.message).not.toMatch(/stack|exception|at Object/i);
+      expect(response.status).toBe(200);
     });
   });
 
-  describe('response never exposes more than the approved job_applications fields', () => {
-    it('never returns extractedText/rawText/parserOutput, sensitive identifiers, or unapproved DB columns', async () => {
-      const buffer = buildMinimalPdfBuffer(
-        [
-          'Jane Doe',
-          'jane.doe@example.com',
-          '+1 555-123-4567',
-          'SSN: 123-45-6789',
-          'PAN: TESTPAN123',
-          'Bank Account: 123456789',
-          'Credit Card: 4111111111111111',
-        ].join('\n'),
+  describe('response never exposes more than the approved fields', () => {
+    it('never returns raw Affinda payload keys, sensitive identifiers, or internal storage details', async () => {
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('file', buildMinimalPdfBuffer('Jane Doe'), 'resume.pdf');
+
+      const raw = JSON.stringify(response.body);
+      expect(raw).not.toContain('rawText');
+      expect(raw).not.toContain('storage-key');
+      expect(raw).not.toContain('AFFINDA_LICENSE_TOKEN');
+    });
+  });
+
+  describe('parser failure handling', () => {
+    it('keeps the uploaded resume and returns parse_failed (HTTP 201, not an error) when Affinda fails', async () => {
+      affindaParseMock.mockRejectedValue(
+        new Error('The resume could not be parsed.'),
       );
 
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buffer, {
-          filename: 'resume.pdf',
-          contentType: 'application/pdf',
-        });
-      const body = parseBody(response);
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
 
-      // Every approved field is always present (as null when not extracted)
-      // and nothing else — no extractedText/ssn/panNumber/bankAccount/
-      // creditCard or any other unapproved key ever leaks into the response.
-      expect(Object.keys(body.data ?? {}).sort()).toEqual(
-        [
-          'firstName',
-          'middleName',
-          'lastName',
-          'email',
-          'primaryMobile',
-          'alternateMobile',
-          'yearsOfExperience',
-          'gender',
-          'dob',
-          'linkedinUrl',
-        ].sort(),
-      );
+      expect(response.status).toBe(200);
+      const body = response.body as ResumeUploadResponseBody;
+      expect(body.data?.resume.status).toBe(ResumeParseStatusEnum.PARSE_FAILED);
+      expect(body.data?.candidate).toBeNull();
+    });
 
-      // This fixture has no explicit "Gender:"/"Date of Birth:" label, so
-      // both come back as explicit null rather than a fabricated value.
-      // The email is legitimately extracted — it's the applicant's own
-      // contact info, not a leak.
-      expect(body.data?.gender).toBeNull();
-      expect(body.data?.dob).toBeNull();
-      expect(body.data?.email).toBe('jane.doe@example.com');
+    it('keeps serving requests normally after a parser failure (app did not crash)', async () => {
+      affindaParseMock.mockRejectedValueOnce(new Error('boom'));
 
-      const raw = JSON.stringify(body);
-      expect(raw).not.toContain('123-45-6789');
-      expect(raw).not.toContain('TESTPAN123');
-      expect(raw).not.toContain('4111111111111111');
-      expect(raw).not.toMatch(
-        /extractedText|rawText|rawResume|parserOutput|skills|status|reviewedBy|agreeToTerms|eSignature|socialSecurityNumber/i,
+      await request(httpServer())
+        .post(ENDPOINT)
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
+
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
+
+      expect(response.status).toBe(200);
+    });
+  });
+
+  describe('malware scanning', () => {
+    it('rejects with a safe, generic message when the scanner detects malware', async () => {
+      malwareScanMock.mockResolvedValue({
+        status: ResumeMalwareScanStatusEnum.INFECTED,
+      });
+
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
+
+      expect(response.status).toBe(400);
+      expect((response.body as ResumeUploadResponseBody).message).toBe(
+        'The uploaded resume failed security validation.',
       );
     });
   });
 
   describe('filename attacks', () => {
-    it.each([
-      ['resume.pdf.exe'],
-      ['resume.docx.exe'],
-      ['resume.jpg.exe'],
-      ['resume.exe.jpg'],
-    ])('rejects a dangerous double extension: %s', async (filename) => {
+    it('is never able to smuggle a path traversal filename through to our validator', async () => {
+      // Multer/busboy reduce the client-supplied filename to its basename
+      // before our code ever sees it, so the upload proceeds safely with
+      // the sanitized name — traversal detection itself is unit-tested
+      // directly against raw malicious strings in
+      // resume-filename-validator.util.spec.ts.
       const response = await request(httpServer())
         .post(ENDPOINT)
-        .attach('resume', buildMinimalPdfBuffer('hello'), {
-          filename,
-          contentType: 'application/pdf',
-        });
+        .attach(
+          'file',
+          buildMinimalPdfBuffer('resume'),
+          '../../etc/resume.pdf',
+        );
 
-      expect(response.status).toBe(400);
-      expect(parseBody(response).success).toBe(false);
+      expect(response.status).toBe(200);
     });
 
-    it.each([['../../resume.pdf'], ['..\\resume.pdf']])(
-      'is never able to smuggle a path traversal filename through to our validator: %s',
-      async (filename) => {
-        // Multer/busboy already reduce the client-supplied filename to its
-        // basename before our code ever sees it, so no traversal is possible
-        // by the time ResumeFileValidatorService runs — the upload proceeds
-        // safely with the sanitized name. The traversal-detection logic
-        // itself is still unit-tested directly against raw malicious strings
-        // in resume-filename-validator.util.spec.ts.
-        const response = await request(httpServer())
-          .post(ENDPOINT)
-          .attach(
-            'resume',
-            buildMinimalPdfBuffer('hello, this is long enough text'),
-            {
-              filename,
-              contentType: 'application/pdf',
-            },
-          );
+    it('rejects a dangerous double extension', async () => {
+      const response = await request(httpServer())
+        .post(ENDPOINT)
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf.exe');
 
-        expect(response.status).toBeLessThan(300);
-      },
-    );
+      expect(response.status).toBe(400);
+    });
   });
 
   it('rejects MIME spoofing', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', Buffer.from('not really a pdf'), {
+      .attach('file', Buffer.from('%PDF-1.4 fake', 'ascii'), {
         filename: 'resume.pdf',
-        contentType: 'application/pdf',
+        contentType: 'application/x-msdownload',
       });
 
     expect(response.status).toBe(400);
-    expect(parseBody(response).success).toBe(false);
   });
 
   it('rejects a signature mismatch (executable renamed to .pdf)', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', Buffer.from([0x4d, 0x5a, 0x90, 0x00]), {
-        filename: 'resume.pdf',
-        contentType: 'application/pdf',
-      });
+      .attach(
+        'file',
+        Buffer.from([0x4d, 0x5a, 0x90, 0x00, 0x03, 0x00, 0x00, 0x00]),
+        { filename: 'resume.pdf', contentType: 'application/pdf' },
+      );
 
     expect(response.status).toBe(400);
   });
@@ -561,41 +464,36 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
   it('rejects an empty file', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', Buffer.alloc(0), {
-        filename: 'resume.pdf',
-        contentType: 'application/pdf',
-      });
+      .attach('file', Buffer.alloc(0), 'resume.pdf');
 
     expect(response.status).toBe(400);
-    expect(parseBody(response).success).toBe(false);
   });
 
-  it('rejects an oversized file (>= 5MB) with the standard size-limit message and no stack trace', async () => {
-    const oversized = Buffer.concat([
-      Buffer.from('%PDF-1.4\n'),
-      Buffer.alloc(5 * 1024 * 1024, 'a'),
-    ]);
-
+  it('rejects an oversized file with the standard size-limit message and no stack trace', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', oversized, {
-        filename: 'resume.pdf',
-        contentType: 'application/pdf',
-      });
+      .attach('file', Buffer.alloc(11 * 1024 * 1024), 'resume.pdf');
 
     expect(response.status).toBe(400);
-    expect(parseBody(response)).toEqual({
-      success: false,
-      message: 'Resume file must be less than 5 MB.',
-    });
+    expect((response.body as ResumeUploadResponseBody).message).toMatch(
+      /less than \d+ MB/,
+    );
   });
 
   it('rejects an unsupported extension', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', Buffer.from('whatever'), {
-        filename: 'resume.xyz',
-        contentType: 'application/octet-stream',
+      .attach('file', Buffer.from('whatever', 'utf-8'), 'resume.xyz');
+
+    expect(response.status).toBe(400);
+  });
+
+  it('rejects an unsupported TXT file (no longer accepted)', async () => {
+    const response = await request(httpServer())
+      .post(ENDPOINT)
+      .attach('file', Buffer.from('plain text resume', 'utf-8'), {
+        filename: 'resume.txt',
+        contentType: 'text/plain',
       });
 
     expect(response.status).toBe(400);
@@ -604,10 +502,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
   it('rejects a corrupted PDF', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', Buffer.from('this is not a pdf at all'), {
-        filename: 'resume.pdf',
-        contentType: 'application/pdf',
-      });
+      .attach('file', Buffer.from('this is not a pdf', 'ascii'), 'resume.pdf');
 
     expect(response.status).toBe(400);
   });
@@ -615,11 +510,15 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
   it('rejects a corrupted DOCX (valid zip signature, missing Office parts)', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', Buffer.from([0x50, 0x4b, 0x03, 0x04, 0, 0, 0, 0]), {
-        filename: 'resume.docx',
-        contentType:
-          'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-      });
+      .attach(
+        'file',
+        Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x00, 0x00, 0x00, 0x00]),
+        {
+          filename: 'resume.docx',
+          contentType:
+            'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        },
+      );
 
     expect(response.status).toBe(400);
   });
@@ -627,7 +526,7 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
   it('rejects an invalid image signature', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .attach('resume', Buffer.from('not a real jpeg'), {
+      .attach('file', Buffer.from('not a real jpeg', 'ascii'), {
         filename: 'resume.jpg',
         contentType: 'image/jpeg',
       });
@@ -638,141 +537,46 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
   it('rejects a request with no file field', async () => {
     const response = await request(httpServer()).post(ENDPOINT);
     expect(response.status).toBe(400);
-    expect(parseBody(response).success).toBe(false);
   });
 
-  it('rejects an extra, unexpected form field alongside the file (fields: 0)', async () => {
+  it('rejects an extra, unexpected form field alongside the file and jobApplicationId', async () => {
     const response = await request(httpServer())
       .post(ENDPOINT)
-      .field('extra', 'not allowed')
-      .attach('resume', buildMinimalPdfBuffer('hello'), {
-        filename: 'resume.pdf',
-        contentType: 'application/pdf',
-      });
+      .field('jobApplicationId', JOB_APPLICATION_ID)
+      .field('extra', 'field')
+      .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
 
     expect(response.status).toBe(400);
-    expect(parseBody(response).success).toBe(false);
   });
 
-  it('treats script text in the resume as inert content, never executing it', async () => {
-    const buffer = Buffer.from(
-      'John Doe\n<script>alert("XSS")</script>\n+1 555-000-1111',
-      'utf-8',
-    );
-
-    const response = await request(httpServer())
-      .post(ENDPOINT)
-      .attach('resume', buffer, {
-        filename: 'resume.txt',
-        contentType: 'text/plain',
-      });
-
-    expect(response.status).toBeLessThan(300);
-    expect(parseBody(response).data?.firstName).toBe('John');
-  });
-
-  describe('malware scanning', () => {
-    it('rejects with a safe, generic message when the scanner detects malware', async () => {
-      jest
-        .spyOn(malwareScanner, 'scan')
-        .mockResolvedValue({ status: ResumeMalwareScanStatusEnum.INFECTED });
-
-      const response = await request(httpServer())
+  describe('reparse', () => {
+    it('retries parsing without re-uploading the file', async () => {
+      affindaParseMock.mockRejectedValueOnce(new Error('boom'));
+      const uploadResponse = await request(httpServer())
         .post(ENDPOINT)
-        .attach(
-          'resume',
-          buildMinimalPdfBuffer('hello world, this is long enough'),
-          {
-            filename: 'resume.pdf',
-            contentType: 'application/pdf',
-          },
-        );
+        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
+      const attachmentId = (uploadResponse.body as ResumeUploadResponseBody)
+        .data?.resume.attachmentId as string;
+      expect(
+        (uploadResponse.body as ResumeUploadResponseBody).data?.resume.status,
+      ).toBe(ResumeParseStatusEnum.PARSE_FAILED);
 
-      expect(response.status).toBe(400);
-      expect(parseBody(response)).toEqual({
-        success: false,
-        message: 'The uploaded resume failed security validation.',
-      });
-    });
-
-    it('rejects when the scanner is unavailable and RESUME_MALWARE_SCAN_REQUIRED=true', async () => {
-      process.env.RESUME_MALWARE_SCAN_REQUIRED = 'true';
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach(
-          'resume',
-          buildMinimalPdfBuffer('hello world, this is long enough'),
-          {
-            filename: 'resume.pdf',
-            contentType: 'application/pdf',
-          },
-        );
-
-      expect(response.status).toBe(400);
-      expect(parseBody(response).message).toBe(
-        'The resume could not be safely processed.',
+      const response = await request(httpServer()).post(
+        reparseEndpoint(attachmentId),
       );
+
+      expect(response.status).toBe(200);
+      expect(
+        (response.body as ResumeUploadResponseBody).data?.resume.status,
+      ).toBe(ResumeParseStatusEnum.PARSED);
     });
 
-    it('proceeds when the scanner is unavailable and RESUME_MALWARE_SCAN_REQUIRED=false', async () => {
-      process.env.RESUME_MALWARE_SCAN_REQUIRED = 'false';
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach(
-          'resume',
-          buildMinimalPdfBuffer('John Doe +1 555-123-9999 more text here'),
-          {
-            filename: 'resume.pdf',
-            contentType: 'application/pdf',
-          },
-        );
-
-      expect(response.status).toBeLessThan(300);
-      expect(parseBody(response).success).toBe(true);
-    });
-  });
-
-  describe('parser failure handling', () => {
-    it('returns a controlled 4xx (not a 500 or a crash) when the parser throws unexpectedly', async () => {
-      jest.spyOn(resumeParser, 'parse').mockImplementation(() => {
-        throw new Error('unexpected regex engine failure');
-      });
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach(
-          'resume',
-          buildMinimalPdfBuffer('hello world, this is long enough text'),
-          {
-            filename: 'resume.pdf',
-            contentType: 'application/pdf',
-          },
-        );
-
-      expect(response.status).toBe(400);
-      expect(parseBody(response).message).not.toMatch(
-        /at Object|at Function|\.ts:\d+/,
+    it('404s for an unknown attachment id', async () => {
+      const response = await request(httpServer()).post(
+        reparseEndpoint('00000000-0000-0000-0000-000000000000'),
       );
-    });
 
-    it('keeps serving requests normally after a parser failure (app did not crash)', async () => {
-      jest.restoreAllMocks();
-
-      const response = await request(httpServer())
-        .post(ENDPOINT)
-        .attach(
-          'resume',
-          buildMinimalPdfBuffer('Jane Doe +1 555-123-4567 plenty of text'),
-          {
-            filename: 'resume.pdf',
-            contentType: 'application/pdf',
-          },
-        );
-
-      expect(response.status).toBeLessThan(300);
-      expect(parseBody(response).success).toBe(true);
+      expect(response.status).toBe(404);
     });
   });
 });

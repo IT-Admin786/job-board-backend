@@ -14,7 +14,7 @@ import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { MobileColumn, NameColumn } from '@/shared/decorators';
+import { EmailColumn, MobileColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { GenderEnum } from '@/shared/types';
 
@@ -37,6 +37,13 @@ export class JobApplicationEntity extends BaseEntity {
 
   @NameColumn({ name: 'lastname', nullable: true })
   lastName?: string;
+
+  // No column existed for this before JBB-46: email lives on ContactEntity,
+  // but a resume-parsed candidate email may differ from the logged-in
+  // contact's account email, so it's duplicated here the same way
+  // firstName/lastName/primaryMobile already are.
+  @EmailColumn({ name: 'email', nullable: true })
+  email?: string;
 
   @Column({ name: 'has_worked_here_before', type: 'bool', default: false })
   hasWorkedHereBefore: boolean;

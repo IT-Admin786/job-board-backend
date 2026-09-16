@@ -1,6 +1,7 @@
 import { extname } from 'path';
 import { BadRequestException, Injectable } from '@nestjs/common';
 
+import { env } from '@/env';
 import {
   findResumeFileTypeDefinition,
   RESUME_MAX_FILE_SIZE_BYTES,
@@ -26,7 +27,9 @@ export class ResumeFileValidatorService {
     }
 
     if (file.size >= RESUME_MAX_FILE_SIZE_BYTES) {
-      throw new BadRequestException('Resume file must be less than 5 MB.');
+      throw new BadRequestException(
+        `Resume file must be less than ${env.RESUME_MAX_FILE_SIZE_MB} MB.`,
+      );
     }
 
     const extension = extname(fileName).toLowerCase();
@@ -47,33 +50,9 @@ export class ResumeFileValidatorService {
     return { format: definition.format, fileName };
   }
 
-  private matchesSignature(
-    buffer: Buffer,
-    signatures: Buffer[] | null,
-  ): boolean {
-    if (!signatures) {
-      return this.looksLikeText(buffer);
-    }
-
+  private matchesSignature(buffer: Buffer, signatures: Buffer[]): boolean {
     return signatures.some((signature) =>
       buffer.subarray(0, signature.length).equals(signature),
     );
-  }
-
-  private looksLikeText(buffer: Buffer): boolean {
-    const sample = buffer.subarray(0, 1024);
-    let suspiciousBytes = 0;
-
-    for (const byte of sample) {
-      const isPrintable =
-        byte === 0x09 ||
-        byte === 0x0a ||
-        byte === 0x0d ||
-        (byte >= 0x20 && byte <= 0x7e) ||
-        byte >= 0x80;
-      if (!isPrintable) suspiciousBytes++;
-    }
-
-    return suspiciousBytes / sample.length < 0.05;
   }
 }

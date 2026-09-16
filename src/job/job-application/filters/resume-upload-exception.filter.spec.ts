@@ -5,6 +5,7 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 
+import { env } from '@/env';
 import { ResumeUploadExceptionFilter } from '@/job/job-application/filters/resume-upload-exception.filter';
 
 function createMockHost() {
@@ -33,7 +34,7 @@ describe('ResumeUploadExceptionFilter', () => {
     expect(status).toHaveBeenCalledWith(400);
     expect(json).toHaveBeenCalledWith({
       success: false,
-      message: 'Resume file must be less than 5 MB.',
+      message: `Resume file must be less than ${env.RESUME_MAX_FILE_SIZE_MB} MB.`,
     });
   });
 

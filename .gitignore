@@ -3,6 +3,9 @@
 /node_modules
 /build
 
+# locally stored uploaded resumes (see RESUME_STORAGE_DIR)
+/uploads
+
 # Logs
 logs
 *.log

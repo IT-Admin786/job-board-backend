@@ -9,6 +9,8 @@ import {
 } from '@nestjs/common';
 import { Response } from 'express';
 
+import { env } from '@/env';
+
 /**
  * Route-scoped filter for the resume upload endpoint. The global
  * HttpExceptionFilter doesn't special-case Multer's rejections: a file over
@@ -26,7 +28,7 @@ export class ResumeUploadExceptionFilter implements ExceptionFilter {
     if (exception instanceof PayloadTooLargeException) {
       response.status(400).json({
         success: false,
-        message: 'Resume file must be less than 5 MB.',
+        message: `Resume file must be less than ${env.RESUME_MAX_FILE_SIZE_MB} MB.`,
       });
       return;
     }

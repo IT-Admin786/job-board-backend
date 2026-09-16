@@ -1,4 +1,5 @@
 import {
+  Body,
   Controller,
   Post,
   UploadedFile,
@@ -14,47 +15,82 @@ import {
   RESUME_MAX_FILE_SIZE_BYTES,
 } from '@/job/job-application/constants';
 import {
-  ResumeApplicantDataDto,
+  ResumeUploadResponseDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
 import { ResumeUploadExceptionFilter } from '@/job/job-application/filters/resume-upload-exception.filter';
-import { ResumeUploadService } from '@/job/job-application/service';
-import { ApiSuccessResponse } from '@/shared/decorators';
+import { ResumeService } from '@/job/job-application/service';
+import { ResumeUploadResult } from '@/job/job-application/types';
+import { ApiSuccessResponse, UuidParam } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
 @Controller('job-applications')
 @ApiTags('Job Applications Public')
 export class JobApplicationsPublicController {
-  constructor(private readonly resumeUploadService: ResumeUploadService) {}
+  constructor(private readonly resumeService: ResumeService) {}
 
-  @Post('resume/upload')
+  @Post('resume')
   @UseFilters(ResumeUploadExceptionFilter)
   @UseInterceptors(
-    FileInterceptor('resume', {
+    FileInterceptor('file', {
       storage: memoryStorage(),
-      limits: { fileSize: RESUME_MAX_FILE_SIZE_BYTES - 1, files: 1, fields: 0 },
+      limits: { fileSize: RESUME_MAX_FILE_SIZE_BYTES - 1, files: 1, fields: 1 },
     }),
   )
   @ApiOperation({
-    summary:
-      'Upload a resume and extract job-application candidate data from it',
-    description: `Accepts a single resume file (field name "resume"), extracts its text, and maps the result onto the subset of job_applications fields (firstName, middleName, lastName, primaryMobile, alternateMobile, yearsOfExperience) that can plausibly come from a resume. Accepted formats: ${RESUME_ACCEPTED_FORMATS}. Images are accepted but not parsed, since OCR is not available in this project. File size must be greater than 0 bytes and less than 5 MB. Nothing is persisted by this endpoint.`,
+    summary: 'Upload a resume and parse it via a self-hosted Affinda parser',
+    description: `Accepts a single resume file (field name "file") and stores it, sends it to the self-hosted Affinda Resume Parser for parsing, and normalizes the result. Accepted formats: ${RESUME_ACCEPTED_FORMATS}. Pass jobApplicationId to associate and persist the parsed candidate data onto an existing job application; omit it to upload/parse a resume standalone (e.g. before an application exists) — a later call can associate it once an application is created. The uploaded file is always kept, even if parsing fails — check resume.status in the response ("parsed" vs "parse_failed") and retry via POST resume/:jobAttachmentId/reparse if needed.`,
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: UploadResumeDto })
-  @ApiSuccessResponse(
-    ResumeApplicantDataDto,
-    'Resume uploaded and processed successfully',
-  )
+  @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume uploaded successfully')
   async uploadResume(
+    @Body() dto: UploadResumeDto,
     @UploadedFile() file: Express.Multer.File,
-  ): Promise<ApiResponseDto<ResumeApplicantDataDto>> {
-    const data = await this.resumeUploadService.processResume(file);
+  ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
+    const result = await this.resumeService.uploadAndParse(
+      dto.jobApplicationId ?? null,
+      file,
+    );
 
     return {
       success: true,
-      message: 'Resume uploaded and processed successfully',
-      data,
+      message: 'Resume uploaded successfully',
+      data: this.toResponseData(result),
+    };
+  }
+
+  @Post('resume/:jobAttachmentId/reparse')
+  @ApiOperation({
+    summary: 'Retry Affinda parsing for an already-uploaded resume',
+    description:
+      'Re-attempts Affinda parsing for a resume that previously failed to parse, without re-uploading the file. Bounded by RESUME_PARSE_MAX_ATTEMPTS.',
+  })
+  @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume re-parsed successfully')
+  async reparseResume(
+    @UuidParam('jobAttachmentId') jobAttachmentId: string,
+  ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
+    const result = await this.resumeService.reparse(jobAttachmentId);
+
+    return {
+      success: true,
+      message: 'Resume re-parsed successfully',
+      data: this.toResponseData(result),
+    };
+  }
+
+  private toResponseData(result: ResumeUploadResult): ResumeUploadResponseDto {
+    return {
+      applicationId: result.jobApplicationId,
+      resume: {
+        attachmentId: result.jobAttachmentId,
+        filename: result.fileName,
+        mimeType: result.mimeType,
+        size: result.size,
+        status: result.status,
+        parsedAt: result.parsedAt,
+      },
+      candidate: result.candidate,
     };
   }
 }

@@ -1,14 +1,14 @@
+import { env } from '@/env';
 import { ResumeFileFormatEnum } from '@/job/job-application/types';
 
-export const RESUME_MAX_FILE_SIZE_BYTES = 5 * 1024 * 1024; // 5 MB
+export const RESUME_MAX_FILE_SIZE_BYTES =
+  env.RESUME_MAX_FILE_SIZE_MB * 1024 * 1024;
 
 interface ResumeFileTypeDefinition {
   format: ResumeFileFormatEnum;
   extensions: string[];
   mimeTypes: string[];
-  // null means the format has no fixed magic bytes (e.g. plain text) and must
-  // instead be validated heuristically.
-  signatures: Buffer[] | null;
+  signatures: Buffer[];
 }
 
 const RESUME_FILE_TYPE_DEFINITIONS: ResumeFileTypeDefinition[] = [
@@ -43,27 +43,6 @@ const RESUME_FILE_TYPE_DEFINITIONS: ResumeFileTypeDefinition[] = [
     extensions: ['.png'],
     mimeTypes: ['image/png'],
     signatures: [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
-  },
-  {
-    format: ResumeFileFormatEnum.GIF,
-    extensions: ['.gif'],
-    mimeTypes: ['image/gif'],
-    signatures: [
-      Buffer.from('GIF87a', 'ascii'),
-      Buffer.from('GIF89a', 'ascii'),
-    ],
-  },
-  {
-    format: ResumeFileFormatEnum.TXT,
-    extensions: ['.txt'],
-    mimeTypes: ['text/plain'],
-    signatures: null,
-  },
-  {
-    format: ResumeFileFormatEnum.RTF,
-    extensions: ['.rtf'],
-    mimeTypes: ['application/rtf', 'text/rtf'],
-    signatures: [Buffer.from('{\\rtf1', 'ascii')],
   },
 ];
 

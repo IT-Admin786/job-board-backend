@@ -2,13 +2,18 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
-import { JobApplicationRepository } from '@/job/job-application/repository';
+import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import {
+  JobApplicationRepository,
+  JobAttachmentRepository,
+} from '@/job/job-application/repository';
+import {
+  AffindaResumeParserService,
   ResumeFileValidatorService,
   ResumeMalwareScannerService,
-  ResumeParserService,
-  ResumeTextExtractorService,
-  ResumeUploadService,
+  ResumeNormalizerService,
+  ResumeService,
+  ResumeStorageService,
 } from '@/job/job-application/service';
 import {
   JobApplicationsAdminController,
@@ -17,7 +22,12 @@ import {
 import { JobApplicationsService } from './service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([JobApplicationEntity], 'postgres')],
+  imports: [
+    TypeOrmModule.forFeature(
+      [JobApplicationEntity, JobAttachmentEntity],
+      'postgres',
+    ),
+  ],
   controllers: [
     JobApplicationsAdminController,
     JobApplicationsPublicController,
@@ -25,11 +35,13 @@ import { JobApplicationsService } from './service';
   providers: [
     JobApplicationsService,
     JobApplicationRepository,
-    ResumeUploadService,
+    JobAttachmentRepository,
+    ResumeService,
     ResumeFileValidatorService,
     ResumeMalwareScannerService,
-    ResumeTextExtractorService,
-    ResumeParserService,
+    ResumeStorageService,
+    AffindaResumeParserService,
+    ResumeNormalizerService,
   ],
   exports: [JobApplicationsService],
 })

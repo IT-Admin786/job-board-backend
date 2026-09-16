@@ -79,4 +79,23 @@ export class JobApplicationRepository {
   ) {
     return this.repository.update({ jobApplicationId }, dto);
   }
+
+  async updateCandidateFields(
+    jobApplicationId: string,
+    fields: Partial<
+      Pick<
+        JobApplicationEntity,
+        | 'firstName'
+        | 'middleName'
+        | 'lastName'
+        | 'email'
+        | 'primaryMobile'
+        | 'linkedinUrl'
+        | 'yearsOfExperience'
+        | 'dob'
+      >
+    >,
+  ) {
+    return this.repository.update({ jobApplicationId }, fields);
+  }
 }

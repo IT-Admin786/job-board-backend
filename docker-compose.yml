@@ -1,0 +1,17 @@
+services:
+  # Self-hosted Affinda Resume Parser — see AffindaResumeParserService.
+  # AFFINDA_LICENSE_TOKEN belongs to this container only; the API never
+  # forwards it or any Authorization header when calling the parser.
+  # Without a license token the container still runs, using its built-in
+  # evaluation allowance of free parses.
+  affinda-parser:
+    image: affinda/resume-parser:latest
+    environment:
+      AFFINDA_LICENSE_TOKEN: ${AFFINDA_LICENSE_TOKEN:-}
+    ports:
+      - '8080:8080'
+    restart: unless-stopped
+
+# When this app itself also runs inside this Compose network, point
+# AFFINDA_RESUME_PARSER_URL at the service name instead of localhost:
+#   AFFINDA_RESUME_PARSER_URL=http://affinda-parser:8080

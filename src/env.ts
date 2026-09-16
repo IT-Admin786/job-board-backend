@@ -28,12 +28,29 @@ export const serverSchema = {
     .default('false')
     .transform((value) => value === 'true'),
 
-  // Optional local directory containing a pre-provisioned eng.traineddata.
-  // When unset, the OCR engine downloads and caches the language model from
-  // its default CDN on first use — see ResumeTextExtractorService. Set this
-  // in network-restricted/air-gapped deployments to avoid that runtime
-  // network dependency entirely.
-  RESUME_OCR_LANG_DATA_PATH: z.string().min(1).optional(),
+  RESUME_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(10),
+
+  // Directory (relative to the process cwd, or absolute) where uploaded
+  // resumes are stored. See ResumeStorageService.
+  RESUME_STORAGE_DIR: z.string().min(1).default('uploads/resumes'),
+
+  // Upper bound on how many times a single resume's Affinda parse may be
+  // retried (initial attempt + reparse calls) — see ResumeService.
+  RESUME_PARSE_MAX_ATTEMPTS: z.coerce.number().int().positive().default(3),
+
+  // Self-hosted Affinda Resume Parser (Docker) — never the Affinda cloud
+  // API. Licensing (AFFINDA_LICENSE_TOKEN) belongs to the parser container
+  // at startup; this app never sends a token/Authorization header to it.
+  // Point this at the container: http://localhost:8080 when NestJS runs on
+  // the host, or http://<compose-service-name>:8080 (e.g.
+  // http://affinda-parser:8080) when NestJS itself runs inside the same
+  // Docker Compose network — see docker-compose.yml.
+  AFFINDA_RESUME_PARSER_URL: z.string().url().default('http://localhost:8080'),
+  AFFINDA_RESUME_PARSER_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60000),
 };
 
 export const env = createEnv({
