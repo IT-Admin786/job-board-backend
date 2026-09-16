@@ -3,8 +3,14 @@
 /node_modules
 /build
 
+<<<<<<< HEAD
 # locally stored uploaded resumes (see RESUME_STORAGE_DIR)
 /uploads
+=======
+#Uploads
+/uploads
+/public
+>>>>>>> c3ee35d111e61da9b827b437a1c8cfb5b4f3cd87
 
 # Logs
 logs

@@ -1,1 +1,2 @@
-export * from './testing.module';
+export * from './file-upload';
+export * from './testing';

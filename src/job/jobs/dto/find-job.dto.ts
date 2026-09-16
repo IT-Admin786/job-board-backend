@@ -52,6 +52,12 @@ export class FindJobDto extends CommonFindJobPublicDto {
   })
   schoolId?: string;
 
+  @UuidField({
+    description: 'job profile id',
+    optional: true,
+  })
+  jobProfileId?: string;
+
   @ApiPropertyOptional({
     description: 'job status',
     enum: JobStatusEnum,

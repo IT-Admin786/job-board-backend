@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { GlobalService } from '@/global/service';
 import { JobsModule } from '@/job/jobs/jobs.module';
 import { SchoolsModule } from '@/school/schools/schools.module';
-import { createTestingModule } from '@/shared/modules';
+import { createTestingModule, FileUploadModule } from '@/shared/modules';
 import { GlobalController } from './global.controller';
 
 describe('GlobalController', () => {
@@ -13,7 +13,7 @@ describe('GlobalController', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
-      imports: [JobsModule, SchoolsModule],
+      imports: [JobsModule, SchoolsModule, FileUploadModule],
       providers: [GlobalService],
       controllers: [GlobalController],
     });

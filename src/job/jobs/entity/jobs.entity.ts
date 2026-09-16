@@ -12,6 +12,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import { StaffEntity } from '@/auth/staffs/entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
+import { JobProfileEntity } from '@/job/job-profiles/entity';
 import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
@@ -25,6 +26,10 @@ import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
 @Index('IDX_JOBS_DELETED_AT', ['deletedAt'])
+@Index('UQ_JOBS_SLUG', ['slug'], {
+  unique: true,
+  where: `"deleted_at" IS NULL`,
+})
 export class JobEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_id' })
   jobId: string;
@@ -40,6 +45,9 @@ export class JobEntity extends BaseEntity {
 
   @Column({ name: 'job_category_id', type: 'uuid' })
   jobCategoryId: string;
+
+  @Column({ name: 'job_profile_id', type: 'uuid' })
+  jobProfileId: string;
 
   @Column({ name: 'address_id', type: 'uuid', nullable: true })
   addressId: string | null;
@@ -150,6 +158,13 @@ export class JobEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'job_category_id' })
   category: JobCategoryEntity;
+
+  @ManyToOne(() => JobProfileEntity, (profile) => profile.jobs, {
+    nullable: true,
+    onDelete: 'SET NULL',
+  })
+  @JoinColumn({ name: 'job_profile_id' })
+  profile: JobProfileEntity | null;
 
   @ManyToOne(() => ContactEntity, {
     nullable: true,
