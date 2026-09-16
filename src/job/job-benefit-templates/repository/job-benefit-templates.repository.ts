@@ -45,7 +45,7 @@ export class JobBenefitTemplateRepository {
       this.repository.createQueryBuilder('jobBenefitTemplate');
 
     if (dto.name) {
-      queryBuilder.andWhere('jobBenefitTemplate.name = :name', {
+      queryBuilder.andWhere('jobBenefitTemplate.name ILIKE :name', {
         name: dto.name,
       });
     }

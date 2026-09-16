@@ -45,10 +45,7 @@ export class JobProfileTemplatesService {
       'Job profile not found',
     );
 
-    await this.checkExistingJobProfileTemplate({
-      jobProfileId: dto.jobProfileId,
-      type: dto.type,
-    });
+    await this.checkExistingTemplate(dto);
 
     return await this.jobProfileTemplateRepository.create({
       ...dto,
@@ -69,15 +66,12 @@ export class JobProfileTemplatesService {
       }
     }, 'Job profile not found');
 
-    if (dto.jobProfileId || dto.type) {
-      await this.checkExistingJobProfileTemplate(
-        {
-          jobProfileId: dto.jobProfileId ?? jobProfileTemplate.jobProfileId,
-          type: dto.type ?? jobProfileTemplate.type,
-        },
-        jobProfileTemplateId,
-      );
-    }
+    await this.checkExistingTemplate({
+      name: dto.name ?? jobProfileTemplate.name,
+      jobProfileId: dto.jobProfileId ?? jobProfileTemplate.jobProfileId,
+      type: dto.type ?? jobProfileTemplate.type,
+      ignoreId: jobProfileTemplateId,
+    });
 
     const { deactivated, ...rest } = dto;
 
@@ -116,19 +110,13 @@ export class JobProfileTemplatesService {
     return this.jobProfileTemplateRepository.restore(jobProfileTemplateId);
   }
 
-  // ====== Helper functions ======
-
-  async checkExistingJobProfileTemplate(
-    dto: JobProfileTemplateFindOne,
-    ignoreId?: string,
-  ) {
-    const existingJobProfileTemplate =
-      await this.jobProfileTemplateRepository.findOne(dto, ignoreId);
-
-    if (existingJobProfileTemplate !== null) {
-      throw new ConflictException(
-        `A template for this job profile and type already exists`,
-      );
+  // utils
+  async checkExistingTemplate(dto: JobProfileTemplateFindOne) {
+    const existingTemplate =
+      await this.jobProfileTemplateRepository.findOne(dto);
+    console.log(existingTemplate);
+    if (existingTemplate) {
+      throw new ConflictException('Template already exists');
     }
   }
 }

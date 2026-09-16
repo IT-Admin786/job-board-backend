@@ -26,6 +26,10 @@ import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
 @Index('IDX_JOBS_DELETED_AT', ['deletedAt'])
+@Index('UQ_JOBS_SLUG', ['slug'], {
+  unique: true,
+  where: `"deleted_at" IS NULL`,
+})
 export class JobEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_id' })
   jobId: string;
@@ -42,8 +46,8 @@ export class JobEntity extends BaseEntity {
   @Column({ name: 'job_category_id', type: 'uuid' })
   jobCategoryId: string;
 
-  @Column({ name: 'job_profile_id', type: 'uuid', nullable: true })
-  jobProfileId: string | null;
+  @Column({ name: 'job_profile_id', type: 'uuid' })
+  jobProfileId: string;
 
   @Column({ name: 'address_id', type: 'uuid', nullable: true })
   addressId: string | null;
