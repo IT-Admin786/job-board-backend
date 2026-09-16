@@ -138,3 +138,12 @@ export interface AffindaErrorResponse {
   code?: string | null;
   retryAfterSeconds?: number | null;
 }
+
+/** Internal diagnostic classification for a failed parse — see AffindaParseError. */
+export type AffindaParseErrorReason =
+  | 'not_a_resume'
+  | 'client_error'
+  | 'server_error'
+  | 'timeout'
+  | 'network_error'
+  | 'malformed_response';

@@ -3,17 +3,10 @@ import { Injectable, Logger } from '@nestjs/common';
 import { env } from '@/env';
 import {
   AffindaErrorResponse,
+  AffindaParseErrorReason,
   AffindaParseResponse,
   AffindaResumeData,
 } from '@/job/job-application/types';
-
-export type AffindaParseErrorReason =
-  | 'not_a_resume'
-  | 'client_error'
-  | 'server_error'
-  | 'timeout'
-  | 'network_error'
-  | 'malformed_response';
 
 /**
  * Thrown by AffindaResumeParserService.parse(). Deliberately carries only a
