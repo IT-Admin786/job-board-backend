@@ -38,17 +38,17 @@ export class JobApplicationEntity extends BaseEntity {
   firstName: string;
 
   @NameColumn({ name: 'middlename', nullable: true })
-  middleName?: string;
+  middleName: string | null;
 
   @NameColumn({ name: 'lastname', nullable: true })
-  lastName?: string;
+  lastName: string | null;
 
   // No column existed for this before JBB-46: email lives on ContactEntity,
   // but a resume-parsed candidate email may differ from the logged-in
   // contact's account email, so it's duplicated here the same way
   // firstName/lastName/primaryMobile already are.
   @EmailColumn({ name: 'email', nullable: true })
-  email?: string;
+  email: string | null;
 
   @Column({ name: 'has_worked_here_before', type: 'bool', default: false })
   hasWorkedHereBefore: boolean;
@@ -60,22 +60,22 @@ export class JobApplicationEntity extends BaseEntity {
   primaryMobile: string;
 
   @MobileColumn({ name: 'alternate_mobile', nullable: true })
-  alternateMobile?: string;
+  alternateMobile: string | null;
 
   @Column({ name: 'is_authorized_to_work', type: 'bool' })
   isAuthorizedToWork: boolean;
 
   @Column({ name: 'willing_to_relocate', type: 'bool', nullable: true })
-  willingToRelocate?: boolean;
+  willingToRelocate: boolean | null;
 
   @GenderColumn({ nullable: true })
-  gender?: GenderEnum;
+  gender: GenderEnum | null;
 
   @Column({ name: 'dob', type: 'date', nullable: true })
-  dob?: Date;
+  dob: Date | null;
 
   @Column({ name: 'ethnicity', type: 'varchar', length: 255, nullable: true })
-  ethincity?: string; // black, white, asian
+  ethincity: string | null; // black, white, asian
 
   @Column({
     name: 'referral_source',
@@ -83,16 +83,16 @@ export class JobApplicationEntity extends BaseEntity {
     length: 255,
     nullable: true,
   })
-  referralSource?: string;
+  referralSource: string | null;
 
   @Column({ name: 'years_of_experience', type: 'decimal' })
   yearsOfExperience: number;
 
   @Column({ name: 'cover_letter', type: 'text', nullable: true })
-  coverLetter?: string;
+  coverLetter: string | null;
 
   @Column({ name: 'linkedin_url', type: 'text', nullable: true })
-  linkedinUrl?: string;
+  linkedinUrl: string | null;
 
   @Column({ name: 'agree_to_terms', type: 'bool' })
   agreeToTerms: boolean;
@@ -109,16 +109,16 @@ export class JobApplicationEntity extends BaseEntity {
   status: JobApplicationStatusEnum;
 
   @Column({ name: 'reviewed_at', type: 'timestamp', nullable: true })
-  reviewedAt?: Date;
+  reviewedAt: Date | null;
 
   @Column({ name: 'reviewed_by', type: 'uuid', nullable: true })
-  reviewedBy?: string;
+  reviewedBy: string | null;
 
   @Column({ name: 'applied_at', type: 'timestamp', nullable: true })
-  appliedAt?: Date;
+  appliedAt: Date | null;
 
   @Column({ name: 'remark', type: 'varchar', length: 255, nullable: true })
-  remark?: string;
+  remark: string | null;
 
   // Relations
 
@@ -127,14 +127,14 @@ export class JobApplicationEntity extends BaseEntity {
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'contact_id' })
-  contact?: ContactEntity;
+  contact: ContactEntity | null;
 
   @ManyToOne(() => ContactEntity, (contact) => contact.reviewedApplications, {
     nullable: true,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'reviewed_by' })
-  reviewer?: ContactEntity;
+  reviewer: ContactEntity | null;
 
   @OneToMany(
     () => ApplicationLanguageEntity,
@@ -143,7 +143,7 @@ export class JobApplicationEntity extends BaseEntity {
       nullable: true,
     },
   )
-  languages?: ApplicationLanguageEntity[];
+  languages: ApplicationLanguageEntity[] | null;
 
   @OneToMany(
     () => JobAttachmentEntity,
@@ -152,7 +152,7 @@ export class JobApplicationEntity extends BaseEntity {
       nullable: true,
     },
   )
-  attachments?: JobAttachmentEntity[];
+  attachments: JobAttachmentEntity[] | null;
 
   @OneToMany(
     () => JobApplicationAddressEntity,
@@ -161,7 +161,7 @@ export class JobApplicationEntity extends BaseEntity {
       nullable: true,
     },
   )
-  addresses?: JobApplicationAddressEntity[];
+  addresses: JobApplicationAddressEntity[] | null;
 
   @OneToMany(
     () => JobEducationEntity,
@@ -179,5 +179,5 @@ export class JobApplicationEntity extends BaseEntity {
       nullable: true,
     },
   )
-  references?: JobReferenceEntity;
+  references: JobReferenceEntity[] | null;
 }

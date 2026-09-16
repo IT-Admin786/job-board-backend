@@ -2,6 +2,6 @@ import { JobApplicationStatusEnum } from '@/job/types';
 
 export interface JobApplicationStatusUpdate {
   status: JobApplicationStatusEnum;
-  remark?: string;
+  remark?: string | null;
   reviewedAt: Date;
 }

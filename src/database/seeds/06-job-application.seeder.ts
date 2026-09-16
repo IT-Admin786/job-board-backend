@@ -116,11 +116,11 @@ export class JobApplicationSeeder implements Seeder {
       application.eSignature = `${contact.firstName} ${contact.lastName}`;
       application.status = status;
       application.appliedAt =
-        status === JobApplicationStatusEnum.DRAFT ? undefined : new Date();
+        status === JobApplicationStatusEnum.DRAFT ? null : new Date();
       application.reviewedAt = REVIEWED_STATUSES.has(status)
         ? new Date()
-        : undefined;
-      application.remark = REMARK_BY_STATUS[status] ?? undefined;
+        : null;
+      application.remark = REMARK_BY_STATUS[status] ?? null;
 
       await jobApplicationRepository.save(application);
     }

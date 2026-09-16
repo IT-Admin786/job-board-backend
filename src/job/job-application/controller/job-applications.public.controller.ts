@@ -3,7 +3,6 @@ import {
   Controller,
   Post,
   UploadedFile,
-  UseFilters,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
@@ -18,9 +17,8 @@ import {
   ResumeUploadResponseDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
-import { ResumeUploadExceptionFilter } from '@/job/job-application/filters/resume-upload-exception.filter';
 import { ResumeService } from '@/job/job-application/service';
-import { ResumeUploadResult } from '@/job/job-application/types';
+import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import { ApiSuccessResponse } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
@@ -30,7 +28,6 @@ export class JobApplicationsPublicController {
   constructor(private readonly resumeService: ResumeService) {}
 
   @Post('resume')
-  @UseFilters(ResumeUploadExceptionFilter)
   @UseInterceptors(
     FileInterceptor('file', {
       storage: memoryStorage(),
@@ -56,22 +53,7 @@ export class JobApplicationsPublicController {
     return {
       success: true,
       message: 'Resume uploaded successfully',
-      data: this.toResponseData(result),
-    };
-  }
-
-  private toResponseData(result: ResumeUploadResult): ResumeUploadResponseDto {
-    return {
-      applicationId: result.jobApplicationId,
-      resume: {
-        attachmentId: result.jobAttachmentId,
-        filename: result.fileName,
-        mimeType: result.mimeType,
-        size: result.size,
-        status: result.status,
-        parsedAt: result.parsedAt,
-      },
-      candidate: result.candidate,
+      data: toResumeUploadResponseDto(result),
     };
   }
 }
