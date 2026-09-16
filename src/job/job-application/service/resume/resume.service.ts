@@ -1,10 +1,8 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
-import {
-  JobApplicationRepository,
-  JobAttachmentRepository,
-} from '@/job/job-application/repository';
+import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
+import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobApplicationsService } from '@/job/job-application/service/job-applications.service';
 import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import {

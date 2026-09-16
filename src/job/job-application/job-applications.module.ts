@@ -3,10 +3,8 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
-import {
-  JobApplicationRepository,
-  JobAttachmentRepository,
-} from '@/job/job-application/repository';
+import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
+import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
   ResumeFileValidatorService,
