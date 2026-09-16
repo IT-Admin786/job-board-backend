@@ -42,8 +42,8 @@ export class JobEntity extends BaseEntity {
   @Column({ name: 'job_category_id', type: 'uuid' })
   jobCategoryId: string;
 
-  @Column({ name: 'job_profile_id', type: 'uuid', nullable: true })
-  jobProfileId: string | null;
+  @Column({ name: 'job_profile_id', type: 'uuid' })
+  jobProfileId: string;
 
   @Column({ name: 'address_id', type: 'uuid', nullable: true })
   addressId: string | null;

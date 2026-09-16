@@ -5,6 +5,7 @@ import type { Seeder } from 'typeorm-extension';
 
 import { slugify } from '@/database/utils/slugify';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
+import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import {
   JobContractTypeEnum,
@@ -51,7 +52,9 @@ const CONTRACT_TYPE_BY_JOB_TYPE: Record<string, JobContractTypeEnum> = {
 /**
  * Imports jobs from src/database/data/jobs.json (converted from the sample
  * jobs CSV export) and links each row to a school/address/district/category
- * seeded by the earlier seeders, matched by city + state code.
+ * seeded by the earlier seeders, matched by city + state code. Also
+ * finds-or-creates a job profile per distinct role name (title minus the
+ * " Job in <city>" suffix).
  * Re-runnable: skips rows whose title already exists as a job.
  */
 export class JobSeeder implements Seeder {
@@ -62,6 +65,7 @@ export class JobSeeder implements Seeder {
     const districtRepository = dataSource.getRepository(DistrictEntity);
     const schoolRepository = dataSource.getRepository(SchoolEntity);
     const jobCategoryRepository = dataSource.getRepository(JobCategoryEntity);
+    const jobProfileRepository = dataSource.getRepository(JobProfileEntity);
     const jobRepository = dataSource.getRepository(JobEntity);
 
     for (const row of jobs) {
@@ -101,11 +105,16 @@ export class JobSeeder implements Seeder {
         jobCategoryRepository,
         row.jobCategory,
       );
+      const profile = await this.findOrCreateJobProfile(
+        jobProfileRepository,
+        row.title,
+      );
 
       const job = new JobEntity();
       job.schoolId = school.schoolId;
       job.addressId = address.addressId;
       job.jobCategoryId = category.jobCategoryId;
+      job.jobProfileId = profile.jobProfileId;
       job.title = row.title;
       job.slug = await this.buildUniqueSlug(jobRepository, row.title);
       job.description = row.description;
@@ -160,6 +169,23 @@ export class JobSeeder implements Seeder {
     category.name = name;
 
     return repository.save(category);
+  }
+
+  private async findOrCreateJobProfile(
+    repository: Repository<JobProfileEntity>,
+    title: string,
+  ) {
+    const name = title.split(' Job in ')[0].trim();
+    const existing = await repository.findOne({ where: { name } });
+
+    if (existing) {
+      return existing;
+    }
+
+    const profile = new JobProfileEntity();
+    profile.name = name;
+
+    return repository.save(profile);
   }
 
   private async buildUniqueSlug(

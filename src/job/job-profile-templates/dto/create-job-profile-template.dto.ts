@@ -11,6 +11,12 @@ export class CreateJobProfileTemplateDto {
   })
   jobProfileId: string;
 
+  @StringField({
+    description: 'Name of the job profile template',
+    example: 'Basic',
+  })
+  name: string;
+
   @ApiProperty({
     description: 'Type of the job profile template',
     example: JobProfileTemplateTypeEnum.DESCRIPTION,

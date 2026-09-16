@@ -14,12 +14,23 @@ import { BaseEntity } from '@/shared/entity';
 @Entity({ schema: 'job', name: 'job_profile_templates' })
 @Index('IDX_JOB_PROFILE_TEMPLATES_DEACTIVATED_AT', ['deactivatedAt'])
 @Index('IDX_JOB_PROFILE_TEMPLATES_DELETED_AT', ['deletedAt'])
+@Index(
+  'UQ_JOB_PROFILE_TEMPLATES_UNIQUE_NAME',
+  ['jobProfileId', 'name', 'type'],
+  {
+    unique: true,
+    where: `"deleted_at" IS NULL`,
+  },
+)
 export class JobProfileTemplateEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_profile_template_id' })
   jobProfileTemplateId: string;
 
   @Column({ name: 'job_profile_id', type: 'uuid' })
   jobProfileId: string;
+
+  @Column({ name: 'name', type: 'varchar', length: 255 })
+  name: string;
 
   @Column({
     name: 'type',

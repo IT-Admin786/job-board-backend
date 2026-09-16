@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { JobProfileResponseDto } from '@/job/job-profiles/dto';
 import { JobProfileTemplateTypeEnum } from '@/job/types';
+import { StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobProfileTemplateResponseDto extends BaseResponseDto {
@@ -10,6 +11,11 @@ export class JobProfileTemplateResponseDto extends BaseResponseDto {
 
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobProfileId: string;
+
+  @StringField({
+    example: 'Basic',
+  })
+  name: string;
 
   @ApiPropertyOptional({ type: JobProfileResponseDto })
   jobProfile?: JobProfileResponseDto;

@@ -1,8 +1,4 @@
-import {
-  ConflictException,
-  Injectable,
-  NotFoundException,
-} from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
 import {
   CreateJobProfileTemplateDto,
@@ -10,7 +6,6 @@ import {
   UpdateJobProfileTemplateDto,
 } from '@/job/job-profile-templates/dto';
 import { JobProfileTemplateRepository } from '@/job/job-profile-templates/repository';
-import { JobProfileTemplateFindOne } from '@/job/job-profile-templates/types';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
@@ -45,11 +40,6 @@ export class JobProfileTemplatesService {
       'Job profile not found',
     );
 
-    await this.checkExistingJobProfileTemplate({
-      jobProfileId: dto.jobProfileId,
-      type: dto.type,
-    });
-
     return await this.jobProfileTemplateRepository.create({
       ...dto,
       deactivatedAt: dto.deactivated ? new Date() : null,
@@ -68,16 +58,6 @@ export class JobProfileTemplatesService {
         if (jobProfileTemplate) jobProfileTemplate.profile = profile;
       }
     }, 'Job profile not found');
-
-    if (dto.jobProfileId || dto.type) {
-      await this.checkExistingJobProfileTemplate(
-        {
-          jobProfileId: dto.jobProfileId ?? jobProfileTemplate.jobProfileId,
-          type: dto.type ?? jobProfileTemplate.type,
-        },
-        jobProfileTemplateId,
-      );
-    }
 
     const { deactivated, ...rest } = dto;
 
@@ -114,21 +94,5 @@ export class JobProfileTemplatesService {
     }
 
     return this.jobProfileTemplateRepository.restore(jobProfileTemplateId);
-  }
-
-  // ====== Helper functions ======
-
-  async checkExistingJobProfileTemplate(
-    dto: JobProfileTemplateFindOne,
-    ignoreId?: string,
-  ) {
-    const existingJobProfileTemplate =
-      await this.jobProfileTemplateRepository.findOne(dto, ignoreId);
-
-    if (existingJobProfileTemplate !== null) {
-      throw new ConflictException(
-        `A template for this job profile and type already exists`,
-      );
-    }
   }
 }
