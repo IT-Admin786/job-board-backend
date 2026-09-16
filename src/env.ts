@@ -2,7 +2,9 @@ import { createEnv } from '@t3-oss/env-core';
 import { config } from 'dotenv';
 import z from 'zod';
 
-config();
+import { FileUploadProviderEnum } from '@/shared/types';
+
+config({ quiet: true });
 
 export const serverSchema = {
   NODE_ENV: z
@@ -16,6 +18,34 @@ export const serverSchema = {
   DB_USERNAME: z.string().min(1, 'DB_USERNAME is required'),
   DB_PASSWORD: z.string().min(1, 'DB_PASSWORD is required'),
   DB_DATABASE: z.string().min(1, 'DB_DATABASE is required'),
+
+  FILE_UPLOAD_PROVIDER: z
+    .enum(FileUploadProviderEnum)
+    .default(FileUploadProviderEnum.LOCAL),
+  FILE_UPLOAD_MAX_SIZE: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(5 * 1024 * 1024), // 5 MB
+  FILE_UPLOAD_MAX_FILES: z.coerce.number().int().positive().default(5),
+  FILE_UPLOAD_ALLOWED_MIME_TYPES: z
+    .string()
+    .default('image/jpeg,image/png,application/pdf')
+    .transform((value) => value.split(',').map((type) => type.trim())),
+
+  // Only required when FILE_UPLOAD_PROVIDER=local - LocalStorageProvider
+  // asserts these are set at startup instead of forcing them on every environment.
+  FILE_UPLOAD_LOCAL_PATH: z.string().optional().default('./uploads'),
+  FILE_UPLOAD_LOCAL_BASE_URL: z
+    .url()
+    .optional()
+    .default('https://localhost:3000'),
+
+  // Only required when FILE_UPLOAD_PROVIDER=cloudinary - CloudinaryStorageProvider
+  // asserts these are set at startup instead of forcing them on every environment.
+  CLOUDINARY_CLOUD_NAME: z.string().optional(),
+  CLOUDINARY_API_KEY: z.string().optional(),
+  CLOUDINARY_API_SECRET: z.string().optional(),
 
   ALLOWED_ORIGINS: z
     .string()

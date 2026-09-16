@@ -1,13 +1,20 @@
+import { join } from 'path';
 import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
+import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 
+import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
 import { AppModule } from './app.module';
 import { env } from './env';
 import { HttpExceptionFilter } from './global-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+
+  app.useStaticAssets(join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH), {
+    prefix: FILE_UPLOAD_LOCAL_STATIC_PATH,
+  });
 
   const apiVersion = env.API_VERSION;
 
