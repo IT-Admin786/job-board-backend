@@ -1,4 +1,4 @@
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import { NotFoundException } from '@nestjs/common';
 
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import {
@@ -49,13 +49,11 @@ describe('ResumeService', () => {
   let findByIdMock: jest.Mock;
   let updateCandidateFieldsMock: jest.Mock;
   let createAttachmentMock: jest.Mock;
-  let findAttachmentByIdMock: jest.Mock;
   let updateParseResultMock: jest.Mock;
   let validateMock: jest.Mock;
   let scanMock: jest.Mock;
   let isScanRequiredMock: jest.Mock;
   let saveMock: jest.Mock;
-  let readMock: jest.Mock;
   let affindaParseMock: jest.Mock;
   let service: ResumeService;
 
@@ -82,7 +80,6 @@ describe('ResumeService', () => {
     findByIdMock = jest.fn().mockResolvedValue({});
     updateCandidateFieldsMock = jest.fn().mockResolvedValue(undefined);
     createAttachmentMock = jest.fn().mockResolvedValue(buildAttachment());
-    findAttachmentByIdMock = jest.fn().mockResolvedValue(buildAttachment());
     updateParseResultMock = jest.fn().mockResolvedValue(undefined);
     validateMock = jest.fn().mockReturnValue({
       format: ResumeFileFormatEnum.PDF,
@@ -93,7 +90,6 @@ describe('ResumeService', () => {
       .mockResolvedValue({ status: ResumeMalwareScanStatusEnum.CLEAN });
     isScanRequiredMock = jest.fn().mockReturnValue(false);
     saveMock = jest.fn().mockResolvedValue({ storageKey: 'storage-key.pdf' });
-    readMock = jest.fn().mockResolvedValue(Buffer.from('stored file'));
     affindaParseMock = jest.fn().mockResolvedValue({});
 
     service = new ResumeService(
@@ -103,7 +99,6 @@ describe('ResumeService', () => {
       } as unknown as JobApplicationRepository,
       {
         create: createAttachmentMock,
-        findById: findAttachmentByIdMock,
         updateParseResult: updateParseResultMock,
       } as unknown as JobAttachmentRepository,
       { validate: validateMock } as unknown as ResumeFileValidatorService,
@@ -111,7 +106,7 @@ describe('ResumeService', () => {
         scan: scanMock,
         isScanRequired: isScanRequiredMock,
       } as unknown as ResumeMalwareScannerService,
-      { save: saveMock, read: readMock } as unknown as ResumeStorageService,
+      { save: saveMock } as unknown as ResumeStorageService,
       { parse: affindaParseMock } as unknown as AffindaResumeParserService,
       {
         normalize: jest.fn().mockReturnValue(normalized),
@@ -229,7 +224,6 @@ describe('ResumeService', () => {
         } as unknown as JobApplicationRepository,
         {
           create: createAttachmentMock,
-          findById: findAttachmentByIdMock,
           updateParseResult: updateParseResultMock,
         } as unknown as JobAttachmentRepository,
         { validate: validateMock } as unknown as ResumeFileValidatorService,
@@ -237,7 +231,7 @@ describe('ResumeService', () => {
           scan: scanMock,
           isScanRequired: isScanRequiredMock,
         } as unknown as ResumeMalwareScannerService,
-        { save: saveMock, read: readMock } as unknown as ResumeStorageService,
+        { save: saveMock } as unknown as ResumeStorageService,
         { parse: affindaParseMock } as unknown as AffindaResumeParserService,
         { normalize: normalizeMock } as unknown as ResumeNormalizerService,
       );
@@ -251,42 +245,6 @@ describe('ResumeService', () => {
       expect(fields).not.toHaveProperty('email');
       expect(fields).not.toHaveProperty('linkedinUrl');
       expect(fields.firstName).toBe('Rohan');
-    });
-  });
-
-  describe('reparse', () => {
-    it('re-reads the stored file and retries parsing', async () => {
-      findAttachmentByIdMock.mockResolvedValue(
-        buildAttachment({
-          status: ResumeParseStatusEnum.PARSE_FAILED,
-          parseAttempts: 1,
-        }),
-      );
-
-      const result = await service.reparse('attachment-1');
-
-      expect(readMock).toHaveBeenCalledWith('storage-key.pdf');
-      expect(saveMock).not.toHaveBeenCalled();
-      expect(result.status).toBe(ResumeParseStatusEnum.PARSED);
-    });
-
-    it('404s when the attachment does not exist', async () => {
-      findAttachmentByIdMock.mockResolvedValue(null);
-
-      await expect(service.reparse('attachment-1')).rejects.toThrow(
-        NotFoundException,
-      );
-    });
-
-    it('refuses to retry once the maximum attempt count is reached', async () => {
-      findAttachmentByIdMock.mockResolvedValue(
-        buildAttachment({ parseAttempts: 3 }),
-      );
-
-      await expect(service.reparse('attachment-1')).rejects.toThrow(
-        ConflictException,
-      );
-      expect(affindaParseMock).not.toHaveBeenCalled();
     });
   });
 });

@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { mkdir, readFile, writeFile } from 'fs/promises';
+import { mkdir, writeFile } from 'fs/promises';
 import { extname, isAbsolute, join, normalize, resolve } from 'path';
 import { Injectable } from '@nestjs/common';
 
@@ -32,10 +32,6 @@ export class ResumeStorageService {
     await writeFile(destination, buffer);
 
     return { storageKey };
-  }
-
-  async read(storageKey: string): Promise<Buffer> {
-    return readFile(this.resolveWithinBaseDir(storageKey));
   }
 
   private resolveWithinBaseDir(storageKey: string): string {

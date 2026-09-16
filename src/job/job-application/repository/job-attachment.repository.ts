@@ -35,10 +35,6 @@ export class JobAttachmentRepository {
     return this.repository.save(attachment);
   }
 
-  async findById(jobAttachmentId: string): Promise<JobAttachmentEntity | null> {
-    return this.repository.findOne({ where: { jobAttachmentId } });
-  }
-
   async updateParseResult(
     jobAttachmentId: string,
     input: UpdateJobAttachmentParseResultInput,

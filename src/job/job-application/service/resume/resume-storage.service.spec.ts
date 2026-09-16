@@ -67,12 +67,4 @@ describe('ResumeStorageService', () => {
 
     expect(first.storageKey).not.toBe(second.storageKey);
   });
-
-  it('reads back exactly what was saved', async () => {
-    const buffer = Buffer.from('round trip contents');
-    const { storageKey } = await service.save(buffer, 'resume.jpg');
-
-    const readBack = await service.read(storageKey);
-    expect(readBack).toEqual(buffer);
-  });
 });

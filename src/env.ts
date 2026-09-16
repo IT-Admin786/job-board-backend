@@ -64,10 +64,6 @@ export const serverSchema = {
   // resumes are stored. See ResumeStorageService.
   RESUME_STORAGE_DIR: z.string().min(1).default('uploads/resumes'),
 
-  // Upper bound on how many times a single resume's Affinda parse may be
-  // retried (initial attempt + reparse calls) — see ResumeService.
-  RESUME_PARSE_MAX_ATTEMPTS: z.coerce.number().int().positive().default(3),
-
   // Self-hosted Affinda Resume Parser (Docker) — never the Affinda cloud
   // API. Licensing (AFFINDA_LICENSE_TOKEN) belongs to the parser container
   // at startup; this app never sends a token/Authorization header to it.

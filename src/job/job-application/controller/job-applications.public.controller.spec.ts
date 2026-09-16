@@ -32,8 +32,6 @@ import { ResumeParseStatusEnum } from '@/job/types';
 
 const JOB_APPLICATION_ID = 'a1a1a1a1-a1a1-4a1a-a1a1-a1a1a1a1a1a1';
 const ENDPOINT = '/api/v1/job-applications/resume';
-const reparseEndpoint = (jobAttachmentId: string) =>
-  `/api/v1/job-applications/resume/${jobAttachmentId}/reparse`;
 
 interface ResumeUploadResponseBody {
   success: boolean;
@@ -97,11 +95,6 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
               files.set(storageKey, buffer);
               return Promise.resolve({ storageKey });
             }),
-            read: jest
-              .fn()
-              .mockImplementation((storageKey: string) =>
-                Promise.resolve(files.get(storageKey)),
-              ),
           },
         },
         {
@@ -134,11 +127,6 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
                 attachments.set(attachment.jobAttachmentId, attachment);
                 return Promise.resolve(attachment);
               }),
-            findById: jest
-              .fn()
-              .mockImplementation((id: string) =>
-                Promise.resolve(attachments.get(id) ?? null),
-              ),
             updateParseResult: jest
               .fn()
               .mockImplementation(
@@ -547,36 +535,5 @@ describe('JobApplicationsPublicController (resume upload) — HTTP', () => {
       .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
 
     expect(response.status).toBe(400);
-  });
-
-  describe('reparse', () => {
-    it('retries parsing without re-uploading the file', async () => {
-      affindaParseMock.mockRejectedValueOnce(new Error('boom'));
-      const uploadResponse = await request(httpServer())
-        .post(ENDPOINT)
-        .attach('file', buildMinimalPdfBuffer('resume'), 'resume.pdf');
-      const attachmentId = (uploadResponse.body as ResumeUploadResponseBody)
-        .data?.resume.attachmentId as string;
-      expect(
-        (uploadResponse.body as ResumeUploadResponseBody).data?.resume.status,
-      ).toBe(ResumeParseStatusEnum.PARSE_FAILED);
-
-      const response = await request(httpServer()).post(
-        reparseEndpoint(attachmentId),
-      );
-
-      expect(response.status).toBe(200);
-      expect(
-        (response.body as ResumeUploadResponseBody).data?.resume.status,
-      ).toBe(ResumeParseStatusEnum.PARSED);
-    });
-
-    it('404s for an unknown attachment id', async () => {
-      const response = await request(httpServer()).post(
-        reparseEndpoint('00000000-0000-0000-0000-000000000000'),
-      );
-
-      expect(response.status).toBe(404);
-    });
   });
 });

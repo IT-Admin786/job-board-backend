@@ -21,7 +21,7 @@ import {
 import { ResumeUploadExceptionFilter } from '@/job/job-application/filters/resume-upload-exception.filter';
 import { ResumeService } from '@/job/job-application/service';
 import { ResumeUploadResult } from '@/job/job-application/types';
-import { ApiSuccessResponse, UuidParam } from '@/shared/decorators';
+import { ApiSuccessResponse } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
 @Controller('job-applications')
@@ -39,7 +39,7 @@ export class JobApplicationsPublicController {
   )
   @ApiOperation({
     summary: 'Upload a resume and parse it via a self-hosted Affinda parser',
-    description: `Accepts a single resume file (field name "file") and stores it, sends it to the self-hosted Affinda Resume Parser for parsing, and normalizes the result. Accepted formats: ${RESUME_ACCEPTED_FORMATS}. Pass jobApplicationId to associate and persist the parsed candidate data onto an existing job application; omit it to upload/parse a resume standalone (e.g. before an application exists) — a later call can associate it once an application is created. The uploaded file is always kept, even if parsing fails — check resume.status in the response ("parsed" vs "parse_failed") and retry via POST resume/:jobAttachmentId/reparse if needed.`,
+    description: `Accepts a single resume file (field name "file") and stores it, sends it to the self-hosted Affinda Resume Parser for parsing, and normalizes the result. Accepted formats: ${RESUME_ACCEPTED_FORMATS}. Pass jobApplicationId to associate and persist the parsed candidate data onto an existing job application; omit it to upload/parse a resume standalone (e.g. before an application exists) — a later call can associate it once an application is created. The uploaded file is always kept, even if parsing fails — check resume.status in the response ("parsed" vs "parse_failed").`,
   })
   @ApiConsumes('multipart/form-data')
   @ApiBody({ type: UploadResumeDto })
@@ -56,25 +56,6 @@ export class JobApplicationsPublicController {
     return {
       success: true,
       message: 'Resume uploaded successfully',
-      data: this.toResponseData(result),
-    };
-  }
-
-  @Post('resume/:jobAttachmentId/reparse')
-  @ApiOperation({
-    summary: 'Retry Affinda parsing for an already-uploaded resume',
-    description:
-      'Re-attempts Affinda parsing for a resume that previously failed to parse, without re-uploading the file. Bounded by RESUME_PARSE_MAX_ATTEMPTS.',
-  })
-  @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume re-parsed successfully')
-  async reparseResume(
-    @UuidParam('jobAttachmentId') jobAttachmentId: string,
-  ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
-    const result = await this.resumeService.reparse(jobAttachmentId);
-
-    return {
-      success: true,
-      message: 'Resume re-parsed successfully',
       data: this.toResponseData(result),
     };
   }

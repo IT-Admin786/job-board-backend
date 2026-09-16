@@ -1,12 +1,5 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
+import { BadRequestException, Injectable, Logger } from '@nestjs/common';
 
-import { env } from '@/env';
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import {
   JobApplicationRepository,
@@ -88,30 +81,6 @@ export class ResumeService {
     );
   }
 
-  async reparse(jobAttachmentId: string): Promise<ResumeUploadResult> {
-    const attachment =
-      await this.jobAttachmentRepository.findById(jobAttachmentId);
-
-    if (!attachment) {
-      throw new NotFoundException('Resume attachment not found');
-    }
-
-    if (attachment.parseAttempts >= env.RESUME_PARSE_MAX_ATTEMPTS) {
-      throw new ConflictException(
-        'Maximum resume parse attempts exceeded. Please upload the resume again.',
-      );
-    }
-
-    const buffer = await this.storage.read(attachment.attachmentUrl);
-
-    return this.parseAndPersist(
-      attachment.jobApplicationId ?? null,
-      attachment,
-      buffer,
-      attachment.name,
-    );
-  }
-
   // ====== Helper functions ======
 
   private async parseAndPersist(
@@ -177,7 +146,7 @@ export class ResumeService {
 
       // Upload/storage already succeeded — per JBB-46, a parsing failure
       // must not delete the resume or fail the whole request. The client
-      // sees resume.status = parse_failed and can retry via reparse().
+      // sees resume.status = parse_failed and can re-upload if needed.
       return this.buildResult(
         jobApplicationId,
         attachment,
