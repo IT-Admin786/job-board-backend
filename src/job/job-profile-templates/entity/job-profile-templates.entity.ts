@@ -9,6 +9,7 @@ import {
 
 import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobProfileTemplateTypeEnum } from '@/job/types';
+import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_profile_templates' })
@@ -29,7 +30,7 @@ export class JobProfileTemplateEntity extends BaseEntity {
   @Column({ name: 'job_profile_id', type: 'uuid' })
   jobProfileId: string;
 
-  @Column({ name: 'name', type: 'varchar', length: 255 })
+  @NameColumn({ name: 'name' })
   name: string;
 
   @Column({

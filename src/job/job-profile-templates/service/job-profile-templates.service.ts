@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import {
   CreateJobProfileTemplateDto,
@@ -6,6 +10,7 @@ import {
   UpdateJobProfileTemplateDto,
 } from '@/job/job-profile-templates/dto';
 import { JobProfileTemplateRepository } from '@/job/job-profile-templates/repository';
+import { JobProfileTemplateFindOne } from '@/job/job-profile-templates/types';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
@@ -40,6 +45,8 @@ export class JobProfileTemplatesService {
       'Job profile not found',
     );
 
+    await this.checkExistingTemplate(dto);
+
     return await this.jobProfileTemplateRepository.create({
       ...dto,
       deactivatedAt: dto.deactivated ? new Date() : null,
@@ -58,6 +65,13 @@ export class JobProfileTemplatesService {
         if (jobProfileTemplate) jobProfileTemplate.profile = profile;
       }
     }, 'Job profile not found');
+
+    await this.checkExistingTemplate({
+      name: dto.name ?? jobProfileTemplate.name,
+      jobProfileId: dto.jobProfileId ?? jobProfileTemplate.jobProfileId,
+      type: dto.type ?? jobProfileTemplate.type,
+      ignoreId: jobProfileTemplateId,
+    });
 
     const { deactivated, ...rest } = dto;
 
@@ -94,5 +108,15 @@ export class JobProfileTemplatesService {
     }
 
     return this.jobProfileTemplateRepository.restore(jobProfileTemplateId);
+  }
+
+  // utils
+  async checkExistingTemplate(dto: JobProfileTemplateFindOne) {
+    const existingTemplate =
+      await this.jobProfileTemplateRepository.findOne(dto);
+    console.log(existingTemplate);
+    if (existingTemplate) {
+      throw new ConflictException('Template already exists');
+    }
   }
 }

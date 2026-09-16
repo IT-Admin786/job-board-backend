@@ -58,7 +58,7 @@ export class JobProfileTemplateRepository {
       .getManyAndCount();
   }
 
-  async findOne(dto: JobProfileTemplateFindOne, ignoreId?: string) {
+  async findOne(dto: JobProfileTemplateFindOne) {
     const queryBuilder =
       this.repository.createQueryBuilder('jobProfileTemplate');
 
@@ -66,12 +66,13 @@ export class JobProfileTemplateRepository {
       .andWhere('jobProfileTemplate.jobProfileId = :jobProfileId', {
         jobProfileId: dto.jobProfileId,
       })
-      .andWhere('jobProfileTemplate.type = :type', { type: dto.type });
+      .andWhere('jobProfileTemplate.type = :type', { type: dto.type })
+      .andWhere('jobProfileTemplate.name = :name', { name: dto.name });
 
-    if (ignoreId) {
+    if (dto.ignoreId) {
       queryBuilder.andWhere(
         'jobProfileTemplate.jobProfileTemplateId <> :jobProfileTemplateId',
-        { jobProfileTemplateId: ignoreId },
+        { jobProfileTemplateId: dto.ignoreId },
       );
     }
 

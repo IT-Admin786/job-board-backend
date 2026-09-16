@@ -26,6 +26,10 @@ import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
 @Index('IDX_JOBS_DELETED_AT', ['deletedAt'])
+@Index('UQ_JOBS_SLUG', ['slug'], {
+  unique: true,
+  where: `"deleted_at" IS NULL`,
+})
 export class JobEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_id' })
   jobId: string;

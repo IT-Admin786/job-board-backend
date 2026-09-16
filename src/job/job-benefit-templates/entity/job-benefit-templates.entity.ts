@@ -1,5 +1,6 @@
 import { Column, Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
 
+import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_benefit_templates' })
@@ -12,7 +13,7 @@ export class JobBenefitTemplateEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_benefit_template_id' })
   jobBenefitTemplateId: string;
 
-  @Column({ name: 'name', type: 'varchar' })
+  @NameColumn({ name: 'name' })
   name: string;
 
   @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
