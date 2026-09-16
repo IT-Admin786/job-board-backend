@@ -5,6 +5,7 @@
 
 # locally stored uploaded resumes (see RESUME_STORAGE_DIR)
 /uploads
+/public
 
 # Logs
 logs
