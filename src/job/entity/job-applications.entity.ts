@@ -14,7 +14,12 @@ import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { EmailColumn, MobileColumn, NameColumn } from '@/shared/decorators';
+import {
+  EmailColumn,
+  GenderColumn,
+  MobileColumn,
+  NameColumn,
+} from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { GenderEnum } from '@/shared/types';
 
@@ -63,12 +68,9 @@ export class JobApplicationEntity extends BaseEntity {
   @Column({ name: 'willing_to_relocate', type: 'bool', nullable: true })
   willingToRelocate?: boolean;
 
-  @Column({
-    type: 'enum',
-    enum: GenderEnum,
-    nullable: true,
-  })
+  @GenderColumn({ nullable: true })
   gender?: GenderEnum;
+
   @Column({ name: 'dob', type: 'date', nullable: true })
   dob?: Date;
 
@@ -168,7 +170,7 @@ export class JobApplicationEntity extends BaseEntity {
       nullable: true,
     },
   )
-  educations?: JobEducationEntity;
+  educations: JobEducationEntity[] | null;
 
   @OneToMany(
     () => JobReferenceEntity,
