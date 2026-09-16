@@ -1,11 +1,12 @@
 import { HttpStatus, ParseFilePipeBuilder } from '@nestjs/common';
 
 import { env } from '@/env';
+import { regexEscapePattern } from '@/shared/constants/regex';
 import { UploadOptions } from '@/shared/types';
 
 function toMimeTypePattern(mimeTypes: string[]): RegExp {
   const escaped = mimeTypes.map((type) =>
-    type.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    type.replace(regexEscapePattern, '\\$&'),
   );
 
   return new RegExp(`^(${escaped.join('|')})$`);

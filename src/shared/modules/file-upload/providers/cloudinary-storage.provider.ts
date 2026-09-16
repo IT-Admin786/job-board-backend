@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 
 import { env } from '@/env';
+import { cloudinaryResourceUrl, fileExtension } from '@/shared/constants/regex';
 import { FileStorageProvider, UploadResult } from '@/shared/types';
 
 type CloudinaryKey = {
@@ -97,14 +98,14 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     // NOTE: stripping a trailing ".<ext>" is a heuristic - a public_id that
     // itself legitimately contains a dot will be parsed incorrectly. Cloudinary
     // doesn't return enough in the URL alone to fully disambiguate this.
-    const match = /\/(image|video|raw)\/upload\/(?:v\d+\/)?(.+)$/.exec(url);
+    const match = cloudinaryResourceUrl.exec(url);
 
     if (!match) {
       throw new Error(`"${url}" is not a Cloudinary URL`);
     }
 
     const [, resourceType, pathWithPossibleExtension] = match;
-    const publicId = pathWithPossibleExtension.replace(/\.[a-zA-Z0-9]+$/, '');
+    const publicId = pathWithPossibleExtension.replace(fileExtension, '');
 
     return this.buildKey({ resourceType, publicId });
   }
