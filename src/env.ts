@@ -47,6 +47,9 @@ export const serverSchema = {
   CLOUDINARY_API_KEY: z.string().optional(),
   CLOUDINARY_API_SECRET: z.string().optional(),
 
+  LOCATION_IQ_ACCESS_TOKEN: z.string(),
+  LOCATION_IQ_BASE_API_URL: z.url(),
+
   ALLOWED_ORIGINS: z
     .string()
     .optional()
