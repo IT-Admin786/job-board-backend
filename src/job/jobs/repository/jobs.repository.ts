@@ -175,14 +175,16 @@ export class JobRepository {
     return queryBuilder.getMany();
   }
 
-  async create(dto: CreateJobDto) {
-    const newJob = this.repository.create(dto);
-    return this.repository.save(newJob);
+  async create(dto: CreateJobDto): Promise<JobEntity> {
+    const newJobEntity = this.repository.create(dto);
+    const newJob = await this.repository.save(newJobEntity);
+    return (await this.findById(newJob.jobId)) || newJob;
   }
 
   async update(job: JobEntity, dto: UpdateJobDto) {
     this.repository.merge(job, dto);
-    return this.repository.save(job);
+    const updatedJob = await this.repository.save(job);
+    return (await this.findById(updatedJob.jobId)) || updatedJob;
   }
 
   async delete(job: JobEntity) {
