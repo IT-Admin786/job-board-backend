@@ -16,10 +16,8 @@ export class JobAttachmentEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_attachment_id' })
   jobAttachmentId: string;
 
-  // Nullable: a resume can be uploaded standalone, before a job application
-  // exists — see POST /job-applications/resume.
-  @Column({ name: 'job_application_id', type: 'uuid', nullable: true })
-  jobApplicationId: string | null;
+  @Column({ name: 'job_application_id', type: 'uuid', nullable: false })
+  jobApplicationId: string;
 
   // Original, sanitized filename — display only, never used as a filesystem path.
   @NameColumn({ name: 'name', length: 255 })
@@ -67,7 +65,7 @@ export class JobAttachmentEntity extends BaseEntity {
     () => JobApplicationEntity,
     (application) => application.attachments,
     {
-      nullable: true,
+      nullable: false,
       onDelete: 'CASCADE',
     },
   )

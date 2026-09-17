@@ -52,12 +52,6 @@ export const serverSchema = {
     .optional()
     .transform((value) => value?.split(',').map((env) => env.trim())),
 
-  RESUME_MALWARE_SCAN_REQUIRED: z
-    .enum(['true', 'false'])
-    .optional()
-    .default('false')
-    .transform((value) => value === 'true'),
-
   RESUME_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(10),
 
   // Directory (relative to the process cwd, or absolute) where uploaded

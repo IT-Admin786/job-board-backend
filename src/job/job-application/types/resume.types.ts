@@ -6,6 +6,7 @@ export enum ResumeFileFormatEnum {
   DOCX = 'docx',
   JPEG = 'jpeg',
   PNG = 'png',
+  TXT = 'txt',
 }
 
 export interface ValidatedResumeFile {
@@ -41,8 +42,13 @@ export interface NormalizedResumeData {
   lastName: string | null;
   email: string | null;
   phone: string | null;
+  alternatePhone: string | null;
   linkedinUrl: string | null;
   dob: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  postalCode: string | null;
   yearsOfExperience: number | null;
   summary: string | null;
   currentEmployer: string | null;
@@ -55,7 +61,7 @@ export interface NormalizedResumeData {
 }
 
 export interface ResumeUploadResult {
-  jobApplicationId: string | null;
+  jobApplicationId: string;
   jobAttachmentId: string;
   fileName: string;
   mimeType: string;
@@ -63,4 +69,10 @@ export interface ResumeUploadResult {
   status: ResumeParseStatusEnum;
   parsedAt: Date | null;
   candidate: NormalizedResumeData | null;
+  contactId: string | null;
+  // Non-null only when a contact could not be linked, so this known
+  // limitation (no passwordless contact-creation path exists yet — see
+  // ResumeService.syncContact) is surfaced to the caller instead of only
+  // living in a code comment.
+  contactSyncNote: string | null;
 }

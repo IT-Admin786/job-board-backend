@@ -70,6 +70,25 @@ export class ContactEntity extends BaseEntity {
   @Column({ name: 'profile_url', type: 'text', nullable: true })
   profileUrl: string | null;
 
+  // Resume-parsed candidate fields (see ResumeService/ContactsService).
+  // Flat rather than via ContactAddressEntity — that table requires a
+  // curated state_code/zip_code/label this free-text parser output can't
+  // reliably supply.
+  @Column({ name: 'linkedin_url', type: 'text', nullable: true })
+  linkedinUrl: string | null;
+
+  @Column({ name: 'city', type: 'varchar', length: 100, nullable: true })
+  city: string | null;
+
+  @Column({ name: 'state', type: 'varchar', length: 100, nullable: true })
+  state: string | null;
+
+  @Column({ name: 'country', type: 'varchar', length: 100, nullable: true })
+  country: string | null;
+
+  @Column({ name: 'postal_code', type: 'varchar', length: 20, nullable: true })
+  postalCode: string | null;
+
   @EmailColumn({ name: 'email' })
   email: string;
 

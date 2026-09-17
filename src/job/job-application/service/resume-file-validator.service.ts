@@ -39,7 +39,11 @@ export class ResumeFileValidatorService {
       throw new BadRequestException('Unsupported resume file format.');
     }
 
-    if (!this.matchesSignature(file.buffer, definition.signatures)) {
+    if (definition.format === ResumeFileFormatEnum.TXT) {
+      if (!this.isPlainText(file.buffer)) {
+        throw new BadRequestException('Invalid or corrupted resume file.');
+      }
+    } else if (!this.matchesSignature(file.buffer, definition.signatures)) {
       throw new BadRequestException('Invalid or corrupted resume file.');
     }
 
@@ -54,5 +58,14 @@ export class ResumeFileValidatorService {
     return signatures.some((signature) =>
       buffer.subarray(0, signature.length).equals(signature),
     );
+  }
+
+  // Plain text has no magic bytes to check. A NUL byte essentially never
+  // appears in genuine text, so its presence (checked over a bounded prefix,
+  // not the whole buffer) is a standard, cheap signal that the content is
+  // actually binary data wearing a .txt extension.
+  private isPlainText(buffer: Buffer): boolean {
+    const sampleSize = Math.min(buffer.length, 8000);
+    return !buffer.subarray(0, sampleSize).includes(0);
   }
 }

@@ -12,7 +12,10 @@ import {
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
-import { ContactUniqueFields } from '@/auth/contacts/type';
+import {
+  ContactUniqueFields,
+  UpdateContactCandidateFieldsInput,
+} from '@/auth/contacts/type';
 import { RolesService } from '@/auth/roles/service';
 
 @Injectable()
@@ -56,6 +59,21 @@ export class ContactsService {
     }
 
     return contact;
+  }
+
+  // Returns null (no exception) when there's no match — this is a lookup
+  // for optional resume-driven enrichment, not a required-resource fetch.
+  findByEmail(email: string): Promise<ContactEntity | null> {
+    return this.contactRepository.findByEmail(email);
+  }
+
+  async updateCandidateFields(
+    contactId: string,
+    fields: UpdateContactCandidateFieldsInput,
+  ): Promise<void> {
+    if (Object.keys(fields).length === 0) return;
+
+    await this.contactRepository.updateCandidateFields(contactId, fields);
   }
 
   async update(id: string, updateContactDto: UpdateContactDto) {

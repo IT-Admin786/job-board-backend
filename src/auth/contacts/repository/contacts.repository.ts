@@ -7,6 +7,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import {
   ContactUniqueFields,
   CreateContactRepoDto,
+  UpdateContactCandidateFieldsInput,
   UpdateContactRepoDto,
 } from '@/auth/contacts/type';
 import { ActiveStatusEnum } from '@/shared/types';
@@ -113,9 +114,20 @@ export class ContactRepository {
     });
   }
 
+  findByEmail(email: string) {
+    return this.repository.findOne({ where: { email } });
+  }
+
   update(contact: ContactEntity, dto: UpdateContactRepoDto) {
     this.repository.merge(contact, dto);
     return this.repository.save(contact);
+  }
+
+  async updateCandidateFields(
+    contactId: string,
+    fields: UpdateContactCandidateFieldsInput,
+  ): Promise<void> {
+    await this.repository.update({ contactId }, fields);
   }
 
   deactivate(contact: ContactEntity) {

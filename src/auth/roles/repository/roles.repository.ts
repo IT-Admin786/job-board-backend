@@ -85,6 +85,13 @@ export class RoleRepository {
     });
   }
 
+  findOneByNameCaseInsensitive(name: string) {
+    return this.repository
+      .createQueryBuilder('role')
+      .where('LOWER(role.name) = LOWER(:name)', { name })
+      .getOne();
+  }
+
   update(role: RoleEntity, dto: UpdateRoleDto) {
     if (dto.deactivated !== undefined) {
       if (dto.deactivated) {

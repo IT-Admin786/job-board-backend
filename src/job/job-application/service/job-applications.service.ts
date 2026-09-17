@@ -5,12 +5,30 @@ import {
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
 import { JobApplicationRepository } from '@/job/job-application/repository';
+import { JobRepository } from '@/job/jobs/repository';
+import { JobApplicationStatusEnum } from '@/job/types';
 
 @Injectable()
 export class JobApplicationsService {
   constructor(
     private readonly jobApplicationRepository: JobApplicationRepository,
+    private readonly jobRepository: JobRepository,
   ) {}
+
+  /**
+   * jobId must reference an existing job (404 otherwise). Every candidate
+   * field is filled in afterwards from the parsed resume — see
+   * ResumeService.uploadAndParse — not supplied at creation.
+   */
+  async create(jobId: string) {
+    await this.assertJobExists(jobId);
+
+    return this.jobApplicationRepository.create({
+      jobId,
+      status: JobApplicationStatusEnum.APPLIED,
+      appliedAt: new Date(),
+    });
+  }
 
   async countApplicants(jobId: string) {
     return this.jobApplicationRepository.countApplicants(jobId);
@@ -52,5 +70,13 @@ export class JobApplicationsService {
     }
 
     return jobApplication;
+  }
+
+  private async assertJobExists(jobId: string): Promise<void> {
+    const job = await this.jobRepository.findById(jobId);
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
   }
 }

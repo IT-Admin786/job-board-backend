@@ -25,11 +25,17 @@ export interface AffindaLocation {
   state?: string | null;
   country?: string | null;
   countryCode?: string | null;
+  // Only present for text-extracted resumes with an unambiguous postal
+  // code — the parser omits it rather than guess (e.g. on noisy OCR text).
+  postalCode?: string | null;
 }
 
 export interface AffindaPerson {
   name?: AffindaName | null;
-  dateOfBirth?: string | null;
+  // NOT a plain string, despite how it reads — verified against the real
+  // container: {"date": "1990-01-15", "precision": "day"}, same shape as
+  // AffindaDatePoint used elsewhere for date ranges.
+  dateOfBirth?: AffindaDatePoint | null;
   location?: AffindaLocation | null;
 }
 

@@ -81,6 +81,9 @@ export class ResumeUploadCandidateDto {
   @ApiPropertyOptional({ example: '+919876543210', nullable: true })
   phone: string | null;
 
+  @ApiPropertyOptional({ example: null, nullable: true })
+  alternatePhone: string | null;
+
   @ApiPropertyOptional({
     example: 'https://www.linkedin.com/in/rohan-sharma',
     nullable: true,
@@ -89,6 +92,18 @@ export class ResumeUploadCandidateDto {
 
   @ApiPropertyOptional({ example: '1990-01-15', nullable: true })
   dob: string | null;
+
+  @ApiPropertyOptional({ example: 'Mumbai', nullable: true })
+  city: string | null;
+
+  @ApiPropertyOptional({ example: 'Maharashtra', nullable: true })
+  state: string | null;
+
+  @ApiPropertyOptional({ example: 'India', nullable: true })
+  country: string | null;
+
+  @ApiPropertyOptional({ example: '400001', nullable: true })
+  postalCode: string | null;
 
   @ApiPropertyOptional({ example: 6, nullable: true })
   yearsOfExperience: number | null;
@@ -119,13 +134,10 @@ export class ResumeUploadCandidateDto {
 }
 
 export class ResumeUploadResponseDto {
-  @ApiPropertyOptional({
+  @ApiProperty({
     example: '3c1b6b0e-2a3e-4a8a-9b1c-1a2b3c4d5e6f',
-    nullable: true,
-    description:
-      'Null when the resume was uploaded standalone (no jobApplicationId given).',
   })
-  applicationId: string | null;
+  applicationId: string;
 
   @ApiProperty({ type: ResumeUploadResumeDto })
   resume: ResumeUploadResumeDto;
@@ -136,4 +148,20 @@ export class ResumeUploadResponseDto {
     description: 'Null when Affinda parsing failed — see resume.status.',
   })
   candidate: ResumeUploadCandidateDto | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description:
+      'The auth.contacts contact_id linked to this application, if a matching contact was found by email.',
+  })
+  contactId: string | null;
+
+  @ApiPropertyOptional({
+    example: null,
+    nullable: true,
+    description:
+      'Non-null only when the candidate could not be linked to a contact (e.g. no matching contact exists yet — automatic contact creation from a resume is not currently supported). Explains why contactId is null.',
+  })
+  contactSyncNote: string | null;
 }

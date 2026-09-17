@@ -40,9 +40,14 @@ export class ResumeNormalizerService {
       middleName: toText(raw.person?.name?.middle),
       lastName: toText(raw.person?.name?.family),
       email: this.email(raw),
-      phone: this.phone(raw),
+      phone: this.phone(raw, 0),
+      alternatePhone: this.phone(raw, 1),
       linkedinUrl: this.linkedinUrl(raw),
-      dob: toText(raw.person?.dateOfBirth),
+      dob: toText(raw.person?.dateOfBirth?.date),
+      city: toText(raw.person?.location?.city),
+      state: toText(raw.person?.location?.state),
+      country: toText(raw.person?.location?.country),
+      postalCode: toText(raw.person?.location?.postalCode),
       yearsOfExperience: this.yearsOfExperience(raw),
       summary: toText(raw.summary),
       currentEmployer: this.currentEmployer(raw),
@@ -65,8 +70,8 @@ export class ResumeNormalizerService {
     return EMAIL_REGEX.test(email) ? email.toLowerCase() : null;
   }
 
-  private phone(raw: AffindaResumeData): string | null {
-    const phone = raw.contact?.phoneNumbers?.[0];
+  private phone(raw: AffindaResumeData, index: number): string | null {
+    const phone = raw.contact?.phoneNumbers?.[index];
     // `formatted` is the complete number including country code (e.g.
     // "+91 98765 43210") — preferred over `raw` so the full number is
     // always preserved, never sliced/truncated. Fall back to `raw` only
