@@ -5,11 +5,11 @@ import { BasePaginationRequestDto } from '@/shared/dto';
 
 export class LocationAutocompleteDto extends OmitType(
   BasePaginationRequestDto,
-  ['page'],
+  ['page', 'search'],
 ) {
   @StringField({
     description: 'search string',
     example: 'new york',
   })
-  declare search: string;
+  search: string;
 }

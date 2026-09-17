@@ -47,7 +47,7 @@ export class GlobalController {
     const data = await this.appService.getLocationAutocomplete(dto);
     return {
       success: true,
-      message: 'Fetched location autocomplete successfully',
+      message: 'Fetched location autocompletes successfully',
       data,
       total: data.length,
     };
