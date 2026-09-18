@@ -4,6 +4,7 @@ import { ApiTags } from '@nestjs/swagger';
 import {
   LocationAutocompleteDto,
   LocationResponseDto,
+  LocationReverseDto,
   MetricsResponseDto,
 } from '@/global/dto';
 import { GlobalService } from '@/global/service';
@@ -50,6 +51,23 @@ export class GlobalController {
       message: 'Fetched location autocompletes successfully',
       data,
       total: data.length,
+    };
+  }
+
+  @Get('location/reverse')
+  @ApiSuccessResponse(
+    LocationResponseDto,
+    'Get reverse geo encoded location from latitude, longitude',
+  )
+  async getLocationReverse(
+    @Query() dto: LocationReverseDto,
+  ): Promise<ApiResponseDto<LocationResponseDto | null>> {
+    const data = await this.appService.getLocationReverse(dto);
+
+    return {
+      success: true,
+      message: 'Fetched location reverse successfully',
+      data,
     };
   }
 
