@@ -72,6 +72,8 @@ export class JobRepository {
           profile: true,
         },
       })
+      .addSelect('job.createdAt')
+      .orderBy('job.createdAt', 'DESC')
       .getManyAndCount();
   }
 

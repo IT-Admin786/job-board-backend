@@ -8,9 +8,14 @@ import { env } from '@/env';
 import {
   LocationAutocompleteDto,
   LocationResponseDto,
+  LocationReverseDto,
   MetricsResponseDto,
 } from '@/global/dto';
-import { locationAutocompleteDataSchema } from '@/global/schemas';
+import {
+  locationAutocompleteDataSchema,
+  locationAutocompleteSchema,
+  LocationIQAutocomplete,
+} from '@/global/schemas';
 import { JobsService } from '@/job/jobs/service';
 import { JobStatusEnum } from '@/job/types';
 import { SchoolsService } from '@/school/schools/service';
@@ -40,6 +45,43 @@ export class GlobalService {
     };
   }
 
+  async getLocationReverse(
+    dto: LocationReverseDto,
+  ): Promise<LocationResponseDto | null> {
+    const apiUrl = new URL(`${env.LOCATION_IQ_BASE_API_URL}/reverse`);
+    const searchParams = apiUrl.searchParams;
+    searchParams.append('key', env.LOCATION_IQ_ACCESS_TOKEN);
+    searchParams.append('lat', dto.latitude);
+    searchParams.append('lon', dto.longitude);
+    searchParams.append('format', 'json');
+
+    const response = await fetch(apiUrl.toString());
+
+    if (response.ok) {
+      const { data, success, error } = locationAutocompleteSchema.safeParse(
+        await response.json(),
+      );
+      if (success) {
+        return this.mapLocationResponseToLocationDto(data);
+      } else {
+        console.error(
+          '[ERROR] Zod error while parsing location autocomplete: ',
+          error,
+        );
+        throw new InternalServerErrorException();
+      }
+    }
+
+    switch (response.status) {
+      case 400:
+        throw new BadRequestException();
+      case 404:
+        return null;
+      default:
+        throw new InternalServerErrorException();
+    }
+  }
+
   async getLocationAutocomplete(
     dto: LocationAutocompleteDto,
   ): Promise<LocationResponseDto[]> {
@@ -60,26 +102,7 @@ export class GlobalService {
 
       if (success) {
         return data.map((autocomplete) => {
-          return {
-            placeId: autocomplete.place_id,
-            osmId: autocomplete.osm_id,
-            displayName: autocomplete.display_name,
-            displayPlace: autocomplete.display_place,
-            displayAddress: autocomplete.display_address,
-            latitude: autocomplete.lat,
-            longitude: autocomplete.lon,
-            osmType: autocomplete.osm_type,
-            boundingBox: autocomplete.boundingbox,
-            licence: autocomplete.licence,
-            class: autocomplete.class,
-            type: autocomplete.type,
-            address: {
-              countryCode: autocomplete.address?.country_code,
-              neighbourhood: autocomplete.address?.neighbourhood,
-              zipCode: autocomplete.address?.postcode,
-              ...autocomplete.address,
-            },
-          };
+          return this.mapLocationResponseToLocationDto(autocomplete);
         });
       } else {
         console.error(
@@ -102,5 +125,30 @@ export class GlobalService {
           throw new InternalServerErrorException();
       }
     }
+  }
+
+  mapLocationResponseToLocationDto(
+    autocomplete: LocationIQAutocomplete,
+  ): LocationResponseDto {
+    return {
+      placeId: autocomplete.place_id,
+      osmId: autocomplete.osm_id,
+      displayName: autocomplete.display_name,
+      displayPlace: autocomplete.display_place,
+      displayAddress: autocomplete.display_address,
+      latitude: autocomplete.lat,
+      longitude: autocomplete.lon,
+      osmType: autocomplete.osm_type,
+      boundingBox: autocomplete.boundingbox,
+      licence: autocomplete.licence,
+      class: autocomplete.class,
+      type: autocomplete.type,
+      address: {
+        countryCode: autocomplete.address?.country_code,
+        neighbourhood: autocomplete.address?.neighbourhood,
+        zipCode: autocomplete.address?.postcode,
+        ...autocomplete.address,
+      },
+    };
   }
 }

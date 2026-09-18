@@ -34,3 +34,9 @@ export const locationAutocompleteSchema = z.object({
 export const locationAutocompleteDataSchema = z.array(
   locationAutocompleteSchema,
 );
+
+export type LocationIQAutocomplete = z.infer<typeof locationAutocompleteSchema>;
+
+export type LocationIQAutocompleteData = z.infer<
+  typeof locationAutocompleteDataSchema
+>;
