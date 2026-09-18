@@ -40,6 +40,31 @@ export class LanguagesService {
     return await this.languageRepository.create(dto);
   }
 
+  /**
+   * Resolves a language by name (case-insensitively), auto-provisioning it
+   * if this environment's database doesn't have it yet. Exists so callers
+   * with a free-text language name (e.g. parsed resume data) never hardcode
+   * a language_id.
+   */
+  async findOrCreateByName(name: string) {
+    const existing = await this.languageRepository.findOne({ name });
+    if (existing) return existing;
+
+    try {
+      return await this.create({ name });
+    } catch (error) {
+      // Another concurrent call may have created it between our lookup and
+      // our create attempt — re-resolve rather than fail the caller.
+      if (error instanceof ConflictException) {
+        const createdConcurrently = await this.languageRepository.findOne({
+          name,
+        });
+        if (createdConcurrently) return createdConcurrently;
+      }
+      throw error;
+    }
+  }
+
   async update(languageId: string, dto: UpdateLanguageDto) {
     const language = await this.findById(languageId);
 

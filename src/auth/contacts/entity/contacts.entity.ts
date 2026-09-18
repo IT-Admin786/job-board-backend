@@ -121,8 +121,10 @@ export class ContactEntity extends BaseEntity {
   })
   alternateWorkEmailVerifiedAt: Date | null;
 
-  @MobileColumn({ name: 'mobile' })
-  mobile: string;
+  // Nullable: a resume-applicant Contact (see ContactsService.
+  // createApplicantContact) may have no phone number — never fabricated.
+  @MobileColumn({ name: 'mobile', nullable: true })
+  mobile: string | null;
 
   @Column({ name: 'mobile_verified_at', type: 'timestamp', nullable: true })
   mobileVerifiedAt: Date | null;
@@ -147,13 +149,20 @@ export class ContactEntity extends BaseEntity {
   })
   workMobileVerifiedAt: Date | null;
 
+  // Nullable: a resume-applicant Contact (see ContactsService.
+  // createApplicantContact) has no login credentials to supply. There is
+  // no login flow anywhere in this codebase today (verified) — any future
+  // authentication implementation MUST treat password_hash IS NULL as
+  // "cannot authenticate" and reject it before attempting a password
+  // comparison. Never treat null as "no password required".
   @Column({
     name: 'password_hash',
     type: 'varchar',
     length: 255,
     select: false,
+    nullable: true,
   })
-  passwordHash: string;
+  passwordHash: string | null;
 
   @Column({ name: 'gender', type: 'enum', enum: GenderEnum, nullable: true })
   gender: GenderEnum | null;

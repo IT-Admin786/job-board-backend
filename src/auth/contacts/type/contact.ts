@@ -13,6 +13,40 @@ export type UpdateContactRepoDto = Partial<
   Omit<CreateContactRepoDto, 'passwordHash'>
 >;
 
+// Minimal fields for a resume-applicant Contact — no password, no
+// mobileCountryCode (Affinda's phone is already a single formatted string,
+// not split into calling-code + national-number the way the admin DTO is).
+export interface CreateApplicantContactRepoDto {
+  firstName: string;
+  lastName: string;
+  email: string;
+  mobile: string | null;
+  alternateMobile: string | null;
+  linkedinUrl: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  postalCode: string | null;
+  dob: Date | null;
+  roleId: string;
+}
+
+// ContactsService.createApplicantContact's input — lastName is optionally
+// null (a resume may lack one; it's stored as '' rather than fabricated).
+export interface CreateApplicantContactInput {
+  firstName: string;
+  lastName: string | null;
+  email: string;
+  mobile: string | null;
+  alternateMobile: string | null;
+  linkedinUrl: string | null;
+  city: string | null;
+  state: string | null;
+  country: string | null;
+  postalCode: string | null;
+  dob: Date | null;
+}
+
 export interface ContactUniqueFields {
   email?: string;
   alternateEmail?: string;

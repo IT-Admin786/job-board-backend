@@ -1,7 +1,10 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
+import { ContactLanguageRepository } from '@/auth/contact-languages/repository';
 import { ContactsService } from '@/auth/contacts/service';
 import { UpdateContactCandidateFieldsInput } from '@/auth/contacts/type';
+import { LanguagesService } from '@/common/languages/service';
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
 import { JobApplicationRepository } from '@/job/job-application/repository';
@@ -15,6 +18,7 @@ import { ResumeNormalizerService } from '@/job/job-application/service/resume/re
 import { ResumeStorageService } from '@/job/job-application/service/resume/resume-storage.service';
 import {
   NormalizedResumeData,
+  NormalizedWorkExperienceEntry,
   ResumeUploadResult,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
@@ -29,6 +33,9 @@ export class ResumeService {
     private readonly jobApplicationRepository: JobApplicationRepository,
     private readonly jobAttachmentRepository: JobAttachmentRepository,
     private readonly contactsService: ContactsService,
+    private readonly contactEmploymentHistoryRepository: ContactEmploymentHistoryRepository,
+    private readonly contactLanguageRepository: ContactLanguageRepository,
+    private readonly languagesService: LanguagesService,
     private readonly fileValidator: ResumeFileValidatorService,
     private readonly storage: ResumeStorageService,
     private readonly affindaResumeParser: AffindaResumeParserService,
@@ -99,9 +106,34 @@ export class ResumeService {
         },
       );
 
-      const { contactId, note: contactSyncNote } =
-        await this.syncContact(candidate);
-      await this.applyCandidateFields(jobApplicationId, contactId, candidate);
+      const {
+        contactId,
+        note: contactSyncNote,
+        isNewContact,
+      } = await this.syncContact(candidate);
+
+      try {
+        await this.applyCandidateFields(jobApplicationId, contactId, candidate);
+      } catch (error) {
+        // A brand-new applicant Contact was just inserted specifically to
+        // be linked to this application — if linking it now fails, don't
+        // leave that Contact orphaned (created, but never referenced by
+        // any job_applications row). An existing, previously-matched
+        // Contact is never touched here, since it wasn't created by this
+        // request.
+        if (isNewContact && contactId) {
+          await this.contactsService.remove(contactId).catch((removeError) => {
+            this.logger.warn(
+              `Failed to roll back orphaned applicant contact ${contactId}: ${removeError instanceof Error ? removeError.message : String(removeError)}`,
+            );
+          });
+        }
+        throw error;
+      }
+
+      if (contactId) {
+        await this.syncContactChildRecords(contactId, candidate);
+      }
 
       return this.buildResult(
         jobApplicationId,
@@ -156,33 +188,75 @@ export class ResumeService {
   /**
    * Finds the Contact matching the parsed email (the only reliable
    * candidate identifier this API has — there's no logged-in session) and
-   * enriches it with fields Affinda actually extracted. Never creates a new
-   * Contact: auth.contacts.password_hash is NOT NULL and there is no
-   * passwordless-creation path anywhere in the auth module (no invite/
-   * self-registration flow, no nullable-password variant), so this flow has
-   * no safe way to supply one. This is a known, currently-unsupported
-   * business-flow gap for brand-new applicants — surfaced via
-   * ResumeUploadResult.contactSyncNote rather than silently dropped.
+   * enriches it with fields Affinda actually extracted. When no match
+   * exists and the resume qualifies (see canCreateContact — name + email
+   * present), creates a new applicant Contact via
+   * ContactsService.createApplicantContact instead. A resume missing a
+   * first name never creates a Contact, and creation failures (e.g. a
+   * mobile-number conflict with an unrelated contact) are non-fatal —
+   * either way the reason is surfaced via ResumeUploadResult.contactSyncNote
+   * rather than silently dropped.
    */
-  private async syncContact(
-    data: NormalizedResumeData,
-  ): Promise<{ contactId: string | null; note: string | null }> {
+  private async syncContact(data: NormalizedResumeData): Promise<{
+    contactId: string | null;
+    note: string | null;
+    isNewContact: boolean;
+  }> {
     if (!data.email) {
       return {
         contactId: null,
         note: 'No email was extracted from the resume, so no contact could be matched or linked.',
+        isNewContact: false,
       };
     }
 
     const contact = await this.contactsService.findByEmail(data.email);
     if (!contact) {
-      return {
-        contactId: null,
-        note:
-          'No existing contact matches the extracted email. Automatic contact creation is not supported yet ' +
-          '(it would require a password and role this flow cannot safely supply) — the job application was ' +
-          'saved without a linked contact.',
-      };
+      if (!this.canCreateContact(data)) {
+        return {
+          contactId: null,
+          note:
+            'No existing contact matches the extracted email, and the resume is missing a first name, so a new ' +
+            'contact was not created. The job application was saved without a linked contact.',
+          isNewContact: false,
+        };
+      }
+
+      try {
+        const newContact = await this.contactsService.createApplicantContact({
+          firstName: data.firstName as string,
+          lastName: data.lastName,
+          email: data.email,
+          mobile: data.phone,
+          alternateMobile: data.alternatePhone,
+          linkedinUrl: data.linkedinUrl,
+          city: data.city,
+          state: data.state,
+          country: data.country,
+          postalCode: data.postalCode,
+          dob: this.parseDob(data.dob),
+        });
+
+        return {
+          contactId: newContact.contactId,
+          note: null,
+          isNewContact: true,
+        };
+      } catch (error) {
+        // e.g. this resume's mobile/alternate mobile collides with a
+        // different existing contact's — must not fail an otherwise
+        // successful resume upload over a new-contact creation conflict.
+        this.logger.warn(
+          `Applicant contact creation failed for ${data.email}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+        return {
+          contactId: null,
+          note:
+            'This resume qualifies for a new contact (name + email present), but creating it failed — ' +
+            'the job application was saved without a linked contact.',
+          isNewContact: false,
+        };
+      }
     }
 
     const fields: UpdateContactCandidateFieldsInput = {};
@@ -214,7 +288,134 @@ export class ResumeService {
       );
     }
 
-    return { contactId: contact.contactId, note: null };
+    return { contactId: contact.contactId, note: null, isNewContact: false };
+  }
+
+  // A resume qualifies for new-contact creation when it has a name and an
+  // email — primary phone is optional and is never required, never
+  // substituted with alternatePhone, and never fabricated.
+  private canCreateContact(data: NormalizedResumeData): boolean {
+    return Boolean(data.firstName?.trim()) && Boolean(data.email?.trim());
+  }
+
+  /**
+   * Adds new employment-history and language rows for the matched contact
+   * from parser-confirmed data only — never deletes or replaces existing
+   * rows, only appends rows not already present for this contact, so prior
+   * profile data (including from an earlier resume upload) is preserved.
+   * Best-effort per row: one failing/duplicate row must not lose the rest,
+   * matching how the flat Contact-field sync above is already non-fatal.
+   */
+  private async syncContactChildRecords(
+    contactId: string,
+    data: NormalizedResumeData,
+  ): Promise<void> {
+    await this.syncEmploymentHistories(contactId, data.workExperience);
+    await this.syncLanguages(contactId, data.languages);
+  }
+
+  // contact_employment_histories has no unique constraint of its own, so
+  // duplicate prevention on re-upload is done here: skip an entry that
+  // matches an existing row's employer/title/start-date.
+  private async syncEmploymentHistories(
+    contactId: string,
+    entries: NormalizedWorkExperienceEntry[],
+  ): Promise<void> {
+    if (entries.length === 0) return;
+
+    const existing =
+      await this.contactEmploymentHistoryRepository.findAllForContact(
+        contactId,
+      );
+    const existingKeys = new Set(
+      existing.map((row) =>
+        this.employmentHistoryKey(row.employerName, row.title, row.fromDate),
+      ),
+    );
+
+    for (const entry of entries) {
+      // school_name/title/from_date are NOT NULL on this table and Affinda
+      // does not always return all three for a given entry — skip rather
+      // than fabricate a value for a required column.
+      if (!entry.organization || !entry.jobTitle || !entry.startDate) {
+        continue;
+      }
+
+      const fromDate = this.parseDob(entry.startDate);
+      if (!fromDate) continue;
+
+      const key = this.employmentHistoryKey(
+        entry.organization,
+        entry.jobTitle,
+        fromDate,
+      );
+      if (existingKeys.has(key)) continue;
+
+      try {
+        await this.contactEmploymentHistoryRepository.create({
+          contactId,
+          schoolName: entry.organization,
+          title: entry.jobTitle,
+          employerName: entry.organization,
+          fromDate,
+          toDate: this.parseDob(entry.endDate),
+          currentlyWorking: entry.isCurrent,
+        });
+        existingKeys.add(key);
+      } catch (error) {
+        this.logger.warn(
+          `Employment history enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  private employmentHistoryKey(
+    employerName: string | null,
+    title: string,
+    fromDate: Date | string,
+  ): string {
+    return `${(employerName ?? '').toLowerCase()}|${title.toLowerCase()}|${this.toDateKey(fromDate)}`;
+  }
+
+  // contact_languages enforces UNIQUE(contact_id, language_name) at the DB
+  // level, but names are resolved to a canonical LanguageEntity first (see
+  // LanguagesService.findOrCreateByName), so duplicate prevention here
+  // compares by the resolved language_id rather than raw parsed text.
+  private async syncLanguages(
+    contactId: string,
+    languageNames: string[],
+  ): Promise<void> {
+    if (languageNames.length === 0) return;
+
+    const existing =
+      await this.contactLanguageRepository.findAllForContact(contactId);
+    const existingLanguageIds = new Set(existing.map((row) => row.languageId));
+
+    for (const name of languageNames) {
+      try {
+        const language = await this.languagesService.findOrCreateByName(name);
+        if (existingLanguageIds.has(language.languageId)) continue;
+
+        await this.contactLanguageRepository.create({
+          contactId,
+          languageId: language.languageId,
+          languageName: language.name,
+        });
+        existingLanguageIds.add(language.languageId);
+      } catch (error) {
+        this.logger.warn(
+          `Language enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+  }
+
+  // TypeORM's `date` columns may come back from the driver as either a
+  // 'YYYY-MM-DD' string or a Date, depending on the query path — normalize
+  // both to a plain date string for comparison.
+  private toDateKey(value: Date | string): string {
+    return (value instanceof Date ? value.toISOString() : value).slice(0, 10);
   }
 
   private async applyCandidateFields(
