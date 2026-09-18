@@ -5,6 +5,7 @@ import {
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
 import { JobApplicationRepository } from '@/job/job-application/repository';
+import { UpdateCandidateFieldsInput } from '@/job/job-application/types';
 import { JobRepository } from '@/job/jobs/repository';
 import { JobApplicationStatusEnum } from '@/job/types';
 
@@ -42,6 +43,19 @@ export class JobApplicationsService {
 
   async findById(jobApplicationId: string) {
     return this.findOneOrFail(jobApplicationId);
+  }
+
+  // Used by ResumeService.applyCandidateFields to persist parsed resume
+  // data onto the job application — no read-modify-write needed since it's
+  // an unconditional field-level update, unlike updateStatus() above.
+  async updateCandidateFields(
+    jobApplicationId: string,
+    fields: UpdateCandidateFieldsInput,
+  ) {
+    await this.jobApplicationRepository.updateCandidateFields(
+      jobApplicationId,
+      fields,
+    );
   }
 
   async updateStatus(

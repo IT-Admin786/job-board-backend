@@ -2,13 +2,14 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
+import { ContactAddressRepository } from '@/auth/contact-addresses/repository';
 import { ContactAddressesController } from './controller';
 import { ContactAddressesService } from './service';
 
 @Module({
   imports: [TypeOrmModule.forFeature([ContactAddressEntity], 'postgres')],
   controllers: [ContactAddressesController],
-  providers: [ContactAddressesService],
+  providers: [ContactAddressesService, ContactAddressRepository],
   exports: [ContactAddressesService],
 })
 export class ContactAddressesModule {}

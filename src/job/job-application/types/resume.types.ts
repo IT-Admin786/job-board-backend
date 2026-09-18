@@ -9,9 +9,35 @@ export enum ResumeFileFormatEnum {
   TXT = 'txt',
 }
 
+export enum ResumeFileExtensionEnum {
+  PDF = '.pdf',
+  DOC = '.doc',
+  DOCX = '.docx',
+  JPG = '.jpg',
+  JPEG = '.jpeg',
+  PNG = '.png',
+  TXT = '.txt',
+}
+
+export enum ResumeFileMimeTypeEnum {
+  PDF = 'application/pdf',
+  DOC = 'application/msword',
+  DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  JPEG = 'image/jpeg',
+  PNG = 'image/png',
+  TXT = 'text/plain',
+}
+
 export interface ValidatedResumeFile {
   format: ResumeFileFormatEnum;
   fileName: string;
+}
+
+// ResumeStorageService.save()'s result — a shared type since it's the shape
+// ResumeService/JobAttachmentEntity.attachmentUrl depend on, not something
+// owned by the storage service itself.
+export interface StoredResumeFile {
+  storageKey: string;
 }
 
 export interface NormalizedEducationEntry {

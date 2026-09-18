@@ -45,24 +45,30 @@ export class LanguagesService {
    * if this environment's database doesn't have it yet. Exists so callers
    * with a free-text language name (e.g. parsed resume data) never hardcode
    * a language_id.
+   *
+   * Concurrent creation is handled with an atomic INSERT ... ON CONFLICT DO
+   * NOTHING (see LanguageRepository.insertIgnoringNameConflict) rather than
+   * attempting an insert and re-fetching on a caught ConflictException.
    */
   async findOrCreateByName(name: string) {
     const existing = await this.languageRepository.findOne({ name });
     if (existing) return existing;
 
-    try {
-      return await this.create({ name });
-    } catch (error) {
-      // Another concurrent call may have created it between our lookup and
-      // our create attempt — re-resolve rather than fail the caller.
-      if (error instanceof ConflictException) {
-        const createdConcurrently = await this.languageRepository.findOne({
-          name,
-        });
-        if (createdConcurrently) return createdConcurrently;
-      }
-      throw error;
+    const insertedLanguageId =
+      await this.languageRepository.insertIgnoringNameConflict(name);
+    if (insertedLanguageId) {
+      return this.findById(insertedLanguageId);
     }
+
+    // Our insert was skipped because a concurrent request won the race and
+    // inserted this exact name first — its row is guaranteed to already be
+    // committed and visible here.
+    const language = await this.languageRepository.findOne({ name });
+    if (!language) {
+      throw new NotFoundException('Language not found');
+    }
+
+    return language;
   }
 
   async update(languageId: string, dto: UpdateLanguageDto) {

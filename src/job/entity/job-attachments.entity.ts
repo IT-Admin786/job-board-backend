@@ -54,7 +54,7 @@ export class JobAttachmentEntity extends BaseEntity {
   // Sanitized, user-safe message only — never a raw stack trace or the
   // Affinda API key/response body. See AffindaResumeParserService.
   @Column({ name: 'parse_error', type: 'text', nullable: true })
-  parseError?: string | null;
+  parseError: string | null;
 
   @Column({ name: 'parse_attempts', type: 'integer', default: 0 })
   parseAttempts: number;

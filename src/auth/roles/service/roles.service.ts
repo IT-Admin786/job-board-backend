@@ -26,6 +26,10 @@ export class RolesService {
    * outside CreateRoleDto's lowercasing (e.g. dev seed data as "Candidate")
    * — to avoid ending up with two semantically-duplicate role rows differing
    * only in case.
+   *
+   * Concurrent creation is handled with an atomic INSERT ... ON CONFLICT DO
+   * NOTHING (see RoleRepository.insertIgnoringNameConflict) rather than
+   * attempting an insert and re-fetching on a caught ConflictException.
    */
   async findOrCreateApplicantRole(): Promise<RoleEntity> {
     const existing =
@@ -34,20 +38,24 @@ export class RolesService {
       );
     if (existing) return existing;
 
-    try {
-      return await this.create({ name: APPLICANT_ROLE_NAME });
-    } catch (error) {
-      // Another concurrent call may have created it between our lookup and
-      // our create attempt — re-resolve rather than fail the caller.
-      if (error instanceof ConflictException) {
-        const createdConcurrently =
-          await this.roleRepository.findOneByNameCaseInsensitive(
-            APPLICANT_ROLE_NAME,
-          );
-        if (createdConcurrently) return createdConcurrently;
-      }
-      throw error;
+    const insertedRoleId =
+      await this.roleRepository.insertIgnoringNameConflict(APPLICANT_ROLE_NAME);
+    if (insertedRoleId) {
+      return this.findOneById(insertedRoleId);
     }
+
+    // Our insert was skipped because a concurrent request won the race and
+    // inserted this exact name first — its row is guaranteed to already be
+    // committed and visible here.
+    const role =
+      await this.roleRepository.findOneByNameCaseInsensitive(
+        APPLICANT_ROLE_NAME,
+      );
+    if (!role) {
+      throw new NotFoundException('Role not found');
+    }
+
+    return role;
   }
 
   async create(createRoleDto: CreateRoleDto) {

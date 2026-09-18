@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import z from 'zod';
 
 import {
   AffindaEducationEntry,
@@ -9,7 +10,7 @@ import {
   NormalizedWorkExperienceEntry,
 } from '@/job/job-application/types';
 
-const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const emailSchema = z.email();
 
 function toText(value: string | null | undefined): string | null {
   const trimmed = value?.trim();
@@ -67,7 +68,12 @@ export class ResumeNormalizerService {
   private email(raw: AffindaResumeData): string | null {
     const email = toText(raw.contact?.emails?.[0]);
     if (!email) return null;
-    return EMAIL_REGEX.test(email) ? email.toLowerCase() : null;
+
+    try {
+      return emailSchema.parse(email).toLowerCase();
+    } catch {
+      return null;
+    }
   }
 
   private phone(raw: AffindaResumeData, index: number): string | null {

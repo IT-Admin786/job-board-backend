@@ -1,15 +1,15 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
-import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
-import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
-import { ContactLanguageRepository } from '@/auth/contact-languages/repository';
+import { ContactAddressesModule } from '@/auth/contact-addresses/contact-addresses.module';
+import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-histories/contact-employment-histories.module';
+import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
 import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
+import { JobAttachmentsService } from '@/job/job-application/job-attachments/service';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
@@ -28,25 +28,23 @@ import { JobApplicationsService } from './service';
 
 @Module({
   imports: [
-    // JobEntity/ContactEmploymentHistoryEntity/ContactLanguageEntity are
-    // registered here (rather than importing their owning modules) so this
-    // module can persist resume-parsed data onto them without a circular
-    // dependency — JobsModule already imports JobApplicationsModule for
-    // countApplicants(), and the contact-employment-histories/
-    // contact-languages modules only expose unimplemented CRUD stubs (see
-    // ContactEmploymentHistoriesService/ContactLanguagesService) that this
-    // resume-upload flow doesn't use.
+    // JobEntity/JobAttachmentEntity are registered here (rather than
+    // importing their owning modules) so this module can persist
+    // resume-parsed data onto them without a circular dependency — JobsModule
+    // already imports JobApplicationsModule for countApplicants(), and
+    // job-attachments has no module of its own (it's a sub-feature of this
+    // one). ContactEmploymentHistoriesModule/ContactLanguagesModule/
+    // ContactAddressesModule are imported directly (rather than registering
+    // their entities here too) so ResumeService can depend on their
+    // services instead of injecting those repositories itself.
     TypeOrmModule.forFeature(
-      [
-        JobApplicationEntity,
-        JobAttachmentEntity,
-        JobEntity,
-        ContactEmploymentHistoryEntity,
-        ContactLanguageEntity,
-      ],
+      [JobApplicationEntity, JobAttachmentEntity, JobEntity],
       'postgres',
     ),
     ContactsModule,
+    ContactAddressesModule,
+    ContactEmploymentHistoriesModule,
+    ContactLanguagesModule,
     LanguagesModule,
   ],
   controllers: [
@@ -57,9 +55,8 @@ import { JobApplicationsService } from './service';
     JobApplicationsService,
     JobApplicationRepository,
     JobAttachmentRepository,
+    JobAttachmentsService,
     JobRepository,
-    ContactEmploymentHistoryRepository,
-    ContactLanguageRepository,
     ResumeService,
     ResumeFileValidatorService,
     ResumeStorageService,

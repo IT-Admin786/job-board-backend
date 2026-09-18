@@ -63,6 +63,25 @@ export class LanguageRepository {
     return this.repository.save(newLanguage);
   }
 
+  // Atomically inserts a language by name, relying on the UNIQUE constraint
+  // on `name` (see LanguageEntity) — a concurrent insert of the exact same
+  // name is ignored rather than throwing, so callers can safely re-fetch
+  // instead of handling a unique-constraint violation. Returns undefined
+  // when the insert was skipped due to a conflict.
+  async insertIgnoringNameConflict(name: string): Promise<string | undefined> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .insert()
+      .into(LanguageEntity)
+      .values({ name })
+      .orIgnore()
+      .returning(['language_id'])
+      .execute();
+
+    const rows = result.raw as Array<{ language_id: string }>;
+    return rows[0]?.language_id;
+  }
+
   async update(language: LanguageEntity, dto: UpdateLanguageDto) {
     this.repository.merge(language, dto);
     return this.repository.save(language);

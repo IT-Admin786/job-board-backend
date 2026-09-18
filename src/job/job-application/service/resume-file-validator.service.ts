@@ -8,6 +8,7 @@ import {
 } from '@/job/job-application/constants';
 import {
   ResumeFileFormatEnum,
+  ResumeFileMimeTypeEnum,
   ValidatedResumeFile,
 } from '@/job/job-application/types';
 import { validateDocxStructure } from '@/job/job-application/utils/resume-docx-structure-validator.util';
@@ -35,7 +36,10 @@ export class ResumeFileValidatorService {
     const extension = extname(fileName).toLowerCase();
     const definition = findResumeFileTypeDefinition(extension);
 
-    if (!definition || !definition.mimeTypes.includes(file.mimetype)) {
+    if (
+      !definition ||
+      !definition.mimeTypes.includes(file.mimetype as ResumeFileMimeTypeEnum)
+    ) {
       throw new BadRequestException('Unsupported resume file format.');
     }
 

@@ -1,55 +1,57 @@
 import { env } from '@/env';
-import { ResumeFileFormatEnum } from '@/job/job-application/types';
+import {
+  ResumeFileExtensionEnum,
+  ResumeFileFormatEnum,
+  ResumeFileMimeTypeEnum,
+} from '@/job/job-application/types';
 
 export const RESUME_MAX_FILE_SIZE_BYTES =
   env.RESUME_MAX_FILE_SIZE_MB * 1024 * 1024;
 
 interface ResumeFileTypeDefinition {
   format: ResumeFileFormatEnum;
-  extensions: string[];
-  mimeTypes: string[];
+  extensions: ResumeFileExtensionEnum[];
+  mimeTypes: ResumeFileMimeTypeEnum[];
   signatures: Buffer[];
 }
 
 const RESUME_FILE_TYPE_DEFINITIONS: ResumeFileTypeDefinition[] = [
   {
     format: ResumeFileFormatEnum.PDF,
-    extensions: ['.pdf'],
-    mimeTypes: ['application/pdf'],
+    extensions: [ResumeFileExtensionEnum.PDF],
+    mimeTypes: [ResumeFileMimeTypeEnum.PDF],
     signatures: [Buffer.from('%PDF-', 'ascii')],
   },
   {
     format: ResumeFileFormatEnum.DOCX,
-    extensions: ['.docx'],
-    mimeTypes: [
-      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-    ],
+    extensions: [ResumeFileExtensionEnum.DOCX],
+    mimeTypes: [ResumeFileMimeTypeEnum.DOCX],
     signatures: [Buffer.from([0x50, 0x4b, 0x03, 0x04])],
   },
   {
     format: ResumeFileFormatEnum.DOC,
-    extensions: ['.doc'],
-    mimeTypes: ['application/msword'],
+    extensions: [ResumeFileExtensionEnum.DOC],
+    mimeTypes: [ResumeFileMimeTypeEnum.DOC],
     signatures: [Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1])],
   },
   {
     format: ResumeFileFormatEnum.JPEG,
-    extensions: ['.jpg', '.jpeg'],
-    mimeTypes: ['image/jpeg'],
+    extensions: [ResumeFileExtensionEnum.JPG, ResumeFileExtensionEnum.JPEG],
+    mimeTypes: [ResumeFileMimeTypeEnum.JPEG],
     signatures: [Buffer.from([0xff, 0xd8, 0xff])],
   },
   {
     format: ResumeFileFormatEnum.PNG,
-    extensions: ['.png'],
-    mimeTypes: ['image/png'],
+    extensions: [ResumeFileExtensionEnum.PNG],
+    mimeTypes: [ResumeFileMimeTypeEnum.PNG],
     signatures: [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])],
   },
   {
     // Plain text has no magic-byte signature to check — content is instead
     // sanity-checked as text (no NUL bytes) in ResumeFileValidatorService.
     format: ResumeFileFormatEnum.TXT,
-    extensions: ['.txt'],
-    mimeTypes: ['text/plain'],
+    extensions: [ResumeFileExtensionEnum.TXT],
+    mimeTypes: [ResumeFileMimeTypeEnum.TXT],
     signatures: [],
   },
 ];
@@ -68,6 +70,6 @@ export function findResumeFileTypeDefinition(
   extension: string,
 ): ResumeFileTypeDefinition | undefined {
   return RESUME_FILE_TYPE_DEFINITIONS.find((definition) =>
-    definition.extensions.includes(extension),
+    definition.extensions.includes(extension as ResumeFileExtensionEnum),
   );
 }

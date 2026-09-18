@@ -4,9 +4,27 @@ import {
   CreateContactEmploymentHistoryDto,
   UpdateContactEmploymentHistoryDto,
 } from '@/auth/contact-employment-histories/dto';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
 
 @Injectable()
 export class ContactEmploymentHistoriesService {
+  constructor(
+    private readonly contactEmploymentHistoryRepository: ContactEmploymentHistoryRepository,
+  ) {}
+
+  // Used by ResumeService.syncEmploymentHistories to check for rows already
+  // present for a contact before appending parser-confirmed entries.
+  findAllForContact(contactId: string) {
+    return this.contactEmploymentHistoryRepository.findAllForContact(contactId);
+  }
+
+  // Used by ResumeService.syncEmploymentHistories — distinct from create()
+  // below (that one is the unimplemented CRUD-controller stub).
+  createRecord(data: Partial<ContactEmploymentHistoryEntity>) {
+    return this.contactEmploymentHistoryRepository.create(data);
+  }
+
   create(
     _createContactEmploymentHistoryDto: CreateContactEmploymentHistoryDto,
   ) {

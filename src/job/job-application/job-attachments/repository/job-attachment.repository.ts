@@ -4,10 +4,7 @@ import { Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
-import {
-  CreateJobAttachmentInput,
-  UpdateJobAttachmentParseResultInput,
-} from '@/job/job-application/types';
+import { CreateJobAttachmentInput } from '@/job/job-application/types';
 
 @Injectable()
 export class JobAttachmentRepository {
@@ -23,13 +20,8 @@ export class JobAttachmentRepository {
 
   async updateParseResult(
     jobAttachmentId: string,
-    input: UpdateJobAttachmentParseResultInput,
+    input: QueryDeepPartialEntity<JobAttachmentEntity>,
   ): Promise<void> {
-    // TypeORM's DeepPartial can't express a plain jsonb object update on its
-    // own — QueryDeepPartialEntity is the type TypeORM itself expects here.
-    await this.repository.update(
-      { jobAttachmentId },
-      input as QueryDeepPartialEntity<JobAttachmentEntity>,
-    );
+    await this.repository.update({ jobAttachmentId }, input);
   }
 }

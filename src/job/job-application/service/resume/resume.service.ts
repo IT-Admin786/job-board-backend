@@ -1,13 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 
-import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
-import { ContactLanguageRepository } from '@/auth/contact-languages/repository';
+import { ContactAddressesService } from '@/auth/contact-addresses/service';
+import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
+import { ContactLanguagesService } from '@/auth/contact-languages/service';
 import { ContactsService } from '@/auth/contacts/service';
-import { UpdateContactCandidateFieldsInput } from '@/auth/contacts/type';
+import { UpdateContactRepoDto } from '@/auth/contacts/type';
 import { LanguagesService } from '@/common/languages/service';
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
-import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
-import { JobApplicationRepository } from '@/job/job-application/repository';
+import { JobAttachmentsService } from '@/job/job-application/job-attachments/service';
 import { JobApplicationsService } from '@/job/job-application/service/job-applications.service';
 import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import {
@@ -24,17 +23,21 @@ import {
 } from '@/job/job-application/types';
 import { ResumeParseStatusEnum } from '@/job/types';
 
+// Avoids importing JobAttachmentEntity directly in this service, which must
+// depend only on services (see JobAttachmentsService.create()'s return type).
+type UploadedAttachment = Awaited<ReturnType<JobAttachmentsService['create']>>;
+
 @Injectable()
 export class ResumeService {
   private readonly logger = new Logger(ResumeService.name);
 
   constructor(
     private readonly jobApplicationsService: JobApplicationsService,
-    private readonly jobApplicationRepository: JobApplicationRepository,
-    private readonly jobAttachmentRepository: JobAttachmentRepository,
+    private readonly jobAttachmentsService: JobAttachmentsService,
     private readonly contactsService: ContactsService,
-    private readonly contactEmploymentHistoryRepository: ContactEmploymentHistoryRepository,
-    private readonly contactLanguageRepository: ContactLanguageRepository,
+    private readonly contactAddressesService: ContactAddressesService,
+    private readonly contactEmploymentHistoriesService: ContactEmploymentHistoriesService,
+    private readonly contactLanguagesService: ContactLanguagesService,
     private readonly languagesService: LanguagesService,
     private readonly fileValidator: ResumeFileValidatorService,
     private readonly storage: ResumeStorageService,
@@ -58,12 +61,9 @@ export class ResumeService {
     const { fileName } = this.fileValidator.validate(file);
     const uploadedFile = file as Express.Multer.File;
 
-    const { storageKey } = await this.storage.save(
-      uploadedFile.buffer,
-      fileName,
-    );
+    const { storageKey } = await this.storage.save(uploadedFile, fileName);
 
-    const attachment = await this.jobAttachmentRepository.create({
+    const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
       name: fileName,
       attachmentUrl: storageKey,
@@ -84,7 +84,7 @@ export class ResumeService {
 
   private async parseAndPersist(
     jobApplicationId: string,
-    attachment: JobAttachmentEntity,
+    attachment: UploadedAttachment,
     buffer: Buffer,
     fileName: string,
   ): Promise<ResumeUploadResult> {
@@ -95,12 +95,20 @@ export class ResumeService {
       const candidate = this.normalizer.normalize(raw);
       const parsedAt = new Date();
 
-      await this.jobAttachmentRepository.updateParseResult(
+      await this.jobAttachmentsService.updateParseResult(
         attachment.jobAttachmentId,
         {
           status: ResumeParseStatusEnum.PARSED,
           parsedAt,
-          parsedData: candidate as unknown as Record<string, unknown>,
+          // TypeORM's QueryDeepPartialEntity maps a jsonb column's
+          // Record<string, unknown> type into a shape that plain `unknown`
+          // values can never satisfy structurally, regardless of the actual
+          // object's shape — this cast targets that exact computed type,
+          // read off JobAttachmentsService rather than importing the entity
+          // or typeorm's QueryDeepPartialEntity directly (see UploadedAttachment).
+          parsedData: candidate as unknown as Parameters<
+            JobAttachmentsService['updateParseResult']
+          >[1]['parsedData'],
           parseError: null,
           parseAttempts,
         },
@@ -159,7 +167,7 @@ export class ResumeService {
         `Resume parsing failed for attachment ${attachment.jobAttachmentId}: ${parseError}`,
       );
 
-      await this.jobAttachmentRepository.updateParseResult(
+      await this.jobAttachmentsService.updateParseResult(
         attachment.jobAttachmentId,
         {
           status: ResumeParseStatusEnum.PARSE_FAILED,
@@ -227,15 +235,13 @@ export class ResumeService {
           firstName: data.firstName as string,
           lastName: data.lastName,
           email: data.email,
-          mobile: data.phone,
-          alternateMobile: data.alternatePhone,
-          linkedinUrl: data.linkedinUrl,
-          city: data.city,
-          state: data.state,
-          country: data.country,
-          postalCode: data.postalCode,
-          dob: this.parseDob(data.dob),
+          mobile: data.phone ?? undefined,
+          alternateMobile: data.alternatePhone ?? undefined,
+          linkedinUrl: data.linkedinUrl ?? undefined,
+          dob: this.parseDob(data.dob) ?? undefined,
         });
+
+        await this.syncAddress(newContact.contactId, data);
 
         return {
           contactId: newContact.contactId,
@@ -259,17 +265,13 @@ export class ResumeService {
       }
     }
 
-    const fields: UpdateContactCandidateFieldsInput = {};
+    const fields: UpdateContactRepoDto = {};
 
     if (data.firstName) fields.firstName = data.firstName;
     if (data.lastName) fields.lastName = data.lastName;
     if (data.phone) fields.mobile = data.phone;
     if (data.alternatePhone) fields.alternateMobile = data.alternatePhone;
     if (data.linkedinUrl) fields.linkedinUrl = data.linkedinUrl;
-    if (data.city) fields.city = data.city;
-    if (data.state) fields.state = data.state;
-    if (data.country) fields.country = data.country;
-    if (data.postalCode) fields.postalCode = data.postalCode;
 
     const dob = this.parseDob(data.dob);
     if (dob) fields.dob = dob;
@@ -288,7 +290,30 @@ export class ResumeService {
       );
     }
 
+    await this.syncAddress(contact.contactId, data);
+
     return { contactId: contact.contactId, note: null, isNewContact: false };
+  }
+
+  // Best-effort — never fails an otherwise-successful resume upload. See
+  // ContactAddressesService.syncResumeAddress for why this only ever
+  // updates an address that already exists.
+  private async syncAddress(
+    contactId: string,
+    data: NormalizedResumeData,
+  ): Promise<void> {
+    try {
+      await this.contactAddressesService.syncResumeAddress(contactId, {
+        city: data.city,
+        state: data.state,
+        country: data.country,
+        postalCode: data.postalCode,
+      });
+    } catch (error) {
+      this.logger.warn(
+        `Address enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   // A resume qualifies for new-contact creation when it has a name and an
@@ -324,9 +349,7 @@ export class ResumeService {
     if (entries.length === 0) return;
 
     const existing =
-      await this.contactEmploymentHistoryRepository.findAllForContact(
-        contactId,
-      );
+      await this.contactEmploymentHistoriesService.findAllForContact(contactId);
     const existingKeys = new Set(
       existing.map((row) =>
         this.employmentHistoryKey(row.employerName, row.title, row.fromDate),
@@ -352,7 +375,7 @@ export class ResumeService {
       if (existingKeys.has(key)) continue;
 
       try {
-        await this.contactEmploymentHistoryRepository.create({
+        await this.contactEmploymentHistoriesService.createRecord({
           contactId,
           schoolName: entry.organization,
           title: entry.jobTitle,
@@ -389,7 +412,7 @@ export class ResumeService {
     if (languageNames.length === 0) return;
 
     const existing =
-      await this.contactLanguageRepository.findAllForContact(contactId);
+      await this.contactLanguagesService.findAllForContact(contactId);
     const existingLanguageIds = new Set(existing.map((row) => row.languageId));
 
     for (const name of languageNames) {
@@ -397,7 +420,7 @@ export class ResumeService {
         const language = await this.languagesService.findOrCreateByName(name);
         if (existingLanguageIds.has(language.languageId)) continue;
 
-        await this.contactLanguageRepository.create({
+        await this.contactLanguagesService.createRecord({
           contactId,
           languageId: language.languageId,
           languageName: language.name,
@@ -448,7 +471,7 @@ export class ResumeService {
 
     if (Object.keys(fields).length === 0) return;
 
-    await this.jobApplicationRepository.updateCandidateFields(
+    await this.jobApplicationsService.updateCandidateFields(
       jobApplicationId,
       fields,
     );
@@ -481,7 +504,7 @@ export class ResumeService {
 
   private buildResult(
     jobApplicationId: string,
-    attachment: JobAttachmentEntity,
+    attachment: UploadedAttachment,
     status: ResumeParseStatusEnum,
     parsedAt: Date | null,
     candidate: NormalizedResumeData | null,

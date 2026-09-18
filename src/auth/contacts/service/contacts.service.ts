@@ -15,7 +15,7 @@ import { ContactRepository } from '@/auth/contacts/repository';
 import {
   ContactUniqueFields,
   CreateApplicantContactInput,
-  UpdateContactCandidateFieldsInput,
+  UpdateContactRepoDto,
 } from '@/auth/contacts/type';
 import { RolesService } from '@/auth/roles/service';
 
@@ -83,8 +83,8 @@ export class ContactsService {
   ): Promise<ContactEntity> {
     await this.checkForConflicts({
       email: input.email,
-      mobile: input.mobile ?? undefined,
-      alternateMobile: input.alternateMobile ?? undefined,
+      mobile: input.mobile,
+      alternateMobile: input.alternateMobile,
     });
 
     const role = await this.rolesService.findOrCreateApplicantRole();
@@ -96,10 +96,6 @@ export class ContactsService {
       mobile: input.mobile,
       alternateMobile: input.alternateMobile,
       linkedinUrl: input.linkedinUrl,
-      city: input.city,
-      state: input.state,
-      country: input.country,
-      postalCode: input.postalCode,
       dob: input.dob,
       roleId: role.roleId,
     });
@@ -107,11 +103,12 @@ export class ContactsService {
 
   async updateCandidateFields(
     contactId: string,
-    fields: UpdateContactCandidateFieldsInput,
+    fields: UpdateContactRepoDto,
   ): Promise<void> {
     if (Object.keys(fields).length === 0) return;
 
-    await this.contactRepository.updateCandidateFields(contactId, fields);
+    const contact = await this.findOneById(contactId);
+    await this.contactRepository.update(contact, fields);
   }
 
   async update(id: string, updateContactDto: UpdateContactDto) {
@@ -123,11 +120,12 @@ export class ContactsService {
 
     await this.checkForConflicts(updateContactDto, contact.contactId);
 
-    const { deactivated, ...updateDto } = updateContactDto;
+    const { deactivated, dob, ...updateDto } = updateContactDto;
     const deactivatedAt = deactivated ? new Date() : null;
 
     return this.contactRepository.update(contact, {
       ...updateDto,
+      ...(dob ? { dob: new Date(dob) } : {}),
       deactivatedAt,
     });
   }

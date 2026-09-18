@@ -8,11 +8,3 @@ export interface CreateJobAttachmentInput {
   size: number;
   status: ResumeParseStatusEnum;
 }
-
-export interface UpdateJobAttachmentParseResultInput {
-  status: ResumeParseStatusEnum;
-  parsedAt: Date | null;
-  parsedData: Record<string, unknown> | null;
-  parseError: string | null;
-  parseAttempts: number;
-}

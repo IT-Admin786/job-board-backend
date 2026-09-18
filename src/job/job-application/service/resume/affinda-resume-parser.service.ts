@@ -4,7 +4,7 @@ import { env } from '@/env';
 import {
   AffindaErrorResponse,
   AffindaParseErrorReason,
-  AffindaParseResponse,
+  affindaParseResponseSchema,
   AffindaResumeData,
 } from '@/job/job-application/types';
 
@@ -106,7 +106,7 @@ export class AffindaResumeParserService {
       throw error;
     }
 
-    const parsed = body as AffindaParseResponse | null;
+    const result = affindaParseResponseSchema.safeParse(body);
     const baseLog = {
       ...diagnostics,
       statusCode: response.status,
@@ -114,13 +114,15 @@ export class AffindaResumeParserService {
       durationMs,
     };
 
-    if (!parsed?.data) {
+    if (!result.success || !result.data.data) {
       this.logger.warn({ ...baseLog, reason: 'malformed_response' });
       throw new AffindaParseError(
         'malformed_response',
         'The resume parser returned an unexpected response.',
       );
     }
+
+    const parsed = result.data;
 
     if (parsed.meta?.document?.classification?.label === 'not_resume') {
       this.logger.warn({ ...baseLog, reason: 'not_a_resume' });
@@ -132,7 +134,11 @@ export class AffindaResumeParserService {
 
     this.logger.log(baseLog);
 
-    return parsed.data;
+    // parsed.data is already guaranteed non-null above and is structurally
+    // identical to AffindaResumeData — this cast exists only because
+    // TypeScript's structural comparison bails ("unrelated types") on two
+    // independently-inferred instances of a Zod schema this deeply nested.
+    return parsed.data as AffindaResumeData;
   }
 
   private async request(
