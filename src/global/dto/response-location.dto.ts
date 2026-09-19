@@ -67,13 +67,13 @@ export class LocationResponseDto {
     example: '342683924893',
     optional: true,
   })
-  ocmId?: string;
+  osmId?: string;
 
   @StringField({
     example: 'way',
     optional: true,
   })
-  ocmType?: string;
+  osmType?: string;
 
   @StringField({
     example: 'tourism',

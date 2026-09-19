@@ -72,6 +72,8 @@ export class JobRepository {
           profile: true,
         },
       })
+      .addSelect('job.createdAt')
+      .orderBy('job.createdAt', 'DESC')
       .getManyAndCount();
   }
 
@@ -90,7 +92,13 @@ export class JobRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return await queryBuilder.getManyAndCount();
+    return await queryBuilder
+      .setFindOptions({
+        relations: {
+          address: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async findById(jobId: string, withDeleted: boolean = false) {
