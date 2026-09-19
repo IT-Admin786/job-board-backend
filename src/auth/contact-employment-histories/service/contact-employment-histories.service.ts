@@ -19,10 +19,13 @@ export class ContactEmploymentHistoriesService {
     return this.contactEmploymentHistoryRepository.findAllForContact(contactId);
   }
 
-  // Used by ResumeService.syncEmploymentHistories — distinct from create()
-  // below (that one is the unimplemented CRUD-controller stub).
-  createRecord(data: Partial<ContactEmploymentHistoryEntity>) {
-    return this.contactEmploymentHistoryRepository.create(data);
+  // Used by ResumeService.syncEmploymentHistories — one INSERT for every
+  // new employment history row instead of one per entry — distinct from
+  // create() below (that one is the unimplemented CRUD-controller stub).
+  bulkCreateRecords(
+    data: Partial<ContactEmploymentHistoryEntity>[],
+  ): Promise<void> {
+    return this.contactEmploymentHistoryRepository.bulkCreate(data);
   }
 
   create(

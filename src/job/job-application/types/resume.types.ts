@@ -1,3 +1,4 @@
+import { NormalizedResumeData } from '@/job/job-application/schemas';
 import { ResumeParseStatusEnum } from '@/job/types';
 
 export enum ResumeFileFormatEnum {
@@ -40,51 +41,9 @@ export interface StoredResumeFile {
   storageKey: string;
 }
 
-export interface NormalizedEducationEntry {
-  organization: string | null;
-  degree: string | null;
-  startDate: string | null;
-  endDate: string | null;
-  isCurrent: boolean;
-}
-
-export interface NormalizedWorkExperienceEntry {
-  organization: string | null;
-  jobTitle: string | null;
-  startDate: string | null;
-  endDate: string | null;
-  isCurrent: boolean;
-}
-
-/**
- * Our own domain shape for a parsed resume, produced by ResumeNormalizerService
- * from the raw Affinda response (see affinda.types.ts). Every field is an
- * explicit `null` when Affinda could not extract it — never `undefined`,
- * and never the literal strings "null"/"undefined".
- */
-export interface NormalizedResumeData {
-  firstName: string | null;
-  middleName: string | null;
-  lastName: string | null;
-  email: string | null;
-  phone: string | null;
-  alternatePhone: string | null;
-  linkedinUrl: string | null;
-  dob: string | null;
-  city: string | null;
-  state: string | null;
-  country: string | null;
-  postalCode: string | null;
-  yearsOfExperience: number | null;
-  summary: string | null;
-  currentEmployer: string | null;
-  skills: string[];
-  languages: string[];
-  websites: string[];
-  certifications: string[];
-  education: NormalizedEducationEntry[];
-  workExperience: NormalizedWorkExperienceEntry[];
-}
+// NormalizedEducationEntry/NormalizedWorkExperienceEntry/NormalizedResumeData
+// now live in @/job/job-application/schemas (Zod schemas, with these as
+// their inferred types) — see ResumeNormalizerService.
 
 export interface ResumeUploadResult {
   jobApplicationId: string;

@@ -7,8 +7,9 @@ import {
   AffindaWorkExperienceEntry,
   NormalizedEducationEntry,
   NormalizedResumeData,
+  normalizedResumeDataSchema,
   NormalizedWorkExperienceEntry,
-} from '@/job/job-application/types';
+} from '@/job/job-application/schemas';
 
 const emailSchema = z.email();
 
@@ -36,7 +37,11 @@ function toStringArray(
 @Injectable()
 export class ResumeNormalizerService {
   normalize(raw: AffindaResumeData): NormalizedResumeData {
-    return {
+    // Parsed through the schema (rather than returned as a type-asserted
+    // object literal) so a field that drifts from NormalizedResumeData's
+    // shape fails loudly here instead of silently reaching contact/
+    // job-application persistence.
+    return normalizedResumeDataSchema.parse({
       firstName: toText(raw.person?.name?.given),
       middleName: toText(raw.person?.name?.middle),
       lastName: toText(raw.person?.name?.family),
@@ -62,7 +67,7 @@ export class ResumeNormalizerService {
       workExperience: (raw.workExperience ?? []).map((entry) =>
         this.workExperience(entry),
       ),
-    };
+    });
   }
 
   private email(raw: AffindaResumeData): string | null {

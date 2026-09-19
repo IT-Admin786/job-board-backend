@@ -2,10 +2,12 @@ import { Injectable, Logger } from '@nestjs/common';
 
 import { env } from '@/env';
 import {
-  AffindaErrorResponse,
-  AffindaParseErrorReason,
   affindaParseResponseSchema,
   AffindaResumeData,
+} from '@/job/job-application/schemas';
+import {
+  AffindaErrorResponse,
+  AffindaParseErrorReason,
 } from '@/job/job-application/types';
 
 /**

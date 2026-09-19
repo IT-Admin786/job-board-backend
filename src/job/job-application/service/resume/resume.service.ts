@@ -6,9 +6,13 @@ import { ContactLanguagesService } from '@/auth/contact-languages/service';
 import { ContactsService } from '@/auth/contacts/service';
 import { UpdateContactRepoDto } from '@/auth/contacts/type';
 import { LanguagesService } from '@/common/languages/service';
+import { ValidatedUploadedResumeFile } from '@/job/job-application/dto';
 import { JobAttachmentsService } from '@/job/job-application/job-attachments/service';
+import {
+  NormalizedResumeData,
+  NormalizedWorkExperienceEntry,
+} from '@/job/job-application/schemas';
 import { JobApplicationsService } from '@/job/job-application/service/job-applications.service';
-import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import {
   AffindaParseError,
   AffindaResumeParserService,
@@ -16,16 +20,23 @@ import {
 import { ResumeNormalizerService } from '@/job/job-application/service/resume/resume-normalizer.service';
 import { ResumeStorageService } from '@/job/job-application/service/resume/resume-storage.service';
 import {
-  NormalizedResumeData,
-  NormalizedWorkExperienceEntry,
   ResumeUploadResult,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { ResumeParseStatusEnum } from '@/job/types';
+import { safeDateFormat, safeDateParse } from '@/shared/utils';
 
-// Avoids importing JobAttachmentEntity directly in this service, which must
-// depend only on services (see JobAttachmentsService.create()'s return type).
+// Avoids importing JobAttachmentEntity/ContactEmploymentHistoryEntity/
+// ContactLanguageEntity directly in this service, which must depend only on
+// services — types are read off the owning service's own method signatures
+// instead.
 type UploadedAttachment = Awaited<ReturnType<JobAttachmentsService['create']>>;
+type NewEmploymentHistoryRecord = Parameters<
+  ContactEmploymentHistoriesService['bulkCreateRecords']
+>[0][number];
+type NewContactLanguageRecord = Parameters<
+  ContactLanguagesService['bulkCreateRecords']
+>[0][number];
 
 @Injectable()
 export class ResumeService {
@@ -39,7 +50,6 @@ export class ResumeService {
     private readonly contactEmploymentHistoriesService: ContactEmploymentHistoriesService,
     private readonly contactLanguagesService: ContactLanguagesService,
     private readonly languagesService: LanguagesService,
-    private readonly fileValidator: ResumeFileValidatorService,
     private readonly storage: ResumeStorageService,
     private readonly affindaResumeParser: AffindaResumeParserService,
     private readonly normalizer: ResumeNormalizerService,
@@ -53,30 +63,27 @@ export class ResumeService {
    */
   async uploadAndParse(
     jobId: string,
-    file: Express.Multer.File | undefined,
+    file: ValidatedUploadedResumeFile,
   ): Promise<ResumeUploadResult> {
     const jobApplication = await this.jobApplicationsService.create(jobId);
     const jobApplicationId = jobApplication.jobApplicationId;
 
-    const { fileName } = this.fileValidator.validate(file);
-    const uploadedFile = file as Express.Multer.File;
-
-    const { storageKey } = await this.storage.save(uploadedFile, fileName);
+    const { storageKey } = await this.storage.save(file, file.fileName);
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
-      name: fileName,
+      name: file.fileName,
       attachmentUrl: storageKey,
-      mimeType: uploadedFile.mimetype,
-      size: uploadedFile.size,
+      mimeType: file.mimetype,
+      size: file.size,
       status: ResumeParseStatusEnum.PARSE_PENDING,
     });
 
     return this.parseAndPersist(
       jobApplicationId,
       attachment,
-      uploadedFile.buffer,
-      fileName,
+      file.buffer,
+      file.fileName,
     );
   }
 
@@ -92,7 +99,7 @@ export class ResumeService {
 
     try {
       const raw = await this.affindaResumeParser.parse(buffer, fileName);
-      const candidate = this.normalizer.normalize(raw);
+      const candidate: NormalizedResumeData = this.normalizer.normalize(raw);
       const parsedAt = new Date();
 
       await this.jobAttachmentsService.updateParseResult(
@@ -100,15 +107,7 @@ export class ResumeService {
         {
           status: ResumeParseStatusEnum.PARSED,
           parsedAt,
-          // TypeORM's QueryDeepPartialEntity maps a jsonb column's
-          // Record<string, unknown> type into a shape that plain `unknown`
-          // values can never satisfy structurally, regardless of the actual
-          // object's shape — this cast targets that exact computed type,
-          // read off JobAttachmentsService rather than importing the entity
-          // or typeorm's QueryDeepPartialEntity directly (see UploadedAttachment).
-          parsedData: candidate as unknown as Parameters<
-            JobAttachmentsService['updateParseResult']
-          >[1]['parsedData'],
+          parsedData: candidate,
           parseError: null,
           parseAttempts,
         },
@@ -238,7 +237,7 @@ export class ResumeService {
           mobile: data.phone ?? undefined,
           alternateMobile: data.alternatePhone ?? undefined,
           linkedinUrl: data.linkedinUrl ?? undefined,
-          dob: this.parseDob(data.dob) ?? undefined,
+          dob: safeDateParse(data.dob) ?? undefined,
         });
 
         await this.syncAddress(newContact.contactId, data);
@@ -273,7 +272,7 @@ export class ResumeService {
     if (data.alternatePhone) fields.alternateMobile = data.alternatePhone;
     if (data.linkedinUrl) fields.linkedinUrl = data.linkedinUrl;
 
-    const dob = this.parseDob(data.dob);
+    const dob = safeDateParse(data.dob);
     if (dob) fields.dob = dob;
 
     try {
@@ -341,7 +340,10 @@ export class ResumeService {
 
   // contact_employment_histories has no unique constraint of its own, so
   // duplicate prevention on re-upload is done here: skip an entry that
-  // matches an existing row's employer/title/start-date.
+  // matches an existing row's employer/title/start-date. Every qualifying
+  // entry is inserted in a single bulk statement (see
+  // ContactEmploymentHistoriesService.bulkCreateRecords) rather than one
+  // INSERT per entry.
   private async syncEmploymentHistories(
     contactId: string,
     entries: NormalizedWorkExperienceEntry[],
@@ -356,6 +358,9 @@ export class ResumeService {
       ),
     );
 
+    const newRecords: NewEmploymentHistoryRecord[] = [];
+    const seenKeys = new Set<string>();
+
     for (const entry of entries) {
       // school_name/title/from_date are NOT NULL on this table and Affinda
       // does not always return all three for a given entry — skip rather
@@ -364,7 +369,7 @@ export class ResumeService {
         continue;
       }
 
-      const fromDate = this.parseDob(entry.startDate);
+      const fromDate = safeDateParse(entry.startDate);
       if (!fromDate) continue;
 
       const key = this.employmentHistoryKey(
@@ -372,24 +377,33 @@ export class ResumeService {
         entry.jobTitle,
         fromDate,
       );
-      if (existingKeys.has(key)) continue;
+      // Also de-dupes against another entry earlier in this same resume
+      // that resolves to the same key — the bulk insert below has no
+      // unique constraint to fall back on for that.
+      if (existingKeys.has(key) || seenKeys.has(key)) continue;
+      seenKeys.add(key);
 
-      try {
-        await this.contactEmploymentHistoriesService.createRecord({
-          contactId,
-          schoolName: entry.organization,
-          title: entry.jobTitle,
-          employerName: entry.organization,
-          fromDate,
-          toDate: this.parseDob(entry.endDate),
-          currentlyWorking: entry.isCurrent,
-        });
-        existingKeys.add(key);
-      } catch (error) {
-        this.logger.warn(
-          `Employment history enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
-        );
-      }
+      newRecords.push({
+        contactId,
+        schoolName: entry.organization,
+        title: entry.jobTitle,
+        employerName: entry.organization,
+        fromDate,
+        toDate: safeDateParse(entry.endDate),
+        currentlyWorking: entry.isCurrent,
+      });
+    }
+
+    if (newRecords.length === 0) return;
+
+    try {
+      await this.contactEmploymentHistoriesService.bulkCreateRecords(
+        newRecords,
+      );
+    } catch (error) {
+      this.logger.warn(
+        `Employment history enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 
@@ -398,47 +412,57 @@ export class ResumeService {
     title: string,
     fromDate: Date | string,
   ): string {
-    return `${(employerName ?? '').toLowerCase()}|${title.toLowerCase()}|${this.toDateKey(fromDate)}`;
+    return `${(employerName ?? '').toLowerCase()}|${title.toLowerCase()}|${safeDateFormat(fromDate)}`;
   }
 
   // contact_languages enforces UNIQUE(contact_id, language_name) at the DB
-  // level, but names are resolved to a canonical LanguageEntity first (see
-  // LanguagesService.findOrCreateByName), so duplicate prevention here
-  // compares by the resolved language_id rather than raw parsed text.
+  // level, but names are resolved to canonical LanguageEntity rows first
+  // (see LanguagesService.findOrCreateManyByNames), so duplicate prevention
+  // here compares by the resolved language_id rather than raw parsed text.
+  // Every name is resolved and every new row inserted in bulk (see
+  // LanguagesService.findOrCreateManyByNames and
+  // ContactLanguagesService.bulkCreateRecords) instead of one query per
+  // language.
   private async syncLanguages(
     contactId: string,
     languageNames: string[],
   ): Promise<void> {
     if (languageNames.length === 0) return;
 
-    const existing =
-      await this.contactLanguagesService.findAllForContact(contactId);
+    const [existing, languages] = await Promise.all([
+      this.contactLanguagesService.findAllForContact(contactId),
+      this.languagesService.findOrCreateManyByNames(languageNames),
+    ]);
     const existingLanguageIds = new Set(existing.map((row) => row.languageId));
 
-    for (const name of languageNames) {
-      try {
-        const language = await this.languagesService.findOrCreateByName(name);
-        if (existingLanguageIds.has(language.languageId)) continue;
+    const newRecords: NewContactLanguageRecord[] = [];
+    const seenLanguageIds = new Set<string>();
 
-        await this.contactLanguagesService.createRecord({
-          contactId,
-          languageId: language.languageId,
-          languageName: language.name,
-        });
-        existingLanguageIds.add(language.languageId);
-      } catch (error) {
-        this.logger.warn(
-          `Language enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
-        );
+    for (const language of languages) {
+      if (
+        existingLanguageIds.has(language.languageId) ||
+        seenLanguageIds.has(language.languageId)
+      ) {
+        continue;
       }
-    }
-  }
+      seenLanguageIds.add(language.languageId);
 
-  // TypeORM's `date` columns may come back from the driver as either a
-  // 'YYYY-MM-DD' string or a Date, depending on the query path — normalize
-  // both to a plain date string for comparison.
-  private toDateKey(value: Date | string): string {
-    return (value instanceof Date ? value.toISOString() : value).slice(0, 10);
+      newRecords.push({
+        contactId,
+        languageId: language.languageId,
+        languageName: language.name,
+      });
+    }
+
+    if (newRecords.length === 0) return;
+
+    try {
+      await this.contactLanguagesService.bulkCreateRecords(newRecords);
+    } catch (error) {
+      this.logger.warn(
+        `Language enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
   }
 
   private async applyCandidateFields(
@@ -464,7 +488,7 @@ export class ResumeService {
       fields.yearsOfExperience = data.yearsOfExperience;
     }
 
-    const dob = this.parseDob(data.dob);
+    const dob = safeDateParse(data.dob);
     if (dob) fields.dob = dob;
 
     this.logExtractionStatus(fields, data);
@@ -494,12 +518,6 @@ export class ResumeService {
         `yearsOfExperience=${status('yearsOfExperience')} skills=${data.skills.length} ` +
         `education=${data.education.length} workExperience=${data.workExperience.length}`,
     );
-  }
-
-  private parseDob(value: string | null): Date | null {
-    if (!value) return null;
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? null : date;
   }
 
   private buildResult(

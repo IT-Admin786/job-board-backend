@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { NormalizedResumeData } from '@/job/job-application/schemas';
 import { ResumeParseStatusEnum } from '@/job/types';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
@@ -48,8 +49,12 @@ export class JobAttachmentEntity extends BaseEntity {
   // Normalized structured resume data (skills, education, work history,
   // certifications, languages, websites, summary, currentEmployer) that has
   // no clean home in existing normalized tables — see the migration for why.
+  // Typed as the exact shape ResumeService ever stores here (rather than
+  // Record<string, unknown>) so TypeORM's QueryDeepPartialEntity can accept
+  // it directly on update, without an `as unknown as` bridge — see
+  // ResumeService.parseAndPersist.
   @Column({ name: 'parsed_data', type: 'jsonb', nullable: true })
-  parsedData?: Record<string, unknown> | null;
+  parsedData?: NormalizedResumeData | null;
 
   // Sanitized, user-safe message only — never a raw stack trace or the
   // Affinda API key/response body. See AffindaResumeParserService.

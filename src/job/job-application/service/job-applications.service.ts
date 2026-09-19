@@ -22,7 +22,7 @@ export class JobApplicationsService {
    * ResumeService.uploadAndParse — not supplied at creation.
    */
   async create(jobId: string) {
-    await this.assertJobExists(jobId);
+    await this.findJobById(jobId);
 
     return this.jobApplicationRepository.create({
       jobId,
@@ -86,11 +86,18 @@ export class JobApplicationsService {
     return jobApplication;
   }
 
-  private async assertJobExists(jobId: string): Promise<void> {
+  // Named findJobById (not findById) since this class already has a
+  // findById for JobApplicationEntity above — mirrors JobsService.findById's
+  // fetch-or-404 shape, just scoped to this module's own JobRepository
+  // instance (see JobApplicationsModule's module-level comment on why it
+  // doesn't depend on JobsService instead).
+  private async findJobById(jobId: string) {
     const job = await this.jobRepository.findById(jobId);
 
     if (!job) {
       throw new NotFoundException('Job not found');
     }
+
+    return job;
   }
 }

@@ -19,10 +19,11 @@ export class ContactLanguagesService {
     return this.contactLanguageRepository.findAllForContact(contactId);
   }
 
-  // Used by ResumeService.syncLanguages — distinct from create() below
-  // (that one is the unimplemented CRUD-controller stub).
-  createRecord(data: Partial<ContactLanguageEntity>) {
-    return this.contactLanguageRepository.create(data);
+  // Used by ResumeService.syncLanguages — one INSERT for every new
+  // contact-language row instead of one per language — distinct from
+  // create() below (that one is the unimplemented CRUD-controller stub).
+  bulkCreateRecords(data: Partial<ContactLanguageEntity>[]): Promise<void> {
+    return this.contactLanguageRepository.bulkCreate(data);
   }
 
   create(_createContactLanguageDto: CreateContactLanguageDto) {

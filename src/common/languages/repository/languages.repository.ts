@@ -82,6 +82,44 @@ export class LanguageRepository {
     return rows[0]?.language_id;
   }
 
+  // One query for all names at once (case-insensitive, matching findOne's
+  // own matching rule) — used by ResumeService to resolve every parsed
+  // language in bulk instead of one findOne() per name.
+  async findAllByNames(names: string[]): Promise<LanguageEntity[]> {
+    if (names.length === 0) return [];
+
+    return this.repository
+      .createQueryBuilder('language')
+      .where('LOWER(language.name) IN (:...names)', {
+        names: names.map((name) => name.toLowerCase()),
+      })
+      .getMany();
+  }
+
+  // Bulk version of insertIgnoringNameConflict — a single multi-row INSERT
+  // ... ON CONFLICT DO NOTHING, so a name that collides with a concurrently
+  // inserted (or already-existing) row is skipped rather than aborting the
+  // whole batch or throwing. Returns only the rows this call actually
+  // inserted; callers re-fetch any name absent from the result via
+  // findAllByNames() to pick up rows a concurrent request won the race on.
+  async bulkInsertIgnoringNameConflict(
+    names: string[],
+  ): Promise<Pick<LanguageEntity, 'languageId' | 'name'>[]> {
+    if (names.length === 0) return [];
+
+    const result = await this.repository
+      .createQueryBuilder()
+      .insert()
+      .into(LanguageEntity)
+      .values(names.map((name) => ({ name })))
+      .orIgnore()
+      .returning(['language_id', 'name'])
+      .execute();
+
+    const rows = result.raw as Array<{ language_id: string; name: string }>;
+    return rows.map((row) => ({ languageId: row.language_id, name: row.name }));
+  }
+
   async update(language: LanguageEntity, dto: UpdateLanguageDto) {
     this.repository.merge(language, dto);
     return this.repository.save(language);
