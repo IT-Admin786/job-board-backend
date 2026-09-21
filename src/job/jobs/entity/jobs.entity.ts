@@ -11,6 +11,7 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity';
 import { StaffEntity } from '@/auth/staffs/entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
 import {
@@ -198,4 +199,9 @@ export class JobEntity extends BaseEntity {
     nullable: true,
   })
   languages: JobLanguageEntity[];
+
+  @OneToMany(() => JobApplicationEntity, (application) => application.job, {
+    nullable: true,
+  })
+  applications: JobApplicationEntity[] | null;
 }

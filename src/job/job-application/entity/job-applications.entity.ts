@@ -13,6 +13,7 @@ import { JobApplicationAddressEntity } from '@/job/entity/job-application-addres
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
+import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { GenderColumn, MobileColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
@@ -165,4 +166,11 @@ export class JobApplicationEntity extends BaseEntity {
     },
   )
   references: JobReferenceEntity[] | null;
+
+  @ManyToOne(() => JobEntity, (job) => job.applications, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'job_id' })
+  job: JobEntity;
 }
