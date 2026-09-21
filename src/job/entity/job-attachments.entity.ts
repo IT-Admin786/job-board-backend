@@ -24,8 +24,8 @@ export class JobAttachmentEntity extends BaseEntity {
   @NameColumn({ name: 'name', length: 255 })
   name: string;
 
-  // Storage key/path returned by ResumeStorageService — never derived from
-  // user input, so it cannot be used for path traversal.
+  // URL returned by FileUploadService/FileStorageProvider.upload() — never
+  // derived from user input, so it cannot be used for path traversal.
   @Column({ name: 'attachment_url', type: 'text' })
   attachmentUrl: string;
 

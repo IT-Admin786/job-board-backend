@@ -5,7 +5,7 @@ import {
 } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 
-import { RESUME_MAX_FILE_SIZE_BYTES } from '@/job/job-application/constants';
+import { env } from '@/env';
 import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import { ValidatedResumeFile } from '@/job/job-application/types';
 import { UuidField } from '@/shared/decorators';
@@ -25,7 +25,7 @@ export class UploadResumeDto {
   @ApiProperty({
     type: 'string',
     format: 'binary',
-    description: `Resume file. Must be less than ${RESUME_MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB. The self-hosted Affinda Resume Parser validates and parses the file's content.`,
+    description: `Resume file. Must be less than ${env.FILE_UPLOAD_MAX_SIZE / (1024 * 1024)} MB. The self-hosted Affinda Resume Parser validates and parses the file's content.`,
   })
   // `declare` (no runtime field emitted): multer strips this out of req.body
   // into req.file before validation ever runs, so a real class field here
@@ -49,9 +49,11 @@ export type ValidatedUploadedResumeFile = Express.Multer.File &
 // A multipart file field can't carry class-validator decorators (see
 // `resume` above), so this pipe is this request's equivalent of DTO
 // validation for it: it's the sole place ResumeFileValidatorService.validate()
-// is called, so every check it runs (filename sanitization, size) executes
+// is called, so every check it runs (filename sanitization) executes
 // exactly once, declared at the request-binding layer rather than
-// duplicated between a pipe and the service.
+// duplicated between a pipe and the service. Max size is enforced earlier,
+// at the Multer/interceptor layer (see @UploadFile('resume') on the
+// controller method).
 @Injectable()
 class ResumeFileValidationPipe implements PipeTransform<
   Express.Multer.File | undefined,

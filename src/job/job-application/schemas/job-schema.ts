@@ -20,8 +20,8 @@ import z from 'zod';
  * the parsed JSON body. Every type below is inferred from its schema, so
  * the two can never drift apart. `z.object()` ignores unknown keys by
  * default, so fields the real response has but this app doesn't use are
- * silently dropped rather than rejected — only fields ResumeNormalizerService
- * actually reads are modeled here.
+ * silently dropped rather than rejected — only fields
+ * normalizeAffindaResumeData() actually reads are modeled here.
  */
 
 const affindaNameSchema = z.object({
@@ -72,7 +72,7 @@ const affindaPhoneNumberSchema = z.object({
   raw: z.string().nullish(),
   // Fully-formatted, complete number including country code (e.g.
   // "+91 98765 43210") — always prefer this over `raw` when normalizing so
-  // the complete number is preserved (see ResumeNormalizerService).
+  // the complete number is preserved (see normalizeAffindaResumeData()).
   formatted: z.string().nullish(),
   nationalNumber: z.string().nullish(),
   countryCode: z.string().nullish(),
@@ -178,7 +178,7 @@ export const affindaParseResponseSchema = z.object({
 export type AffindaParseResponse = z.infer<typeof affindaParseResponseSchema>;
 
 /**
- * Zod schemas for ResumeNormalizerService's output — our own domain shape
+ * Zod schemas for normalizeAffindaResumeData()'s output — our own domain shape
  * for a parsed resume, built from the raw Affinda schemas above. Every
  * field is an explicit `null` (never `undefined`, never the literal
  * strings "null"/"undefined") when Affinda had no value for it, so fields
@@ -215,9 +215,9 @@ export type NormalizedWorkExperienceEntry = z.infer<
 
 // The complete normalized resume — combines every individual section above
 // with the flat candidate-identity/contact/address fields. This is the
-// schema ResumeNormalizerService.normalize() parses its built object
-// through, so a field that drifts from this shape fails loudly instead of
-// silently propagating into contact/job-application persistence.
+// schema normalizeAffindaResumeData() parses its built object through, so a
+// field that drifts from this shape fails loudly instead of silently
+// propagating into contact/job-application persistence.
 export const normalizedResumeDataSchema = z.object({
   firstName: z.string().nullable(),
   middleName: z.string().nullable(),

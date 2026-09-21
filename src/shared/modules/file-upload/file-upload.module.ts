@@ -24,12 +24,7 @@ const storageProviders: Record<
       useClass: storageProviders[env.FILE_UPLOAD_PROVIDER],
     },
     FileUploadService,
-    // Also exported under its own class token (independent of
-    // FILE_UPLOAD_PROVIDER above) so a service that must always use local
-    // disk storage — regardless of the app-wide default provider — can
-    // inject it directly. ResumeStorageService is the current example.
-    LocalStorageProvider,
   ],
-  exports: [FileUploadService, LocalStorageProvider],
+  exports: [FileUploadService],
 })
 export class FileUploadModule {}

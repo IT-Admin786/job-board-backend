@@ -5,16 +5,9 @@ export interface ValidatedResumeFile {
   fileName: string;
 }
 
-// ResumeStorageService.save()'s result — a shared type since it's the shape
-// ResumeService/JobAttachmentEntity.attachmentUrl depend on, not something
-// owned by the storage service itself.
-export interface StoredResumeFile {
-  storageKey: string;
-}
-
 // NormalizedEducationEntry/NormalizedWorkExperienceEntry/NormalizedResumeData
 // now live in @/job/job-application/schemas (Zod schemas, with these as
-// their inferred types) — see ResumeNormalizerService.
+// their inferred types) — see normalizeAffindaResumeData().
 
 export interface ResumeUploadResult {
   jobApplicationId: string;

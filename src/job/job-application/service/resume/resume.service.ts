@@ -17,14 +17,20 @@ import {
   AffindaParseError,
   AffindaResumeParserService,
 } from '@/job/job-application/service/resume/affinda-resume-parser.service';
-import { ResumeNormalizerService } from '@/job/job-application/service/resume/resume-normalizer.service';
-import { ResumeStorageService } from '@/job/job-application/service/resume/resume-storage.service';
 import {
   ResumeUploadResult,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
+import { normalizeAffindaResumeData } from '@/job/job-application/utils';
 import { ResumeParseStatusEnum } from '@/job/types';
+import { FileUploadService } from '@/shared/modules';
 import { safeDateFormat, safeDateParse } from '@/shared/utils';
+
+// Folder resumes are stored under, for whichever FileStorageProvider is
+// currently configured (see FileUploadModule/env.FILE_UPLOAD_PROVIDER) —
+// resumes use the app's one shared storage mechanism, not a storage
+// implementation of their own.
+const RESUME_STORAGE_FOLDER = 'resumes';
 
 // Avoids importing JobAttachmentEntity/ContactEmploymentHistoryEntity/
 // ContactLanguageEntity directly in this service, which must depend only on
@@ -50,9 +56,8 @@ export class ResumeService {
     private readonly contactEmploymentHistoriesService: ContactEmploymentHistoriesService,
     private readonly contactLanguagesService: ContactLanguagesService,
     private readonly languagesService: LanguagesService,
-    private readonly storage: ResumeStorageService,
+    private readonly fileUploadService: FileUploadService,
     private readonly affindaResumeParser: AffindaResumeParserService,
-    private readonly normalizer: ResumeNormalizerService,
   ) {}
 
   /**
@@ -68,12 +73,15 @@ export class ResumeService {
     const jobApplication = await this.jobApplicationsService.create(jobId);
     const jobApplicationId = jobApplication.jobApplicationId;
 
-    const { storageKey } = await this.storage.save(file);
+    const { url } = await this.fileUploadService.upload(
+      file,
+      RESUME_STORAGE_FOLDER,
+    );
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
       name: file.fileName,
-      attachmentUrl: storageKey,
+      attachmentUrl: url,
       mimeType: file.mimetype,
       size: file.size,
       status: ResumeParseStatusEnum.PARSE_PENDING,
@@ -99,7 +107,7 @@ export class ResumeService {
 
     try {
       const raw = await this.affindaResumeParser.parse(buffer, fileName);
-      const candidate: NormalizedResumeData = this.normalizer.normalize(raw);
+      const candidate: NormalizedResumeData = normalizeAffindaResumeData(raw);
       const parsedAt = new Date();
 
       await this.jobAttachmentsService.updateParseResult(

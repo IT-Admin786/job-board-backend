@@ -14,9 +14,7 @@ import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
   ResumeFileValidatorService,
-  ResumeNormalizerService,
   ResumeService,
-  ResumeStorageService,
 } from '@/job/job-application/service';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
@@ -47,10 +45,10 @@ import { JobApplicationsService } from './service';
     ContactEmploymentHistoriesModule,
     ContactLanguagesModule,
     LanguagesModule,
-    // ResumeStorageService injects LocalStorageProvider, exported by this
-    // @Global() module — explicitly imported anyway so isolated test
-    // module graphs (createTestingModule, which don't inherit AppModule's
-    // globals) can still resolve it.
+    // ResumeService injects FileUploadService, exported by this @Global()
+    // module — explicitly imported anyway so isolated test module graphs
+    // (createTestingModule, which don't inherit AppModule's globals) can
+    // still resolve it.
     FileUploadModule,
   ],
   controllers: [
@@ -65,9 +63,7 @@ import { JobApplicationsService } from './service';
     JobRepository,
     ResumeService,
     ResumeFileValidatorService,
-    ResumeStorageService,
     AffindaResumeParserService,
-    ResumeNormalizerService,
   ],
   exports: [JobApplicationsService],
 })

@@ -55,8 +55,6 @@ export const serverSchema = {
     .optional()
     .transform((value) => value?.split(',').map((env) => env.trim())),
 
-  RESUME_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(10),
-
   // Self-hosted Affinda Resume Parser (Docker) — never the Affinda cloud
   // API. Licensing (AFFINDA_LICENSE_TOKEN) belongs to the parser container
   // at startup; this app never sends a token/Authorization header to it.
