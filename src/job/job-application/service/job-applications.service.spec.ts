@@ -1,7 +1,7 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';

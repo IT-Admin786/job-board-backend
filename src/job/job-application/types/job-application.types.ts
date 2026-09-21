@@ -1,4 +1,4 @@
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 
 // Candidate fields normalized from a parsed resume that may be persisted

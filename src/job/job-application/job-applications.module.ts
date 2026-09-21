@@ -6,8 +6,8 @@ import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-hist
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
 import { JobAttachmentsService } from '@/job/job-application/job-attachments/service';
 import { JobApplicationRepository } from '@/job/job-application/repository';

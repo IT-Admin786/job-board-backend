@@ -2,8 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Not, Repository } from 'typeorm';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { FindJobApplicationDto } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   CreateJobApplicationInput,
   JobApplicationStatusUpdate,
@@ -67,7 +67,13 @@ export class JobApplicationRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          job: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async create(
@@ -80,6 +86,9 @@ export class JobApplicationRepository {
   async findById(jobApplicationId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: { jobApplicationId },
+      relations: {
+        job: true,
+      },
       withDeleted,
     });
   }
