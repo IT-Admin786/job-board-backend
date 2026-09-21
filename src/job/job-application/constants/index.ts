@@ -1,1 +1,1 @@
-export * from './resume-file.constants';
+export * from './resume-upload.constants';

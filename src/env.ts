@@ -57,10 +57,6 @@ export const serverSchema = {
 
   RESUME_MAX_FILE_SIZE_MB: z.coerce.number().positive().default(10),
 
-  // Directory (relative to the process cwd, or absolute) where uploaded
-  // resumes are stored. See ResumeStorageService.
-  RESUME_STORAGE_DIR: z.string().min(1).default('uploads/resumes'),
-
   // Self-hosted Affinda Resume Parser (Docker) — never the Affinda cloud
   // API. Licensing (AFFINDA_LICENSE_TOKEN) belongs to the parser container
   // at startup; this app never sends a token/Authorization header to it.

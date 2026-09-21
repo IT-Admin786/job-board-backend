@@ -68,7 +68,7 @@ export class ResumeService {
     const jobApplication = await this.jobApplicationsService.create(jobId);
     const jobApplicationId = jobApplication.jobApplicationId;
 
-    const { storageKey } = await this.storage.save(file, file.fileName);
+    const { storageKey } = await this.storage.save(file);
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,

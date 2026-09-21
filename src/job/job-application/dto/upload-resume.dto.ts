@@ -5,10 +5,7 @@ import {
 } from '@nestjs/common';
 import { ApiProperty } from '@nestjs/swagger';
 
-import {
-  RESUME_ACCEPTED_FORMATS,
-  RESUME_MAX_FILE_SIZE_BYTES,
-} from '@/job/job-application/constants';
+import { RESUME_MAX_FILE_SIZE_BYTES } from '@/job/job-application/constants';
 import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import { ValidatedResumeFile } from '@/job/job-application/types';
 import { UuidField } from '@/shared/decorators';
@@ -28,7 +25,7 @@ export class UploadResumeDto {
   @ApiProperty({
     type: 'string',
     format: 'binary',
-    description: `Resume file. Accepted formats: ${RESUME_ACCEPTED_FORMATS}. Must be less than ${RESUME_MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB.`,
+    description: `Resume file. Must be less than ${RESUME_MAX_FILE_SIZE_BYTES / (1024 * 1024)} MB. The self-hosted Affinda Resume Parser validates and parses the file's content.`,
   })
   // `declare` (no runtime field emitted): multer strips this out of req.body
   // into req.file before validation ever runs, so a real class field here
@@ -44,16 +41,15 @@ export class UploadResumeDto {
 }
 
 // The uploaded file plus what ResumeFileValidatorService derived while
-// validating it (sanitized fileName / detected format) — so a caller never
-// has to call validate() a second time just to obtain them.
+// validating it (sanitized fileName) — so a caller never has to call
+// validate() a second time just to obtain it.
 export type ValidatedUploadedResumeFile = Express.Multer.File &
   ValidatedResumeFile;
 
 // A multipart file field can't carry class-validator decorators (see
 // `resume` above), so this pipe is this request's equivalent of DTO
 // validation for it: it's the sole place ResumeFileValidatorService.validate()
-// is called, so every check it runs (magic-byte signature, DOCX/ZIP
-// structure, plaintext sanity, filename sanitization, size/type) executes
+// is called, so every check it runs (filename sanitization, size) executes
 // exactly once, declared at the request-binding layer rather than
 // duplicated between a pipe and the service.
 @Injectable()
@@ -66,11 +62,11 @@ class ResumeFileValidationPipe implements PipeTransform<
   transform(
     file: Express.Multer.File | undefined,
   ): ValidatedUploadedResumeFile {
-    const { format, fileName } = this.fileValidator.validate(file);
+    const { fileName } = this.fileValidator.validate(file);
 
     // validate() above already throws when `file` is undefined, so it's
     // guaranteed present here.
-    return { ...(file as Express.Multer.File), format, fileName };
+    return { ...(file as Express.Multer.File), fileName };
   }
 }
 

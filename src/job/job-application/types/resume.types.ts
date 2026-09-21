@@ -1,36 +1,7 @@
 import { NormalizedResumeData } from '@/job/job-application/schemas';
 import { ResumeParseStatusEnum } from '@/job/types';
 
-export enum ResumeFileFormatEnum {
-  PDF = 'pdf',
-  DOC = 'doc',
-  DOCX = 'docx',
-  JPEG = 'jpeg',
-  PNG = 'png',
-  TXT = 'txt',
-}
-
-export enum ResumeFileExtensionEnum {
-  PDF = '.pdf',
-  DOC = '.doc',
-  DOCX = '.docx',
-  JPG = '.jpg',
-  JPEG = '.jpeg',
-  PNG = '.png',
-  TXT = '.txt',
-}
-
-export enum ResumeFileMimeTypeEnum {
-  PDF = 'application/pdf',
-  DOC = 'application/msword',
-  DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  JPEG = 'image/jpeg',
-  PNG = 'image/png',
-  TXT = 'text/plain',
-}
-
 export interface ValidatedResumeFile {
-  format: ResumeFileFormatEnum;
   fileName: string;
 }
 
