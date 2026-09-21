@@ -6,8 +6,8 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { BaseLanguageEntity } from '@/shared/entity';
-import { JobApplicationEntity } from './job-applications.entity';
 
 @Entity({ schema: 'job', name: 'application_languages' })
 export class ApplicationLanguageEntity extends BaseLanguageEntity {

@@ -4,7 +4,7 @@ import type { Seeder } from 'typeorm-extension';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { RoleEntity } from '@/auth/roles/entity';
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 

@@ -1,12 +1,12 @@
 import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import {
   FindJobApplicationDto,
   JobApplicationResponseDto,
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
 import {
   ApiPaginationResponse,

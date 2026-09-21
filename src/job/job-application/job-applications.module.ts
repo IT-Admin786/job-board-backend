@@ -1,7 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobApplicationsAdminController } from './controller';
 import { JobApplicationsService } from './service';

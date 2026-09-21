@@ -6,9 +6,9 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { JobApplicationEntity } from './job-applications.entity';
 
 @Entity({ schema: 'job', name: 'job_attachments' })
 export class JobAttachmentEntity extends BaseEntity {
