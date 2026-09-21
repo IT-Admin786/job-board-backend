@@ -24,7 +24,7 @@ services:
       POSTGRES_PASSWORD: password
       POSTGRES_DB: aoap_db
     ports:
-      - "5432:5432"
+      - "5436:5432"
     volumes:
       - "~/docker/postgres_data:/var/lib/postgresql/data"
       # This folder will hold all your .sql backup files

@@ -20,6 +20,7 @@ import {
 } from '@/job/job-application/service';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
+import { FileUploadModule } from '@/shared/modules';
 import {
   JobApplicationsAdminController,
   JobApplicationsPublicController,
@@ -46,6 +47,11 @@ import { JobApplicationsService } from './service';
     ContactEmploymentHistoriesModule,
     ContactLanguagesModule,
     LanguagesModule,
+    // ResumeStorageService injects LocalStorageProvider, exported by this
+    // @Global() module — explicitly imported anyway so isolated test
+    // module graphs (createTestingModule, which don't inherit AppModule's
+    // globals) can still resolve it.
+    FileUploadModule,
   ],
   controllers: [
     JobApplicationsAdminController,
