@@ -6,7 +6,6 @@ import { ContactLanguagesService } from '@/auth/contact-languages/service';
 import { ContactsService } from '@/auth/contacts/service';
 import { UpdateContactRepoDto } from '@/auth/contacts/type';
 import { LanguagesService } from '@/common/languages/service';
-import { ValidatedUploadedResumeFile } from '@/job/job-application/dto';
 import { JobAttachmentsService } from '@/job/job-application/job-attachments/service';
 import {
   NormalizedResumeData,
@@ -68,7 +67,7 @@ export class ResumeService {
    */
   async uploadAndParse(
     jobId: string,
-    file: ValidatedUploadedResumeFile,
+    file: Express.Multer.File,
   ): Promise<ResumeUploadResult> {
     const jobApplication = await this.jobApplicationsService.create(jobId);
     const jobApplicationId = jobApplication.jobApplicationId;
@@ -80,7 +79,7 @@ export class ResumeService {
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
-      name: file.fileName,
+      name: file.filename,
       attachmentUrl: url,
       mimeType: file.mimetype,
       size: file.size,
@@ -91,7 +90,7 @@ export class ResumeService {
       jobApplicationId,
       attachment,
       file.buffer,
-      file.fileName,
+      file.filename,
     );
   }
 

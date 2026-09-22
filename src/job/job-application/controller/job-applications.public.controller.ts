@@ -5,7 +5,6 @@ import {
   ResumeUploadResponseDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
-import type { ValidatedUploadedResumeFile } from '@/job/job-application/dto';
 import { ResumeService } from '@/job/job-application/service';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import {
@@ -30,7 +29,7 @@ export class JobApplicationsPublicController {
   @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume uploaded successfully')
   async uploadResume(
     @Body() dto: UploadResumeDto,
-    @UploadedFile() resume: ValidatedUploadedResumeFile,
+    @UploadedFile() resume: Express.Multer.File,
   ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
     const result = await this.resumeService.uploadAndParse(dto.jobId, resume);
 

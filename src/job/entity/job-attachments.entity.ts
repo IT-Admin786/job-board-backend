@@ -30,10 +30,10 @@ export class JobAttachmentEntity extends BaseEntity {
   attachmentUrl: string;
 
   @Column({ name: 'mime_type', type: 'varchar', length: 255, nullable: true })
-  mimeType?: string | null;
+  mimeType: string | null;
 
   @Column({ name: 'size', type: 'integer', nullable: true })
-  size?: number | null;
+  size: number | null;
 
   @Column({
     name: 'status',
@@ -44,7 +44,7 @@ export class JobAttachmentEntity extends BaseEntity {
   status: ResumeParseStatusEnum;
 
   @Column({ name: 'parsed_at', type: 'timestamp', nullable: true })
-  parsedAt?: Date | null;
+  parsedAt: Date | null;
 
   // Normalized structured resume data (skills, education, work history,
   // certifications, languages, websites, summary, currentEmployer) that has
@@ -54,7 +54,7 @@ export class JobAttachmentEntity extends BaseEntity {
   // it directly on update, without an `as unknown as` bridge — see
   // ResumeService.parseAndPersist.
   @Column({ name: 'parsed_data', type: 'jsonb', nullable: true })
-  parsedData?: NormalizedResumeData | null;
+  parsedData: NormalizedResumeData | null;
 
   // Sanitized, user-safe message only — never a raw stack trace or the
   // Affinda API key/response body. See AffindaResumeParserService.
