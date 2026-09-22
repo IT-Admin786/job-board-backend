@@ -3,13 +3,16 @@ import { ApiBody, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   ResumeUploadResponseDto,
-  UploadedResumeFile,
   UploadResumeDto,
 } from '@/job/job-application/dto';
 import type { ValidatedUploadedResumeFile } from '@/job/job-application/dto';
 import { ResumeService } from '@/job/job-application/service';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
-import { ApiSuccessResponse, UploadFile } from '@/shared/decorators';
+import {
+  ApiSuccessResponse,
+  UploadedFile,
+  UploadFile,
+} from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
 @Controller('job-applications')
@@ -27,7 +30,7 @@ export class JobApplicationsPublicController {
   @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume uploaded successfully')
   async uploadResume(
     @Body() dto: UploadResumeDto,
-    @UploadedResumeFile() resume: ValidatedUploadedResumeFile,
+    @UploadedFile() resume: ValidatedUploadedResumeFile,
   ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
     const result = await this.resumeService.uploadAndParse(dto.jobId, resume);
 

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Injectable,
   UploadedFile as NestUploadedFile,
   PipeTransform,
@@ -6,8 +7,8 @@ import {
 import { ApiProperty } from '@nestjs/swagger';
 
 import { env } from '@/env';
-import { ResumeFileValidatorService } from '@/job/job-application/service/resume-file-validator.service';
 import { ValidatedResumeFile } from '@/job/job-application/types';
+import { sanitizeAndValidateResumeFileName } from '@/job/job-application/utils/resume-filename-validator.util';
 import { UuidField } from '@/shared/decorators';
 
 /**
@@ -17,7 +18,7 @@ import { UuidField } from '@/shared/decorators';
  * from parsing the resume itself (see ResumeService.uploadAndParse), never
  * from the request. jobId must reference an existing job. The file itself
  * is read via FileInterceptor/@UploadedFile(), not validated through this
- * DTO — real validation happens in ResumeFileValidatorService, declared
+ * DTO — real validation happens in ResumeFileValidationPipe, declared
  * below and applied via UploadedResumeFile(), since class-validator has no
  * way to decorate it (see the comment on `resume` below).
  */
@@ -40,35 +41,42 @@ export class UploadResumeDto {
   jobId: string;
 }
 
-// The uploaded file plus what ResumeFileValidatorService derived while
-// validating it (sanitized fileName) — so a caller never has to call
-// validate() a second time just to obtain it.
+// The uploaded file plus its sanitized fileName, derived while validating it
+// — so a caller never has to redo that derivation just to obtain it.
 export type ValidatedUploadedResumeFile = Express.Multer.File &
   ValidatedResumeFile;
 
 // A multipart file field can't carry class-validator decorators (see
 // `resume` above), so this pipe is this request's equivalent of DTO
-// validation for it: it's the sole place ResumeFileValidatorService.validate()
-// is called, so every check it runs (filename sanitization) executes
-// exactly once, declared at the request-binding layer rather than
-// duplicated between a pipe and the service. Max size is enforced earlier,
-// at the Multer/interceptor layer (see @UploadFile('resume') on the
-// controller method).
+// validation for it — the sole place a resume file is validated, so every
+// check it runs (filename sanitization) executes exactly once, declared at
+// the request-binding layer. Max size is enforced earlier, at the
+// Multer/interceptor layer (see @UploadFile('resume') on the controller
+// method).
+//
+// Content/format validation (extension, mimetype, magic-byte signature) is
+// intentionally not done here — the self-hosted Affinda Resume Parser is
+// the sole validator of resume content; this only enforces the generic
+// upload-safety checks required to accept a file at all.
 @Injectable()
 class ResumeFileValidationPipe implements PipeTransform<
   Express.Multer.File | undefined,
   ValidatedUploadedResumeFile
 > {
-  private readonly fileValidator = new ResumeFileValidatorService();
-
   transform(
     file: Express.Multer.File | undefined,
   ): ValidatedUploadedResumeFile {
-    const { fileName } = this.fileValidator.validate(file);
+    if (!file) {
+      throw new BadRequestException('Resume file is required.');
+    }
 
-    // validate() above already throws when `file` is undefined, so it's
-    // guaranteed present here.
-    return { ...(file as Express.Multer.File), fileName };
+    const fileName = sanitizeAndValidateResumeFileName(file.originalname);
+
+    if (!file.buffer?.length || file.size <= 0) {
+      throw new BadRequestException('Resume file cannot be empty.');
+    }
+
+    return { ...file, fileName };
   }
 }
 

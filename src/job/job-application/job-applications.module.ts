@@ -13,7 +13,6 @@ import { JobAttachmentsService } from '@/job/job-application/job-attachments/ser
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
-  ResumeFileValidatorService,
   ResumeService,
 } from '@/job/job-application/service';
 import { JobEntity } from '@/job/jobs/entity';
@@ -62,7 +61,6 @@ import { JobApplicationsService } from './service';
     JobAttachmentsService,
     JobRepository,
     ResumeService,
-    ResumeFileValidatorService,
     AffindaResumeParserService,
   ],
   exports: [JobApplicationsService],
