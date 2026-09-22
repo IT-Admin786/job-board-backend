@@ -13,6 +13,13 @@ export enum JobApplicationStatusEnum {
   REJECTED = 'rejected',
 }
 
+export enum ResumeParseStatusEnum {
+  UPLOADED = 'uploaded',
+  PARSE_PENDING = 'parse_pending',
+  PARSED = 'parsed',
+  PARSE_FAILED = 'parse_failed',
+}
+
 export enum JobLocationTypeEnum {
   REMOTE = 'remote',
   ON_SITE = 'on_site',

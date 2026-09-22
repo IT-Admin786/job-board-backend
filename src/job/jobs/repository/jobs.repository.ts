@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   CreateJobDto,
   FindJobDto,
@@ -9,6 +10,7 @@ import {
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
+import { JobApplicationStatusEnum } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
@@ -119,7 +121,7 @@ export class JobRepository {
   }
 
   async findBySlug(slug: string) {
-    return this.repository
+    const { entities, raw } = await this.repository
       .createQueryBuilder('job')
       .where('job.slug = :slug', { slug })
       .setFindOptions({
@@ -145,7 +147,30 @@ export class JobRepository {
           },
         },
       })
-      .getOne();
+      .addSelect((subQuery) => {
+        return subQuery
+          .select('COUNT(*)', 'count')
+          .from(JobApplicationEntity, 'jobApplication')
+          .where('jobApplication.jobId = job.jobId')
+          .andWhere('jobApplication.status != :draftStatus', {
+            draftStatus: JobApplicationStatusEnum.DRAFT,
+          });
+      }, 'applicantsCount')
+      .getRawAndEntities();
+
+    const job = entities[0];
+
+    if (!job) {
+      return null;
+    }
+
+    const applicantsCountRaw = raw[0] as
+      { applicantsCount: string } | undefined;
+
+    return {
+      ...job,
+      applicantsCount: Number(applicantsCountRaw?.applicantsCount ?? 0),
+    };
   }
 
   async findSimilar(job: JobEntity, limit: number = 3) {

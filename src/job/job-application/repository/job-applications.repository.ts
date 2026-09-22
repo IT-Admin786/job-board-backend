@@ -4,7 +4,11 @@ import { Brackets, Not, Repository } from 'typeorm';
 
 import { FindJobApplicationDto } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
-import { JobApplicationStatusUpdate } from '@/job/job-application/types';
+import {
+  CreateJobApplicationInput,
+  JobApplicationStatusUpdate,
+  UpdateCandidateFieldsInput,
+} from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { paginate } from '@/shared/utils';
 
@@ -72,6 +76,13 @@ export class JobApplicationRepository {
       .getManyAndCount();
   }
 
+  async create(
+    input: CreateJobApplicationInput,
+  ): Promise<JobApplicationEntity> {
+    const jobApplication = this.repository.create(input);
+    return this.repository.save(jobApplication);
+  }
+
   async findById(jobApplicationId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: { jobApplicationId },
@@ -87,5 +98,12 @@ export class JobApplicationRepository {
     dto: JobApplicationStatusUpdate,
   ) {
     return this.repository.update({ jobApplicationId }, dto);
+  }
+
+  async updateCandidateFields(
+    jobApplicationId: string,
+    fields: UpdateCandidateFieldsInput,
+  ) {
+    return this.repository.update({ jobApplicationId }, fields);
   }
 }

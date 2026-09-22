@@ -54,6 +54,20 @@ export const serverSchema = {
     .string()
     .optional()
     .transform((value) => value?.split(',').map((env) => env.trim())),
+
+  // Self-hosted Affinda Resume Parser (Docker) — never the Affinda cloud
+  // API. Licensing (AFFINDA_LICENSE_TOKEN) belongs to the parser container
+  // at startup; this app never sends a token/Authorization header to it.
+  // Point this at the container: http://localhost:8080 when NestJS runs on
+  // the host, or http://<compose-service-name>:8080 (e.g.
+  // http://affinda-parser:8080) when NestJS itself runs inside the same
+  // Docker Compose network — see docker-compose.yml.
+  AFFINDA_RESUME_PARSER_URL: z.string().url().default('http://localhost:8080'),
+  AFFINDA_RESUME_PARSER_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .positive()
+    .default(60000),
 };
 
 export const env = createEnv({

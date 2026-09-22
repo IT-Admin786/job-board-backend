@@ -41,6 +41,25 @@ export class RoleRepository {
     });
   }
 
+  // Atomically inserts a role by name, relying on the UNIQUE constraint on
+  // `name` (see RoleEntity) — a concurrent insert of the exact same name is
+  // ignored rather than throwing, so callers can safely re-fetch instead of
+  // handling a unique-constraint violation. Returns undefined when the
+  // insert was skipped due to a conflict.
+  async insertIgnoringNameConflict(name: string): Promise<string | undefined> {
+    const result = await this.repository
+      .createQueryBuilder()
+      .insert()
+      .into(RoleEntity)
+      .values({ name })
+      .orIgnore()
+      .returning(['role_id'])
+      .execute();
+
+    const rows = result.raw as Array<{ role_id: string }>;
+    return rows[0]?.role_id;
+  }
+
   findAll(dto: FindRoleDto) {
     const query = this.repository.createQueryBuilder('role');
 
@@ -83,6 +102,13 @@ export class RoleRepository {
         name: name,
       },
     });
+  }
+
+  findOneByNameCaseInsensitive(name: string) {
+    return this.repository
+      .createQueryBuilder('role')
+      .where('LOWER(role.name) = LOWER(:name)', { name })
+      .getOne();
   }
 
   update(role: RoleEntity, dto: UpdateRoleDto) {

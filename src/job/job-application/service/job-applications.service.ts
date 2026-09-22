@@ -5,12 +5,31 @@ import {
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
 import { JobApplicationRepository } from '@/job/job-application/repository';
+import { UpdateCandidateFieldsInput } from '@/job/job-application/types';
+import { JobsService } from '@/job/jobs/service';
+import { JobApplicationStatusEnum } from '@/job/types';
 
 @Injectable()
 export class JobApplicationsService {
   constructor(
     private readonly jobApplicationRepository: JobApplicationRepository,
+    private readonly jobsService: JobsService,
   ) {}
+
+  /**
+   * jobId must reference an existing job (404 otherwise). Every candidate
+   * field is filled in afterwards from the parsed resume — see
+   * ResumeService.uploadAndParse — not supplied at creation.
+   */
+  async create(jobId: string) {
+    await this.findJobById(jobId);
+
+    return this.jobApplicationRepository.create({
+      jobId,
+      status: JobApplicationStatusEnum.APPLIED,
+      appliedAt: new Date(),
+    });
+  }
 
   async countApplicants(jobId: string) {
     return this.jobApplicationRepository.countApplicants(jobId);
@@ -24,6 +43,19 @@ export class JobApplicationsService {
 
   async findById(jobApplicationId: string) {
     return this.findOneOrFail(jobApplicationId);
+  }
+
+  // Used by ResumeService.applyCandidateFields to persist parsed resume
+  // data onto the job application — no read-modify-write needed since it's
+  // an unconditional field-level update, unlike updateStatus() above.
+  async updateCandidateFields(
+    jobApplicationId: string,
+    fields: UpdateCandidateFieldsInput,
+  ) {
+    await this.jobApplicationRepository.updateCandidateFields(
+      jobApplicationId,
+      fields,
+    );
   }
 
   async updateStatus(
@@ -52,5 +84,15 @@ export class JobApplicationsService {
     }
 
     return jobApplication;
+  }
+
+  private async findJobById(jobId: string) {
+    const job = await this.jobsService.findById(jobId);
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    return job;
   }
 }

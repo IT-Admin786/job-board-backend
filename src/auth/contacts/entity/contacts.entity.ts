@@ -70,6 +70,14 @@ export class ContactEntity extends BaseEntity {
   @Column({ name: 'profile_url', type: 'text', nullable: true })
   profileUrl: string | null;
 
+  // Resume-parsed candidate field (see ResumeService/ContactsService). Flat
+  // rather than via ContactAddressEntity, unlike city/state/country/
+  // postalCode below — those live on ContactAddressEntity (see
+  // ContactAddressesService.syncResumeAddress) since that data belongs on
+  // an address record, never duplicated back onto Contact.
+  @Column({ name: 'linkedin_url', type: 'text', nullable: true })
+  linkedinUrl: string | null;
+
   @EmailColumn({ name: 'email' })
   email: string;
 
@@ -102,8 +110,10 @@ export class ContactEntity extends BaseEntity {
   })
   alternateWorkEmailVerifiedAt: Date | null;
 
-  @MobileColumn({ name: 'mobile' })
-  mobile: string;
+  // Nullable: a resume-applicant Contact (see ContactsService.
+  // createApplicantContact) may have no phone number — never fabricated.
+  @MobileColumn({ name: 'mobile', nullable: true })
+  mobile: string | null;
 
   @Column({ name: 'mobile_verified_at', type: 'timestamp', nullable: true })
   mobileVerifiedAt: Date | null;
@@ -128,13 +138,20 @@ export class ContactEntity extends BaseEntity {
   })
   workMobileVerifiedAt: Date | null;
 
+  // Nullable: a resume-applicant Contact (see ContactsService.
+  // createApplicantContact) has no login credentials to supply. There is
+  // no login flow anywhere in this codebase today (verified) — any future
+  // authentication implementation MUST treat password_hash IS NULL as
+  // "cannot authenticate" and reject it before attempting a password
+  // comparison. Never treat null as "no password required".
   @Column({
     name: 'password_hash',
     type: 'varchar',
     length: 255,
     select: false,
+    nullable: true,
   })
-  passwordHash: string;
+  passwordHash: string | null;
 
   @Column({ name: 'gender', type: 'enum', enum: GenderEnum, nullable: true })
   gender: GenderEnum | null;

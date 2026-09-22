@@ -3,7 +3,7 @@
 /node_modules
 /build
 
-#Uploads
+# locally stored uploaded resumes (see RESUME_STORAGE_DIR)
 /uploads
 /public
 
