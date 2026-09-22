@@ -6,7 +6,6 @@ import { ContactLanguagesService } from '@/auth/contact-languages/service';
 import { ContactsService } from '@/auth/contacts/service';
 import { UpdateContactRepoDto } from '@/auth/contacts/type';
 import { LanguagesService } from '@/common/languages/service';
-import { JobAttachmentsService } from '@/job/job-application/job-attachments/service';
 import {
   NormalizedResumeData,
   NormalizedWorkExperienceEntry,
@@ -21,6 +20,7 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { normalizeAffindaResumeData } from '@/job/job-application/utils';
+import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { safeDateFormat, safeDateParse } from '@/shared/utils';

@@ -6,7 +6,6 @@ import {
 
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
-import { JobApplicationsService } from '@/job/job-application/service';
 import { JobCategoriesService } from '@/job/job-categories/service';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import {
@@ -31,7 +30,6 @@ export class JobsService {
     private readonly contactService: ContactsService,
     private readonly schoolService: SchoolsService,
     private readonly staffService: StaffsService,
-    private readonly jobApplicationService: JobApplicationsService,
     private readonly jobCategoryService: JobCategoriesService,
     private readonly jobProfileService: JobProfilesService,
   ) {}
@@ -69,12 +67,9 @@ export class JobsService {
       throw new NotFoundException('Job not found');
     }
 
-    const [similarJobs, applicantsCount] = await Promise.all([
-      this.jobRepository.findSimilar(job),
-      this.jobApplicationService.countApplicants(job.jobId),
-    ]);
+    const similarJobs = await this.jobRepository.findSimilar(job);
 
-    return { ...job, similarJobs, applicantsCount };
+    return { ...job, similarJobs };
   }
 
   async create(dto: CreateJobDto) {

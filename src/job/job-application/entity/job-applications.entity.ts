@@ -10,9 +10,9 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import {

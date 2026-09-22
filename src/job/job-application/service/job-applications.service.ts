@@ -6,14 +6,14 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { UpdateCandidateFieldsInput } from '@/job/job-application/types';
-import { JobRepository } from '@/job/jobs/repository';
+import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum } from '@/job/types';
 
 @Injectable()
 export class JobApplicationsService {
   constructor(
     private readonly jobApplicationRepository: JobApplicationRepository,
-    private readonly jobRepository: JobRepository,
+    private readonly jobsService: JobsService,
   ) {}
 
   /**
@@ -86,13 +86,8 @@ export class JobApplicationsService {
     return jobApplication;
   }
 
-  // Named findJobById (not findById) since this class already has a
-  // findById for JobApplicationEntity above — mirrors JobsService.findById's
-  // fetch-or-404 shape, just scoped to this module's own JobRepository
-  // instance (see JobApplicationsModule's module-level comment on why it
-  // doesn't depend on JobsService instead).
   private async findJobById(jobId: string) {
-    const job = await this.jobRepository.findById(jobId);
+    const job = await this.jobsService.findById(jobId);
 
     if (!job) {
       throw new NotFoundException('Job not found');

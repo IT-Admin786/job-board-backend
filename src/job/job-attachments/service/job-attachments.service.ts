@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
-import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
-import { CreateJobAttachmentInput } from '@/job/job-application/types';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { JobAttachmentRepository } from '@/job/job-attachments/repository';
+import { CreateJobAttachmentInput } from '@/job/job-attachments/types';
 
 // Thin service wrapper over JobAttachmentRepository — exists so ResumeService
 // (and any future caller) depends only on services, never repositories

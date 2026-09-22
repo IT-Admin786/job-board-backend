@@ -6,17 +6,14 @@ import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-hist
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
-import { JobAttachmentRepository } from '@/job/job-application/job-attachments/repository';
-import { JobAttachmentsService } from '@/job/job-application/job-attachments/service';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
   ResumeService,
 } from '@/job/job-application/service';
-import { JobEntity } from '@/job/jobs/entity';
-import { JobRepository } from '@/job/jobs/repository';
+import { JobAttachmentsModule } from '@/job/job-attachments/job-attachments.module';
+import { JobsModule } from '@/job/jobs/jobs.module';
 import { FileUploadModule } from '@/shared/modules';
 import {
   JobApplicationsAdminController,
@@ -26,29 +23,15 @@ import { JobApplicationsService } from './service';
 
 @Module({
   imports: [
-    // JobEntity/JobAttachmentEntity are registered here (rather than
-    // importing their owning modules) so this module can persist
-    // resume-parsed data onto them without a circular dependency — JobsModule
-    // already imports JobApplicationsModule for countApplicants(), and
-    // job-attachments has no module of its own (it's a sub-feature of this
-    // one). ContactEmploymentHistoriesModule/ContactLanguagesModule/
-    // ContactAddressesModule are imported directly (rather than registering
-    // their entities here too) so ResumeService can depend on their
-    // services instead of injecting those repositories itself.
-    TypeOrmModule.forFeature(
-      [JobApplicationEntity, JobAttachmentEntity, JobEntity],
-      'postgres',
-    ),
+    TypeOrmModule.forFeature([JobApplicationEntity], 'postgres'),
     ContactsModule,
     ContactAddressesModule,
     ContactEmploymentHistoriesModule,
     ContactLanguagesModule,
     LanguagesModule,
-    // ResumeService injects FileUploadService, exported by this @Global()
-    // module — explicitly imported anyway so isolated test module graphs
-    // (createTestingModule, which don't inherit AppModule's globals) can
-    // still resolve it.
+    JobAttachmentsModule,
     FileUploadModule,
+    JobsModule,
   ],
   controllers: [
     JobApplicationsAdminController,
@@ -57,9 +40,6 @@ import { JobApplicationsService } from './service';
   providers: [
     JobApplicationsService,
     JobApplicationRepository,
-    JobAttachmentRepository,
-    JobAttachmentsService,
-    JobRepository,
     ResumeService,
     AffindaResumeParserService,
   ],

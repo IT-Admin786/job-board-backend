@@ -3,8 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
-import { CreateJobAttachmentInput } from '@/job/job-application/types';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { CreateJobAttachmentInput } from '@/job/job-attachments/types';
 
 @Injectable()
 export class JobAttachmentRepository {

@@ -20,13 +20,13 @@ export class JobApplicationsPublicController {
   constructor(private readonly resumeService: ResumeService) {}
 
   @Post('resume')
-  @UploadFile('resume')
   @ApiOperation({
     summary: 'Upload a resume and parse it via a self-hosted Affinda parser',
     description: `Accepts only a resume file (field name "resume") and a jobId. jobId must reference an existing job. The resume is stored, sent to the self-hosted Affinda Resume Parser, and normalized — all candidate fields (name, email, phone, LinkedIn, skills, experience, education, etc.) are persisted from that parsed result, never from the request. The uploaded file is always kept, even if parsing fails — check resume.status in the response ("parsed" vs "parse_failed").`,
   })
   @ApiBody({ type: UploadResumeDto })
   @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume uploaded successfully')
+  @UploadFile('resume')
   async uploadResume(
     @Body() dto: UploadResumeDto,
     @UploadedFile() resume: Express.Multer.File,

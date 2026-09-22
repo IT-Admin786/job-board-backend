@@ -1,7 +1,7 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { createTestingModule } from '@/shared/modules';
 import { JobAttachmentRepository } from './job-attachment.repository';
 
