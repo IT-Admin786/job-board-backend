@@ -4,7 +4,7 @@ import { DataSource } from 'typeorm';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobEntity } from '@/job/jobs/entity';
-import { JobRepository } from '@/job/jobs/repository';
+import { JobsModule } from '@/job/jobs/jobs.module';
 import { createTestingModule } from '@/shared/modules';
 import { JobApplicationsService } from './job-applications.service';
 
@@ -14,12 +14,9 @@ describe('JobApplicationsService', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
+      imports: [JobsModule],
       entities: [JobApplicationEntity, JobEntity],
-      providers: [
-        JobApplicationRepository,
-        JobRepository,
-        JobApplicationsService,
-      ],
+      providers: [JobApplicationRepository, JobApplicationsService],
     });
 
     service = module.get(JobApplicationsService);

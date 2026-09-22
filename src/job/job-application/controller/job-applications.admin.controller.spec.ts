@@ -5,7 +5,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobApplicationsService } from '@/job/job-application/service';
 import { JobEntity } from '@/job/jobs/entity';
-import { JobRepository } from '@/job/jobs/repository';
+import { JobsModule } from '@/job/jobs/jobs.module';
 import { createTestingModule } from '@/shared/modules';
 import { JobApplicationsAdminController } from './job-applications.admin.controller';
 
@@ -15,13 +15,10 @@ describe('JobApplicationsAdminController', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
+      imports: [JobsModule],
       entities: [JobApplicationEntity, JobEntity],
       controllers: [JobApplicationsAdminController],
-      providers: [
-        JobApplicationRepository,
-        JobRepository,
-        JobApplicationsService,
-      ],
+      providers: [JobApplicationRepository, JobApplicationsService],
     });
 
     controller = module.get(JobApplicationsAdminController);
