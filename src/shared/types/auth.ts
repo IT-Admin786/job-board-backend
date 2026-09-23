@@ -9,3 +9,10 @@ export enum MobileTypeEnum {
   WORK = 'work',
   UNKNOWN = 'unknown',
 }
+
+export enum OauthProviderEnum {
+  GOOGLE = 'google',
+  LINKEDIN = 'linkedin',
+  FACEBOOK = 'facebook',
+  OTHER = 'other',
+}
