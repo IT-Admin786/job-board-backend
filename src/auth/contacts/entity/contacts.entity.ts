@@ -17,6 +17,7 @@ import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { EmailEntity } from '@/auth/emails/entity';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
+import { OauthAccountEntity } from '@/auth/oauth-accounts/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { EmailColumn, MobileColumn, NameColumn } from '@/shared/decorators';
@@ -257,4 +258,9 @@ export class ContactEntity extends BaseEntity {
     nullable: true,
   })
   mobiles: MobileNumberEntity[] | null;
+
+  @OneToMany(() => OauthAccountEntity, (oauth) => oauth.contact, {
+    nullable: true,
+  })
+  oauthAccounts: OauthAccountEntity[] | null;
 }
