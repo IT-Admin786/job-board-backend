@@ -57,3 +57,24 @@ export function GenderColumn(options: ColumnOptions = {}) {
     nullable: options.nullable || true,
   });
 }
+
+export function UuidColumn(options: ColumnOptions = {}) {
+  return Column('uuid', {
+    ...options,
+  });
+}
+
+export function DateColumn(options: ColumnOptions = {}) {
+  return Column({
+    ...options,
+    type: 'timestamp',
+  });
+}
+
+export function EnumColumn(options: ColumnOptions = {}) {
+  return Column({
+    ...options,
+    type: 'enum',
+    enum: options.enum,
+  });
+}

@@ -40,7 +40,7 @@ export class BaseResponseDto {
   createdAt: Date;
 
   @ApiProperty({})
-  updatedAt: Date;
+  updatedAt: Date | null;
 }
 
 export class BaseAddressResponseDto extends BaseResponseDto {

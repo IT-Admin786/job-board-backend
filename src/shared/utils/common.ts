@@ -11,7 +11,7 @@ import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BaseAddressFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
-import { FieldOptions } from '@/shared/types';
+import { BooleanStatusEnum, FieldOptions } from '@/shared/types';
 
 export function getOptionalDecorators(
   optional?: FieldOptions['optional'],
@@ -47,6 +47,23 @@ export function paginate<Entity extends ObjectLiteral>(
 
   const entitiesToSkip = (page - 1) * limit;
   queryBuilder.skip(entitiesToSkip).take(limit);
+
+  return queryBuilder;
+}
+
+export function applyBooleanQueryFilter<Entity extends ObjectLiteral>(
+  queryBuilder: SelectQueryBuilder<Entity>,
+  conditionForTrue: string,
+  conditionForFalse: string,
+  value?: BooleanStatusEnum,
+) {
+  if (value) {
+    if (value === BooleanStatusEnum.TRUE) {
+      queryBuilder.andWhere(conditionForTrue);
+    } else if (value === BooleanStatusEnum.FALSE) {
+      queryBuilder.andWhere(conditionForFalse);
+    }
+  }
 
   return queryBuilder;
 }

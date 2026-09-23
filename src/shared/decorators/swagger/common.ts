@@ -20,6 +20,7 @@ import {
   ActiveStatusEnum,
   BooleanStatusEnum,
   FieldOptions,
+  GenderEnum,
 } from '@/shared/types';
 import { getOptionalDecorators } from '@/shared/utils';
 
@@ -147,6 +148,16 @@ export function UrlField(options: FieldOptions<string>) {
   });
 
   return applyDecorators(...decorators, IsUrl());
+}
+
+export function GenderField(options: FieldOptions) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+    enum: GenderEnum,
+  });
+
+  return applyDecorators(...decorators, IsEnum(GenderEnum));
 }
 
 export function StatusField(options: FieldOptions) {
