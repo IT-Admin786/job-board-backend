@@ -22,14 +22,6 @@ export function EmailColumn(options: ColumnOptions = {}) {
   });
 }
 
-export function PhoneColumn(options: ColumnOptions = {}) {
-  return Column({
-    ...options,
-    type: 'varchar',
-    length: 255,
-  });
-}
-
 export function MobileCountryCodeColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
