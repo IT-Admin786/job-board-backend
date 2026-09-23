@@ -7,7 +7,7 @@ import { BooleanStatusEnum, EmailTypeEnum } from '@/shared/types';
 
 export class FindEmailDto extends BaseFilterRequestDto {
   @UuidField({
-    description: 'contact id assigned to the contact',
+    description: 'contact id assigned to the email',
     optional: true,
   })
   contactId?: string;

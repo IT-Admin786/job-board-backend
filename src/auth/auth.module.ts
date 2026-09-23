@@ -9,6 +9,7 @@ import { ContactPermissionsModule } from '@/auth/contact-permissions/contact-per
 import { ContactReferencesModule } from '@/auth/contact-references/contact-references.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { EmailsModule } from './emails/emails.module';
+import { MobileNumbersModule } from './mobile-numbers/mobile-numbers.module';
 import { RolePermissionsModule } from './role-permissions/role-permissions.module';
 import { RolesModule } from './roles/roles.module';
 import { StaffRolesModule } from './staff-roles/staff-roles.module';
@@ -29,6 +30,7 @@ import { StaffsModule } from './staffs/staffs.module';
     StaffRolesModule,
     StaffsModule,
     EmailsModule,
+    MobileNumbersModule,
   ],
 })
 export class AuthModule {}

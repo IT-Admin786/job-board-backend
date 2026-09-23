@@ -18,6 +18,10 @@ import { EmailTypeEnum } from '@/shared/types';
 
 @Entity({ schema: 'auth', name: 'emails' })
 @Index('IDX_EMAILS_DELETED_AT', ['deletedAt'])
+@Index('UQ_ACTIVE_EMAILS_EMAIL', ['email'], {
+  unique: true,
+  where: `"deleted_at" IS NULL`,
+})
 export class EmailEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'email_id' })
   emailId: string;
