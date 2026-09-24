@@ -13,6 +13,7 @@ import { MobileNumbersModule } from './mobile-numbers/mobile-numbers.module';
 import { OauthAccountsModule } from './oauth-accounts/oauth-accounts.module';
 import { RolePermissionsModule } from './role-permissions/role-permissions.module';
 import { RolesModule } from './roles/roles.module';
+import { SessionsModule } from './sessions/sessions.module';
 import { StaffRolesModule } from './staff-roles/staff-roles.module';
 import { StaffsModule } from './staffs/staffs.module';
 
@@ -33,6 +34,7 @@ import { StaffsModule } from './staffs/staffs.module';
     EmailsModule,
     MobileNumbersModule,
     OauthAccountsModule,
+    SessionsModule,
   ],
 })
 export class AuthModule {}

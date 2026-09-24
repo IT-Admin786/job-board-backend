@@ -2,6 +2,7 @@ import { applyDecorators } from '@nestjs/common';
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsDate,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -85,6 +86,14 @@ export function MobileField(options: FieldOptions) {
   decorators.push(Matches(onlyNumeric));
 
   return applyDecorators(...decorators);
+}
+
+export function DateWithTimeZoneField(options: FieldOptions) {
+  const optionalDecorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+  return applyDecorators(...optionalDecorators, IsDate());
 }
 
 export function DateField(options: FieldOptions) {
