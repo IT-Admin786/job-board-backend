@@ -2,6 +2,18 @@ import { Column, type ColumnOptions } from 'typeorm';
 
 import { GenderEnum } from '@/shared/types';
 
+export function StringColumn(options: ColumnOptions = {}) {
+  return Column({
+    transformer: {
+      to: (value?: string) => value?.trim(),
+      from: (value: string) => value,
+    },
+    ...options,
+    type: 'varchar',
+    length: options.length || 255,
+  });
+}
+
 export function NameColumn(options: ColumnOptions = {}) {
   return Column({
     transformer: {

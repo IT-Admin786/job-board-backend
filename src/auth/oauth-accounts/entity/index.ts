@@ -1,1 +1,1 @@
-export * from './oauth-account.entity';
+export * from './oauth-accounts.entity';
