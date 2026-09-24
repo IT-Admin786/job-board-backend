@@ -16,3 +16,9 @@ export enum OauthProviderEnum {
   FACEBOOK = 'facebook',
   OTHER = 'other',
 }
+
+export enum VerificationTokenPurposeEnum {
+  EMAIL_VERIFICATION = 'email_verification',
+  MOBILE_VERIFICATION = 'mobile_verification',
+  PASSWORD_RESET = 'password_reset',
+}

@@ -20,6 +20,7 @@ import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { OauthAccountEntity } from '@/auth/oauth-accounts/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { SessionEntity } from '@/auth/sessions/entity';
+import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { EmailColumn, MobileColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
@@ -269,4 +270,13 @@ export class ContactEntity extends BaseEntity {
     nullable: true,
   })
   sessions: SessionEntity[] | null;
+
+  @OneToMany(
+    () => VerificationTokenEntity,
+    (verificationToken) => verificationToken.contact,
+    {
+      nullable: true,
+    },
+  )
+  verificationTokens: VerificationTokenEntity[] | null;
 }

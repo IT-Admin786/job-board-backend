@@ -1,0 +1,107 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import {
+  CreateVerificationTokenDto,
+  FindVerificationTokenDto,
+  UpdateVerificationTokenDto,
+} from '@/auth/verification-tokens/dto';
+import { VerificationTokenRepository } from '@/auth/verification-tokens/repository';
+
+@Injectable()
+export class VerificationTokensService {
+  constructor(
+    private readonly verificationTokenRepository: VerificationTokenRepository,
+  ) {}
+
+  async findAll(dto: FindVerificationTokenDto) {
+    const [verificationTokens, total] =
+      await this.verificationTokenRepository.findAll(dto);
+
+    return {
+      data: verificationTokens,
+      total,
+    };
+  }
+
+  async findById(verificationTokenId: string) {
+    const verificationToken =
+      await this.verificationTokenRepository.findById(verificationTokenId);
+
+    if (!verificationToken) {
+      throw new NotFoundException('Verification token not found');
+    }
+
+    return verificationToken;
+  }
+
+  async create(dto: CreateVerificationTokenDto) {
+    await this.checkExistingVerificationToken(dto.tokenHash);
+
+    const usedAt = dto.used ? new Date() : null;
+
+    return this.verificationTokenRepository.create({
+      ...dto,
+      usedAt,
+    });
+  }
+
+  async update(verificationTokenId: string, dto: UpdateVerificationTokenDto) {
+    const verificationToken = await this.findById(verificationTokenId);
+    let usedAt = verificationToken.usedAt;
+
+    if (dto.tokenHash && verificationToken.tokenHash !== dto.tokenHash) {
+      await this.checkExistingVerificationToken(
+        dto.tokenHash,
+        verificationTokenId,
+      );
+    }
+
+    if (dto.used !== undefined) {
+      if (dto.used === false) {
+        usedAt = null;
+      } else if (verificationToken.usedAt === null) {
+        usedAt = new Date();
+      }
+    }
+
+    return await this.verificationTokenRepository.update(verificationToken, {
+      ...dto,
+      usedAt,
+    });
+  }
+
+  async delete(verificationTokenId: string) {
+    const verificationToken = await this.findById(verificationTokenId);
+    return await this.verificationTokenRepository.delete(verificationToken);
+  }
+
+  async restore(verificationTokenId: string) {
+    const verificationToken = await this.verificationTokenRepository.findById(
+      verificationTokenId,
+      true,
+    );
+
+    if (!verificationToken) {
+      throw new NotFoundException('Verification token not found');
+    }
+
+    return await this.verificationTokenRepository.restore(verificationToken);
+  }
+
+  // Helpers
+
+  async checkExistingVerificationToken(tokenHash: string, IgnoreId?: string) {
+    const existingVerificationToken =
+      await this.verificationTokenRepository.exists(tokenHash, IgnoreId);
+
+    if (existingVerificationToken) {
+      throw new ConflictException(
+        'Verification token already present with the same token hash',
+      );
+    }
+  }
+}

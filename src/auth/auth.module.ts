@@ -16,6 +16,7 @@ import { RolesModule } from './roles/roles.module';
 import { SessionsModule } from './sessions/sessions.module';
 import { StaffRolesModule } from './staff-roles/staff-roles.module';
 import { StaffsModule } from './staffs/staffs.module';
+import { VerificationTokensModule } from './verification-tokens/verification-tokens.module';
 
 @Module({
   imports: [
@@ -35,6 +36,7 @@ import { StaffsModule } from './staffs/staffs.module';
     MobileNumbersModule,
     OauthAccountsModule,
     SessionsModule,
+    VerificationTokensModule,
   ],
 })
 export class AuthModule {}
