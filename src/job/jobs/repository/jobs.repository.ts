@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 
 import {
   CreateJobDto,
@@ -9,6 +9,8 @@ import {
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
+import { JobSortByEnum } from '@/job/jobs/types/job-public';
+import { JobShowPayByEnum } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
@@ -81,6 +83,37 @@ export class JobRepository {
     const queryBuilder = this.repository.createQueryBuilder('job');
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
+    const payBy = dto.payBy ?? JobShowPayByEnum.HOURLY;
+
+    if (dto.search) {
+      queryBuilder.andWhere('job.title ILIKE :title', {
+        title: `%${dto.search}%`,
+      });
+    }
+
+    if (dto.jobCategoryId) {
+      queryBuilder.andWhere('job.jobCategoryId = :jobCategoryId', {
+        jobCategoryId: dto.jobCategoryId,
+      });
+    }
+
+    if (dto.contractType) {
+      queryBuilder.andWhere('job.contractType IN (:...contractType)', {
+        contractType: dto.contractType,
+      });
+    }
+
+    if (dto.locationType) {
+      queryBuilder.andWhere('job.locationType IN (:...locationType)', {
+        locationType: dto.locationType,
+      });
+    }
+
+    if (dto.postedDateAfter) {
+      queryBuilder.andWhere('job.postedOn >= :postedDateAfter', {
+        postedDateAfter: dto.postedDateAfter,
+      });
+    }
 
     if (dto.featured) {
       if (dto.featured === BooleanStatusEnum.TRUE) {
@@ -92,13 +125,100 @@ export class JobRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return await queryBuilder
+    queryBuilder
       .setFindOptions({
         relations: {
           address: true,
         },
       })
-      .getManyAndCount();
+      .addSelect('job.createdAt');
+
+    const minSalary = dto.minSalary;
+    const maxSalary = dto.maxSalary;
+    const hasSalaryFilter = minSalary != null || maxSalary != null;
+
+    if (hasSalaryFilter) {
+      const oneYearWorkHoursCount = 1662;
+      const isHourly = payBy === JobShowPayByEnum.HOURLY;
+
+      // Convert the user's input into both units
+      const toHourly = (v: number) =>
+        isHourly ? v : v / oneYearWorkHoursCount;
+      const toYearly = (v: number) =>
+        isHourly ? v * oneYearWorkHoursCount : v;
+
+      queryBuilder.andWhere(
+        new Brackets((outer) => {
+          outer
+            // Hourly jobs, compared against hourly amounts
+            .where(
+              new Brackets((b) => {
+                b.where('job.showPayBy = :hourlyPayBy', {
+                  hourlyPayBy: JobShowPayByEnum.HOURLY,
+                });
+                if (minSalary != null) {
+                  b.andWhere('job.minPay >= :minHourly', {
+                    minHourly: toHourly(minSalary),
+                  });
+                }
+                if (maxSalary != null) {
+                  b.andWhere('job.maxPay <= :maxHourly', {
+                    maxHourly: toHourly(maxSalary),
+                  });
+                }
+              }),
+            )
+            // Annual jobs, compared against yearly amounts
+            .orWhere(
+              new Brackets((b) => {
+                b.where('job.showPayBy = :annualPayBy', {
+                  annualPayBy: JobShowPayByEnum.ANNUALLY,
+                });
+                if (minSalary != null) {
+                  b.andWhere('job.minPay >= :minYearly', {
+                    minYearly: toYearly(minSalary),
+                  });
+                }
+                if (maxSalary != null) {
+                  b.andWhere('job.maxPay <= :maxYearly', {
+                    maxYearly: toYearly(maxSalary),
+                  });
+                }
+              }),
+            );
+        }),
+      );
+    }
+
+    if (dto.sortBy) {
+      switch (dto.sortBy) {
+        case JobSortByEnum.MOST_RECENT:
+          queryBuilder.orderBy('job.createdAt', 'DESC');
+          break;
+        case JobSortByEnum.HIGH_TO_LOW_SALARY:
+          queryBuilder
+            .andWhere(
+              new Brackets((b) =>
+                b
+                  .where('job.doNotDisclosePay = FALSE')
+                  .orWhere('job.doNotDisclosePay IS NULL'),
+              ),
+            )
+            .andWhere('job.maxPay IS NOT NULL')
+            .orderBy('job.maxPay', 'DESC');
+          break;
+      }
+    }
+
+    // Group the user's preferred pay type first, as a secondary sort
+    if (hasSalaryFilter) {
+      queryBuilder.addOrderBy(
+        'job.showPayBy',
+        payBy === JobShowPayByEnum.HOURLY ? 'ASC' : 'DESC',
+      );
+    }
+
+    return await queryBuilder.getManyAndCount();
   }
 
   async findById(jobId: string, withDeleted: boolean = false) {

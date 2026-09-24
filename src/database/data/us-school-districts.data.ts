@@ -15,8 +15,8 @@ export const US_SCHOOL_DISTRICTS: UsSchoolDistrictSeed[] = [
     zipCode: '93101',
     country: 'United States',
     countryCode: 'USA',
-    latitude: 34.4208,
-    longitude: -119.6982,
+    latitude: 40.545433507434346,
+    longitude: -74.36541463737535,
   },
   {
     name: 'San Jose Unified School District',
@@ -37,8 +37,8 @@ export const US_SCHOOL_DISTRICTS: UsSchoolDistrictSeed[] = [
     zipCode: '94536',
     country: 'United States',
     countryCode: 'USA',
-    latitude: 37.5485,
-    longitude: -121.9886,
+    latitude: 42.36038826312207,
+    longitude: -71.09416000472024,
   },
   {
     name: 'Los Angeles Unified School District',

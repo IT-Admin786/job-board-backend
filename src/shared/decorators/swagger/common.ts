@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import { plainToInstance, Transform } from 'class-transformer';
 import {
+  IsArray,
   IsBoolean,
   IsDateString,
   IsEmail,
@@ -90,6 +91,8 @@ export function DateField(options: FieldOptions) {
   const optionalDecorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    type: 'string',
+    format: 'date-time',
   });
   return applyDecorators(...optionalDecorators, IsDateString());
 }
@@ -101,6 +104,23 @@ export function StringField(options: FieldOptions) {
   });
 
   return applyDecorators(...decorators, IsString());
+}
+
+export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+    type: [String],
+  });
+
+  return applyDecorators(
+    ...decorators,
+    IsString({ each: true }),
+    IsArray(),
+    Transform(({ value }: { value: string | string[] }) =>
+      Array.isArray(value) ? value : [value],
+    ),
+  );
 }
 
 export function UuidField(options: FieldOptions) {
@@ -163,7 +183,7 @@ export function CoordinatesField(options: FieldOptions<string>) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
-    type: options.type,
+    type: 'string',
   });
 
   return applyDecorators(
