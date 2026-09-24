@@ -10,11 +10,17 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { GenderColumn, MobileColumn, NameColumn } from '@/shared/decorators';
+import {
+  EmailColumn,
+  GenderColumn,
+  MobileColumn,
+  NameColumn,
+} from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { GenderEnum } from '@/shared/types';
 
@@ -23,14 +29,17 @@ export class JobApplicationEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_application_id' })
   jobApplicationId: string;
 
-  @Column({ name: 'contact_id', type: 'uuid' })
-  contactId: string;
+  // Nullable: only file and jobId are required to upload a resume — see
+  // UploadResumeDto. contactId is filled in only when the caller supplies
+  // it (there's no logged-in session in this API yet to derive it from).
+  @Column({ name: 'contact_id', type: 'uuid', nullable: true })
+  contactId: string | null;
 
   @Column({ name: 'job_id', type: 'uuid' })
   jobId: string;
 
-  @NameColumn({ name: 'firstname' })
-  firstName: string;
+  @NameColumn({ name: 'firstname', nullable: true })
+  firstName: string | null;
 
   @NameColumn({ name: 'middlename', nullable: true })
   middleName: string | null;
@@ -38,25 +47,37 @@ export class JobApplicationEntity extends BaseEntity {
   @NameColumn({ name: 'lastname', nullable: true })
   lastName: string | null;
 
+  // No column existed for this before JBB-46: email lives on ContactEntity,
+  // but a resume-parsed candidate email may differ from the logged-in
+  // contact's account email, so it's duplicated here the same way
+  // firstName/lastName/primaryMobile already are.
+  @EmailColumn({ name: 'email', nullable: true })
+  email: string | null;
+
   @Column({ name: 'has_worked_here_before', type: 'bool', default: false })
   hasWorkedHereBefore: boolean;
 
-  @Column({ name: 'social_security_number', type: 'varchar', length: 255 })
-  socialSecurityNumber: string; // It is like PAN card number in USA
+  @Column({
+    name: 'social_security_number',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  socialSecurityNumber: string | null; // It is like PAN card number in USA
 
-  @MobileColumn({ name: 'primary_mobile' })
-  primaryMobile: string;
+  @MobileColumn({ name: 'primary_mobile', nullable: true })
+  primaryMobile: string | null;
 
   @MobileColumn({ name: 'alternate_mobile', nullable: true })
   alternateMobile: string | null;
 
-  @Column({ name: 'is_authorized_to_work', type: 'bool' })
-  isAuthorizedToWork: boolean;
+  @Column({ name: 'is_authorized_to_work', type: 'bool', nullable: true })
+  isAuthorizedToWork: boolean | null;
 
   @Column({ name: 'willing_to_relocate', type: 'bool', nullable: true })
   willingToRelocate: boolean | null;
 
-  @GenderColumn()
+  @GenderColumn({ nullable: true })
   gender: GenderEnum | null;
 
   @Column({ name: 'dob', type: 'date', nullable: true })
@@ -73,17 +94,36 @@ export class JobApplicationEntity extends BaseEntity {
   })
   referralSource: string | null;
 
-  @Column({ name: 'years_of_experience', type: 'decimal' })
-  yearsOfExperience: number;
+  @Column({ name: 'years_of_experience', type: 'decimal', nullable: true })
+  yearsOfExperience: number | null;
 
   @Column({ name: 'cover_letter', type: 'text', nullable: true })
   coverLetter: string | null;
 
-  @Column({ name: 'agree_to_terms', type: 'bool' })
-  agreeToTerms: boolean;
+  @Column({ name: 'linkedin_url', type: 'text', nullable: true })
+  linkedinUrl: string | null;
 
-  @Column({ name: 'e_signature', type: 'text' })
-  eSignature: string;
+  // Resume-parsed location (Affinda person.location) — kept flat here the
+  // same way email/primaryMobile are, rather than in
+  // JobApplicationAddressEntity, which requires a curated stateCode/zipCode/
+  // label this free-text parser output can't reliably provide.
+  @Column({ name: 'city', type: 'varchar', length: 100, nullable: true })
+  city: string | null;
+
+  @Column({ name: 'state', type: 'varchar', length: 100, nullable: true })
+  state: string | null;
+
+  @Column({ name: 'country', type: 'varchar', length: 100, nullable: true })
+  country: string | null;
+
+  @Column({ name: 'postal_code', type: 'varchar', length: 20, nullable: true })
+  postalCode: string | null;
+
+  @Column({ name: 'agree_to_terms', type: 'bool', nullable: true })
+  agreeToTerms: boolean | null;
+
+  @Column({ name: 'e_signature', type: 'text', nullable: true })
+  eSignature: string | null;
 
   @Column({
     name: 'status',
@@ -165,4 +205,11 @@ export class JobApplicationEntity extends BaseEntity {
     },
   )
   references: JobReferenceEntity[] | null;
+
+  @ManyToOne(() => JobEntity, (job) => job.applications, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'job_id' })
+  job: JobEntity;
 }

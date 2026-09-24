@@ -15,8 +15,13 @@ import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histor
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
 import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
+import { EmailEntity } from '@/auth/emails/entity';
+import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
+import { OauthAccountEntity } from '@/auth/oauth-accounts/entity';
 import { RoleEntity } from '@/auth/roles/entity';
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { SessionEntity } from '@/auth/sessions/entity';
+import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { EmailColumn, MobileColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { GenderEnum } from '@/shared/types';
@@ -70,6 +75,14 @@ export class ContactEntity extends BaseEntity {
   @Column({ name: 'profile_url', type: 'text', nullable: true })
   profileUrl: string | null;
 
+  // Resume-parsed candidate field (see ResumeService/ContactsService). Flat
+  // rather than via ContactAddressEntity, unlike city/state/country/
+  // postalCode below — those live on ContactAddressEntity (see
+  // ContactAddressesService.syncResumeAddress) since that data belongs on
+  // an address record, never duplicated back onto Contact.
+  @Column({ name: 'linkedin_url', type: 'text', nullable: true })
+  linkedinUrl: string | null;
+
   @EmailColumn({ name: 'email' })
   email: string;
 
@@ -102,8 +115,10 @@ export class ContactEntity extends BaseEntity {
   })
   alternateWorkEmailVerifiedAt: Date | null;
 
-  @MobileColumn({ name: 'mobile' })
-  mobile: string;
+  // Nullable: a resume-applicant Contact (see ContactsService.
+  // createApplicantContact) may have no phone number — never fabricated.
+  @MobileColumn({ name: 'mobile', nullable: true })
+  mobile: string | null;
 
   @Column({ name: 'mobile_verified_at', type: 'timestamp', nullable: true })
   mobileVerifiedAt: Date | null;
@@ -128,13 +143,20 @@ export class ContactEntity extends BaseEntity {
   })
   workMobileVerifiedAt: Date | null;
 
+  // Nullable: a resume-applicant Contact (see ContactsService.
+  // createApplicantContact) has no login credentials to supply. There is
+  // no login flow anywhere in this codebase today (verified) — any future
+  // authentication implementation MUST treat password_hash IS NULL as
+  // "cannot authenticate" and reject it before attempting a password
+  // comparison. Never treat null as "no password required".
   @Column({
     name: 'password_hash',
     type: 'varchar',
     length: 255,
     select: false,
+    nullable: true,
   })
-  passwordHash: string;
+  passwordHash: string | null;
 
   @Column({ name: 'gender', type: 'enum', enum: GenderEnum, nullable: true })
   gender: GenderEnum | null;
@@ -228,4 +250,33 @@ export class ContactEntity extends BaseEntity {
     { nullable: true },
   )
   certifications: ContactCertificationEntity[] | null;
+
+  @OneToMany(() => EmailEntity, (email) => email.contact, {
+    nullable: true,
+  })
+  emails: EmailEntity[] | null;
+
+  @OneToMany(() => MobileNumberEntity, (mobile) => mobile.contact, {
+    nullable: true,
+  })
+  mobiles: MobileNumberEntity[] | null;
+
+  @OneToMany(() => OauthAccountEntity, (oauth) => oauth.contact, {
+    nullable: true,
+  })
+  oauthAccounts: OauthAccountEntity[] | null;
+
+  @OneToMany(() => SessionEntity, (session) => session.contact, {
+    nullable: true,
+  })
+  sessions: SessionEntity[] | null;
+
+  @OneToMany(
+    () => VerificationTokenEntity,
+    (verificationToken) => verificationToken.contact,
+    {
+      nullable: true,
+    },
+  )
+  verificationTokens: VerificationTokenEntity[] | null;
 }

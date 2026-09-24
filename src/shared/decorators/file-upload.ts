@@ -13,7 +13,10 @@ import { UploadOptions } from '@/shared/types';
 import { ParseFileValidations } from './pipes';
 
 // Method decorator: enables multipart parsing for a single file field.
-export function UploadFile(fieldName: string) {
+export function UploadFile(
+  fieldName: string,
+  maxSize: number = env.FILE_UPLOAD_MAX_SIZE,
+) {
   return applyDecorators(
     ApiConsumes('multipart/form-data'),
     ApiBody({
@@ -27,7 +30,7 @@ export function UploadFile(fieldName: string) {
     UseInterceptors(
       FileInterceptor(fieldName, {
         storage: memoryStorage(),
-        limits: { fileSize: env.FILE_UPLOAD_MAX_SIZE },
+        limits: { fileSize: maxSize },
       }),
     ),
   );

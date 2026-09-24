@@ -2,6 +2,18 @@ import { Column, type ColumnOptions } from 'typeorm';
 
 import { GenderEnum } from '@/shared/types';
 
+export function StringColumn(options: ColumnOptions = {}) {
+  return Column({
+    transformer: {
+      to: (value?: string) => value?.trim(),
+      from: (value: string) => value,
+    },
+    ...options,
+    type: 'varchar',
+    length: options.length || 255,
+  });
+}
+
 export function NameColumn(options: ColumnOptions = {}) {
   return Column({
     transformer: {
@@ -55,5 +67,26 @@ export function GenderColumn(options: ColumnOptions = {}) {
     type: 'enum',
     enum: GenderEnum,
     nullable: options.nullable || true,
+  });
+}
+
+export function UuidColumn(options: ColumnOptions = {}) {
+  return Column('uuid', {
+    ...options,
+  });
+}
+
+export function DateColumn(options: ColumnOptions = {}) {
+  return Column({
+    ...options,
+    type: 'timestamp',
+  });
+}
+
+export function EnumColumn(options: ColumnOptions = {}) {
+  return Column({
+    ...options,
+    type: 'enum',
+    enum: options.enum,
   });
 }

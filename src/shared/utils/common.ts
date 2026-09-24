@@ -5,12 +5,13 @@ import {
   ApiPropertyOptions,
 } from '@nestjs/swagger';
 import { IsOptional } from 'class-validator';
+import { format, isValid, parse, parseISO } from 'date-fns';
 import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BaseAddressFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
-import { FieldOptions } from '@/shared/types';
+import { BooleanStatusEnum, FieldOptions } from '@/shared/types';
 
 export function getOptionalDecorators(
   optional?: FieldOptions['optional'],
@@ -46,6 +47,23 @@ export function paginate<Entity extends ObjectLiteral>(
 
   const entitiesToSkip = (page - 1) * limit;
   queryBuilder.skip(entitiesToSkip).take(limit);
+
+  return queryBuilder;
+}
+
+export function applyBooleanQueryFilter<Entity extends ObjectLiteral>(
+  queryBuilder: SelectQueryBuilder<Entity>,
+  conditionForTrue: string,
+  conditionForFalse: string,
+  value?: BooleanStatusEnum,
+) {
+  if (value) {
+    if (value === BooleanStatusEnum.TRUE) {
+      queryBuilder.andWhere(conditionForTrue);
+    } else if (value === BooleanStatusEnum.FALSE) {
+      queryBuilder.andWhere(conditionForFalse);
+    }
+  }
 
   return queryBuilder;
 }
@@ -166,6 +184,41 @@ export function getRadialWhereClause<Entity extends ObjectLiteral>(
 
 export function milesToMeters(miles: number) {
   return miles * 1609.34;
+}
+
+export enum DateFormat {
+  DATE = 'yyyy-MM-dd',
+}
+
+// Formats `date` (a Date, or a string the Date constructor can parse) as
+// `dateFormat`, returning `fallback` instead of throwing when it's missing
+// or not a valid date — for turning a nullable date value into a display/
+// comparison key without an `isValid` check at every call site.
+export function safeDateFormat(
+  date: Date | string | null | undefined,
+  dateFormat: DateFormat = DateFormat.DATE,
+  fallback: string | null = null,
+): string | null {
+  if (!date) return fallback;
+
+  // parseISO (not `new Date()`) for a string input: it reads a date-only
+  // string like "1990-01-15" as local midnight, matching how `format`
+  // below renders in local time — `new Date()` reads the same string as
+  // UTC midnight, which `format` could then render as the previous day.
+  const value = typeof date === 'string' ? parseISO(date) : date;
+  return isValid(value) ? format(value, dateFormat) : fallback;
+}
+
+// Parses `dateString` as `dateFormat`, returning null instead of throwing
+// when it's missing or doesn't match that format.
+export function safeDateParse(
+  dateString: string | null | undefined,
+  dateFormat: DateFormat = DateFormat.DATE,
+): Date | null {
+  if (!dateString) return null;
+
+  const parsed = parse(dateString, dateFormat, new Date());
+  return isValid(parsed) ? parsed : null;
 }
 
 export function getDistanceSelect<Entity extends ObjectLiteral>(

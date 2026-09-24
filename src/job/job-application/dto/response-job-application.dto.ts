@@ -5,6 +5,7 @@ import {
   DateField,
   NameField,
   StringField,
+  UrlField,
   UuidField,
 } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
@@ -49,6 +50,12 @@ export class JobApplicationResponseDto extends BaseResponseDto {
     optional: true,
   })
   coverLetter?: string;
+
+  @UrlField({
+    example: 'https://www.linkedin.com/in/john-doe',
+    optional: true,
+  })
+  linkedinUrl?: string;
 
   @ApiProperty({
     enum: JobApplicationStatusEnum,

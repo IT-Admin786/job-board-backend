@@ -2,9 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Not, Repository } from 'typeorm';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
 import { FindJobApplicationDto } from '@/job/job-application/dto';
-import { JobApplicationStatusUpdate } from '@/job/job-application/types';
+import { JobApplicationEntity } from '@/job/job-application/entity';
+import {
+  CreateJobApplicationInput,
+  JobApplicationStatusUpdate,
+  UpdateCandidateFieldsInput,
+} from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { paginate } from '@/shared/utils';
 
@@ -63,12 +67,28 @@ export class JobApplicationRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          job: true,
+        },
+      })
+      .getManyAndCount();
+  }
+
+  async create(
+    input: CreateJobApplicationInput,
+  ): Promise<JobApplicationEntity> {
+    const jobApplication = this.repository.create(input);
+    return this.repository.save(jobApplication);
   }
 
   async findById(jobApplicationId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: { jobApplicationId },
+      relations: {
+        job: true,
+      },
       withDeleted,
     });
   }
@@ -78,5 +98,12 @@ export class JobApplicationRepository {
     dto: JobApplicationStatusUpdate,
   ) {
     return this.repository.update({ jobApplicationId }, dto);
+  }
+
+  async updateCandidateFields(
+    jobApplicationId: string,
+    fields: UpdateCandidateFieldsInput,
+  ) {
+    return this.repository.update({ jobApplicationId }, fields);
   }
 }

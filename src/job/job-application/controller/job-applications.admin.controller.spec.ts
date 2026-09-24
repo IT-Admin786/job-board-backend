@@ -1,9 +1,11 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
-import { JobApplicationEntity } from '@/job/entity/job-applications.entity';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobApplicationsService } from '@/job/job-application/service';
+import { JobEntity } from '@/job/jobs/entity';
+import { JobsModule } from '@/job/jobs/jobs.module';
 import { createTestingModule } from '@/shared/modules';
 import { JobApplicationsAdminController } from './job-applications.admin.controller';
 
@@ -13,7 +15,8 @@ describe('JobApplicationsAdminController', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
-      entities: [JobApplicationEntity],
+      imports: [JobsModule],
+      entities: [JobApplicationEntity, JobEntity],
       controllers: [JobApplicationsAdminController],
       providers: [JobApplicationRepository, JobApplicationsService],
     });

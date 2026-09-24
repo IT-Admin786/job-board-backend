@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { AdminAuthModule } from './admin-auth/admin-auth.module';
 import { AuthModule } from './auth/auth.module';
 import { CommonModule } from './common/common.module';
 import { env } from './env';
@@ -27,6 +28,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
       logging: env.NODE_ENV === 'development',
     }),
 
+    AdminAuthModule,
     AuthModule,
     CommonModule,
     SchoolModule,

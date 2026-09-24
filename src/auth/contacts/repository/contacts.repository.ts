@@ -6,6 +6,7 @@ import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
   ContactUniqueFields,
+  CreateApplicantContactRepoDto,
   CreateContactRepoDto,
   UpdateContactRepoDto,
 } from '@/auth/contacts/type';
@@ -111,6 +112,21 @@ export class ContactRepository {
       },
       withDeleted,
     });
+  }
+
+  findByEmail(email: string) {
+    return this.repository.findOne({ where: { email } });
+  }
+
+  // Applicant contacts created from a resume upload have no password and
+  // possibly no mobile number — see ContactsService.createApplicantContact.
+  createApplicant(data: CreateApplicantContactRepoDto) {
+    const newContact = this.repository.create({
+      ...data,
+      passwordHash: null,
+      deactivatedAt: null,
+    });
+    return this.repository.save(newContact);
   }
 
   update(contact: ContactEntity, dto: UpdateContactRepoDto) {

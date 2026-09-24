@@ -91,6 +91,28 @@ export class StaffRepository {
     });
   }
 
+  // For admin login only — passwordHash has `select: false` on the entity,
+  // so it must be explicitly re-selected here. staffRole is joined since
+  // login needs the role name to authorize as admin.
+  findOneByEmailWithPassword(email: string) {
+    return this.repository
+      .createQueryBuilder('staff')
+      .addSelect('staff.passwordHash')
+      .leftJoinAndSelect('staff.staffRole', 'staffRole')
+      .where('staff.email = :email', { email })
+      .getOne();
+  }
+
+  // For AdminGuard — re-checks the staff's current active status and role
+  // on every request rather than trusting the JWT payload, so deactivating
+  // a staff member or changing their role takes effect immediately.
+  findOneByIdWithRole(id: string) {
+    return this.repository.findOne({
+      where: { staffId: id },
+      relations: { staffRole: true },
+    });
+  }
+
   update(staff: StaffEntity, dto: RepoUpdateStaff) {
     this.repository.merge(staff, dto);
     return this.repository.save(staff);

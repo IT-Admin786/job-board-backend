@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { JobAttachmentEntity } from '@/job/entity/job-attachments.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobRecruitmentTimelineEntity } from '@/job/entity/job-recruitment-timelines.entity';
@@ -26,7 +25,6 @@ import { JobsModule } from './jobs/jobs.module';
         TypeEntity,
         JobRecruitmentTimelineEntity,
         ApplicationLanguageEntity,
-        JobAttachmentEntity,
         JobApplicationAddressEntity,
         JobEducationEntity,
         JobReferenceEntity,

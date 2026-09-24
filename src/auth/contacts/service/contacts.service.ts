@@ -12,7 +12,11 @@ import {
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
-import { ContactUniqueFields } from '@/auth/contacts/type';
+import {
+  ContactUniqueFields,
+  CreateApplicantContactInput,
+  UpdateContactRepoDto,
+} from '@/auth/contacts/type';
 import { RolesService } from '@/auth/roles/service';
 
 @Injectable()
@@ -58,6 +62,55 @@ export class ContactsService {
     return contact;
   }
 
+  // Returns null (no exception) when there's no match — this is a lookup
+  // for optional resume-driven enrichment, not a required-resource fetch.
+  findByEmail(email: string): Promise<ContactEntity | null> {
+    return this.contactRepository.findByEmail(email);
+  }
+
+  /**
+   * Creates a Contact for a resume applicant who has no login credentials
+   * — used only by the resume-upload flow (ResumeService.syncContact),
+   * never by the admin/public Contact-management API, which still requires
+   * a real password via CreateContactDto. The role is resolved through
+   * RolesService rather than a hardcoded roleId; password_hash is
+   * intentionally left null rather than a fabricated value — see the
+   * warning on ContactEntity.passwordHash about why any future
+   * authentication code must reject a null password_hash outright.
+   */
+  async createApplicantContact(
+    input: CreateApplicantContactInput,
+  ): Promise<ContactEntity> {
+    await this.checkForConflicts({
+      email: input.email,
+      mobile: input.mobile,
+      alternateMobile: input.alternateMobile,
+    });
+
+    const role = await this.rolesService.findOrCreateApplicantRole();
+
+    return this.contactRepository.createApplicant({
+      firstName: input.firstName,
+      lastName: input.lastName?.trim() || '',
+      email: input.email,
+      mobile: input.mobile,
+      alternateMobile: input.alternateMobile,
+      linkedinUrl: input.linkedinUrl,
+      dob: input.dob,
+      roleId: role.roleId,
+    });
+  }
+
+  async updateCandidateFields(
+    contactId: string,
+    fields: UpdateContactRepoDto,
+  ): Promise<void> {
+    if (Object.keys(fields).length === 0) return;
+
+    const contact = await this.findOneById(contactId);
+    await this.contactRepository.update(contact, fields);
+  }
+
   async update(id: string, updateContactDto: UpdateContactDto) {
     const contact = await this.findOneById(id);
 
@@ -67,11 +120,12 @@ export class ContactsService {
 
     await this.checkForConflicts(updateContactDto, contact.contactId);
 
-    const { deactivated, ...updateDto } = updateContactDto;
+    const { deactivated, dob, ...updateDto } = updateContactDto;
     const deactivatedAt = deactivated ? new Date() : null;
 
     return this.contactRepository.update(contact, {
       ...updateDto,
+      ...(dob ? { dob: new Date(dob) } : {}),
       deactivatedAt,
     });
   }

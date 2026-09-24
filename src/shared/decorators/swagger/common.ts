@@ -3,6 +3,7 @@ import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsArray,
   IsBoolean,
+  IsDate,
   IsDateString,
   IsEmail,
   IsEnum,
@@ -21,6 +22,7 @@ import {
   ActiveStatusEnum,
   BooleanStatusEnum,
   FieldOptions,
+  GenderEnum,
 } from '@/shared/types';
 import { getOptionalDecorators } from '@/shared/utils';
 
@@ -85,6 +87,14 @@ export function MobileField(options: FieldOptions) {
   decorators.push(Matches(onlyNumeric));
 
   return applyDecorators(...decorators);
+}
+
+export function DateWithTimeZoneField(options: FieldOptions) {
+  const optionalDecorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+  });
+  return applyDecorators(...optionalDecorators, IsDate());
 }
 
 export function DateField(options: FieldOptions) {
@@ -167,6 +177,16 @@ export function UrlField(options: FieldOptions<string>) {
   });
 
   return applyDecorators(...decorators, IsUrl());
+}
+
+export function GenderField(options: FieldOptions) {
+  const decorators = getOptionalDecorators(options.optional, {
+    example: options.example,
+    description: options.description,
+    enum: GenderEnum,
+  });
+
+  return applyDecorators(...decorators, IsEnum(GenderEnum));
 }
 
 export function StatusField(options: FieldOptions) {

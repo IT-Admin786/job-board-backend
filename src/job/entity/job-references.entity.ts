@@ -1,4 +1,3 @@
-import { BaseReferencesEntity } from '@/shared/entity';
 import {
   Column,
   Entity,
@@ -6,7 +5,9 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
-import { JobApplicationEntity } from './job-applications.entity';
+
+import { JobApplicationEntity } from '@/job/job-application/entity';
+import { BaseReferencesEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_references' })
 export class JobReferenceEntity extends BaseReferencesEntity {
