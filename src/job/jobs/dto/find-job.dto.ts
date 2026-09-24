@@ -1,10 +1,19 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsNumber, IsOptional } from 'class-validator';
 
-import { JobStatusEnum } from '@/job/types';
+import { JobSortByEnum } from '@/job/jobs/types/job-public';
+import {
+  JobContractTypeEnum,
+  JobLocationTypeEnum,
+  JobShowPayByEnum,
+  JobStatusEnum,
+} from '@/job/types';
 import {
   BooleanQueryField,
   CoordinatesField,
+  DateField,
+  NumberField,
+  StringArrayField,
   StringField,
   UuidField,
 } from '@/shared/decorators';
@@ -43,6 +52,59 @@ export class FindJobPublicDto extends CommonFindJobPublicDto {
     optional: true,
   })
   featured?: BooleanStatusEnum;
+
+  @StringArrayField({
+    description: 'Contract Type of the job',
+    optional: true,
+    example: [JobContractTypeEnum.FULL_TIME],
+  })
+  @IsEnum(JobContractTypeEnum, { each: true })
+  contractType?: JobContractTypeEnum[];
+
+  @StringArrayField({
+    description: 'Location Type of the job',
+    optional: true,
+    example: [JobLocationTypeEnum.REMOTE],
+  })
+  @IsEnum(JobLocationTypeEnum, { each: true })
+  locationType?: JobLocationTypeEnum[];
+
+  @NumberField({
+    description: 'Minimum salary (in dollars)',
+    optional: true,
+    example: 30,
+  })
+  minSalary?: number;
+
+  @StringField({
+    description: 'pay by hourly or annually',
+    optional: true,
+    example: JobShowPayByEnum.HOURLY,
+  })
+  @IsEnum(JobShowPayByEnum)
+  payBy?: JobShowPayByEnum;
+
+  @StringField({
+    description: 'sort by',
+    optional: true,
+    example: JobSortByEnum.MOST_RELEVANT,
+  })
+  @IsEnum(JobSortByEnum)
+  sortBy?: JobSortByEnum;
+
+  @NumberField({
+    description: 'Maximum salary (in dollars)',
+    optional: true,
+    example: 50,
+  })
+  maxSalary?: number;
+
+  @DateField({
+    description: 'Date for filtering jobs',
+    optional: true,
+    example: '2026-01-01',
+  })
+  postedDateAfter?: string;
 }
 
 export class FindJobDto extends CommonFindJobPublicDto {
