@@ -1,11 +1,20 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, PickType } from '@nestjs/swagger';
 
-import { AdminUserDto } from './admin-user.dto';
+import { StaffResponseDto } from '@/auth/staffs/dto';
+
+class AdminUserDto extends PickType(StaffResponseDto, [
+  'staffId',
+  'firstName',
+  'lastName',
+  'email',
+  'profileUrl',
+] as const) {
+  @ApiProperty({ example: 'admin' })
+  role: string;
+}
 
 export class AdminMeResponseDto {
-  @ApiProperty({
-    example: true,
-  })
+  @ApiProperty({ example: true })
   authorized: boolean;
 
   @ApiProperty({ type: AdminUserDto })

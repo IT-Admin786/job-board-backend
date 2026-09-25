@@ -12,13 +12,17 @@ export class StaffResponseDto extends BaseResponseDto {
   @ApiProperty({ example: 'Jane' })
   firstName: string;
 
-  @ApiProperty({ example: 'Smith' })
-  lastName: string;
+  @ApiProperty({ type: String, example: 'Smith', nullable: true })
+  lastName: string | null;
 
   @ApiProperty({ example: 'jane.smith@everyspecialchild.com' })
   email: string;
 
-  @ApiProperty({ example: 'https://everyspecialchild.com/staff/jane-smith' })
+  @ApiProperty({
+    type: String,
+    example: 'https://everyspecialchild.com/staff/jane-smith',
+    nullable: true,
+  })
   profileUrl: string | null;
 
   @ApiProperty({ example: '2026-01-01T00:00:00.000Z' })
