@@ -1,7 +1,12 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Get, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { AdminLoginDto, AdminLoginResponseDto } from '@/admin-auth/dto';
+import { AdminAuth } from '@/admin-auth/decorator';
+import {
+  AdminLoginDto,
+  AdminLoginResponseDto,
+  AdminMeResponseDto,
+} from '@/admin-auth/dto';
 import { AdminAuthService } from '@/admin-auth/service';
 import { ApiSuccessResponse } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
@@ -25,6 +30,20 @@ export class AdminAuthController {
       success: true,
       message: 'Logged in successfully',
       data,
+    };
+  }
+
+  @Get('me')
+  @AdminAuth()
+  @ApiOperation({
+    summary: 'Verify the current admin JWT',
+  })
+  @ApiSuccessResponse(AdminMeResponseDto, 'Admin verified successfully')
+  me(): ApiResponseDto<AdminMeResponseDto> {
+    return {
+      success: true,
+      message: 'Admin verified successfully',
+      data: { authorized: true },
     };
   }
 }
