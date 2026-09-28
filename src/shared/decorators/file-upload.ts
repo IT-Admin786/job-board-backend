@@ -2,30 +2,57 @@ import {
   applyDecorators,
   UploadedFile as NestUploadedFile,
   UploadedFiles as NestUploadedFiles,
+  Type,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
-import { ApiBody, ApiConsumes } from '@nestjs/swagger';
+import {
+  ApiBody,
+  ApiConsumes,
+  ApiExtraModels,
+  getSchemaPath,
+} from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
 
 import { env } from '@/env';
-import { UploadOptions } from '@/shared/types';
+import {
+  UploadFileOptions,
+  UploadFilesOptions,
+  UploadOptions,
+} from '@/shared/types';
 import { ParseFileValidations } from './pipes';
 
-// Method decorator: enables multipart parsing for a single file field.
-export function UploadFile(
+function buildBodySchema(
   fieldName: string,
-  maxSize: number = env.FILE_UPLOAD_MAX_SIZE,
+  fileSchema: Record<string, unknown>,
+  bodyDto?: Type<unknown>,
 ) {
+  const fileSchemaObject = {
+    type: 'object' as const,
+    properties: { [fieldName]: fileSchema },
+  };
+
+  if (!bodyDto) {
+    return fileSchemaObject;
+  }
+
+  return {
+    allOf: [{ $ref: getSchemaPath(bodyDto) }, fileSchemaObject],
+  };
+}
+
+export function UploadFile(fieldName: string, options: UploadFileOptions = {}) {
+  const { maxSize = env.FILE_UPLOAD_MAX_SIZE, bodyDto } = options;
+
   return applyDecorators(
     ApiConsumes('multipart/form-data'),
+    ...(bodyDto ? [ApiExtraModels(bodyDto)] : []),
     ApiBody({
-      schema: {
-        type: 'object',
-        properties: {
-          [fieldName]: { type: 'string', format: 'binary' },
-        },
-      },
+      schema: buildBodySchema(
+        fieldName,
+        { type: 'string', format: 'binary' },
+        bodyDto,
+      ),
     }),
     UseInterceptors(
       FileInterceptor(fieldName, {
@@ -39,25 +66,28 @@ export function UploadFile(
 // Method decorator: enables multipart parsing for multiple files under one field.
 export function UploadFiles(
   fieldName: string,
-  maxCount: number = env.FILE_UPLOAD_MAX_FILES,
+  options: UploadFilesOptions = {},
 ) {
+  const {
+    maxSize = env.FILE_UPLOAD_MAX_SIZE,
+    maxCount = env.FILE_UPLOAD_MAX_FILES,
+    bodyDto,
+  } = options;
+
   return applyDecorators(
     ApiConsumes('multipart/form-data'),
+    ...(bodyDto ? [ApiExtraModels(bodyDto)] : []),
     ApiBody({
-      schema: {
-        type: 'object',
-        properties: {
-          [fieldName]: {
-            type: 'array',
-            items: { type: 'string', format: 'binary' },
-          },
-        },
-      },
+      schema: buildBodySchema(
+        fieldName,
+        { type: 'array', items: { type: 'string', format: 'binary' } },
+        bodyDto,
+      ),
     }),
     UseInterceptors(
       FilesInterceptor(fieldName, maxCount, {
         storage: memoryStorage(),
-        limits: { fileSize: env.FILE_UPLOAD_MAX_SIZE },
+        limits: { fileSize: maxSize },
       }),
     ),
   );

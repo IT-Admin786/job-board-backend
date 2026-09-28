@@ -1,7 +1,22 @@
+import { Type } from '@nestjs/common';
+
 export enum FileUploadProviderEnum {
   LOCAL = 'local',
   CLOUDINARY = 'cloudinary',
 }
+
+export type UploadFileOptions = {
+  maxSize?: number;
+  // Merges this DTO's own @ApiProperty fields into the Swagger body alongside
+  // the file field. Without it, @ApiBody only ever declares the file - any
+  // other body fields the endpoint accepts would otherwise be silently dropped
+  // from the docs, since @ApiBody replaces the schema rather than adding to it.
+  bodyDto?: Type<unknown>;
+};
+
+export type UploadFilesOptions = UploadFileOptions & {
+  maxCount?: number;
+};
 
 export type UploadOptions = {
   mimeTypes?: string[];
