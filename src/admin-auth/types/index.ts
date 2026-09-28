@@ -8,3 +8,7 @@ export interface AdminJwtPayload {
   // re-checks the staff's current role/active status against the DB.
   role: string;
 }
+
+// Cookie the admin webportal stores the admin JWT in and forwards on
+// server-side requests.
+export const ADMIN_AUTH_COOKIE_NAME = 'Authentication';
