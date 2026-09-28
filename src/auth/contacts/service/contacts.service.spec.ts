@@ -4,9 +4,9 @@ import { DataSource } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
-import { EmailsModule } from '@/auth/emails/emails.module';
-import { MobileNumbersModule } from '@/auth/mobile-numbers/mobile-numbers.module';
-import { RolesModule } from '@/auth/roles/roles.module';
+import { RoleEntity } from '@/auth/roles/entity';
+import { RoleRepository } from '@/auth/roles/repository';
+import { RolesService } from '@/auth/roles/service';
 import { createTestingModule } from '@/shared/modules';
 import { ContactsService } from './contacts.service';
 
@@ -16,9 +16,13 @@ describe('ContactsService', () => {
 
   beforeAll(async () => {
     const module: TestingModule = await createTestingModule({
-      imports: [RolesModule, EmailsModule, MobileNumbersModule],
-      entities: [ContactEntity],
-      providers: [ContactRepository, ContactsService],
+      entities: [ContactEntity, RoleEntity],
+      providers: [
+        ContactRepository,
+        ContactsService,
+        RoleRepository,
+        RolesService,
+      ],
     });
 
     service = module.get<ContactsService>(ContactsService);

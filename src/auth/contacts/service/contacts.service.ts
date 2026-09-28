@@ -4,7 +4,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import argon2 from 'argon2';
-import { EntityManager } from 'typeorm';
 
 import {
   CreateContactDto,
@@ -14,14 +13,10 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import {
-  ContactCreate,
-  ContactEmailsAndMobiles,
   ContactUniqueFields,
-  ContactUpdate,
   CreateApplicantContactInput,
+  UpdateContactRepoDto,
 } from '@/auth/contacts/type';
-import { EmailsService } from '@/auth/emails/service';
-import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RolesService } from '@/auth/roles/service';
 
 @Injectable()
@@ -29,9 +24,28 @@ export class ContactsService {
   constructor(
     private readonly contactRepository: ContactRepository,
     private readonly rolesService: RolesService,
-    private readonly emailsService: EmailsService,
-    private readonly mobileNumbersService: MobileNumbersService,
   ) {}
+
+  async create(createContactDto: CreateContactDto) {
+    await this.rolesService.findOneById(createContactDto.roleId);
+    await this.checkForConflicts(createContactDto);
+
+    const { password, deactivated, ...rest } = createContactDto;
+    const passwordHash = await argon2.hash(password);
+    let deactivatedAt: Date | null = null;
+
+    if (deactivated !== undefined && deactivated === true) {
+      deactivatedAt = new Date();
+    } else {
+      deactivatedAt = null;
+    }
+
+    return this.contactRepository.create({
+      ...rest,
+      passwordHash,
+      deactivatedAt,
+    });
+  }
 
   async findAll(dto: FindContactDto) {
     const [data, total] = await this.contactRepository.findAll(dto);
@@ -48,39 +62,10 @@ export class ContactsService {
     return contact;
   }
 
-  async findByEmail(email: string) {
-    return await this.contactRepository.findByEmail(email);
-  }
-
-  async create(createContactDto: CreateContactDto) {
-    const { password, deactivated, emails, mobiles, ...rest } =
-      createContactDto;
-    const emailsAndMobiles = this.normalizeEmailsAndMobiles({
-      emails,
-      mobiles,
-    });
-
-    await this.rolesService.findOneById(createContactDto.roleId);
-    await this.checkForConflicts({
-      ...emailsAndMobiles,
-      linkedinUrl: rest.linkedinUrl,
-    });
-
-    const passwordHash = await argon2.hash(password);
-    const deactivatedAt = deactivated ? new Date() : null;
-
-    return this.contactRepository.create(
-      {
-        ...rest,
-        passwordHash,
-        deactivatedAt,
-      },
-      emailsAndMobiles,
-      {
-        onCreateEmailsAndMobiles: (manager, contact, newEmailsAndMobiles) =>
-          this.createEmailsAndMobiles(manager, contact, newEmailsAndMobiles),
-      },
-    );
+  // Returns null (no exception) when there's no match — this is a lookup
+  // for optional resume-driven enrichment, not a required-resource fetch.
+  findByEmail(email: string): Promise<ContactEntity | null> {
+    return this.contactRepository.findByEmail(email);
   }
 
   /**
@@ -96,88 +81,53 @@ export class ContactsService {
   async createApplicantContact(
     input: CreateApplicantContactInput,
   ): Promise<ContactEntity> {
-    const emails = [input.email];
-    const mobiles: string[] = [];
-
-    if (input.mobile) mobiles.push(input.mobile);
-    if (input.alternateMobile) mobiles.push(input.alternateMobile);
-
-    const emailsAndMobiles = this.normalizeEmailsAndMobiles({
-      emails,
-      mobiles,
+    await this.checkForConflicts({
+      email: input.email,
+      mobile: input.mobile,
+      alternateMobile: input.alternateMobile,
     });
-    const linkedinUrl = input.linkedinUrl;
-
-    await this.checkForConflicts({ ...emailsAndMobiles, linkedinUrl });
 
     const role = await this.rolesService.findOrCreateApplicantRole();
 
-    const payload: ContactCreate = {
+    return this.contactRepository.createApplicant({
       firstName: input.firstName,
-      lastName: input.lastName || null,
-      linkedinUrl,
+      lastName: input.lastName?.trim() || '',
+      email: input.email,
+      mobile: input.mobile,
+      alternateMobile: input.alternateMobile,
+      linkedinUrl: input.linkedinUrl,
       dob: input.dob,
       roleId: role.roleId,
-      passwordHash: null,
-      deactivatedAt: null,
-    };
-
-    return await this.contactRepository.create(payload, emailsAndMobiles, {
-      onCreateEmailsAndMobiles: (manager, contact, newEmailsAndMobiles) =>
-        this.createEmailsAndMobiles(manager, contact, newEmailsAndMobiles),
     });
   }
 
-  async updateCandidateFields(contactId: string, dto: ContactUpdate) {
-    if (dto.linkedinUrl) {
-      await this.checkForConflicts({ linkedinUrl: dto.linkedinUrl }, contactId);
-    }
+  async updateCandidateFields(
+    contactId: string,
+    fields: UpdateContactRepoDto,
+  ): Promise<void> {
+    if (Object.keys(fields).length === 0) return;
 
     const contact = await this.findOneById(contactId);
-    await this.contactRepository.update(contact, dto);
+    await this.contactRepository.update(contact, fields);
   }
 
-  async update(contactId: string, updateContactDto: UpdateContactDto) {
-    const contact = await this.findOneById(contactId);
+  async update(id: string, updateContactDto: UpdateContactDto) {
+    const contact = await this.findOneById(id);
 
     if (updateContactDto.roleId && updateContactDto.roleId !== contact.roleId) {
       await this.rolesService.findOneById(updateContactDto.roleId);
     }
 
-    const { deactivated, emails, mobiles, ...updateDto } = updateContactDto;
-    const emailsAndMobiles = this.normalizeEmailsAndMobiles({
-      emails,
-      mobiles,
-    });
+    await this.checkForConflicts(updateContactDto, contact.contactId);
+
+    const { deactivated, dob, ...updateDto } = updateContactDto;
     const deactivatedAt = deactivated ? new Date() : null;
 
-    await this.checkForConflicts(
-      { ...emailsAndMobiles, linkedinUrl: updateDto.linkedinUrl },
-      contact.contactId,
-    );
-
-    return this.contactRepository.update(
-      contact,
-      {
-        ...updateDto,
-        deactivatedAt,
-      },
-      emailsAndMobiles,
-      {
-        onCreateEmailsAndMobiles: (
-          manager,
-          updatedContact,
-          newEmailsAndMobiles,
-        ) =>
-          this.createEmailsAndMobiles(
-            manager,
-            updatedContact,
-            newEmailsAndMobiles,
-          ),
-        onRemoveEmailsAndMobiles: (manager, removedIds) =>
-          this.removeEmailsAndMobiles(manager, removedIds),
-      },
-    );
+    return this.contactRepository.update(contact, {
+      ...updateDto,
+      ...(dob ? { dob: new Date(dob) } : {}),
+      deactivatedAt,
+    });
   }
 
   async deactivate(id: string): Promise<ContactEntity> {
@@ -202,56 +152,6 @@ export class ContactsService {
 
   // ====== Helper functions ======
 
-  // Runs inside ContactRepository's transaction (via the manager it passes
-  // in) - creates the given contact's emails/mobiles through their own
-  // services, so their conflict-checking and row-building logic lives there,
-  // not duplicated in the contacts layer. ContactRepository re-fetches the
-  // contact afterward rather than reading this back, so there's nothing to
-  // return here.
-  private async createEmailsAndMobiles(
-    manager: EntityManager,
-    contact: ContactEntity,
-    emailsAndMobiles: ContactEmailsAndMobiles,
-  ) {
-    if (emailsAndMobiles.emails?.length) {
-      await this.emailsService.createMany(
-        {
-          contactId: contact.contactId,
-          emails: emailsAndMobiles.emails,
-          verified: false,
-        },
-        manager,
-      );
-    }
-
-    if (emailsAndMobiles.mobiles?.length) {
-      await this.mobileNumbersService.createMany(
-        {
-          contactId: contact.contactId,
-          mobiles: emailsAndMobiles.mobiles,
-          verified: false,
-        },
-        manager,
-      );
-    }
-  }
-
-  // Runs inside ContactRepository's transaction - removes the given
-  // emails/mobiles (by id) through their own services, same reasoning as
-  // createEmailsAndMobiles above.
-  private async removeEmailsAndMobiles(
-    manager: EntityManager,
-    { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
-  ) {
-    if (emailIds.length) {
-      await this.emailsService.deleteMany(emailIds, manager);
-    }
-
-    if (mobileIds.length) {
-      await this.mobileNumbersService.deleteMany(mobileIds, manager);
-    }
-  }
-
   private async checkForConflicts(
     fields: ContactUniqueFields,
     ignoreId?: string,
@@ -263,46 +163,8 @@ export class ContactsService {
 
     if (conflictingContact) {
       throw new ConflictException(
-        'A contact with the same email, mobile number or LinkedIn URL already exists',
+        'A contact with the same email or mobile number already exists',
       );
     }
-  }
-
-  // Trims and de-duplicates so repeated values in one request never reach
-  // the unique indexes.
-  private normalizeEmailsAndMobiles({
-    emails,
-    mobiles,
-  }: ContactEmailsAndMobiles) {
-    const emailsAndMobiles: ContactEmailsAndMobiles = {};
-
-    const emailSet: Set<string> = new Set();
-    const mobileSet: Set<string> = new Set();
-
-    if (emails) {
-      emailsAndMobiles.emails = [];
-
-      for (const email of emails) {
-        emailSet.add(email.trim());
-      }
-
-      for (const email of emailSet) {
-        emailsAndMobiles.emails.push(email);
-      }
-    }
-
-    if (mobiles) {
-      emailsAndMobiles.mobiles = [];
-
-      for (const mobile of mobiles) {
-        mobileSet.add(mobile.trim());
-      }
-
-      for (const mobile of mobileSet) {
-        emailsAndMobiles.mobiles.push(mobile);
-      }
-    }
-
-    return emailsAndMobiles;
   }
 }

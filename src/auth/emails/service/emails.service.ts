@@ -3,11 +3,9 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { EntityManager } from 'typeorm';
 
 import {
   CreateEmailDto,
-  CreateManyEmailsDto,
   FindEmailDto,
   UpdateEmailDto,
 } from '@/auth/emails/dto';
@@ -47,20 +45,6 @@ export class EmailsService {
     });
   }
 
-  async createMany(dto: CreateManyEmailsDto, manager?: EntityManager) {
-    await this.checkExistingEmails(dto.emails);
-
-    const verifiedAt = dto.verified ? new Date() : null;
-
-    const emailsDto = dto.emails.map((email) => ({
-      contactId: dto.contactId,
-      email,
-      verifiedAt,
-    }));
-
-    return this.emailRepository.createMany(emailsDto, manager);
-  }
-
   async update(emailId: string, dto: UpdateEmailDto) {
     const email = await this.findById(emailId);
     let verifiedAt = email.verifiedAt;
@@ -88,10 +72,6 @@ export class EmailsService {
     return await this.emailRepository.delete(email);
   }
 
-  async deleteMany(emailIds: string[], manager?: EntityManager) {
-    return this.emailRepository.deleteMany(emailIds, manager);
-  }
-
   async restore(emailId: string) {
     const email = await this.emailRepository.findById(emailId, true);
 
@@ -109,19 +89,6 @@ export class EmailsService {
 
     if (existingEmail) {
       throw new ConflictException(`Email already exists`);
-    }
-  }
-
-  async checkExistingEmails(emails: string[], ignoreId?: string) {
-    const existingEmails = await this.emailRepository.existsMany(
-      emails,
-      ignoreId,
-    );
-
-    if (existingEmails.length) {
-      const emails = existingEmails.map((email) => email.email);
-
-      throw new ConflictException(`Existing emails: ${emails.join(',')}`);
     }
   }
 }

@@ -1,24 +1,21 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
-  IsEmail,
+  IsBoolean,
+  IsEnum,
   IsInt,
   IsOptional,
   IsString,
-  Length,
-  Matches,
+  IsUrl,
+  IsUUID,
   MinLength,
 } from 'class-validator';
 
-import { onlyNumeric } from '@/shared/constants/regex';
 import {
-  BooleanField,
   DateField,
-  GenderField,
+  EmailField,
+  MobileCountryCodeField,
+  MobileField,
   NameField,
-  StringArrayField,
-  StringField,
-  UrlField,
-  UuidField,
 } from '@/shared/decorators';
 import { GenderEnum } from '@/shared/types';
 
@@ -32,9 +29,75 @@ export class CreateContactDto {
   @NameField({
     description: 'Last name of the contact',
     example: 'Khan',
+  })
+  lastName: string;
+
+  @EmailField({
+    description: 'Email of the contact',
+    example: 'tabish@everyspecialchild.com',
+  })
+  email: string;
+
+  @EmailField({
+    description: 'Alternate email of the contact',
+    example: 'tabish.khan.alt@example.com',
     optional: true,
   })
-  lastName?: string;
+  alternateEmail?: string;
+
+  @EmailField({
+    description: 'Work email of the contact',
+    example: 'tabish.khan@work.com',
+    optional: true,
+  })
+  workEmail?: string;
+
+  @EmailField({
+    description: 'Alternate work email of the contact',
+    example: 'tabish.khan.alt@work.com',
+    optional: true,
+  })
+  alternateWorkEmail?: string;
+
+  @MobileCountryCodeField({
+    description: 'Country code of the mobile number',
+    example: '1',
+  })
+  mobileCountryCode: string;
+
+  @MobileField({
+    description: 'Mobile number of the contact',
+    example: '5551234567',
+  })
+  mobile: string;
+
+  @MobileCountryCodeField({
+    description: 'Country code of the alternate mobile number',
+    example: '1',
+    optional: true,
+  })
+  alternateMobileCountryCode?: string;
+
+  @MobileField({
+    description: 'Alternate mobile number of the contact',
+    example: '5559876543',
+    optional: true,
+  })
+  alternateMobile?: string;
+
+  @MobileCountryCodeField({
+    description: 'Country code of the work mobile number',
+    example: '1',
+    optional: true,
+  })
+  workMobileCountryCode?: string;
+
+  @MobileField({
+    description: 'Work mobile number of the contact',
+    example: '5551112222',
+    optional: true,
+  })
+  workMobile?: string;
 
   @ApiProperty({
     description: 'Password for the contact account',
@@ -44,7 +107,12 @@ export class CreateContactDto {
   @MinLength(8)
   password: string;
 
-  @GenderField({ description: 'Gender of the contact', optional: true })
+  @ApiPropertyOptional({
+    description: 'Gender of the contact',
+    enum: GenderEnum,
+  })
+  @IsOptional()
+  @IsEnum(GenderEnum)
   gender?: GenderEnum;
 
   @DateField({
@@ -54,50 +122,28 @@ export class CreateContactDto {
   })
   dob?: string;
 
-  @StringArrayField({
-    description: 'Emails of the contact',
-    example: ['tabish@everyspecialchild.com'],
-    optional: true,
-  })
-  @IsEmail({}, { each: true })
-  emails?: string[];
-
-  // Same per-item rules as MobileField.
-  @StringArrayField({
-    description: 'Mobile numbers of the contact',
-    example: ['5551234567'],
-    optional: true,
-  })
-  @Length(6, 20, { each: true })
-  @Matches(onlyNumeric, { each: true })
-  mobiles?: string[];
-
-  @StringField({
+  @ApiPropertyOptional({
     description: 'Bio of the contact',
     example: 'A short bio about the contact',
-    optional: true,
   })
+  @IsOptional()
+  @IsString()
   bio?: string;
 
-  @UrlField({
-    description: 'Linkedin URL of the contact',
-    example: 'https://linkedin.com/in/tabishkhan',
-    optional: true,
-  })
-  linkedinUrl?: string;
-
-  @UrlField({
+  @ApiPropertyOptional({
     description: 'Website URL of the contact',
     example: 'https://tabishkhan.com',
-    optional: true,
   })
+  @IsOptional()
+  @IsUrl()
   websiteUrl?: string;
 
-  @UrlField({
+  @ApiPropertyOptional({
     description: 'Profile URL of the contact',
     example: 'https://tabishkhan.com/profile',
-    optional: true,
   })
+  @IsOptional()
+  @IsUrl()
   profileUrl?: string;
 
   @ApiPropertyOptional({
@@ -108,16 +154,18 @@ export class CreateContactDto {
   @IsInt()
   creditsBeyondDegree?: number;
 
-  @BooleanField({
+  @ApiPropertyOptional({
     description: 'Deactivated status of the contact',
     example: false,
-    optional: true,
   })
+  @IsOptional()
+  @IsBoolean()
   deactivated?: boolean;
 
-  @UuidField({
+  @ApiProperty({
     description: 'Role id assigned to the contact',
     example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
   })
+  @IsUUID()
   roleId: string;
 }

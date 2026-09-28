@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Not, Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 
 import { FindEmailDto } from '@/auth/emails/dto';
 import { EmailEntity } from '@/auth/emails/entity';
@@ -59,17 +59,6 @@ export class EmailRepository {
     });
   }
 
-  async existsMany(emails: string[], ignoreId?: string) {
-    return this.repository.find({
-      where: {
-        email: In(emails),
-        ...(ignoreId && {
-          emailId: Not(ignoreId),
-        }),
-      },
-    });
-  }
-
   async findOneByEmail(email: string, ignoreId?: string) {
     return this.repository.findOne({
       where: {
@@ -86,18 +75,6 @@ export class EmailRepository {
     return await this.repository.save(newEmail);
   }
 
-  async createMany(emailsDto: EmailCreate[], manager?: EntityManager) {
-    const repository = manager
-      ? manager.getRepository(EmailEntity)
-      : this.repository;
-
-    const newEmails: EmailEntity[] = [];
-    for (const email of emailsDto) {
-      newEmails.push(repository.create(email));
-    }
-    return await repository.save(newEmails);
-  }
-
   async update(email: EmailEntity, dto: EmailUpdate) {
     this.repository.merge(email, dto);
     return this.repository.save(email);
@@ -106,14 +83,6 @@ export class EmailRepository {
   async delete(email: EmailEntity) {
     email.deletedAt = new Date();
     return this.repository.save(email);
-  }
-
-  async deleteMany(emailIds: string[], manager?: EntityManager) {
-    const repository = manager
-      ? manager.getRepository(EmailEntity)
-      : this.repository;
-
-    await repository.softDelete({ emailId: In(emailIds) });
   }
 
   async restore(email: EmailEntity) {

@@ -4,7 +4,7 @@ import { ContactAddressesService } from '@/auth/contact-addresses/service';
 import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
 import { ContactLanguagesService } from '@/auth/contact-languages/service';
 import { ContactsService } from '@/auth/contacts/service';
-import { ContactUpdate } from '@/auth/contacts/type';
+import { UpdateContactRepoDto } from '@/auth/contacts/type';
 import { LanguagesService } from '@/common/languages/service';
 import {
   NormalizedResumeData,
@@ -244,7 +244,7 @@ export class ResumeService {
           mobile: data.phone ?? undefined,
           alternateMobile: data.alternatePhone ?? undefined,
           linkedinUrl: data.linkedinUrl ?? undefined,
-          dob: this.toContactDob(data.dob),
+          dob: safeDateParse(data.dob) ?? undefined,
         });
 
         await this.syncAddress(newContact.contactId, data);
@@ -271,13 +271,15 @@ export class ResumeService {
       }
     }
 
-    const fields: ContactUpdate = {};
+    const fields: UpdateContactRepoDto = {};
 
     if (data.firstName) fields.firstName = data.firstName;
     if (data.lastName) fields.lastName = data.lastName;
+    if (data.phone) fields.mobile = data.phone;
+    if (data.alternatePhone) fields.alternateMobile = data.alternatePhone;
     if (data.linkedinUrl) fields.linkedinUrl = data.linkedinUrl;
 
-    const dob = this.toContactDob(data.dob);
+    const dob = safeDateParse(data.dob);
     if (dob) fields.dob = dob;
 
     try {
@@ -318,12 +320,6 @@ export class ResumeService {
         `Address enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-  }
-
-  // Affinda's dob is free text — only a parseable date reaches the contact's
-  // `date` column, as a yyyy-MM-dd string.
-  private toContactDob(dob: string | null | undefined): string | undefined {
-    return safeDateFormat(safeDateParse(dob)) ?? undefined;
   }
 
   // A resume qualifies for new-contact creation when it has a name and an
