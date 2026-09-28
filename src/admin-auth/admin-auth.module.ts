@@ -17,6 +17,6 @@ import { AdminAuthService } from './service';
   ],
   controllers: [AdminAuthController],
   providers: [AdminAuthService, AdminGuard, AdminCookieGuard],
-  exports: [AdminGuard],
+  exports: [AdminGuard, AdminCookieGuard],
 })
 export class AdminAuthModule {}
