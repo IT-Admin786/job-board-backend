@@ -4,7 +4,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { StaffsModule } from '@/auth/staffs/staffs.module';
 import { env } from '@/env';
 import { AdminAuthController } from './controller';
-import { AdminGuard } from './guard';
+import { AdminCookieGuard, AdminGuard } from './guard';
 import { AdminAuthService } from './service';
 
 @Module({
@@ -16,7 +16,7 @@ import { AdminAuthService } from './service';
     }),
   ],
   controllers: [AdminAuthController],
-  providers: [AdminAuthService, AdminGuard],
+  providers: [AdminAuthService, AdminGuard, AdminCookieGuard],
   exports: [AdminGuard],
 })
 export class AdminAuthModule {}
