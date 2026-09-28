@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { EntityManager, In, Not, Repository } from 'typeorm';
 
 import { FindMobileNumberDto } from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
@@ -62,6 +62,17 @@ export class MobileNumberRepository {
     });
   }
 
+  async existsMany(mobiles: string[], ignoreId?: string) {
+    return this.repository.find({
+      where: {
+        mobile: In(mobiles),
+        ...(ignoreId && {
+          mobileId: Not(ignoreId),
+        }),
+      },
+    });
+  }
+
   async findOneByMobile(mobile: string, ignoreId?: string) {
     return this.repository.findOne({
       where: {
@@ -78,6 +89,18 @@ export class MobileNumberRepository {
     return await this.repository.save(newMobileNumber);
   }
 
+  async createMany(mobilesDto: MobileNumberCreate[], manager?: EntityManager) {
+    const repository = manager
+      ? manager.getRepository(MobileNumberEntity)
+      : this.repository;
+
+    const newMobileNumbers: MobileNumberEntity[] = [];
+    for (const mobile of mobilesDto) {
+      newMobileNumbers.push(repository.create(mobile));
+    }
+    return await repository.save(newMobileNumbers);
+  }
+
   async update(mobile: MobileNumberEntity, dto: MobileNumberUpdate) {
     this.repository.merge(mobile, dto);
     return this.repository.save(mobile);
@@ -86,6 +109,14 @@ export class MobileNumberRepository {
   async delete(mobile: MobileNumberEntity) {
     mobile.deletedAt = new Date();
     return this.repository.save(mobile);
+  }
+
+  async deleteMany(mobileIds: string[], manager?: EntityManager) {
+    const repository = manager
+      ? manager.getRepository(MobileNumberEntity)
+      : this.repository;
+
+    await repository.softDelete({ mobileId: In(mobileIds) });
   }
 
   async restore(mobile: MobileNumberEntity) {

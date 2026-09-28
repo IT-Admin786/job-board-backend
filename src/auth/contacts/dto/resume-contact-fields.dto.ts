@@ -1,10 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 
-// The candidate-identity fields a resume parse can extract for a Contact —
-// owned by the Contacts module since ResumeService persists them onto
-// ContactEntity (see ResumeService.syncContact). Deliberately excludes
-// address fields (see ResumeAddressFieldsDto in contact-addresses/dto) and
-// email verification/account fields that only exist on a persisted Contact.
 export class ResumeContactFieldsDto {
   @ApiPropertyOptional({ example: 'Rohan', nullable: true })
   firstName: string | null;

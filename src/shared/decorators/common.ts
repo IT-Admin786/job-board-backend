@@ -26,6 +26,17 @@ export function NameColumn(options: ColumnOptions = {}) {
   });
 }
 
+export function TextColumn(options: ColumnOptions = {}) {
+  return Column({
+    transformer: {
+      to: (value?: string) => value?.trim(),
+      from: (value: string) => value,
+    },
+    ...options,
+    type: 'text',
+  });
+}
+
 export function EmailColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,

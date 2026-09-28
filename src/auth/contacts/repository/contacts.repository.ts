@@ -5,10 +5,12 @@ import { Brackets, Repository } from 'typeorm';
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  ContactCreate,
+  ContactCreateOptions,
+  ContactEmailsAndMobiles,
   ContactUniqueFields,
-  CreateApplicantContactRepoDto,
-  CreateContactRepoDto,
-  UpdateContactRepoDto,
+  ContactUpdate,
+  ContactUpdateOptions,
 } from '@/auth/contacts/type';
 import { ActiveStatusEnum } from '@/shared/types';
 
@@ -19,45 +21,42 @@ export class ContactRepository {
     private readonly repository: Repository<ContactEntity>,
   ) {}
 
-  async create(dto: CreateContactRepoDto) {
-    const newContact = this.repository.create(dto);
-    return await this.repository.save(newContact);
-  }
+  async findConflict(fields: ContactUniqueFields, ignoreId?: string) {
+    if (
+      !fields.emails?.length &&
+      !fields.mobiles?.length &&
+      !fields.linkedinUrl
+    ) {
+      return false;
+    }
 
-  findConflict(fields: ContactUniqueFields, ignoreId?: string) {
     const queryBuilder = this.repository.createQueryBuilder('contact');
-    const emailArray = [
-      fields.email,
-      fields.alternateEmail,
-      fields.workEmail,
-      fields.alternateWorkEmail,
-    ];
-    const mobileArray = [
-      fields.mobile,
-      fields.alternateMobile,
-      fields.workMobile,
-    ];
 
-    queryBuilder.where(
+    if (fields.emails?.length) {
+      queryBuilder.leftJoin('contact.emails', 'emails');
+    }
+
+    if (fields.mobiles?.length) {
+      queryBuilder.leftJoin('contact.mobiles', 'mobiles');
+    }
+
+    queryBuilder.andWhere(
       new Brackets((qb) => {
-        qb.orWhere('contact.email IN (:...emails)', { emails: emailArray });
-        qb.orWhere('contact.alternateEmail IN (:...alternateEmails)', {
-          alternateEmails: emailArray,
-        });
-        qb.orWhere('contact.workEmail IN (:...workEmails)', {
-          workEmails: emailArray,
-        });
-        qb.orWhere('contact.alternateWorkEmail IN (:...alternateWorkEmails)', {
-          alternateWorkEmails: emailArray,
-        });
+        if (fields.emails?.length) {
+          qb.orWhere('emails.email IN (:...emails)', { emails: fields.emails });
+        }
 
-        qb.orWhere('contact.mobile IN (:...mobiles)', { mobiles: mobileArray });
-        qb.orWhere('contact.workMobile IN (:...workMobiles)', {
-          workMobiles: mobileArray,
-        });
-        qb.orWhere('contact.alternateMobile IN (:...alternateMobiles)', {
-          alternateMobiles: mobileArray,
-        });
+        if (fields.mobiles?.length) {
+          qb.orWhere('mobiles.mobile IN (:...mobiles)', {
+            mobiles: fields.mobiles,
+          });
+        }
+
+        if (fields.linkedinUrl) {
+          qb.orWhere('contact.linkedinUrl = :linkedinUrl', {
+            linkedinUrl: fields.linkedinUrl,
+          });
+        }
       }),
     );
 
@@ -65,7 +64,7 @@ export class ContactRepository {
       queryBuilder.andWhere('contact.contactId != :ignoreId', { ignoreId });
     }
 
-    return queryBuilder.getOne();
+    return queryBuilder.getExists();
   }
 
   findAll(dto: FindContactDto) {
@@ -74,9 +73,33 @@ export class ContactRepository {
     queryBuilder.leftJoinAndSelect('contact.role', 'role');
 
     if (dto.search) {
+      const search = `%${dto.search}%`;
+
+      // Separate aliases from the selected `emails` / `mobiles` relations, so
+      // filtering on them doesn't trim what's returned for each contact.
+      queryBuilder
+        .leftJoin(
+          'contact.emails',
+          'searchEmails',
+          'searchEmails.email ILIKE :search',
+          { search },
+        )
+        .leftJoin(
+          'contact.mobiles',
+          'searchMobiles',
+          'searchMobiles.mobile ILIKE :search',
+          { search },
+        );
+
       queryBuilder.andWhere(
-        '(contact.firstName ILIKE :search OR contact.lastName ILIKE :search OR contact.email ILIKE :search)',
-        { search: `%${dto.search}%` },
+        new Brackets((qb) => {
+          qb.where(
+            "CONCAT_WS(' ', contact.firstName, contact.lastName) ILIKE :search",
+            { search },
+          )
+            .orWhere('searchEmails.emailId IS NOT NULL')
+            .orWhere('searchMobiles.mobileId IS NOT NULL');
+        }),
       );
     }
 
@@ -102,7 +125,14 @@ export class ContactRepository {
         queryBuilder.andWhere('contact.deactivatedAt IS NULL');
     }
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          emails: true,
+          mobiles: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   findOneById(id: string, withDeleted: boolean = false) {
@@ -110,45 +140,159 @@ export class ContactRepository {
       where: {
         contactId: id,
       },
+      relations: {
+        emails: true,
+        mobiles: true,
+      },
       withDeleted,
     });
   }
 
   findByEmail(email: string) {
-    return this.repository.findOne({ where: { email } });
-  }
-
-  // Applicant contacts created from a resume upload have no password and
-  // possibly no mobile number — see ContactsService.createApplicantContact.
-  createApplicant(data: CreateApplicantContactRepoDto) {
-    const newContact = this.repository.create({
-      ...data,
-      passwordHash: null,
-      deactivatedAt: null,
+    return this.repository.findOne({
+      where: {
+        emails: {
+          email: email,
+        },
+      },
+      relations: {
+        emails: true,
+        mobiles: true,
+      },
     });
-    return this.repository.save(newContact);
   }
 
-  update(contact: ContactEntity, dto: UpdateContactRepoDto) {
-    this.repository.merge(contact, dto);
-    return this.repository.save(contact);
+  async create(
+    dto: ContactCreate,
+    emailsAndMobiles: ContactEmailsAndMobiles = {},
+    options: ContactCreateOptions = {},
+  ) {
+    const { onCreateEmailsAndMobiles } = options;
+
+    const contact = await this.repository.manager.transaction(
+      async (manager) => {
+        const newContact = manager.create(ContactEntity, dto);
+        const savedContact = await manager.save(newContact);
+
+        if (onCreateEmailsAndMobiles) {
+          await onCreateEmailsAndMobiles(
+            manager,
+            savedContact,
+            emailsAndMobiles,
+          );
+        }
+
+        return savedContact;
+      },
+    );
+
+    return (await this.findOneById(contact.contactId))!;
   }
 
-  deactivate(contact: ContactEntity) {
+  async update(
+    contact: ContactEntity,
+    dto: ContactUpdate,
+    emailsAndMobiles: ContactEmailsAndMobiles = {},
+    options: ContactUpdateOptions = {},
+  ) {
+    const { onCreateEmailsAndMobiles, onRemoveEmailsAndMobiles } = options;
+
+    await this.repository.manager.transaction(async (manager) => {
+      const {
+        emails: contactEmails,
+        mobiles: contactMobiles,
+        ...rest
+      } = contact;
+
+      await manager.save(ContactEntity, { ...rest, ...dto });
+
+      const emails = emailsAndMobiles.emails || [];
+      const mobiles = emailsAndMobiles.mobiles || [];
+      const newEmails: string[] = [];
+      const newMobiles: string[] = [];
+      const removingEmailsId: string[] = [];
+      const removingMobilesId: string[] = [];
+
+      if (emails.length) {
+        const currentEmails = contactEmails || [];
+
+        const existingEmails: Set<string> = new Set();
+
+        for (const email of currentEmails) {
+          existingEmails.add(email.email);
+
+          const present = emails.includes(email.email);
+          if (!present) {
+            removingEmailsId.push(email.emailId);
+          }
+        }
+
+        for (const email of emails) {
+          const alreadyPresent = existingEmails.has(email);
+          if (!alreadyPresent) {
+            newEmails.push(email);
+          }
+        }
+      }
+
+      if (mobiles.length) {
+        const currentMobiles = contactMobiles || [];
+
+        const existingMobiles: Set<string> = new Set();
+
+        for (const mobile of currentMobiles) {
+          existingMobiles.add(mobile.mobile);
+
+          const present = mobiles.includes(mobile.mobile);
+          if (!present) {
+            removingMobilesId.push(mobile.mobileId);
+          }
+        }
+
+        for (const mobile of mobiles) {
+          const alreadyPresent = existingMobiles.has(mobile);
+          if (!alreadyPresent) {
+            newMobiles.push(mobile);
+          }
+        }
+      }
+
+      if (
+        (removingEmailsId.length || removingMobilesId.length) &&
+        onRemoveEmailsAndMobiles
+      ) {
+        await onRemoveEmailsAndMobiles(manager, {
+          emailIds: removingEmailsId,
+          mobileIds: removingMobilesId,
+        });
+      }
+
+      if ((newEmails.length || newMobiles.length) && onCreateEmailsAndMobiles) {
+        await onCreateEmailsAndMobiles(manager, contact, {
+          emails: newEmails,
+          mobiles: newMobiles,
+        });
+      }
+    });
+
+    return (await this.findOneById(contact.contactId))!;
+  }
+
+  async deactivate(contact: ContactEntity) {
     contact.deactivatedAt = new Date();
     return this.repository.save(contact);
   }
 
-  activate(contact: ContactEntity) {
+  async activate(contact: ContactEntity) {
     contact.deactivatedAt = null;
     return this.repository.save(contact);
   }
 
-  delete(id: string) {
+  async delete(id: string) {
     return this.repository.softDelete({ contactId: id });
   }
 
-  restore(id: string) {
+  async restore(id: string) {
     return this.repository.restore({ contactId: id });
   }
 }
