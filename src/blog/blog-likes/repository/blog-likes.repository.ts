@@ -22,8 +22,7 @@ export class BlogLikeRepository {
   // insert (not save): save() would silently turn a duplicate like into a
   // no-op update, whereas insert lets the composite primary key reject it.
   async create(dto: BlogLikeKey) {
-    await this.repository.insert(dto);
-    return this.repository.create(dto);
+    return this.repository.insert(dto);
   }
 
   // Likes are physically deleted — the table has no soft-delete column.

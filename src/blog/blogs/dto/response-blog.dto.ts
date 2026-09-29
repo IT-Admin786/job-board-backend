@@ -1,6 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 import { BlogStatusEnum } from '@/blog/types';
+import { DateField, StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class BlogAuthorResponseDto {
@@ -25,48 +26,57 @@ export class BlogResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '0776f4c2-b2c7-4aee-9347-330d697d4d00' })
   blogId: string;
 
-  @ApiProperty({ example: 'Supporting Students with Autism in the Classroom' })
+  @StringField({
+    description: 'blog title',
+    example: 'Supporting Students with Autism in the Classroom',
+  })
   title: string;
 
-  @ApiProperty({ example: 'supporting-students-with-autism-in-the-classroom' })
+  @StringField({
+    description: 'blog slug',
+    example: 'supporting-students-with-autism-in-the-classroom',
+  })
   slug: string;
 
-  @ApiProperty({ example: '<p>Every student learns differently...</p>' })
+  @StringField({
+    description: 'blog content',
+    example: '<p>Every student learns differently...</p>',
+  })
   content: string;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
+    description: 'blog excerpt',
     example: 'Practical strategies for inclusive classrooms.',
-    nullable: true,
+    optional: true,
   })
   excerpt: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
+    description: 'featured image url',
     example: 'https://example.com/images/autism-classroom.jpg',
-    nullable: true,
+    optional: true,
   })
   featuredImage: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
+    description: 'meta title',
     example: 'Supporting Students with Autism | Every Special Child',
-    nullable: true,
+    optional: true,
   })
   metaTitle: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
+    description: 'meta description',
     example:
       'Practical strategies teachers can use to support autistic students.',
-    nullable: true,
+    optional: true,
   })
   metaDescription: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
+    description: 'meta keywords',
     example: 'autism, special education, inclusive classroom',
-    nullable: true,
+    optional: true,
   })
   metaKeywords: string | null;
 
@@ -76,10 +86,10 @@ export class BlogResponseDto extends BaseResponseDto {
   @ApiProperty({ enum: BlogStatusEnum, example: BlogStatusEnum.PUBLISHED })
   status: BlogStatusEnum;
 
-  @ApiProperty({
-    type: Date,
+  @DateField({
+    description: 'published at',
     example: '2026-09-28T10:00:00.000Z',
-    nullable: true,
+    optional: true,
   })
   publishedAt: Date | null;
 

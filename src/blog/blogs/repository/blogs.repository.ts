@@ -2,26 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 
-import { BlogCommentEntity } from '@/blog/blog-comments/entity';
-import { BlogLikeEntity } from '@/blog/blog-likes/entity';
+import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import {
   BlogCreate,
-  BlogFindAllOptions,
   BlogFindOne,
   BlogUpdate,
   BlogWithCounts,
 } from '@/blog/blogs/types';
-import { BlogCommentStatusEnum, BlogStatusEnum } from '@/blog/types';
+import { BlogStatusEnum } from '@/blog/types';
 import { paginate } from '@/shared/utils';
-
-// Raw row shape of createDetailQueryBuilder: the blog's id column plus the
-// two count subqueries (Postgres returns COUNT(*) as a string).
-type BlogCountsRaw = {
-  blog_blog_id: string;
-  likeCount: string;
-  commentCount: string;
-};
 
 @Injectable()
 export class BlogRepository {
@@ -30,7 +20,7 @@ export class BlogRepository {
     private readonly repository: Repository<BlogEntity>,
   ) {}
 
-  async findAll(dto: BlogFindAllOptions): Promise<[BlogWithCounts[], number]> {
+  async findAll(dto: FindBlogDto) {
     const queryBuilder = this.createDetailQueryBuilder();
 
     if (dto.search) {
@@ -50,20 +40,11 @@ export class BlogRepository {
       queryBuilder.andWhere('blog.status = :status', { status: dto.status });
     }
 
-    if (dto.status === BlogStatusEnum.PUBLISHED) {
-      queryBuilder.orderBy('blog.publishedAt', 'DESC');
-    } else {
-      queryBuilder.orderBy('blog.createdAt', 'DESC');
-    }
+    queryBuilder.orderBy('blog.createdAt', 'DESC');
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    const [{ entities, raw }, total] = await Promise.all([
-      queryBuilder.getRawAndEntities(),
-      queryBuilder.getCount(),
-    ]);
-
-    return [this.mapCounts(entities, raw as BlogCountsRaw[]), total];
+    return queryBuilder.getManyAndCount();
   }
 
   async findDetailById(
@@ -79,9 +60,7 @@ export class BlogRepository {
       queryBuilder.andWhere('blog.status = :status', { status });
     }
 
-    const { entities, raw } = await queryBuilder.getRawAndEntities();
-
-    return this.mapCounts(entities, raw as BlogCountsRaw[])[0] ?? null;
+    return queryBuilder.getOne();
   }
 
   async findOne(dto: BlogFindOne, ignoreId?: string) {
@@ -151,40 +130,8 @@ export class BlogRepository {
         'author.firstName',
         'author.lastName',
         'author.profileUrl',
-      ])
-      .addSelect((subQuery) => {
-        return subQuery
-          .select('COUNT(*)', 'count')
-          .from(BlogLikeEntity, 'blogLike')
-          .where('blogLike.blogId = blog.blogId');
-      }, 'likeCount')
-      .addSelect((subQuery) => {
-        return subQuery
-          .select('COUNT(*)', 'count')
-          .from(BlogCommentEntity, 'blogComment')
-          .where('blogComment.blogId = blog.blogId')
-          .andWhere('blogComment.status = :activeCommentStatus', {
-            activeCommentStatus: BlogCommentStatusEnum.ACTIVE,
-          })
-          .andWhere('blogComment.deletedAt IS NULL');
-      }, 'commentCount');
-  }
-
-  // Raw rows are matched to entities by id rather than by position, since
-  // the author join may change how TypeORM orders/deduplicates raw rows.
-  private mapCounts(
-    entities: BlogEntity[],
-    raw: BlogCountsRaw[],
-  ): BlogWithCounts[] {
-    const countsByBlogId = new Map(raw.map((row) => [row.blog_blog_id, row]));
-
-    return entities.map((blog) => {
-      const counts = countsByBlogId.get(blog.blogId);
-
-      return Object.assign(blog, {
-        likeCount: Number(counts?.likeCount ?? 0),
-        commentCount: Number(counts?.commentCount ?? 0),
-      });
-    });
+        'blog.likeCount',
+        'blog.commentCount',
+      ]);
   }
 }

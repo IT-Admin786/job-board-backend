@@ -57,8 +57,4 @@ export class BlogLikesService {
       throw new NotFoundException('Blog like not found');
     }
   }
-
-  async isLiked(blogId: string, contactId: string) {
-    return this.blogLikeRepository.exists({ blogId, userId: contactId });
-  }
 }
