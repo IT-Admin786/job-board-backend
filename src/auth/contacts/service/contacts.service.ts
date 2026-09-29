@@ -55,10 +55,10 @@ export class ContactsService {
   async create(createContactDto: CreateContactDto) {
     const { password, deactivated, emails, mobiles, ...rest } =
       createContactDto;
-    const emailsAndMobiles = this.normalizeEmailsAndMobiles({
+    const emailsAndMobiles = {
       emails,
       mobiles,
-    });
+    };
 
     await this.rolesService.findOneById(createContactDto.roleId);
     await this.checkForConflicts({
@@ -102,10 +102,10 @@ export class ContactsService {
     if (input.mobile) mobiles.push(input.mobile);
     if (input.alternateMobile) mobiles.push(input.alternateMobile);
 
-    const emailsAndMobiles = this.normalizeEmailsAndMobiles({
+    const emailsAndMobiles = {
       emails,
       mobiles,
-    });
+    };
     const linkedinUrl = input.linkedinUrl;
 
     await this.checkForConflicts({ ...emailsAndMobiles, linkedinUrl });
@@ -145,10 +145,10 @@ export class ContactsService {
     }
 
     const { deactivated, emails, mobiles, ...updateDto } = updateContactDto;
-    const emailsAndMobiles = this.normalizeEmailsAndMobiles({
+    const emailsAndMobiles = {
       emails,
       mobiles,
-    });
+    };
     const deactivatedAt = deactivated ? new Date() : null;
 
     await this.checkForConflicts(
@@ -266,43 +266,5 @@ export class ContactsService {
         'A contact with the same email, mobile number or LinkedIn URL already exists',
       );
     }
-  }
-
-  // Trims and de-duplicates so repeated values in one request never reach
-  // the unique indexes.
-  private normalizeEmailsAndMobiles({
-    emails,
-    mobiles,
-  }: ContactEmailsAndMobiles) {
-    const emailsAndMobiles: ContactEmailsAndMobiles = {};
-
-    const emailSet: Set<string> = new Set();
-    const mobileSet: Set<string> = new Set();
-
-    if (emails) {
-      emailsAndMobiles.emails = [];
-
-      for (const email of emails) {
-        emailSet.add(email.trim());
-      }
-
-      for (const email of emailSet) {
-        emailsAndMobiles.emails.push(email);
-      }
-    }
-
-    if (mobiles) {
-      emailsAndMobiles.mobiles = [];
-
-      for (const mobile of mobiles) {
-        mobileSet.add(mobile.trim());
-      }
-
-      for (const mobile of mobileSet) {
-        emailsAndMobiles.mobiles.push(mobile);
-      }
-    }
-
-    return emailsAndMobiles;
   }
 }

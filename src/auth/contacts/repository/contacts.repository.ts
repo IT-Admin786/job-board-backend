@@ -70,26 +70,13 @@ export class ContactRepository {
   findAll(dto: FindContactDto) {
     const queryBuilder = this.repository.createQueryBuilder('contact');
 
-    queryBuilder.leftJoinAndSelect('contact.role', 'role');
+    queryBuilder
+      .leftJoinAndSelect('contact.role', 'role')
+      .leftJoinAndSelect('contact.emails', 'emails')
+      .leftJoinAndSelect('contact.mobiles', 'mobiles');
 
     if (dto.search) {
       const search = `%${dto.search}%`;
-
-      // Separate aliases from the selected `emails` / `mobiles` relations, so
-      // filtering on them doesn't trim what's returned for each contact.
-      queryBuilder
-        .leftJoin(
-          'contact.emails',
-          'searchEmails',
-          'searchEmails.email ILIKE :search',
-          { search },
-        )
-        .leftJoin(
-          'contact.mobiles',
-          'searchMobiles',
-          'searchMobiles.mobile ILIKE :search',
-          { search },
-        );
 
       queryBuilder.andWhere(
         new Brackets((qb) => {
@@ -97,8 +84,8 @@ export class ContactRepository {
             "CONCAT_WS(' ', contact.firstName, contact.lastName) ILIKE :search",
             { search },
           )
-            .orWhere('searchEmails.emailId IS NOT NULL')
-            .orWhere('searchMobiles.mobileId IS NOT NULL');
+            .orWhere('emails.email ILIKE :search', { search })
+            .orWhere('mobiles.mobile ILIKE :search', { search });
         }),
       );
     }
