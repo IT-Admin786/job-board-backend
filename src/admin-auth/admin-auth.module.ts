@@ -17,9 +17,6 @@ import { AdminAuthService } from './service';
   ],
   controllers: [AdminAuthController],
   providers: [AdminAuthService, AdminGuard, AdminCookieGuard],
-  // JwtModule and StaffsModule are re-exported because a guard used via
-  // @AdminAuth()/@AdminCookieAuth() is instantiated in the importing
-  // module, which then needs the guard's own dependencies.
-  exports: [AdminGuard, AdminCookieGuard, JwtModule, StaffsModule],
+  exports: [AdminGuard, AdminCookieGuard],
 })
 export class AdminAuthModule {}
