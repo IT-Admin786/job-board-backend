@@ -39,7 +39,7 @@ export class BaseResponseDto {
   @ApiProperty({})
   createdAt: Date;
 
-  @ApiProperty({})
+  @ApiProperty({ example: '2025-02-02T00:00:00.000Z' })
   updatedAt: Date | null;
 }
 

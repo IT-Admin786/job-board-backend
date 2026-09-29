@@ -1,7 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional } from 'class-validator';
+import { IsEnum, IsOptional, IsPhoneNumber } from 'class-validator';
 
-import { BooleanField, MobileField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  MobileField,
+  StringArrayField,
+  UuidField,
+} from '@/shared/decorators';
 import { MobileTypeEnum } from '@/shared/types';
 
 export class CreateMobileNumberDto {
@@ -19,6 +24,23 @@ export class CreateMobileNumberDto {
   @IsEnum(MobileTypeEnum)
   @IsOptional()
   mobileType?: MobileTypeEnum;
+
+  @UuidField({
+    description: 'contact id',
+  })
+  contactId: string;
+
+  @BooleanField({ description: 'verified' })
+  verified: boolean;
+}
+
+export class CreateManyMobileNumberDto {
+  @StringArrayField({
+    description: 'mobiles',
+    example: ['8767876789'],
+  })
+  @IsPhoneNumber(undefined, { each: true })
+  mobiles: string[];
 
   @UuidField({
     description: 'contact id',
