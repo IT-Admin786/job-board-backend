@@ -1,0 +1,157 @@
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import {
+  CreateBlogDto,
+  FindBlogDto,
+  FindBlogPublicDto,
+  UpdateBlogDto,
+} from '@/blog/blogs/dto';
+import { BlogRepository } from '@/blog/blogs/repository';
+import { BlogFindOne } from '@/blog/blogs/types';
+import { BlogStatusEnum } from '@/blog/types';
+
+@Injectable()
+export class BlogsService {
+  constructor(private readonly blogRepository: BlogRepository) {}
+
+  async findAll(dto: FindBlogDto) {
+    const [blogs, total] = await this.blogRepository.findAll(dto);
+
+    return { data: blogs, total };
+  }
+
+  // Public listings only ever show published blogs.
+  async findAllPublic(dto: FindBlogPublicDto) {
+    const [blogs, total] = await this.blogRepository.findAll({
+      ...dto,
+      status: BlogStatusEnum.PUBLISHED,
+    });
+
+    return { data: blogs, total };
+  }
+
+  async findDetailById(blogId: string) {
+    const blog = await this.blogRepository.findDetailById(blogId);
+
+    if (!blog) {
+      throw new NotFoundException('Blog not found');
+    }
+
+    return blog;
+  }
+
+  // Draft and archived blogs are reported as not found rather than
+  // forbidden, so their existence isn't revealed publicly.
+  async findPublishedDetailById(blogId: string) {
+    const blog = await this.blogRepository.findDetailById(
+      blogId,
+      BlogStatusEnum.PUBLISHED,
+    );
+
+    if (!blog) {
+      throw new NotFoundException('Blog not found');
+    }
+
+    return blog;
+  }
+
+  async findById(blogId: string) {
+    const blog = await this.blogRepository.findById(blogId);
+
+    if (!blog) {
+      throw new NotFoundException('Blog not found');
+    }
+
+    return blog;
+  }
+
+  async findPublishedById(blogId: string) {
+    const blog = await this.findById(blogId);
+
+    if (blog.status !== BlogStatusEnum.PUBLISHED) {
+      throw new NotFoundException('Blog not found');
+    }
+
+    return blog;
+  }
+
+  // authorId always comes from the authenticated staff member, never from
+  // the request body.
+  async create(authorId: string, dto: CreateBlogDto) {
+    await this.checkExistingBlog({ slug: dto.slug });
+
+    const blog = await this.blogRepository.create({ ...dto, authorId });
+
+    return this.findDetailById(blog.blogId);
+  }
+
+  async update(blogId: string, dto: UpdateBlogDto) {
+    const blog = await this.findById(blogId);
+
+    if (dto.slug) {
+      await this.checkExistingBlog({ slug: dto.slug }, blogId);
+    }
+
+    await this.blogRepository.update(blog, dto);
+
+    return this.findDetailById(blogId);
+  }
+
+  async publish(blogId: string) {
+    const blog = await this.findById(blogId);
+
+    if (blog.status === BlogStatusEnum.PUBLISHED) {
+      throw new ConflictException('Blog is already published');
+    }
+
+    await this.blogRepository.publish(blog);
+
+    return this.findDetailById(blogId);
+  }
+
+  async archive(blogId: string) {
+    const blog = await this.findById(blogId);
+
+    if (blog.status === BlogStatusEnum.ARCHIVED) {
+      throw new ConflictException('Blog is already archived');
+    }
+
+    await this.blogRepository.archive(blog);
+
+    return this.findDetailById(blogId);
+  }
+
+  async delete(blogId: string) {
+    await this.findById(blogId);
+
+    return this.blogRepository.delete(blogId);
+  }
+
+  async restore(blogId: string) {
+    const blog = await this.blogRepository.findById(blogId, true);
+
+    if (!blog) {
+      throw new NotFoundException('Blog not found');
+    }
+
+    // The slug is only unique among non-deleted blogs, so another blog may
+    // have taken it while this one was deleted.
+    await this.checkExistingBlog({ slug: blog.slug }, blogId);
+
+    return this.blogRepository.restore(blogId);
+  }
+
+  // ====== Helper functions ======
+
+  async checkExistingBlog(dto: BlogFindOne, ignoreId?: string) {
+    const existingBlog = await this.blogRepository.findOne(dto, ignoreId);
+
+    if (existingBlog !== null) {
+      throw new ConflictException('Blog with same slug already exists');
+    }
+  }
+}

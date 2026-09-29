@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AdminAuthModule } from './admin-auth/admin-auth.module';
 import { AuthModule } from './auth/auth.module';
+import { BlogModule } from './blog/blog.module';
 import { CommonModule } from './common/common.module';
 import { env } from './env';
 import { GlobalModule } from './global/global.module';
@@ -37,6 +38,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
     PaymentModule,
     GlobalModule,
     FileUploadModule,
+    BlogModule,
   ],
 })
 export class AppModule {}
