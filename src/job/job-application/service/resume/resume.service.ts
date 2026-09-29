@@ -244,7 +244,7 @@ export class ResumeService {
           mobile: data.phone ?? undefined,
           alternateMobile: data.alternatePhone ?? undefined,
           linkedinUrl: data.linkedinUrl ?? undefined,
-          dob: this.toContactDob(data.dob),
+          dob: safeDateFormat(safeDateParse(data.dob)) ?? undefined,
         });
 
         await this.syncAddress(newContact.contactId, data);
@@ -277,7 +277,7 @@ export class ResumeService {
     if (data.lastName) fields.lastName = data.lastName;
     if (data.linkedinUrl) fields.linkedinUrl = data.linkedinUrl;
 
-    const dob = this.toContactDob(data.dob);
+    const dob = safeDateFormat(safeDateParse(data.dob));
     if (dob) fields.dob = dob;
 
     try {
@@ -318,12 +318,6 @@ export class ResumeService {
         `Address enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
-  }
-
-  // Affinda's dob is free text — only a parseable date reaches the contact's
-  // `date` column, as a yyyy-MM-dd string.
-  private toContactDob(dob: string | null | undefined): string | undefined {
-    return safeDateFormat(safeDateParse(dob)) ?? undefined;
   }
 
   // A resume qualifies for new-contact creation when it has a name and an
