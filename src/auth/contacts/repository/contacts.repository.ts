@@ -112,7 +112,14 @@ export class ContactRepository {
         queryBuilder.andWhere('contact.deactivatedAt IS NULL');
     }
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          emails: true,
+          mobiles: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   findOneById(id: string, withDeleted: boolean = false) {
