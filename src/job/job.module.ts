@@ -3,7 +3,6 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobRecruitmentTimelineEntity } from '@/job/entity/job-recruitment-timelines.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
@@ -13,6 +12,8 @@ import { JobCertificationEntity } from './entity/job-certifications.entity';
 import { JobApplicationsModule } from './job-application/job-applications.module';
 import { JobBenefitTemplatesModule } from './job-benefit-templates/job-benefit-templates.module';
 import { JobCategoriesModule } from './job-categories/job-categories.module';
+import { JobEducationsModule } from './job-educations/job-educations.module';
+import { JobEmploymentHistoriesModule } from './job-employment-histories/job-employment-histories.module';
 import { JobProfileTemplatesModule } from './job-profile-templates/job-profile-templates.module';
 import { JobProfilesModule } from './job-profiles/job-profiles.module';
 import { JobsModule } from './jobs/jobs.module';
@@ -26,7 +27,6 @@ import { JobsModule } from './jobs/jobs.module';
         JobRecruitmentTimelineEntity,
         ApplicationLanguageEntity,
         JobApplicationAddressEntity,
-        JobEducationEntity,
         JobReferenceEntity,
         JobCertificationEntity,
       ],
@@ -39,6 +39,8 @@ import { JobsModule } from './jobs/jobs.module';
     JobProfilesModule,
     JobProfileTemplatesModule,
     JobBenefitTemplatesModule,
+    JobEducationsModule,
+    JobEmploymentHistoriesModule,
   ],
 })
 export class JobModule {}
