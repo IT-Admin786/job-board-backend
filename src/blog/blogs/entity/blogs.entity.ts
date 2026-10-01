@@ -5,11 +5,10 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
-  VirtualColumn,
 } from 'typeorm';
 
 import { StaffEntity } from '@/auth/staffs/entity';
-import { BlogCommentStatusEnum, BlogStatusEnum } from '@/blog/types';
+import { BlogStatusEnum } from '@/blog/types';
 import { StringColumn, TextColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -62,32 +61,6 @@ export class BlogEntity extends BaseEntity {
 
   @Column({ name: 'published_at', type: 'timestamp', nullable: true })
   publishedAt: Date | null;
-
-  // Computed counts, not stored columns. select: false keeps them out of
-  // every other blog query; list/detail queries add them explicitly.
-  @VirtualColumn({
-    type: 'int',
-    select: false,
-    query: (alias) =>
-      `SELECT COUNT(*) FROM "blog"."blog_likes" "bl" WHERE "bl"."blog_id" = ${alias}."blog_id"`,
-    transformer: {
-      to: (value: number) => value,
-      from: (value: string) => Number(value),
-    },
-  })
-  likeCount: number;
-
-  @VirtualColumn({
-    type: 'int',
-    select: false,
-    query: (alias) =>
-      `SELECT COUNT(*) FROM "blog"."blog_comments" "bc" WHERE "bc"."blog_id" = ${alias}."blog_id" AND "bc"."status" = '${BlogCommentStatusEnum.ACTIVE}' AND "bc"."deleted_at" IS NULL`,
-    transformer: {
-      to: (value: number) => value,
-      from: (value: string) => Number(value),
-    },
-  })
-  commentCount: number;
 
   // Relations
 

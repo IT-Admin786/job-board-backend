@@ -1,7 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 import { BlogStatusEnum } from '@/blog/types';
-import { DateField, StringField } from '@/shared/decorators';
+import {
+  DateField,
+  StringField,
+  UrlField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class BlogAuthorResponseDto {
@@ -14,10 +19,10 @@ export class BlogAuthorResponseDto {
   @ApiProperty({ type: String, example: 'Smith', nullable: true })
   lastName: string | null;
 
-  @ApiProperty({
-    type: String,
+  @UrlField({
+    description: 'Profile URL of the contact',
     example: 'https://example.com/staff/jane-smith.jpg',
-    nullable: true,
+    optional: true,
   })
   profileUrl: string | null;
 }
@@ -51,7 +56,7 @@ export class BlogResponseDto extends BaseResponseDto {
   })
   excerpt: string | null;
 
-  @StringField({
+  @UrlField({
     description: 'featured image url',
     example: 'https://example.com/images/autism-classroom.jpg',
     optional: true,
@@ -80,7 +85,7 @@ export class BlogResponseDto extends BaseResponseDto {
   })
   metaKeywords: string | null;
 
-  @ApiProperty({ example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590' })
+  @UuidField({ example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590' })
   authorId: string;
 
   @ApiProperty({ enum: BlogStatusEnum, example: BlogStatusEnum.PUBLISHED })
