@@ -30,7 +30,9 @@ export const serverSchema = {
   FILE_UPLOAD_MAX_FILES: z.coerce.number().int().positive().default(5),
   FILE_UPLOAD_ALLOWED_MIME_TYPES: z
     .string()
-    .default('image/jpeg,image/png,application/pdf')
+    .default(
+      'image/jpeg,image/png,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    )
     .transform((value) => value.split(',').map((type) => type.trim())),
 
   // Only required when FILE_UPLOAD_PROVIDER=local - LocalStorageProvider
@@ -70,7 +72,7 @@ export const serverSchema = {
   // the host, or http://<compose-service-name>:8080 (e.g.
   // http://affinda-parser:8080) when NestJS itself runs inside the same
   // Docker Compose network — see docker-compose.yml.
-  AFFINDA_RESUME_PARSER_URL: z.string().url().default('http://localhost:8080'),
+  AFFINDA_RESUME_PARSER_URL: z.url().default('http://localhost:8080'),
   AFFINDA_RESUME_PARSER_TIMEOUT_MS: z.coerce
     .number()
     .int()

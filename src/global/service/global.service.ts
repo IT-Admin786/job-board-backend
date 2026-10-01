@@ -144,10 +144,17 @@ export class GlobalService {
       class: autocomplete.class,
       type: autocomplete.type,
       address: {
+        name: autocomplete.address?.name,
+        city: autocomplete.address?.city,
+        state: autocomplete.address?.state,
+        stateCode: autocomplete.address?.state_code,
+        country: autocomplete.address?.country,
         countryCode: autocomplete.address?.country_code,
+        county: autocomplete.address?.county,
+        road: autocomplete.address?.road,
+        suburb: autocomplete.address?.suburb,
         neighbourhood: autocomplete.address?.neighbourhood,
         zipCode: autocomplete.address?.postcode,
-        ...autocomplete.address,
       },
     };
   }

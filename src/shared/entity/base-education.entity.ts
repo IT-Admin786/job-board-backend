@@ -1,7 +1,7 @@
 import { Column } from 'typeorm';
 
-import { EducationLevel } from '@/shared/types';
 import { BaseEntity } from '@/shared/entity';
+import { EducationLevel } from '@/shared/types';
 
 export class BaseEducationEntity extends BaseEntity {
   @Column({
@@ -49,11 +49,4 @@ export class BaseEducationEntity extends BaseEntity {
 
   @Column({ name: 'gpa', type: 'decimal' })
   gpa: string;
-
-  @Column({
-    name: 'semester_credit_hours_earned',
-    type: 'decimal',
-    nullable: true,
-  })
-  semesterCreditHoursEarned: string | null;
 }

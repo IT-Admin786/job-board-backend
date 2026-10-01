@@ -12,10 +12,10 @@ export enum LanguageAbilityEnum {
 }
 
 export enum EducationLevel {
-  GED = 'GED',
   GRADUATE = 'Graduate',
   UNDERGRADUATE = 'Undergraduate',
   HIGH_SCHOOL = 'High School',
+  GED = 'GED',
 }
 
 export enum CertificationStateEnum {

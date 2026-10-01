@@ -2,7 +2,7 @@ import {
   Column,
   Entity,
   JoinColumn,
-  ManyToOne,
+  OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
@@ -19,14 +19,10 @@ export class JobApplicationAddressEntity extends BaseAddressEntity {
 
   // Relations
 
-  @ManyToOne(
-    () => JobApplicationEntity,
-    (application) => application.addresses,
-    {
-      nullable: false,
-      onDelete: 'CASCADE',
-    },
-  )
+  @OneToOne(() => JobApplicationEntity, (application) => application.address, {
+    nullable: false,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'job_application_id' })
   jobApplication: JobApplicationEntity;
 }

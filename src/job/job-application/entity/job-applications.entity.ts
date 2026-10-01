@@ -4,6 +4,7 @@ import {
   JoinColumn,
   ManyToOne,
   OneToMany,
+  OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
@@ -12,6 +13,7 @@ import { ApplicationLanguageEntity } from '@/job/entity/application-languages.en
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
+import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
@@ -145,6 +147,14 @@ export class JobApplicationEntity extends BaseEntity {
   @Column({ name: 'remark', type: 'varchar', length: 255, nullable: true })
   remark: string | null;
 
+  @Column({
+    name: 'preferred_contact_method',
+    type: 'enum',
+    enum: PreferredContactMethod,
+    default: PreferredContactMethod.BOTH,
+  })
+  preferredContactMethod: PreferredContactMethod;
+
   // Relations
 
   @ManyToOne(() => ContactEntity, (contact) => contact.jobApplications, {
@@ -179,14 +189,14 @@ export class JobApplicationEntity extends BaseEntity {
   )
   attachments: JobAttachmentEntity[] | null;
 
-  @OneToMany(
+  @OneToOne(
     () => JobApplicationAddressEntity,
     (address) => address.jobApplication,
     {
       nullable: true,
     },
   )
-  addresses: JobApplicationAddressEntity[] | null;
+  address: JobApplicationAddressEntity | null;
 
   @OneToMany(
     () => JobEducationEntity,

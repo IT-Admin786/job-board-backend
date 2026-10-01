@@ -23,6 +23,12 @@ class LocationResponseAddressDto {
   state?: string;
 
   @StringField({
+    example: 'NY',
+    optional: true,
+  })
+  stateCode?: string;
+
+  @StringField({
     example: '10007',
     optional: true,
   })
@@ -54,6 +60,12 @@ class LocationResponseAddressDto {
     optional: true,
   })
   countryCode?: string;
+
+  @StringField({
+    example: 'Levittown',
+    optional: true,
+  })
+  neighbourhood?: string;
 }
 
 export class LocationResponseDto {

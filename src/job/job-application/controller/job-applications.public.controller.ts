@@ -1,23 +1,67 @@
-import { Body, Controller, Post } from '@nestjs/common';
+import { Body, Controller, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
+  CreateJobApplicationDto,
   ResumeUploadResponseDto,
+  UpdateJobApplicationDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
-import { ResumeService } from '@/job/job-application/service';
+import { JobApplicationEntity } from '@/job/job-application/entity';
+import {
+  JobApplicationsService,
+  ResumeService,
+} from '@/job/job-application/service';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import {
   ApiSuccessResponse,
+  ApiSuccessResponseNoData,
   UploadedFile,
   UploadFile,
+  UuidParam,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
 @Controller('job-applications')
 @ApiTags('Job Applications Public')
 export class JobApplicationsPublicController {
-  constructor(private readonly resumeService: ResumeService) {}
+  constructor(
+    private readonly resumeService: ResumeService,
+    private readonly jobApplicationService: JobApplicationsService,
+  ) {}
+
+  @Post()
+  @ApiSuccessResponseNoData('Job Application Saved Successfully')
+  async saveJobApplication(
+    @Body() dto: CreateJobApplicationDto,
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
+    const application =
+      await this.jobApplicationService.saveJobApplication(dto);
+
+    return {
+      success: true,
+      message: 'Job application saved successfully',
+      data: application,
+    };
+  }
+
+  @Put(':jobApplicationId')
+  @ApiSuccessResponseNoData('Job Application Updated Successfully')
+  async updateJobApplication(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Body() dto: UpdateJobApplicationDto,
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
+    const application = await this.jobApplicationService.updateJobApplication(
+      jobApplicationId,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Job application updated successfully',
+      data: application,
+    };
+  }
 
   @Post('resume')
   @ApiOperation({

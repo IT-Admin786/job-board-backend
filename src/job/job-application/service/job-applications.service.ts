@@ -1,7 +1,9 @@
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import {
+  CreateJobApplicationDto,
   FindJobApplicationDto,
+  UpdateJobApplicationDto,
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
 import { JobApplicationRepository } from '@/job/job-application/repository';
@@ -29,6 +31,26 @@ export class JobApplicationsService {
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date(),
     });
+  }
+
+  async saveJobApplication(dto: CreateJobApplicationDto) {
+    return this.jobApplicationRepository.createPublic(dto);
+  }
+
+  async updateJobApplication(
+    jobApplicationId: string,
+    dto: UpdateJobApplicationDto,
+  ) {
+    const jobApplication = await this.jobApplicationRepository.updatePublic(
+      jobApplicationId,
+      dto,
+    );
+
+    if (!jobApplication) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    return jobApplication;
   }
 
   async countApplicants(jobId: string) {
