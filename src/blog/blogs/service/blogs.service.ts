@@ -46,9 +46,9 @@ export class BlogsService {
 
   // Draft and archived blogs are reported as not found rather than
   // forbidden, so their existence isn't revealed publicly.
-  async findPublishedDetailById(blogId: string) {
-    const blog = await this.blogRepository.findDetailById(
-      blogId,
+  async findPublishedDetailBySlug(slug: string) {
+    const blog = await this.blogRepository.findDetailBySlug(
+      slug,
       BlogStatusEnum.PUBLISHED,
     );
 

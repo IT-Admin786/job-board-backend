@@ -7,7 +7,7 @@ import { BlogWithCounts } from '@/blog/blogs/types';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
-  UuidParam,
+  SlugParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
@@ -32,14 +32,14 @@ export class BlogsPublicController {
     };
   }
 
-  @Get(':blogId')
-  @ApiOperation({ summary: 'Find published blog based on blog id' })
+  @Get(':slug')
+  @ApiOperation({ summary: 'Find published blog based on blog slug' })
   @ApiSuccessResponse(BlogResponseDto, 'Blog found successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
-  async findById(
-    @UuidParam('blogId') blogId: string,
+  async findBySlug(
+    @SlugParam('slug') slug: string,
   ): Promise<ApiResponseDto<BlogWithCounts>> {
-    const blog = await this.blogsService.findPublishedDetailById(blogId);
+    const blog = await this.blogsService.findPublishedDetailBySlug(slug);
 
     return {
       success: true,

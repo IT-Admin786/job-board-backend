@@ -71,6 +71,24 @@ export class BlogRepository {
     return blog ?? null;
   }
 
+  async findDetailBySlug(
+    slug: string,
+    status?: BlogStatusEnum,
+  ): Promise<BlogWithCounts | null> {
+    const queryBuilder = this.createDetailQueryBuilder().where(
+      'blog.slug = :slug',
+      { slug },
+    );
+
+    if (status) {
+      queryBuilder.andWhere('blog.status = :status', { status });
+    }
+
+    const [blog] = await this.getManyWithCounts(queryBuilder);
+
+    return blog ?? null;
+  }
+
   async findOne(dto: BlogFindOne, ignoreId?: string) {
     const queryBuilder = this.repository.createQueryBuilder('blog');
 
