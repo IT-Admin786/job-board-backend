@@ -145,6 +145,20 @@ export class BlogsService {
     return this.blogRepository.restore(blogId);
   }
 
+  // Likes are a plain counter: individual likes aren't stored, so there is
+  // no per-user "already liked" check. These have no controller yet.
+  async like(blogId: string) {
+    await this.findPublishedById(blogId);
+
+    await this.blogRepository.incrementLikeCount(blogId);
+  }
+
+  async unlike(blogId: string) {
+    await this.findById(blogId);
+
+    await this.blogRepository.decrementLikeCount(blogId);
+  }
+
   // ====== Helper functions ======
 
   async checkExistingBlog(dto: BlogFindOne, ignoreId?: string) {

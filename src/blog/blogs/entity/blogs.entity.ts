@@ -51,6 +51,9 @@ export class BlogEntity extends BaseEntity {
   @UuidColumn({ name: 'author_id' })
   authorId: string;
 
+  @Column({ name: 'like_count', type: 'integer', default: 0 })
+  likeCount: number;
+
   @Column({
     name: 'status',
     type: 'enum',

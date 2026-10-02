@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
+import { Brackets, MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { BlogCommentEntity } from '@/blog/blog-comments/entity';
-import { BlogLikeEntity } from '@/blog/blog-likes/entity';
 import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import {
@@ -124,9 +123,23 @@ export class BlogRepository {
     return this.repository.restore({ blogId });
   }
 
+  async incrementLikeCount(blogId: string) {
+    return this.repository.increment({ blogId }, 'likeCount', 1);
+  }
+
+  // Individual likes aren't stored, so the counter is the only guard against
+  // going negative.
+  async decrementLikeCount(blogId: string) {
+    return this.repository.decrement(
+      { blogId, likeCount: MoreThan(0) },
+      'likeCount',
+      1,
+    );
+  }
+
   // ====== Helper functions ======
 
-  // Blog + author + like/comment counts.
+  // Blog + author + comment count. likeCount is a column on the blog itself.
   private createDetailQueryBuilder(): SelectQueryBuilder<BlogEntity> {
     return this.repository
       .createQueryBuilder('blog')
@@ -135,31 +148,22 @@ export class BlogRepository {
         (sq) =>
           sq
             .select('COUNT(*)')
-            .from(BlogLikeEntity, 'bl')
-            .where('bl.blogId = blog.blogId'),
-        'likeCount',
-      )
-      .addSelect(
-        (sq) =>
-          sq
-            .select('COUNT(*)')
             .from(BlogCommentEntity, 'bc')
             .where('bc.blogId = blog.blogId')
-            .andWhere('bc.status = :active', {
-              active: BlogCommentStatusEnum.ACTIVE,
+            .andWhere('bc.status = :approved', {
+              approved: BlogCommentStatusEnum.APPROVED,
             }),
         'commentCount',
       );
   }
 
-  // The counts come back as raw (string) columns, so they are matched to
-  // their blog by id rather than by row position.
+  // The count comes back as a raw (string) column, so it is matched to its
+  // blog by id rather than by row position.
   private async getManyWithCounts(
     queryBuilder: SelectQueryBuilder<BlogEntity>,
   ): Promise<BlogWithCounts[]> {
     const { entities, raw } = await queryBuilder.getRawAndEntities<{
       blog_blog_id: string;
-      likeCount: string | null;
       commentCount: string | null;
     }>();
 
@@ -170,7 +174,6 @@ export class BlogRepository {
 
       return {
         ...blog,
-        likeCount: Number(counts?.likeCount ?? 0),
         commentCount: Number(counts?.commentCount ?? 0),
       };
     });

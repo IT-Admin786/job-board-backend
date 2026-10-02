@@ -5,7 +5,7 @@ export enum BlogStatusEnum {
 }
 
 export enum BlogCommentStatusEnum {
-  ACTIVE = 'active',
-  DELETED = 'deleted',
   PENDING = 'pending',
+  APPROVED = 'approved',
+  REJECTED = 'rejected',
 }

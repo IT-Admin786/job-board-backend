@@ -1,6 +1,11 @@
+import { BlogCommentStatusEnum } from '@/blog/types';
+
 export interface BlogCommentCreate {
   blogId: string;
-  userId: string;
+  email: string;
+  phone: string;
   comment: string;
   parentCommentId: string | null;
+  status: BlogCommentStatusEnum;
+  likeCount: number;
 }

@@ -1,11 +1,28 @@
 import { Transform } from 'class-transformer';
 import { IsNotEmpty } from 'class-validator';
 
-import { StringField, UuidField } from '@/shared/decorators';
+import {
+  EmailField,
+  MobileField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 
-// The commenting contact is never part of this body — it must come from the
-// authenticated contact.
+// status and likeCount are always set by the backend: a new comment starts
+// pending moderation with no likes.
 export class CreateBlogCommentDto {
+  @EmailField({
+    description: 'email of the commenter',
+    example: 'john.doe@example.com',
+  })
+  email: string;
+
+  @MobileField({
+    description: 'phone number of the commenter',
+    example: '9876543210',
+  })
+  phone: string;
+
   @StringField({
     description: 'comment text',
     example: 'Very useful article',

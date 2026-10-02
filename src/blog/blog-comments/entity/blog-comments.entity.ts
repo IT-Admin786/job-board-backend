@@ -8,10 +8,14 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { ContactEntity } from '@/auth/contacts/entity';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogCommentStatusEnum } from '@/blog/types';
-import { UuidColumn } from '@/shared/decorators';
+import {
+  EmailColumn,
+  StringColumn,
+  TextColumn,
+  UuidColumn,
+} from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'blog', name: 'blog_comments' })
@@ -25,22 +29,30 @@ export class BlogCommentEntity extends BaseEntity {
   @UuidColumn({ name: 'blog_id' })
   blogId: string;
 
-  @UuidColumn({ name: 'user_id' })
-  userId: string;
+  // The commenter's contact details are never shown publicly — select them
+  // explicitly where they are needed.
+  @EmailColumn({ name: 'email', select: false })
+  email: string;
+
+  @StringColumn({ name: 'phone', length: 30, select: false })
+  phone: string;
 
   @UuidColumn({ name: 'parent_comment_id', nullable: true })
   parentCommentId: string | null;
 
-  @Column({ name: 'comment', type: 'text' })
+  @TextColumn({ name: 'comment' })
   comment: string;
 
   @Column({
     name: 'status',
     type: 'enum',
     enum: BlogCommentStatusEnum,
-    default: BlogCommentStatusEnum.ACTIVE,
+    default: BlogCommentStatusEnum.PENDING,
   })
   status: BlogCommentStatusEnum;
+
+  @Column({ name: 'like_count', type: 'integer', default: 0 })
+  likeCount: number;
 
   // Relations
 
@@ -50,13 +62,6 @@ export class BlogCommentEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'blog_id' })
   blog: BlogEntity;
-
-  @ManyToOne(() => ContactEntity, {
-    nullable: false,
-    onDelete: 'RESTRICT',
-  })
-  @JoinColumn({ name: 'user_id' })
-  user: ContactEntity;
 
   @ManyToOne(() => BlogCommentEntity, (comment) => comment.replies, {
     nullable: true,

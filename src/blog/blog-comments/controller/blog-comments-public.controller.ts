@@ -1,14 +1,25 @@
-import { Controller, Get, Query } from '@nestjs/common';
-import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import {
+  BlogCommentDetailResponseDto,
   BlogCommentResponseDto,
+  CreateBlogCommentDto,
   FindBlogCommentDto,
 } from '@/blog/blog-comments/dto';
 import { BlogCommentEntity } from '@/blog/blog-comments/entity';
 import { BlogCommentsService } from '@/blog/blog-comments/service';
-import { ApiPaginationResponse, UuidParam } from '@/shared/decorators';
-import { ApiPaginationResponseDto } from '@/shared/dto';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  UuidParam,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('blogs/:blogId/comments')
 @ApiTags('Blog Comments Public')
@@ -17,7 +28,7 @@ export class BlogCommentsPublicController {
 
   @Get()
   @ApiOperation({
-    summary: 'Find active comments, with replies, of a published blog',
+    summary: 'Find approved comments, with replies, of a published blog',
   })
   @ApiPaginationResponse(
     BlogCommentResponseDto,
@@ -38,6 +49,31 @@ export class BlogCommentsPublicController {
       message: 'Blog comments fetched successfully',
       data,
       total,
+    };
+  }
+
+  @Post()
+  @ApiOperation({
+    summary:
+      'Comment on, or reply to a comment of, a published blog. The comment ' +
+      'stays pending until an admin approves it',
+  })
+  @ApiCreatedSuccessResponse(
+    BlogCommentDetailResponseDto,
+    'Blog comment submitted successfully and is pending moderation',
+  )
+  @ApiNotFoundResponse({ description: 'Blog not found' })
+  @ApiBadRequestResponse({ description: 'Invalid parent comment' })
+  async create(
+    @UuidParam('blogId') blogId: string,
+    @Body() dto: CreateBlogCommentDto,
+  ): Promise<ApiResponseDto<BlogCommentEntity>> {
+    const comment = await this.blogCommentsService.create(blogId, dto);
+
+    return {
+      success: true,
+      message: 'Blog comment submitted successfully and is pending moderation',
+      data: comment,
     };
   }
 }
