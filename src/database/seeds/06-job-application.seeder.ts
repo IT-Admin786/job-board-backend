@@ -1,8 +1,10 @@
 import argon2 from 'argon2';
-import type { DataSource, Repository } from 'typeorm';
+import { In, type DataSource, type Repository } from 'typeorm';
 import type { Seeder } from 'typeorm-extension';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { EmailEntity } from '@/auth/emails/entity';
+import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobEntity } from '@/job/jobs/entity';
@@ -11,28 +13,28 @@ import { JobApplicationStatusEnum } from '@/job/types';
 type DemoApplicant = {
   firstName: string;
   lastName: string;
-  email: string;
-  mobile: string;
+  emails: string[];
+  mobiles: string[];
 };
 
 const DEMO_APPLICANTS: DemoApplicant[] = [
   {
     firstName: 'Ava',
     lastName: 'Johnson',
-    email: 'ava.johnson@example.com',
-    mobile: '4155550101',
+    emails: ['ava.johnson@example.com'],
+    mobiles: ['4155550101'],
   },
   {
     firstName: 'Liam',
     lastName: 'Smith',
-    email: 'liam.smith@example.com',
-    mobile: '4155550102',
+    emails: ['liam.smith@example.com'],
+    mobiles: ['4155550102'],
   },
   {
     firstName: 'Noah',
     lastName: 'Williams',
-    email: 'noah.williams@example.com',
-    mobile: '4155550103',
+    emails: ['noah.williams@example.com'],
+    mobiles: ['4155550103'],
   },
 ];
 
@@ -107,7 +109,6 @@ export class JobApplicationSeeder implements Seeder {
       application.lastName = contact.lastName;
       application.hasWorkedHereBefore = false;
       application.socialSecurityNumber = '000-00-0000';
-      application.primaryMobile = contact.mobile;
       application.isAuthorizedToWork = true;
       application.willingToRelocate = i % 2 === 0;
       application.yearsOfExperience = 2 + i;
@@ -152,19 +153,47 @@ export class JobApplicationSeeder implements Seeder {
 
     for (const applicant of DEMO_APPLICANTS) {
       let contact = await repository.findOne({
-        where: { email: applicant.email },
+        where: [
+          { emails: { email: In(applicant.emails) } },
+          { mobiles: { mobile: In(applicant.mobiles) } },
+        ],
       });
 
       if (!contact) {
-        contact = new ContactEntity();
-        contact.firstName = applicant.firstName;
-        contact.lastName = applicant.lastName;
-        contact.email = applicant.email;
-        contact.mobile = applicant.mobile;
-        contact.passwordHash = await argon2.hash('Demo@12345');
-        contact.roleId = roleId;
+        const passwordHash = await argon2.hash('Demo@12345');
 
-        contact = await repository.save(contact);
+        // Emails/mobiles are what the lookup above matches on, so they must
+        // be seeded with the contact or every re-run creates duplicates.
+        contact = await repository.manager.transaction(async (manager) => {
+          const newContact = await manager.save(
+            manager.create(ContactEntity, {
+              firstName: applicant.firstName,
+              lastName: applicant.lastName,
+              passwordHash,
+              roleId,
+            }),
+          );
+
+          await manager.save(
+            applicant.emails.map((email) =>
+              manager.create(EmailEntity, {
+                contactId: newContact.contactId,
+                email,
+              }),
+            ),
+          );
+
+          await manager.save(
+            applicant.mobiles.map((mobile) =>
+              manager.create(MobileNumberEntity, {
+                contactId: newContact.contactId,
+                mobile,
+              }),
+            ),
+          );
+
+          return newContact;
+        });
       }
 
       contacts.push(contact);

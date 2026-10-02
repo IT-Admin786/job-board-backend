@@ -11,10 +11,11 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
-import { JobEducationEntity } from '@/job/entity/job-educations.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { JobEducationEntity } from '@/job/job-educations/entity';
+import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import {
@@ -206,6 +207,15 @@ export class JobApplicationEntity extends BaseEntity {
     },
   )
   educations: JobEducationEntity[] | null;
+
+  @OneToMany(
+    () => JobEmploymentHistoryEntity,
+    (employmentHistory) => employmentHistory.jobApplication,
+    {
+      nullable: true,
+    },
+  )
+  employmentHistories: JobEmploymentHistoryEntity[] | null;
 
   @OneToMany(
     () => JobReferenceEntity,

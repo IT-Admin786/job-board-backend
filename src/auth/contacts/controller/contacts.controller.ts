@@ -12,11 +12,11 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   ContactResponseDto,
+  ContactResponseWithRelationsDto,
   CreateContactDto,
   FindContactDto,
   UpdateContactDto,
 } from '@/auth/contacts/dto';
-import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
 import {
   ApiCreatedSuccessResponse,
@@ -37,7 +37,7 @@ export class ContactsController {
   @ApiCreatedSuccessResponse(ContactResponseDto, 'Contact created successfully')
   async create(
     @Body() createContactDto: CreateContactDto,
-  ): Promise<ApiResponseDto<ContactEntity>> {
+  ): Promise<ApiResponseDto<ContactResponseDto>> {
     const contact = await this.contactsService.create(createContactDto);
 
     return {
@@ -49,10 +49,13 @@ export class ContactsController {
 
   @Get()
   @ApiOperation({ summary: 'Find contacts based on filters' })
-  @ApiPaginationResponse(ContactResponseDto, 'Contacts fetched successfully')
+  @ApiPaginationResponse(
+    ContactResponseWithRelationsDto,
+    'Contacts fetched successfully',
+  )
   async findAll(
     @Query() findContactDto: FindContactDto,
-  ): Promise<ApiPaginationResponseDto<ContactEntity>> {
+  ): Promise<ApiPaginationResponseDto<ContactResponseWithRelationsDto>> {
     const { data, total } = await this.contactsService.findAll(findContactDto);
 
     return {
@@ -68,7 +71,7 @@ export class ContactsController {
   @ApiSuccessResponse(ContactResponseDto, 'Contact fetched successfully')
   async findOneById(
     @UuidParam('contactId') contactId: string,
-  ): Promise<ApiResponseDto<ContactEntity>> {
+  ): Promise<ApiResponseDto<ContactResponseWithRelationsDto>> {
     const contact = await this.contactsService.findOneById(contactId);
 
     return {
@@ -84,7 +87,7 @@ export class ContactsController {
   async update(
     @UuidParam('contactId') contactId: string,
     @Body() updateContactDto: UpdateContactDto,
-  ): Promise<ApiResponseDto<ContactEntity>> {
+  ): Promise<ApiResponseDto<ContactResponseDto>> {
     const contact = await this.contactsService.update(
       contactId,
       updateContactDto,
@@ -130,7 +133,7 @@ export class ContactsController {
   @ApiSuccessResponse(ContactResponseDto, 'Contact deactivated successfully')
   async deactivate(
     @UuidParam('contactId') contactId: string,
-  ): Promise<ApiResponseDto<ContactEntity>> {
+  ): Promise<ApiResponseDto<ContactResponseDto>> {
     const contact = await this.contactsService.deactivate(contactId);
 
     return {
@@ -145,7 +148,7 @@ export class ContactsController {
   @ApiSuccessResponse(ContactResponseDto, 'Contact activated successfully')
   async activate(
     @UuidParam('contactId') contactId: string,
-  ): Promise<ApiResponseDto<ContactEntity>> {
+  ): Promise<ApiResponseDto<ContactResponseDto>> {
     const contact = await this.contactsService.activate(contactId);
 
     return {

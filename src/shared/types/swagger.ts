@@ -3,4 +3,5 @@ export interface FieldOptions<T = string> {
   description?: string;
   example?: T;
   type?: 'string' | 'number' | 'boolean' | 'array';
+  unique?: boolean; // Used for array field transform
 }

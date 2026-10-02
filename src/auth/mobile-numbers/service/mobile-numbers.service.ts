@@ -3,8 +3,10 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
+  CreateManyMobileNumberDto,
   CreateMobileNumberDto,
   FindMobileNumberDto,
   UpdateMobileNumberDto,
@@ -49,6 +51,20 @@ export class MobileNumbersService {
     });
   }
 
+  async createMany(dto: CreateManyMobileNumberDto, manager?: EntityManager) {
+    await this.checkExistingMobileNumbers(dto.mobiles);
+
+    const verifiedAt = dto.verified ? new Date() : null;
+
+    const phonesDto = dto.mobiles.map((mobile) => ({
+      contactId: dto.contactId,
+      verifiedAt,
+      mobile,
+    }));
+
+    return this.mobileNumberRepository.createMany(phonesDto, manager);
+  }
+
   async update(mobileNumberId: string, dto: UpdateMobileNumberDto) {
     const mobileNumber = await this.findById(mobileNumberId);
     let verifiedAt = mobileNumber.verifiedAt;
@@ -76,6 +92,10 @@ export class MobileNumbersService {
     return await this.mobileNumberRepository.delete(mobileNumber);
   }
 
+  async deleteMany(mobileIds: string[], manager?: EntityManager) {
+    return this.mobileNumberRepository.deleteMany(mobileIds, manager);
+  }
+
   async restore(mobileNumberId: string) {
     const mobileNumber = await this.mobileNumberRepository.findById(
       mobileNumberId,
@@ -99,6 +119,21 @@ export class MobileNumbersService {
 
     if (existingMobileNumber) {
       throw new ConflictException(`Mobile-number already exists`);
+    }
+  }
+
+  async checkExistingMobileNumbers(mobileNumbers: string[], ignoreId?: string) {
+    const existingMobileNumbers = await this.mobileNumberRepository.existsMany(
+      mobileNumbers,
+      ignoreId,
+    );
+
+    if (existingMobileNumbers.length) {
+      const mobiles = existingMobileNumbers.map((mobile) => mobile.mobile);
+
+      throw new ConflictException(
+        `Existing mobile-numbers: ${mobiles.join(',')}`,
+      );
     }
   }
 }
