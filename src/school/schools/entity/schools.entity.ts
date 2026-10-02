@@ -10,6 +10,7 @@ import {
 
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 import { BaseEntity } from '@/shared/entity';
@@ -88,4 +89,13 @@ export class SchoolEntity extends BaseEntity {
     },
   )
   contactEducations: ContactEducationEntity[] | null;
+
+  @OneToMany(
+    () => JobEmploymentHistoryEntity,
+    (jobEmploymentHistory) => jobEmploymentHistory.school,
+    {
+      nullable: true,
+    },
+  )
+  jobEmploymentHistories: JobEmploymentHistoryEntity[] | null;
 }
