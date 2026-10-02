@@ -117,6 +117,8 @@ export function StringField(options: FieldOptions) {
 }
 
 export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
+  const allowUniqueValues = options.unique ?? true;
+
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
@@ -127,15 +129,28 @@ export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
     ...decorators,
     IsString({ each: true }),
     IsArray(),
-    Transform(({ value }: { value: string | string[] }) =>
-      Array.isArray(value) ? value : [value],
-    ),
+    Transform(({ value }: { value: string | string[] }) => {
+      const valueSet = new Set<string>();
+      let trimmedValue: string[] = [];
+
+      if (Array.isArray(value)) {
+        for (const val of value) {
+          if (valueSet.has(val) && allowUniqueValues) continue;
+          trimmedValue.push(val.trim());
+          valueSet.add(val);
+        }
+      } else {
+        trimmedValue = [value.trim()];
+      }
+
+      return trimmedValue;
+    }),
   );
 }
 
 export function UuidField(options: FieldOptions) {
   const decorators = getOptionalDecorators(options.optional, {
-    example: options.example,
+    example: options.example || 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
     description: options.description,
   });
 

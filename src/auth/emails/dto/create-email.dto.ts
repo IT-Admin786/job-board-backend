@@ -1,7 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional } from 'class-validator';
+import { ArrayMinSize, IsEmail, IsEnum, IsOptional } from 'class-validator';
 
-import { BooleanField, EmailField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  EmailField,
+  StringArrayField,
+  UuidField,
+} from '@/shared/decorators';
 import { EmailTypeEnum } from '@/shared/types';
 
 export class CreateEmailDto {
@@ -19,6 +24,23 @@ export class CreateEmailDto {
   @IsEnum(EmailTypeEnum)
   @IsOptional()
   emailType?: EmailTypeEnum;
+
+  @UuidField({
+    description: 'contact id',
+  })
+  contactId: string;
+
+  @BooleanField({ description: 'verified' })
+  verified: boolean;
+}
+
+export class CreateManyEmailsDto {
+  @StringArrayField({
+    description: 'emails',
+  })
+  @IsEmail({}, { each: true })
+  @ArrayMinSize(1)
+  emails: string[];
 
   @UuidField({
     description: 'contact id',
