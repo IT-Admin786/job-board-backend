@@ -2,16 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
 
-import { BlogCommentEntity } from '@/blog/blog-comments/entity';
 import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
-import {
-  BlogCreate,
-  BlogFindOne,
-  BlogUpdate,
-  BlogWithCounts,
-} from '@/blog/blogs/types';
-import { BlogCommentStatusEnum, BlogStatusEnum } from '@/blog/types';
+import { BlogCreate, BlogFindOne, BlogUpdate } from '@/blog/blogs/types';
+import { BlogStatusEnum } from '@/blog/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -21,7 +15,7 @@ export class BlogRepository {
     private readonly repository: Repository<BlogEntity>,
   ) {}
 
-  async findAll(dto: FindBlogDto): Promise<[BlogWithCounts[], number]> {
+  async findAll(dto: FindBlogDto) {
     const queryBuilder = this.createDetailQueryBuilder();
 
     if (dto.search) {
@@ -45,18 +39,13 @@ export class BlogRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    const [blogs, total] = await Promise.all([
-      this.getManyWithCounts(queryBuilder),
-      queryBuilder.getCount(),
-    ]);
-
-    return [blogs, total];
+    return queryBuilder.getManyAndCount();
   }
 
   async findDetailById(
     blogId: string,
     status?: BlogStatusEnum,
-  ): Promise<BlogWithCounts | null> {
+  ): Promise<BlogEntity | null> {
     const queryBuilder = this.createDetailQueryBuilder().where(
       'blog.blogId = :blogId',
       { blogId },
@@ -66,7 +55,7 @@ export class BlogRepository {
       queryBuilder.andWhere('blog.status = :status', { status });
     }
 
-    const [blog] = await this.getManyWithCounts(queryBuilder);
+    const [blog] = await queryBuilder.getMany();
 
     return blog ?? null;
   }
@@ -74,7 +63,7 @@ export class BlogRepository {
   async findDetailBySlug(
     slug: string,
     status?: BlogStatusEnum,
-  ): Promise<BlogWithCounts | null> {
+  ): Promise<BlogEntity | null> {
     const queryBuilder = this.createDetailQueryBuilder().where(
       'blog.slug = :slug',
       { slug },
@@ -84,7 +73,7 @@ export class BlogRepository {
       queryBuilder.andWhere('blog.status = :status', { status });
     }
 
-    const [blog] = await this.getManyWithCounts(queryBuilder);
+    const [blog] = await queryBuilder.getMany();
 
     return blog ?? null;
   }
@@ -157,43 +146,11 @@ export class BlogRepository {
 
   // ====== Helper functions ======
 
-  // Blog + author + comment count. likeCount is a column on the blog itself.
+  // Blog + author. likeCount is a column on the blog itself and commentCount
+  // is a virtual column on the entity.
   private createDetailQueryBuilder(): SelectQueryBuilder<BlogEntity> {
     return this.repository
       .createQueryBuilder('blog')
-      .leftJoinAndSelect('blog.author', 'author')
-      .addSelect(
-        (sq) =>
-          sq
-            .select('COUNT(*)')
-            .from(BlogCommentEntity, 'bc')
-            .where('bc.blogId = blog.blogId')
-            .andWhere('bc.status = :approved', {
-              approved: BlogCommentStatusEnum.APPROVED,
-            }),
-        'commentCount',
-      );
-  }
-
-  // The count comes back as a raw (string) column, so it is matched to its
-  // blog by id rather than by row position.
-  private async getManyWithCounts(
-    queryBuilder: SelectQueryBuilder<BlogEntity>,
-  ): Promise<BlogWithCounts[]> {
-    const { entities, raw } = await queryBuilder.getRawAndEntities<{
-      blog_blog_id: string;
-      commentCount: string | null;
-    }>();
-
-    const countsByBlogId = new Map(raw.map((row) => [row.blog_blog_id, row]));
-
-    return entities.map((blog) => {
-      const counts = countsByBlogId.get(blog.blogId);
-
-      return {
-        ...blog,
-        commentCount: Number(counts?.commentCount ?? 0),
-      };
-    });
+      .leftJoinAndSelect('blog.author', 'author');
   }
 }

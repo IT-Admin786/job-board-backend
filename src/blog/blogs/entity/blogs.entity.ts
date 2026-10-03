@@ -5,10 +5,11 @@ import {
   JoinColumn,
   ManyToOne,
   PrimaryGeneratedColumn,
+  VirtualColumn,
 } from 'typeorm';
 
 import { StaffEntity } from '@/auth/staffs/entity';
-import { BlogStatusEnum } from '@/blog/types';
+import { BlogCommentStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { StringColumn, TextColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -64,6 +65,13 @@ export class BlogEntity extends BaseEntity {
 
   @Column({ name: 'published_at', type: 'timestamp', nullable: true })
   publishedAt: Date | null;
+
+  // Approved, non-deleted comments. Computed on read, not stored.
+  @VirtualColumn({
+    query: (alias) =>
+      `SELECT COUNT(*)::int FROM "blog"."blog_comments" bc WHERE bc.blog_id = ${alias}.blog_id AND bc.status = '${BlogCommentStatusEnum.APPROVED}' AND bc.deleted_at IS NULL`,
+  })
+  commentCount: number;
 
   // Relations
 

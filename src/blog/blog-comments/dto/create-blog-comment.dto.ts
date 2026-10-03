@@ -1,4 +1,3 @@
-import { Transform } from 'class-transformer';
 import { IsNotEmpty } from 'class-validator';
 
 import {
@@ -27,9 +26,6 @@ export class CreateBlogCommentDto {
     description: 'comment text',
     example: 'Very useful article',
   })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
   @IsNotEmpty()
   comment: string;
 

@@ -23,8 +23,8 @@ import {
   FindBlogDto,
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
+import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
-import { BlogWithCounts } from '@/blog/blogs/types';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -45,7 +45,7 @@ export class BlogsAdminController {
   @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully')
   async findAll(
     @Query() dto: FindBlogDto,
-  ): Promise<ApiPaginationResponseDto<BlogWithCounts>> {
+  ): Promise<ApiPaginationResponseDto<BlogEntity>> {
     const { data, total } = await this.blogsService.findAll(dto);
 
     return {
@@ -62,7 +62,7 @@ export class BlogsAdminController {
   @ApiNotFoundResponse({ description: 'Blog not found' })
   async findById(
     @UuidParam('blogId') blogId: string,
-  ): Promise<ApiResponseDto<BlogWithCounts>> {
+  ): Promise<ApiResponseDto<BlogEntity>> {
     const blog = await this.blogsService.findDetailById(blogId);
 
     return {
@@ -81,7 +81,7 @@ export class BlogsAdminController {
   async create(
     @CurrentAdmin() admin: StaffEntity,
     @Body() dto: CreateBlogDto,
-  ): Promise<ApiResponseDto<BlogWithCounts>> {
+  ): Promise<ApiResponseDto<BlogEntity>> {
     const blog = await this.blogsService.create(admin.staffId, dto);
 
     return {
@@ -99,7 +99,7 @@ export class BlogsAdminController {
   async update(
     @UuidParam('blogId') blogId: string,
     @Body() dto: UpdateBlogDto,
-  ): Promise<ApiResponseDto<BlogWithCounts>> {
+  ): Promise<ApiResponseDto<BlogEntity>> {
     const blog = await this.blogsService.update(blogId, dto);
 
     return {
@@ -116,7 +116,7 @@ export class BlogsAdminController {
   @ApiConflictResponse({ description: 'Blog is already published' })
   async publish(
     @UuidParam('blogId') blogId: string,
-  ): Promise<ApiResponseDto<BlogWithCounts>> {
+  ): Promise<ApiResponseDto<BlogEntity>> {
     const blog = await this.blogsService.publish(blogId);
 
     return {
@@ -133,7 +133,7 @@ export class BlogsAdminController {
   @ApiConflictResponse({ description: 'Blog is already archived' })
   async archive(
     @UuidParam('blogId') blogId: string,
-  ): Promise<ApiResponseDto<BlogWithCounts>> {
+  ): Promise<ApiResponseDto<BlogEntity>> {
     const blog = await this.blogsService.archive(blogId);
 
     return {
