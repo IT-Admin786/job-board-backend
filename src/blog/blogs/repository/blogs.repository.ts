@@ -55,9 +55,9 @@ export class BlogRepository {
       queryBuilder.andWhere('blog.status = :status', { status });
     }
 
-    const [blog] = await queryBuilder.getMany();
+    const blog = await queryBuilder.getOne();
 
-    return blog ?? null;
+    return blog;
   }
 
   async findDetailBySlug(
@@ -73,9 +73,9 @@ export class BlogRepository {
       queryBuilder.andWhere('blog.status = :status', { status });
     }
 
-    const [blog] = await queryBuilder.getMany();
+    const blog = await queryBuilder.getOne();
 
-    return blog ?? null;
+    return blog;
   }
 
   async findOne(dto: BlogFindOne, ignoreId?: string) {
