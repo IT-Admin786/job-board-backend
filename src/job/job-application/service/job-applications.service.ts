@@ -34,6 +34,8 @@ export class JobApplicationsService {
   }
 
   async saveJobApplication(dto: CreateJobApplicationDto) {
+    await this.jobsService.findById(dto.jobId);
+
     return this.jobApplicationRepository.createPublic(dto);
   }
 
@@ -94,8 +96,6 @@ export class JobApplicationsService {
 
     return this.findById(jobApplicationId);
   }
-
-  // ====== Helper functions ======
 
   private async findOneOrFail(jobApplicationId: string) {
     const jobApplication =

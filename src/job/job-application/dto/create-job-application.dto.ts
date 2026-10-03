@@ -1,9 +1,10 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsEnum, IsOptional } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import { IsArray, IsEnum, IsOptional, ValidateNested } from 'class-validator';
 
 import { PreferredContactMethod } from '@/job/job-application/types';
-import { CreateAddressDto } from '@/school/addresses/dto';
+import { CreatePublicJobEducationDto } from '@/job/job-educations/dto';
+import { CreatePublicJobEmploymentHistoryDto } from '@/job/job-employment-histories/dto';
 import {
   EmailField,
   GenderField,
@@ -13,7 +14,9 @@ import {
   UrlField,
   UuidField,
 } from '@/shared/decorators';
-import { GenderEnum } from '@/shared/types';
+import { BaseAddressRequestDto } from '@/shared/dto';
+import { EducationLevel, GenderEnum } from '@/shared/types';
+import { CreatePublicJobCertificationDto } from './create-public-job-certification.dto';
 
 export class CreateJobApplicationDto {
   @UuidField({
@@ -54,11 +57,11 @@ export class CreateJobApplicationDto {
   gender?: GenderEnum;
 
   @ApiPropertyOptional({
-    type: CreateAddressDto,
+    type: BaseAddressRequestDto,
   })
   @IsOptional()
-  @Type(() => CreateAddressDto)
-  address?: CreateAddressDto;
+  @Type(() => BaseAddressRequestDto)
+  address?: BaseAddressRequestDto;
 
   @StringField({
     example: PreferredContactMethod.EMAIL,
@@ -66,4 +69,94 @@ export class CreateJobApplicationDto {
   })
   @IsEnum(PreferredContactMethod)
   preferredContactMethod?: PreferredContactMethod;
+
+  @ApiPropertyOptional({
+    type: [CreatePublicJobEducationDto],
+    example: [
+      {
+        nameOfSchool: 'Campbell Elementary School',
+        educationLevel: EducationLevel.HIGH_SCHOOL,
+        schoolCountry: 'USA',
+        degree: 'Bachelor of Science',
+        gpa: '4.0',
+        major: 'Maths',
+        graduationDate: '2020-01-01',
+        attendedFrom: '2016-01-01',
+        attendedTo: '2020-01-01',
+        isCurrentlyStudent: false,
+      },
+    ],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreatePublicJobEducationDto)
+  @Transform(
+    ({
+      value,
+    }: {
+      value: CreatePublicJobEducationDto | CreatePublicJobEducationDto[];
+    }) => {
+      return Array.isArray(value) ? value : [value];
+    },
+  )
+  educations?: CreatePublicJobEducationDto[];
+
+  @ApiPropertyOptional({
+    type: [CreatePublicJobEmploymentHistoryDto],
+    example: [
+      {
+        schoolName: 'Campbell Elementary School',
+        title: 'Math Teacher',
+        description: 'Taught algebra and geometry to grades 6-8',
+        fromDate: '2020-01-01',
+        toDate: '2023-06-30',
+        currentlyWorking: false,
+      },
+    ],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreatePublicJobEmploymentHistoryDto)
+  @Transform(
+    ({
+      value,
+    }: {
+      value:
+        | CreatePublicJobEmploymentHistoryDto
+        | CreatePublicJobEmploymentHistoryDto[];
+    }) => {
+      return Array.isArray(value) ? value : [value];
+    },
+  )
+  employmentHistories?: CreatePublicJobEmploymentHistoryDto[];
+
+  @ApiPropertyOptional({
+    type: [CreatePublicJobCertificationDto],
+    example: [
+      {
+        certificationArea: 'Special Education Pathology',
+        certificateId: 'CERT-123456',
+        issueDate: '2022-01-01',
+        expirationDate: '2027-01-01',
+        certificationState: 'New Jersey',
+      },
+    ],
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @Type(() => CreatePublicJobCertificationDto)
+  @Transform(
+    ({
+      value,
+    }: {
+      value:
+        CreatePublicJobCertificationDto | CreatePublicJobCertificationDto[];
+    }) => {
+      return Array.isArray(value) ? value : [value];
+    },
+  )
+  certifications?: CreatePublicJobCertificationDto[];
 }

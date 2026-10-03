@@ -11,6 +11,7 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
+import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
@@ -195,6 +196,8 @@ export class JobApplicationEntity extends BaseEntity {
     (address) => address.jobApplication,
     {
       nullable: true,
+      cascade: true,
+      orphanedRowAction: 'delete',
     },
   )
   address: JobApplicationAddressEntity | null;
@@ -204,6 +207,7 @@ export class JobApplicationEntity extends BaseEntity {
     (education) => education.jobApplication,
     {
       nullable: true,
+      cascade: true,
     },
   )
   educations: JobEducationEntity[] | null;
@@ -213,9 +217,20 @@ export class JobApplicationEntity extends BaseEntity {
     (employmentHistory) => employmentHistory.jobApplication,
     {
       nullable: true,
+      cascade: true,
     },
   )
   employmentHistories: JobEmploymentHistoryEntity[] | null;
+
+  @OneToMany(
+    () => JobCertificationEntity,
+    (certification) => certification.jobApplication,
+    {
+      nullable: true,
+      cascade: true,
+    },
+  )
+  certifications: JobCertificationEntity[] | null;
 
   @OneToMany(
     () => JobReferenceEntity,

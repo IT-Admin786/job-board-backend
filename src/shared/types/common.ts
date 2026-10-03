@@ -18,11 +18,6 @@ export enum EducationLevel {
   GED = 'GED',
 }
 
-export enum CertificationStateEnum {
-  PURSUING = 'pursuing',
-  COMPLETED = 'completed',
-}
-
 export enum ActiveStatusEnum {
   ALL = 'all',
   ACTIVE = 'active',

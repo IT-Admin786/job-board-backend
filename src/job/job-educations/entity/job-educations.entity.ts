@@ -25,6 +25,7 @@ export class JobEducationEntity extends BaseEducationEntity {
     {
       nullable: false,
       onDelete: 'CASCADE',
+      orphanedRowAction: 'delete',
     },
   )
   @JoinColumn({ name: 'job_application_id' })
