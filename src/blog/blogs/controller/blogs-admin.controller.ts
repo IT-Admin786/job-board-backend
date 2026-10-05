@@ -110,11 +110,17 @@ export class BlogsAdminController {
   @ApiSuccessResponse(BlogResponseDto, 'Blog updated successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   @ApiConflictResponse({ description: 'Blog with same slug already exists' })
+  @UploadFile('featuredImage', { bodyDto: UpdateBlogDto })
   async update(
     @UuidParam('blogId') blogId: string,
     @Body() dto: UpdateBlogDto,
+    @UploadedFile({
+      mimeTypes: FEATURED_IMAGE_MIME_TYPES,
+      fileIsRequired: false,
+    })
+    featuredImage?: Express.Multer.File,
   ): Promise<ApiResponseDto<BlogEntity>> {
-    const blog = await this.blogsService.update(blogId, dto);
+    const blog = await this.blogsService.update(blogId, dto, featuredImage);
 
     return {
       success: true,
