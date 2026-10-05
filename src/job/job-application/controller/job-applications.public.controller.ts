@@ -3,11 +3,11 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   CreateJobApplicationDto,
+  JobApplicationResponseDto,
   ResumeUploadResponseDto,
   UpdateJobApplicationDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
-import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   JobApplicationsService,
   ResumeService,
@@ -34,7 +34,7 @@ export class JobApplicationsPublicController {
   @ApiSuccessResponseNoData('Job Application Saved Successfully')
   async saveJobApplication(
     @Body() dto: CreateJobApplicationDto,
-  ): Promise<ApiResponseDto<JobApplicationEntity>> {
+  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
     const application =
       await this.jobApplicationService.saveJobApplication(dto);
 
@@ -50,7 +50,7 @@ export class JobApplicationsPublicController {
   async updateJobApplication(
     @UuidParam('jobApplicationId') jobApplicationId: string,
     @Body() dto: UpdateJobApplicationDto,
-  ): Promise<ApiResponseDto<JobApplicationEntity>> {
+  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
     const application = await this.jobApplicationService.updateJobApplication(
       jobApplicationId,
       dto,
