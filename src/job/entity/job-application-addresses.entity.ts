@@ -2,15 +2,15 @@ import {
   Column,
   Entity,
   JoinColumn,
-  ManyToOne,
+  OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
 import { JobApplicationEntity } from '@/job/job-application/entity';
-import { BaseAddressEntity } from '@/shared/entity';
+import { BaseAddressWithoutLabelEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_application_addresses' })
-export class JobApplicationAddressEntity extends BaseAddressEntity {
+export class JobApplicationAddressEntity extends BaseAddressWithoutLabelEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_application_address_id' })
   jobApplicationAddressId: string;
 
@@ -19,14 +19,10 @@ export class JobApplicationAddressEntity extends BaseAddressEntity {
 
   // Relations
 
-  @ManyToOne(
-    () => JobApplicationEntity,
-    (application) => application.addresses,
-    {
-      nullable: false,
-      onDelete: 'CASCADE',
-    },
-  )
+  @OneToOne(() => JobApplicationEntity, (application) => application.address, {
+    nullable: false,
+    onDelete: 'CASCADE',
+  })
   @JoinColumn({ name: 'job_application_id' })
   jobApplication: JobApplicationEntity;
 }

@@ -5,15 +5,16 @@ export class BaseAddressRequestWithoutLabelDto extends CoordinatesDto {
   @StringField({
     description: 'address line 1',
     example: 'Navi Mumbai',
+    optional: true,
   })
-  addressLine1: string;
+  addressLine1?: string;
 
   @StringField({
     description: 'address line 2',
     example: 'Sector 20',
     optional: true,
   })
-  addressLine2: string | null;
+  addressLine2?: string;
 
   @StringField({
     description: 'country',
@@ -24,8 +25,9 @@ export class BaseAddressRequestWithoutLabelDto extends CoordinatesDto {
   @StringField({
     description: 'country code',
     example: 'IND',
+    optional: true,
   })
-  countryCode: string;
+  countryCode?: string;
 
   @StringField({
     description: 'state',
@@ -36,8 +38,9 @@ export class BaseAddressRequestWithoutLabelDto extends CoordinatesDto {
   @StringField({
     description: 'state code',
     example: 'MH',
+    optional: true,
   })
-  stateCode: string;
+  stateCode?: string;
 
   @StringField({
     description: 'city',

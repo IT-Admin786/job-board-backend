@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
 
 import { JobApplicationStatusEnum } from '@/job/types';
 import {
@@ -21,60 +21,63 @@ export class JobApplicationResponseDto extends BaseResponseDto {
 
   @UuidField({
     description: 'id of the applicant contact',
+    optional: true,
   })
-  contactId: string;
+  contactId?: string | null;
 
   @NameField({
     example: 'John',
   })
-  firstName: string;
+  firstName?: string | null;
 
   @NameField({
     example: 'D',
     optional: true,
   })
-  middleName?: string;
+  middleName?: string | null;
 
   @NameField({
     example: 'Doe',
     optional: true,
   })
-  lastName?: string;
+  lastName?: string | null;
 
   @StringField({
     example: '9998887777',
+    optional: true,
   })
-  primaryMobile: string;
+  primaryMobile?: string | null;
 
   @StringField({
     optional: true,
   })
-  coverLetter?: string;
+  coverLetter?: string | null;
 
   @UrlField({
     example: 'https://www.linkedin.com/in/john-doe',
     optional: true,
   })
-  linkedinUrl?: string;
+  linkedinUrl?: string | null;
 
-  @ApiProperty({
-    enum: JobApplicationStatusEnum,
+  @StringField({
+    optional: true,
     example: JobApplicationStatusEnum.APPLIED,
   })
-  status: JobApplicationStatusEnum;
+  @IsEnum(JobApplicationStatusEnum)
+  status?: JobApplicationStatusEnum | null;
 
   @DateField({
     optional: true,
   })
-  appliedAt?: Date;
+  appliedAt?: Date | null;
 
   @DateField({
     optional: true,
   })
-  reviewedAt?: Date;
+  reviewedAt?: Date | null;
 
   @StringField({
     optional: true,
   })
-  remark?: string;
+  remark?: string | null;
 }

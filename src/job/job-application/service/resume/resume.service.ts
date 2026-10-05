@@ -79,7 +79,7 @@ export class ResumeService {
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
-      name: file.filename,
+      name: file.originalname,
       attachmentUrl: url,
       mimeType: file.mimetype,
       size: file.size,
@@ -90,7 +90,7 @@ export class ResumeService {
       jobApplicationId,
       attachment,
       file.buffer,
-      file.filename,
+      file.originalname,
     );
   }
 

@@ -28,6 +28,7 @@ export class JobEmploymentHistoryEntity extends BaseEmploymentHistoryEntity {
     {
       nullable: false,
       onDelete: 'CASCADE',
+      orphanedRowAction: 'delete',
     },
   )
   @JoinColumn({ name: 'job_application_id' })

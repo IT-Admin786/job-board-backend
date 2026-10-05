@@ -13,7 +13,7 @@ export class CreateJobEducationDto {
   @NameField({
     example: 'Campbell Elementary School',
   })
-  schoolName: string;
+  nameOfSchool: string;
 
   @StringField({
     example: EducationLevel.HIGH_SCHOOL,

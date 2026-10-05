@@ -34,3 +34,9 @@ export interface CreateJobApplicationInput {
   status: JobApplicationStatusEnum;
   appliedAt: Date;
 }
+
+export enum PreferredContactMethod {
+  EMAIL = 'email',
+  MOBILE = 'mobile',
+  BOTH = 'both',
+}

@@ -1,18 +1,20 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsLatitude, IsLongitude } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsLatitude, IsLongitude, IsOptional } from 'class-validator';
 
 export class CoordinatesDto {
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'latitude',
     example: 12.971599,
   })
+  @IsOptional()
   @IsLatitude()
-  latitude: number;
+  latitude?: number;
 
-  @ApiProperty({
+  @ApiPropertyOptional({
     description: 'longitude',
     example: 77.594563,
   })
+  @IsOptional()
   @IsLongitude()
-  longitude: number;
+  longitude?: number;
 }

@@ -45,7 +45,7 @@ export class AddressesService {
   async update(addressId: string, dto: UpdateAddressDto) {
     const address = await this.findById(addressId);
 
-    let location: PointType | undefined;
+    let location: PointType | null = null;
 
     if (dto.latitude && dto.longitude) {
       const coordinates: CoordinatesDto = {
@@ -78,7 +78,13 @@ export class AddressesService {
 
   // ====== Helper functions ======
 
-  createLocationFromCoordinates(coordinates: CoordinatesDto): PointType {
+  createLocationFromCoordinates(coordinates: CoordinatesDto): PointType | null {
+    if (
+      coordinates.latitude === undefined ||
+      coordinates.longitude === undefined
+    )
+      return null;
+
     return {
       type: 'Point',
       coordinates: [coordinates.longitude, coordinates.latitude],

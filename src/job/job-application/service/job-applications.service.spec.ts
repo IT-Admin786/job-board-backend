@@ -1,6 +1,7 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
+import { CertificationAreasModule } from '@/common/certification-areas/certification-areas.module';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobEntity } from '@/job/jobs/entity';
@@ -14,7 +15,7 @@ describe('JobApplicationsService', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
-      imports: [JobsModule],
+      imports: [JobsModule, CertificationAreasModule],
       entities: [JobApplicationEntity, JobEntity],
       providers: [JobApplicationRepository, JobApplicationsService],
     });

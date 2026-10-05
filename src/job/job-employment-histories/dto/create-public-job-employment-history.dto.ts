@@ -25,15 +25,17 @@ export class CreatePublicJobEmploymentHistoryDto {
   @DateField({
     example: '2022-01-01',
   })
-  fromDate: Date;
+  fromDate: string;
 
   @DateField({
     example: '2022-01-02',
+    optional: true,
   })
-  toDate?: Date;
+  toDate?: string;
 
   @BooleanField({
     example: true,
+    optional: true,
   })
   currentlyWorking?: boolean;
 }

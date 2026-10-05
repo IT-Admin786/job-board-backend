@@ -4,13 +4,16 @@ import {
   JoinColumn,
   ManyToOne,
   OneToMany,
+  OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
 import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
+import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
+import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobEducationEntity } from '@/job/job-educations/entity';
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
@@ -146,6 +149,14 @@ export class JobApplicationEntity extends BaseEntity {
   @Column({ name: 'remark', type: 'varchar', length: 255, nullable: true })
   remark: string | null;
 
+  @Column({
+    name: 'preferred_contact_method',
+    type: 'enum',
+    enum: PreferredContactMethod,
+    default: PreferredContactMethod.BOTH,
+  })
+  preferredContactMethod: PreferredContactMethod;
+
   // Relations
 
   @ManyToOne(() => ContactEntity, (contact) => contact.jobApplications, {
@@ -180,20 +191,23 @@ export class JobApplicationEntity extends BaseEntity {
   )
   attachments: JobAttachmentEntity[] | null;
 
-  @OneToMany(
+  @OneToOne(
     () => JobApplicationAddressEntity,
     (address) => address.jobApplication,
     {
       nullable: true,
+      cascade: true,
+      orphanedRowAction: 'delete',
     },
   )
-  addresses: JobApplicationAddressEntity[] | null;
+  address: JobApplicationAddressEntity | null;
 
   @OneToMany(
     () => JobEducationEntity,
     (education) => education.jobApplication,
     {
       nullable: true,
+      cascade: true,
     },
   )
   educations: JobEducationEntity[] | null;
@@ -203,9 +217,20 @@ export class JobApplicationEntity extends BaseEntity {
     (employmentHistory) => employmentHistory.jobApplication,
     {
       nullable: true,
+      cascade: true,
     },
   )
   employmentHistories: JobEmploymentHistoryEntity[] | null;
+
+  @OneToMany(
+    () => JobCertificationEntity,
+    (certification) => certification.jobApplication,
+    {
+      nullable: true,
+      cascade: true,
+    },
+  )
+  certifications: JobCertificationEntity[] | null;
 
   @OneToMany(
     () => JobReferenceEntity,
