@@ -112,14 +112,39 @@ export class BlogsService {
     return this.findDetailById(blog.blogId);
   }
 
-  async update(blogId: string, dto: UpdateBlogDto) {
+  // The featured image is only replaced when a new file is sent; omitting
+  // it keeps the current image. A replaced image is removed from storage.
+  async update(
+    blogId: string,
+    dto: UpdateBlogDto,
+    featuredImage?: Express.Multer.File,
+  ) {
     const blog = await this.findById(blogId);
 
     if (dto.slug) {
       await this.checkExistingBlog({ slug: dto.slug }, blogId);
     }
 
-    await this.blogRepository.update(blog, dto);
+    const featuredImageUrl = featuredImage
+      ? (
+          await this.fileUploadService.upload(
+            featuredImage,
+            BLOG_FEATURED_IMAGE_FOLDER,
+          )
+        ).url
+      : undefined;
+
+    // merge() overwrites blog.featuredImage, so keep the old url first.
+    const previousFeaturedImage = blog.featuredImage;
+
+    await this.blogRepository.update(blog, {
+      ...dto,
+      ...(featuredImageUrl && { featuredImage: featuredImageUrl }),
+    });
+
+    if (featuredImageUrl && previousFeaturedImage) {
+      await this.deleteFeaturedImage(previousFeaturedImage);
+    }
 
     return this.findDetailById(blogId);
   }
@@ -189,6 +214,18 @@ export class BlogsService {
 
     if (existingBlog !== null) {
       throw new ConflictException('Blog with same slug already exists');
+    }
+  }
+
+  // Best effort: the blog is already saved, so a failed cleanup (e.g. an
+  // old url that isn't from our storage provider) must not fail the update.
+  private async deleteFeaturedImage(url: string) {
+    try {
+      await this.fileUploadService.delete(url);
+    } catch (error) {
+      console.log(
+        `Failed to delete replaced blog featured image ${url}: ${error instanceof Error ? error.message : String(error)}`,
+      );
     }
   }
 }
