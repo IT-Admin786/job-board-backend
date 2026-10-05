@@ -13,10 +13,16 @@ import {
 import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogFindOne } from '@/blog/blogs/types';
 import { BlogStatusEnum } from '@/blog/types';
+import { FileUploadService } from '@/shared/modules';
+
+const BLOG_FEATURED_IMAGE_FOLDER = 'blogs';
 
 @Injectable()
 export class BlogsService {
-  constructor(private readonly blogRepository: BlogRepository) {}
+  constructor(
+    private readonly blogRepository: BlogRepository,
+    private readonly fileUploadService: FileUploadService,
+  ) {}
 
   async findAll(dto: FindBlogDto) {
     const [blogs, total] = await this.blogRepository.findAll(dto);
@@ -81,10 +87,27 @@ export class BlogsService {
 
   // authorId always comes from the authenticated staff member, never from
   // the request body.
-  async create(authorId: string, dto: CreateBlogDto) {
+  async create(
+    authorId: string,
+    dto: CreateBlogDto,
+    featuredImage?: Express.Multer.File,
+  ) {
     await this.checkExistingBlog({ slug: dto.slug });
 
-    const blog = await this.blogRepository.create({ ...dto, authorId });
+    const featuredImageUrl = featuredImage
+      ? (
+          await this.fileUploadService.upload(
+            featuredImage,
+            BLOG_FEATURED_IMAGE_FOLDER,
+          )
+        ).url
+      : undefined;
+
+    const blog = await this.blogRepository.create({
+      ...dto,
+      authorId,
+      featuredImage: featuredImageUrl,
+    });
 
     return this.findDetailById(blog.blogId);
   }

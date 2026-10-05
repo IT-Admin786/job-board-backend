@@ -30,9 +30,13 @@ import {
   ApiPaginationResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
+  UploadedFile,
+  UploadFile,
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+
+const FEATURED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 @Controller('admin/blogs')
 @ApiTags('Blogs Admin')
@@ -78,11 +82,21 @@ export class BlogsAdminController {
   })
   @ApiCreatedSuccessResponse(BlogResponseDto, 'Blog created successfully')
   @ApiConflictResponse({ description: 'Blog with same slug already exists' })
+  @UploadFile('featuredImage', { bodyDto: CreateBlogDto })
   async create(
     @CurrentAdmin() admin: StaffEntity,
     @Body() dto: CreateBlogDto,
+    @UploadedFile({
+      mimeTypes: FEATURED_IMAGE_MIME_TYPES,
+      fileIsRequired: false,
+    })
+    featuredImage?: Express.Multer.File,
   ): Promise<ApiResponseDto<BlogEntity>> {
-    const blog = await this.blogsService.create(admin.staffId, dto);
+    const blog = await this.blogsService.create(
+      admin.staffId,
+      dto,
+      featuredImage,
+    );
 
     return {
       success: true,

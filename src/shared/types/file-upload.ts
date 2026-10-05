@@ -21,6 +21,8 @@ export type UploadFilesOptions = UploadFileOptions & {
 export type UploadOptions = {
   mimeTypes?: string[];
   maxSize?: number;
+  // Defaults to true - set false when the file field is optional.
+  fileIsRequired?: boolean;
 };
 
 export type UploadResult = {
