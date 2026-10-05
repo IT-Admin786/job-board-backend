@@ -15,7 +15,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
-import { AdminAuth, CurrentAdmin } from '@/admin-auth/decorator';
+import { AdminCookieAuth, CurrentAdmin } from '@/admin-auth/decorator';
 import { StaffEntity } from '@/auth/staffs/entity';
 import {
   BlogResponseDto,
@@ -40,7 +40,7 @@ const FEATURED_IMAGE_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 @Controller('admin/blogs')
 @ApiTags('Blogs Admin')
-@AdminAuth()
+@AdminCookieAuth()
 export class BlogsAdminController {
   constructor(private readonly blogsService: BlogsService) {}
 
