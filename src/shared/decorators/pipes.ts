@@ -19,5 +19,8 @@ export function ParseFileValidations(options: UploadOptions = {}) {
   return new ParseFilePipeBuilder()
     .addFileTypeValidator({ fileType: toMimeTypePattern(mimeTypes) })
     .addMaxSizeValidator({ maxSize })
-    .build({ errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY });
+    .build({
+      errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
+      fileIsRequired: options.fileIsRequired ?? true,
+    });
 }

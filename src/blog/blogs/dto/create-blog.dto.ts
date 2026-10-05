@@ -1,6 +1,6 @@
 import { Length } from 'class-validator';
 
-import { IsSlug, StringField, UrlField } from '@/shared/decorators';
+import { IsSlug, StringField } from '@/shared/decorators';
 
 export class CreateBlogDto {
   @StringField({
@@ -31,13 +31,6 @@ export class CreateBlogDto {
     optional: true,
   })
   excerpt?: string;
-
-  @UrlField({
-    description: 'featured image url',
-    example: 'https://example.com/images/autism-classroom.jpg',
-    optional: true,
-  })
-  featuredImage?: string;
 
   @StringField({
     description: 'SEO meta title',
