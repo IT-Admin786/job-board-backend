@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform, Type } from 'class-transformer';
+import { Type } from 'class-transformer';
 import { IsArray, IsEnum, IsOptional, ValidateNested } from 'class-validator';
 
 import { PreferredContactMethod } from '@/job/job-application/types';
@@ -91,15 +91,6 @@ export class CreateJobApplicationDto {
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CreatePublicJobEducationDto)
-  @Transform(
-    ({
-      value,
-    }: {
-      value: CreatePublicJobEducationDto | CreatePublicJobEducationDto[];
-    }) => {
-      return Array.isArray(value) ? value : [value];
-    },
-  )
   educations?: CreatePublicJobEducationDto[];
 
   @ApiPropertyOptional({
@@ -119,17 +110,6 @@ export class CreateJobApplicationDto {
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CreatePublicJobEmploymentHistoryDto)
-  @Transform(
-    ({
-      value,
-    }: {
-      value:
-        | CreatePublicJobEmploymentHistoryDto
-        | CreatePublicJobEmploymentHistoryDto[];
-    }) => {
-      return Array.isArray(value) ? value : [value];
-    },
-  )
   employmentHistories?: CreatePublicJobEmploymentHistoryDto[];
 
   @ApiPropertyOptional({
@@ -148,15 +128,5 @@ export class CreateJobApplicationDto {
   @IsArray()
   @ValidateNested({ each: true })
   @Type(() => CreatePublicJobCertificationDto)
-  @Transform(
-    ({
-      value,
-    }: {
-      value:
-        CreatePublicJobCertificationDto | CreatePublicJobCertificationDto[];
-    }) => {
-      return Array.isArray(value) ? value : [value];
-    },
-  )
   certifications?: CreatePublicJobCertificationDto[];
 }

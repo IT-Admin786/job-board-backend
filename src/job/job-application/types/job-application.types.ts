@@ -1,8 +1,3 @@
-import type {
-  CreateJobApplicationDto,
-  CreatePublicJobCertificationDto,
-  UpdateJobApplicationDto,
-} from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 
@@ -45,23 +40,3 @@ export enum PreferredContactMethod {
   MOBILE = 'mobile',
   BOTH = 'both',
 }
-
-// Certification payload after JobApplicationsService has looked up the
-// certification area — the area name is denormalized onto job_certifications.
-export type JobCertificationInput = CreatePublicJobCertificationDto & {
-  certificationArea: string;
-};
-
-export type SaveJobApplicationInput = Omit<
-  CreateJobApplicationDto,
-  'certifications'
-> & {
-  certifications?: JobCertificationInput[];
-};
-
-export type UpdateJobApplicationInput = Omit<
-  UpdateJobApplicationDto,
-  'certifications'
-> & {
-  certifications?: JobCertificationInput[];
-};

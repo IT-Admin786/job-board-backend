@@ -2,14 +2,16 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Not, Repository } from 'typeorm';
 
-import { FindJobApplicationDto } from '@/job/job-application/dto';
+import {
+  CreateJobApplicationDto,
+  FindJobApplicationDto,
+  UpdateJobApplicationDto,
+} from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   CreateJobApplicationInput,
   JobApplicationStatusUpdate,
-  SaveJobApplicationInput,
   UpdateCandidateFieldsInput,
-  UpdateJobApplicationInput,
 } from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { paginate } from '@/shared/utils';
@@ -86,7 +88,7 @@ export class JobApplicationRepository {
   }
 
   async createPublic(
-    createDto: SaveJobApplicationInput,
+    createDto: CreateJobApplicationDto,
   ): Promise<JobApplicationEntity> {
     const jobApplication = this.repository.create(createDto);
     return this.repository.save(jobApplication);
@@ -94,7 +96,7 @@ export class JobApplicationRepository {
 
   async updatePublic(
     jobApplicationId: string,
-    dto: UpdateJobApplicationInput,
+    dto: UpdateJobApplicationDto,
   ): Promise<JobApplicationEntity | undefined> {
     const jobApplication = await this.repository.preload({
       jobApplicationId,

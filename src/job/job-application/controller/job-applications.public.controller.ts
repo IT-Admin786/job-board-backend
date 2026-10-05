@@ -58,7 +58,7 @@ export class JobApplicationsPublicController {
 
     return {
       success: true,
-      message: 'Job application updated successfully',
+      message: 'Job application saved successfully',
       data: application,
     };
   }

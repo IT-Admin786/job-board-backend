@@ -5,7 +5,6 @@ import { ContactAddressesModule } from '@/auth/contact-addresses/contact-address
 import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-histories/contact-employment-histories.module';
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
-import { CertificationAreasModule } from '@/common/certification-areas/certification-areas.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
@@ -30,7 +29,6 @@ import { JobApplicationsService } from './service';
     ContactEmploymentHistoriesModule,
     ContactLanguagesModule,
     LanguagesModule,
-    CertificationAreasModule,
     JobAttachmentsModule,
     FileUploadModule,
     JobsModule,
