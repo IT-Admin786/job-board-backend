@@ -22,6 +22,7 @@ import {
 import { normalizeAffindaResumeData } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { ResumeParseStatusEnum } from '@/job/types';
+import { RESUME_STORAGE_FOLDER } from '@/shared/constants';
 import { FileUploadService } from '@/shared/modules';
 import { safeDateFormat, safeDateParse } from '@/shared/utils';
 
@@ -29,7 +30,6 @@ import { safeDateFormat, safeDateParse } from '@/shared/utils';
 // currently configured (see FileUploadModule/env.FILE_UPLOAD_PROVIDER) —
 // resumes use the app's one shared storage mechanism, not a storage
 // implementation of their own.
-const RESUME_STORAGE_FOLDER = 'resumes';
 
 // Avoids importing JobAttachmentEntity/ContactEmploymentHistoryEntity/
 // ContactLanguageEntity directly in this service, which must depend only on

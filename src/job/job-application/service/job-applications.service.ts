@@ -33,19 +33,27 @@ export class JobApplicationsService {
     });
   }
 
-  async saveJobApplication(dto: CreateJobApplicationDto) {
+  async saveJobApplication(
+    dto: CreateJobApplicationDto,
+    resume: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
+  ) {
     await this.jobsService.findById(dto.jobId);
 
-    return this.jobApplicationRepository.createPublic(dto);
+    return this.jobApplicationRepository.createPublic(dto, resume, coverLetter);
   }
 
   async updateJobApplication(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
+    resume: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
   ) {
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
       dto,
+      resume,
+      coverLetter,
     );
 
     if (!jobApplication) {
