@@ -1,7 +1,6 @@
 import {
   ConflictException,
   Injectable,
-  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -20,8 +19,6 @@ const BLOG_FEATURED_IMAGE_FOLDER = 'blogs';
 
 @Injectable()
 export class BlogsService {
-  private readonly logger = new Logger(BlogsService.name);
-
   constructor(
     private readonly blogRepository: BlogRepository,
     private readonly fileUploadService: FileUploadService,
@@ -226,7 +223,7 @@ export class BlogsService {
     try {
       await this.fileUploadService.delete(url);
     } catch (error) {
-      this.logger.warn(
+      console.log(
         `Failed to delete replaced blog featured image ${url}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
