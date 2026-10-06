@@ -4,11 +4,13 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
   VirtualColumn,
 } from 'typeorm';
 
 import { StaffEntity } from '@/auth/staffs/entity';
+import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import { BlogCommentStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { StringColumn, TextColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
@@ -81,4 +83,7 @@ export class BlogEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'author_id' })
   author: StaffEntity;
+
+  @OneToMany(() => BlogTagEntity, (blogTag) => blogTag.blog)
+  blogTags: BlogTagEntity[];
 }

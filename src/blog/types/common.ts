@@ -15,3 +15,8 @@ export enum BlogCommentStatusEnum {
   APPROVED = 'approved',
   REJECTED = 'rejected',
 }
+
+export enum TagStatusEnum {
+  ACTIVE = 'active',
+  INACTIVE = 'inactive',
+}
