@@ -31,8 +31,13 @@ export class BlogRepository {
       );
     }
 
+    // Archived blogs are hidden unless explicitly filtered for.
     if (dto.status) {
       queryBuilder.andWhere('blog.status = :status', { status: dto.status });
+    } else {
+      queryBuilder.andWhere('blog.status <> :archivedStatus', {
+        archivedStatus: BlogStatusEnum.ARCHIVED,
+      });
     }
 
     queryBuilder.addSelect('blog.createdAt').orderBy('blog.createdAt', 'DESC');
@@ -119,6 +124,11 @@ export class BlogRepository {
 
   async archive(blog: BlogEntity) {
     blog.status = BlogStatusEnum.ARCHIVED;
+    return this.repository.save(blog);
+  }
+
+  async unarchive(blog: BlogEntity) {
+    blog.status = BlogStatusEnum.DRAFT;
     return this.repository.save(blog);
   }
 

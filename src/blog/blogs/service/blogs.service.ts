@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -106,6 +107,9 @@ export class BlogsService {
       ...dto,
       authorId,
       featuredImage: featuredImageUrl,
+      ...(dto.status === BlogStatusEnum.PUBLISHED && {
+        publishedAt: new Date(),
+      }),
     });
 
     return this.findDetailById(blog.blogId);
@@ -136,9 +140,16 @@ export class BlogsService {
     // merge() overwrites blog.featuredImage, so keep the old url first.
     const previousFeaturedImage = blog.featuredImage;
 
+    // publishedAt is only stamped on the transition into published, so
+    // re-saving an already published blog keeps its original date.
+    const isBeingPublished =
+      dto.status === BlogStatusEnum.PUBLISHED &&
+      blog.status !== BlogStatusEnum.PUBLISHED;
+
     await this.blogRepository.update(blog, {
       ...dto,
       ...(featuredImageUrl && { featuredImage: featuredImageUrl }),
+      ...(isBeingPublished && { publishedAt: new Date() }),
     });
 
     if (featuredImageUrl && previousFeaturedImage) {
@@ -168,6 +179,20 @@ export class BlogsService {
     }
 
     await this.blogRepository.archive(blog);
+
+    return this.findDetailById(blogId);
+  }
+
+  // An unarchived blog goes back to draft so it isn't made public again
+  // without an explicit publish.
+  async unarchive(blogId: string) {
+    const blog = await this.findById(blogId);
+
+    if (blog.status !== BlogStatusEnum.ARCHIVED) {
+      throw new BadRequestException('Blog is not archived');
+    }
+
+    await this.blogRepository.unarchive(blog);
 
     return this.findDetailById(blogId);
   }

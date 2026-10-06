@@ -1,5 +1,6 @@
-import { Length } from 'class-validator';
+import { IsEnum, Length } from 'class-validator';
 
+import { BLOG_SAVE_STATUSES, BlogStatusEnum } from '@/blog/types';
 import { IsSlug, StringField } from '@/shared/decorators';
 
 export class CreateBlogDto {
@@ -54,4 +55,12 @@ export class CreateBlogDto {
     optional: true,
   })
   metaKeywords?: string;
+
+  @StringField({
+    description: 'blog status, defaults to draft on create',
+    example: BlogStatusEnum.DRAFT,
+    optional: true,
+  })
+  @IsEnum(BLOG_SAVE_STATUSES)
+  status?: BlogStatusEnum;
 }
