@@ -5,7 +5,7 @@ import { Brackets, MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
 import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogCreate, BlogFindOne, BlogUpdate } from '@/blog/blogs/types';
-import { BlogStatusEnum } from '@/blog/types';
+import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -31,13 +31,20 @@ export class BlogRepository {
       );
     }
 
-    // Archived blogs are hidden unless explicitly filtered for.
-    if (dto.status) {
-      queryBuilder.andWhere('blog.status = :status', { status: dto.status });
+    // Archived blogs are only listed through the archived filter, which
+    // replaces the status filter.
+    if (dto.archived) {
+      queryBuilder.andWhere('blog.status = :status', {
+        status: BlogStatusEnum.ARCHIVED,
+      });
     } else {
       queryBuilder.andWhere('blog.status <> :archivedStatus', {
         archivedStatus: BlogStatusEnum.ARCHIVED,
       });
+
+      if (dto.status && dto.status !== BlogFilterStatusEnum.ALL) {
+        queryBuilder.andWhere('blog.status = :status', { status: dto.status });
+      }
     }
 
     queryBuilder.addSelect('blog.createdAt').orderBy('blog.createdAt', 'DESC');
