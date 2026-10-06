@@ -5,6 +5,13 @@ export enum FileUploadProviderEnum {
   CLOUDINARY = 'cloudinary',
 }
 
+export enum FileUploadFolderEnum {
+  TEST = 'test',
+  RESUMES = 'resumes',
+  COVER_LETTERS = 'cover-letters',
+  BLOG_FEATURED_IMAGES = 'blogs/featured-images',
+}
+
 export type UploadFileOptions = {
   maxSize?: number;
   // Merges this DTO's own @ApiProperty fields into the Swagger body alongside

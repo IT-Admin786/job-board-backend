@@ -22,8 +22,8 @@ import {
 import { normalizeAffindaResumeData } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { ResumeParseStatusEnum } from '@/job/types';
-import { RESUME_STORAGE_FOLDER } from '@/shared/constants';
 import { FileUploadService } from '@/shared/modules';
+import { FileUploadFolderEnum } from '@/shared/types';
 import { safeDateFormat, safeDateParse } from '@/shared/utils';
 
 // Folder resumes are stored under, for whichever FileStorageProvider is
@@ -74,7 +74,7 @@ export class ResumeService {
 
     const { url } = await this.fileUploadService.upload(
       file,
-      RESUME_STORAGE_FOLDER,
+      FileUploadFolderEnum.RESUMES,
     );
 
     const attachment = await this.jobAttachmentsService.create({

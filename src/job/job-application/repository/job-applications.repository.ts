@@ -15,11 +15,8 @@ import {
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
-import {
-  COVER_LETTER_STORAGE_FOLDER,
-  RESUME_STORAGE_FOLDER,
-} from '@/shared/constants';
 import { FileUploadService } from '@/shared/modules';
+import { FileUploadFolderEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -141,7 +138,7 @@ export class JobApplicationRepository {
       jobApplication.resumeId = await this.uploadAttachment(
         jobApplication.jobApplicationId,
         resume,
-        RESUME_STORAGE_FOLDER,
+        FileUploadFolderEnum.RESUMES,
       );
     }
 
@@ -149,7 +146,7 @@ export class JobApplicationRepository {
       jobApplication.coverLetterId = await this.uploadAttachment(
         jobApplication.jobApplicationId,
         coverLetter,
-        COVER_LETTER_STORAGE_FOLDER,
+        FileUploadFolderEnum.COVER_LETTERS,
       );
     }
   }
@@ -157,7 +154,7 @@ export class JobApplicationRepository {
   private async uploadAttachment(
     jobApplicationId: string,
     file: Express.Multer.File,
-    folder: string,
+    folder: FileUploadFolderEnum,
   ) {
     const uploadResult = await this.fileUploadService.upload(file, folder);
 
