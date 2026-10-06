@@ -4,6 +4,7 @@ import {
   AffindaEducationEntry,
   AffindaResumeData,
   AffindaWorkExperienceEntry,
+  NormalizedCertificationEntry,
   NormalizedEducationEntry,
   NormalizedResumeData,
   normalizedResumeDataSchema,
@@ -88,6 +89,30 @@ function workExperience(
   };
 }
 
+function certifications(
+  raw: AffindaResumeData,
+): NormalizedCertificationEntry[] {
+  return (raw.certifications ?? []).flatMap(
+    (entry): NormalizedCertificationEntry[] => {
+      // A certification is only meaningful with a name — same rule the
+      // previous name-only string[] mapping applied.
+      const name = toText(entry.name);
+      if (!name) return [];
+
+      const date = toText(entry.date?.date);
+      return [
+        {
+          date: date
+            ? { date, precision: toText(entry.date?.precision) }
+            : null,
+          issuer: toText(entry.issuer),
+          name,
+        },
+      ];
+    },
+  );
+}
+
 /**
  * Pure mapping layer between the self-hosted Affinda Resume Parser's raw
  * response (see affinda.types.ts — schema-v1 {data, meta}, NOT the cloud
@@ -121,9 +146,7 @@ export function normalizeAffindaResumeData(
     skills: toStringArray(raw.skills?.map((skill) => skill.name)),
     languages: toStringArray(raw.languages?.map((language) => language.name)),
     websites: toStringArray(raw.contact?.websites?.map((site) => site.url)),
-    certifications: toStringArray(
-      raw.certifications?.map((certification) => certification.name),
-    ),
+    certifications: certifications(raw),
     education: (raw.education ?? []).map((entry) => education(entry)),
     workExperience: (raw.workExperience ?? []).map((entry) =>
       workExperience(entry),
