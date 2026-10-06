@@ -124,6 +124,10 @@ export type AffindaSkill = z.infer<typeof affindaSkillSchema>;
 
 const affindaCertificationSchema = z.object({
   name: z.string().nullish(),
+  issuer: z.string().nullish(),
+  // Same {date, precision} shape as AffindaDatePoint — e.g.
+  // {"date": "2022-01-01", "precision": "year"} means only the year is known.
+  date: affindaDatePointSchema.nullish(),
 });
 export type AffindaCertification = z.infer<typeof affindaCertificationSchema>;
 
@@ -213,6 +217,26 @@ export type NormalizedWorkExperienceEntry = z.infer<
   typeof normalizedWorkExperienceEntrySchema
 >;
 
+// `precision` ("year" | "month" | "day") is preserved as-is so consumers
+// know which parts of `date` are real — "2022-01-01" with precision "year"
+// means 2022, not January 1st.
+export const normalizedCertificationDateSchema = z.object({
+  date: z.string(),
+  precision: z.string().nullable(),
+});
+export type NormalizedCertificationDate = z.infer<
+  typeof normalizedCertificationDateSchema
+>;
+
+export const normalizedCertificationEntrySchema = z.object({
+  date: normalizedCertificationDateSchema.nullable(),
+  issuer: z.string().nullable(),
+  name: z.string(),
+});
+export type NormalizedCertificationEntry = z.infer<
+  typeof normalizedCertificationEntrySchema
+>;
+
 // The complete normalized resume — combines every individual section above
 // with the flat candidate-identity/contact/address fields. This is the
 // schema normalizeAffindaResumeData() parses its built object through, so a
@@ -237,7 +261,7 @@ export const normalizedResumeDataSchema = z.object({
   skills: z.array(z.string()),
   languages: z.array(z.string()),
   websites: z.array(z.string()),
-  certifications: z.array(z.string()),
+  certifications: z.array(normalizedCertificationEntrySchema),
   education: z.array(normalizedEducationEntrySchema),
   workExperience: z.array(normalizedWorkExperienceEntrySchema),
 });
