@@ -11,6 +11,7 @@ import { JobModule } from './job/job.module';
 import { PaymentModule } from './payment/payment.module';
 import { SchoolModule } from './school/school.module';
 import { FileUploadModule } from './shared/modules';
+import { AuthenticationModule } from './shared/modules/authentication';
 import { SubscriptionModule } from './subscription/subscription.module';
 
 @Module({
@@ -30,6 +31,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
     }),
 
     AdminAuthModule,
+    AuthenticationModule,
     AuthModule,
     CommonModule,
     SchoolModule,

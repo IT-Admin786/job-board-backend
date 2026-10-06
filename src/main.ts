@@ -3,6 +3,7 @@ import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
+import cookieParser from 'cookie-parser';
 
 import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
 import { AppModule } from './app.module';
@@ -15,6 +16,9 @@ async function bootstrap() {
   app.useStaticAssets(join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH), {
     prefix: FILE_UPLOAD_LOCAL_STATIC_PATH,
   });
+
+  // Populates req.cookies — read by the staff/contact JWT strategies
+  app.use(cookieParser());
 
   const apiVersion = env.API_VERSION;
 

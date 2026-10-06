@@ -89,10 +89,13 @@ export class StaffsService {
     }
 
     const { deactivated, ...updateDto } = updateStaffDto;
-    let deactivatedAt: Date | null = null;
+    // Only touch deactivatedAt when `deactivated` is sent — an edit that
+    // omits it must not reactivate a deactivated staff member — and keep the
+    // original timestamp when re-sending `true`.
+    let deactivatedAt = staff.deactivatedAt;
 
-    if (deactivated !== undefined && deactivated) {
-      deactivatedAt = new Date();
+    if (deactivated !== undefined) {
+      deactivatedAt = deactivated ? (staff.deactivatedAt ?? new Date()) : null;
     }
 
     return this.staffRepository.update(staff, {
