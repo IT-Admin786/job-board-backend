@@ -3,6 +3,7 @@ import {
   Entity,
   JoinColumn,
   ManyToOne,
+  OneToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
@@ -65,6 +66,22 @@ export class JobAttachmentEntity extends BaseEntity {
   parseAttempts: number;
 
   // Relations
+
+  @OneToOne(() => JobApplicationEntity, (application) => application.resume, {
+    onDelete: 'SET NULL',
+    nullable: true,
+  })
+  resume: JobApplicationEntity | null;
+
+  @OneToOne(
+    () => JobApplicationEntity,
+    (application) => application.coverLetter,
+    {
+      onDelete: 'SET NULL',
+      nullable: true,
+    },
+  )
+  coverLetter: JobApplicationEntity | null;
 
   @ManyToOne(
     () => JobApplicationEntity,

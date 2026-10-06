@@ -18,6 +18,14 @@ export class JobAttachmentRepository {
     return this.repository.save(attachment);
   }
 
+  async findByJobApplicationId(
+    jobApplicationId: string,
+  ): Promise<JobAttachmentEntity[]> {
+    return this.repository.find({
+      where: { jobApplicationId },
+    });
+  }
+
   async updateParseResult(
     jobAttachmentId: string,
     input: QueryDeepPartialEntity<JobAttachmentEntity>,

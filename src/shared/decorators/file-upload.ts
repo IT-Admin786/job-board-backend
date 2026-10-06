@@ -1,17 +1,24 @@
 import {
   applyDecorators,
+  createParamDecorator,
+  ExecutionContext,
   UploadedFile as NestUploadedFile,
   UploadedFiles as NestUploadedFiles,
   Type,
   UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor, FilesInterceptor } from '@nestjs/platform-express';
+import {
+  FileFieldsInterceptor,
+  FileInterceptor,
+  FilesInterceptor,
+} from '@nestjs/platform-express';
 import {
   ApiBody,
   ApiConsumes,
   ApiExtraModels,
   getSchemaPath,
 } from '@nestjs/swagger';
+import { Request } from 'express';
 import { memoryStorage } from 'multer';
 
 import { env } from '@/env';
@@ -23,13 +30,12 @@ import {
 import { ParseFileValidations } from './pipes';
 
 function buildBodySchema(
-  fieldName: string,
-  fileSchema: Record<string, unknown>,
+  fileProperties: Record<string, Record<string, unknown>>,
   bodyDto?: Type<unknown>,
 ) {
   const fileSchemaObject = {
     type: 'object' as const,
-    properties: { [fieldName]: fileSchema },
+    properties: fileProperties,
   };
 
   if (!bodyDto) {
@@ -49,8 +55,7 @@ export function UploadFile(fieldName: string, options: UploadFileOptions = {}) {
     ...(bodyDto ? [ApiExtraModels(bodyDto)] : []),
     ApiBody({
       schema: buildBodySchema(
-        fieldName,
-        { type: 'string', format: 'binary' },
+        { [fieldName]: { type: 'string', format: 'binary' } },
         bodyDto,
       ),
     }),
@@ -79,8 +84,12 @@ export function UploadFiles(
     ...(bodyDto ? [ApiExtraModels(bodyDto)] : []),
     ApiBody({
       schema: buildBodySchema(
-        fieldName,
-        { type: 'array', items: { type: 'string', format: 'binary' } },
+        {
+          [fieldName]: {
+            type: 'array',
+            items: { type: 'string', format: 'binary' },
+          },
+        },
         bodyDto,
       ),
     }),
@@ -91,6 +100,59 @@ export function UploadFiles(
       }),
     ),
   );
+}
+
+// Method decorator: enables multipart parsing for one file under each of
+// several fields (e.g. resume + coverLetter). Stacking UploadFile instead
+// doesn't work - each adds its own multer interceptor and only one survives.
+export function UploadFileFields(
+  fieldNames: string[],
+  options: UploadFileOptions = {},
+) {
+  const { maxSize = env.FILE_UPLOAD_MAX_SIZE, bodyDto } = options;
+
+  return applyDecorators(
+    ApiConsumes('multipart/form-data'),
+    ...(bodyDto ? [ApiExtraModels(bodyDto)] : []),
+    ApiBody({
+      schema: buildBodySchema(
+        Object.fromEntries(
+          fieldNames.map((name) => [
+            name,
+            { type: 'string', format: 'binary' },
+          ]),
+        ),
+        bodyDto,
+      ),
+    }),
+    UseInterceptors(
+      FileFieldsInterceptor(
+        fieldNames.map((name) => ({ name, maxCount: 1 })),
+        {
+          storage: memoryStorage(),
+          limits: { fileSize: maxSize },
+        },
+      ),
+    ),
+  );
+}
+
+const UploadedFieldFile = createParamDecorator(
+  (fieldName: string, ctx: ExecutionContext) => {
+    const request = ctx.switchToHttp().getRequest<Request>();
+    const files = request.files as
+      Record<string, Express.Multer.File[]> | undefined;
+
+    return files?.[fieldName]?.[0];
+  },
+);
+
+// Parameter decorator: extracts + validates one field's file from UploadFileFields.
+export function UploadedFileField(
+  fieldName: string,
+  options: UploadOptions = {},
+) {
+  return UploadedFieldFile(fieldName, ParseFileValidations(options));
 }
 
 // Parameter decorator: extracts + validates the uploaded file.

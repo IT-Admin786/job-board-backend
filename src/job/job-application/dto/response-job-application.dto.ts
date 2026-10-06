@@ -48,10 +48,13 @@ export class JobApplicationResponseDto extends BaseResponseDto {
   })
   primaryMobile?: string | null;
 
-  @StringField({
+  @UrlField({
     optional: true,
   })
   coverLetter?: string | null;
+
+  @UrlField({ example: 'https://example.com/resume.pdf', optional: true })
+  resume?: string | null;
 
   @UrlField({
     example: 'https://www.linkedin.com/in/john-doe',

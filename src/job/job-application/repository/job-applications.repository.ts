@@ -9,6 +9,7 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
+  AttachFilesFunction,
   CreateJobApplicationInput,
   JobApplicationStatusUpdate,
   UpdateCandidateFieldsInput,
@@ -89,14 +90,26 @@ export class JobApplicationRepository {
 
   async createPublic(
     createDto: CreateJobApplicationDto,
+    attachFiles: AttachFilesFunction,
+    resume: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
   ): Promise<JobApplicationEntity> {
-    const jobApplication = this.repository.create(createDto);
+    // Saved first - attachments need the generated jobApplicationId.
+    const jobApplication = await this.repository.save(
+      this.repository.create(createDto),
+    );
+
+    await attachFiles(jobApplication, resume, coverLetter);
+
     return this.repository.save(jobApplication);
   }
 
   async updatePublic(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
+    attachFiles: AttachFilesFunction,
+    resume: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
   ): Promise<JobApplicationEntity | undefined> {
     const jobApplication = await this.repository.preload({
       jobApplicationId,
@@ -106,6 +119,8 @@ export class JobApplicationRepository {
     if (!jobApplication) {
       return undefined;
     }
+
+    await attachFiles(jobApplication, resume, coverLetter);
 
     return this.repository.save(jobApplication);
   }

@@ -6,18 +6,20 @@ import { FileUploadProviderEnum } from '@/shared/types';
 
 config({ quiet: true });
 
+const stringSchema = z.string().trim();
+
 export const serverSchema = {
   NODE_ENV: z
     .enum(['development', 'production', 'test'])
     .default('development'),
   PORT: z.coerce.number().int().positive().default(3000),
-  API_VERSION: z.string().min(1).default('v1'),
+  API_VERSION: stringSchema.min(1).default('v1'),
 
-  DB_HOST: z.string().min(1, 'DB_HOST is required'),
+  DB_HOST: stringSchema.min(1, 'DB_HOST is required'),
   DB_PORT: z.coerce.number().int().positive().default(5432),
-  DB_USERNAME: z.string().min(1, 'DB_USERNAME is required'),
-  DB_PASSWORD: z.string().min(1, 'DB_PASSWORD is required'),
-  DB_DATABASE: z.string().min(1, 'DB_DATABASE is required'),
+  DB_USERNAME: stringSchema.min(1, 'DB_USERNAME is required'),
+  DB_PASSWORD: stringSchema.min(1, 'DB_PASSWORD is required'),
+  DB_DATABASE: stringSchema.min(1, 'DB_DATABASE is required'),
 
   FILE_UPLOAD_PROVIDER: z
     .enum(FileUploadProviderEnum)
@@ -37,7 +39,7 @@ export const serverSchema = {
 
   // Only required when FILE_UPLOAD_PROVIDER=local - LocalStorageProvider
   // asserts these are set at startup instead of forcing them on every environment.
-  FILE_UPLOAD_LOCAL_PATH: z.string().optional().default('./uploads'),
+  FILE_UPLOAD_LOCAL_PATH: stringSchema.optional().default('./uploads'),
   FILE_UPLOAD_LOCAL_BASE_URL: z
     .url()
     .optional()
@@ -45,12 +47,12 @@ export const serverSchema = {
 
   // Only required when FILE_UPLOAD_PROVIDER=cloudinary - CloudinaryStorageProvider
   // asserts these are set at startup instead of forcing them on every environment.
-  CLOUDINARY_CLOUD_NAME: z.string().optional(),
-  CLOUDINARY_API_KEY: z.string().optional(),
-  CLOUDINARY_API_SECRET: z.string().optional(),
+  CLOUDINARY_CLOUD_NAME: stringSchema.optional(),
+  CLOUDINARY_API_KEY: stringSchema.optional(),
+  CLOUDINARY_API_SECRET: stringSchema.optional(),
 
-  LOCATION_IQ_ACCESS_TOKEN: z.string(),
-  LOCATION_IQ_BASE_API_URL: z.url(),
+  LOCATION_IQ_ACCESS_TOKEN: stringSchema,
+  LOCATION_IQ_BASE_API_URL: z.url().trim(),
 
   // Admin auth (JWT) — see src/admin-auth. Required, no default: an admin
   // token must never be signable with a guessable/shared secret.
@@ -72,7 +74,7 @@ export const serverSchema = {
   // the host, or http://<compose-service-name>:8080 (e.g.
   // http://affinda-parser:8080) when NestJS itself runs inside the same
   // Docker Compose network — see docker-compose.yml.
-  AFFINDA_RESUME_PARSER_URL: z.url().default('http://localhost:8080'),
+  AFFINDA_RESUME_PARSER_URL: z.url().trim().default('http://localhost:8080'),
   AFFINDA_RESUME_PARSER_TIMEOUT_MS: z.coerce
     .number()
     .int()

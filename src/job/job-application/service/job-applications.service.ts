@@ -6,16 +6,22 @@ import {
   UpdateJobApplicationDto,
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import { UpdateCandidateFieldsInput } from '@/job/job-application/types';
+import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobsService } from '@/job/jobs/service';
-import { JobApplicationStatusEnum } from '@/job/types';
+import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
+import { FileUploadService } from '@/shared/modules';
+import { FileUploadFolderEnum } from '@/shared/types';
 
 @Injectable()
 export class JobApplicationsService {
   constructor(
     private readonly jobApplicationRepository: JobApplicationRepository,
     private readonly jobsService: JobsService,
+    private readonly fileUploadService: FileUploadService,
+    private readonly jobAttachmentsService: JobAttachmentsService,
   ) {}
 
   /**
@@ -33,19 +39,33 @@ export class JobApplicationsService {
     });
   }
 
-  async saveJobApplication(dto: CreateJobApplicationDto) {
+  async saveJobApplication(
+    dto: CreateJobApplicationDto,
+    resume: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
+  ) {
     await this.jobsService.findById(dto.jobId);
 
-    return this.jobApplicationRepository.createPublic(dto);
+    return this.jobApplicationRepository.createPublic(
+      dto,
+      this.attachFiles.bind(this),
+      resume,
+      coverLetter,
+    );
   }
 
   async updateJobApplication(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
+    resume: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
   ) {
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
       dto,
+      this.attachFiles.bind(this),
+      resume,
+      coverLetter,
     );
 
     if (!jobApplication) {
@@ -116,5 +136,52 @@ export class JobApplicationsService {
     }
 
     return job;
+  }
+
+  // Uploads resume/cover letter only when the application doesn't already
+  // have one, and links the created attachments onto the entity (unsaved).
+  private async attachFiles(
+    jobApplication: JobApplicationEntity,
+    resume?: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
+  ) {
+    if (!jobApplication.resumeId && resume) {
+      jobApplication.resumeId = await this.uploadAttachment(
+        jobApplication.jobApplicationId,
+        resume,
+        FileUploadFolderEnum.RESUMES,
+      );
+    }
+
+    if (!jobApplication.coverLetterId && coverLetter) {
+      jobApplication.coverLetterId = await this.uploadAttachment(
+        jobApplication.jobApplicationId,
+        coverLetter,
+        FileUploadFolderEnum.COVER_LETTERS,
+      );
+    }
+  }
+
+  private async uploadAttachment(
+    jobApplicationId: string,
+    file: Express.Multer.File,
+    folder: FileUploadFolderEnum,
+  ) {
+    const uploadResult = await this.fileUploadService.upload(file, folder);
+
+    if (!uploadResult.url) {
+      return null;
+    }
+
+    const attachment = await this.jobAttachmentsService.create({
+      jobApplicationId,
+      name: file.originalname,
+      attachmentUrl: uploadResult.url,
+      mimeType: uploadResult.mimeType,
+      size: uploadResult.size,
+      status: ResumeParseStatusEnum.UPLOADED,
+    });
+
+    return attachment.jobAttachmentId;
   }
 }

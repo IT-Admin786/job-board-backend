@@ -40,3 +40,9 @@ export enum PreferredContactMethod {
   MOBILE = 'mobile',
   BOTH = 'both',
 }
+
+export type AttachFilesFunction = (
+  jobApplication: JobApplicationEntity,
+  resume?: Express.Multer.File,
+  coverLetter?: Express.Multer.File,
+) => Promise<void>;

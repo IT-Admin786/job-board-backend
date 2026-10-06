@@ -1,4 +1,4 @@
-import { applyDecorators } from '@nestjs/common';
+import { applyDecorators, Type } from '@nestjs/common';
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsArray,
@@ -172,7 +172,20 @@ export function BooleanField(options: FieldOptions<boolean>) {
     description: options.description,
   });
 
-  return applyDecorators(...decorators, IsBoolean());
+  return applyDecorators(
+    ...decorators,
+    // Multipart sends booleans as 'true'/'false' strings. Reads the raw input
+    // because implicit conversion would already have made Boolean('false') true.
+    Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
+      const value = obj[key];
+
+      if (value === 'true') return true;
+      if (value === 'false') return false;
+
+      return value;
+    }),
+    IsBoolean(),
+  );
 }
 
 export function BooleanQueryField(options: FieldOptions<BooleanStatusEnum>) {
@@ -231,5 +244,34 @@ export function CoordinatesField(options: FieldOptions<string>) {
       return plainToInstance(CoordinatesDto, { latitude, longitude });
     }),
     ValidateNested(),
+  );
+}
+
+// Multipart bodies send nested objects/arrays either as JSON strings or as
+// bracket-notation fields (parsed by multer into prototype-less objects).
+// Converts both to the DTO so ValidateNested runs. Use in place of @Type().
+// Reads the raw input (obj[key]) because class-transformer's own conversion
+// has already turned prototype-less objects into empty arrays by this point.
+// Invalid JSON is passed through as-is so ValidateNested rejects it.
+export function JsonNested(type: () => Type<object>) {
+  return Transform(
+    ({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
+      const value = obj[key];
+      let parsed = value;
+
+      if (typeof value === 'string') {
+        try {
+          parsed = JSON.parse(value);
+        } catch {
+          return value;
+        }
+      }
+
+      if (parsed === null || typeof parsed !== 'object') {
+        return parsed;
+      }
+
+      return plainToInstance(type(), parsed);
+    },
   );
 }

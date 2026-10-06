@@ -23,13 +23,13 @@ import { normalizeAffindaResumeData } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
+import { FileUploadFolderEnum } from '@/shared/types';
 import { safeDateFormat, safeDateParse } from '@/shared/utils';
 
 // Folder resumes are stored under, for whichever FileStorageProvider is
 // currently configured (see FileUploadModule/env.FILE_UPLOAD_PROVIDER) —
 // resumes use the app's one shared storage mechanism, not a storage
 // implementation of their own.
-const RESUME_STORAGE_FOLDER = 'resumes';
 
 // Avoids importing JobAttachmentEntity/ContactEmploymentHistoryEntity/
 // ContactLanguageEntity directly in this service, which must depend only on
@@ -74,7 +74,7 @@ export class ResumeService {
 
     const { url } = await this.fileUploadService.upload(
       file,
-      RESUME_STORAGE_FOLDER,
+      FileUploadFolderEnum.RESUMES,
     );
 
     const attachment = await this.jobAttachmentsService.create({

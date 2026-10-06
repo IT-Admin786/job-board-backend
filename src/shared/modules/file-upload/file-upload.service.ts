@@ -1,7 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 
 import { FILE_STORAGE_PROVIDER } from '@/shared/constants';
-import type { FileStorageProvider, UploadResult } from '@/shared/types';
+import type {
+  FileStorageProvider,
+  FileUploadFolderEnum,
+  UploadResult,
+} from '@/shared/types';
 
 @Injectable()
 export class FileUploadService {
@@ -10,13 +14,16 @@ export class FileUploadService {
     private readonly provider: FileStorageProvider,
   ) {}
 
-  upload(file: Express.Multer.File, folder: string): Promise<UploadResult> {
+  upload(
+    file: Express.Multer.File,
+    folder: FileUploadFolderEnum,
+  ): Promise<UploadResult> {
     return this.provider.upload(file, folder);
   }
 
   uploadMany(
     files: Express.Multer.File[],
-    folder: string,
+    folder: FileUploadFolderEnum,
   ): Promise<UploadResult[]> {
     return this.provider.uploadMany(files, folder);
   }
