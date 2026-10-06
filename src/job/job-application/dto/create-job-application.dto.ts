@@ -1,5 +1,4 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
 import { IsArray, IsEnum, IsOptional, ValidateNested } from 'class-validator';
 
 import { PreferredContactMethod } from '@/job/job-application/types';
@@ -8,13 +7,17 @@ import { CreatePublicJobEmploymentHistoryDto } from '@/job/job-employment-histor
 import {
   EmailField,
   GenderField,
+  JsonNested,
   MobileField,
   NameField,
   StringField,
   UrlField,
   UuidField,
 } from '@/shared/decorators';
-import { BaseAddressRequestDto } from '@/shared/dto';
+import {
+  BaseAddressRequestDto,
+  BaseAddressRequestWithoutLabelDto,
+} from '@/shared/dto';
 import { EducationLevel, GenderEnum } from '@/shared/types';
 import { CreatePublicJobCertificationDto } from './create-public-job-certification.dto';
 
@@ -60,8 +63,9 @@ export class CreateJobApplicationDto {
     type: BaseAddressRequestDto,
   })
   @IsOptional()
-  @Type(() => BaseAddressRequestDto)
-  address?: BaseAddressRequestDto;
+  @ValidateNested()
+  @JsonNested(() => BaseAddressRequestWithoutLabelDto)
+  address?: BaseAddressRequestWithoutLabelDto;
 
   @StringField({
     example: PreferredContactMethod.EMAIL,
@@ -90,7 +94,7 @@ export class CreateJobApplicationDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => CreatePublicJobEducationDto)
+  @JsonNested(() => CreatePublicJobEducationDto)
   educations?: CreatePublicJobEducationDto[];
 
   @ApiPropertyOptional({
@@ -109,7 +113,7 @@ export class CreateJobApplicationDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => CreatePublicJobEmploymentHistoryDto)
+  @JsonNested(() => CreatePublicJobEmploymentHistoryDto)
   employmentHistories?: CreatePublicJobEmploymentHistoryDto[];
 
   @ApiPropertyOptional({
@@ -127,6 +131,6 @@ export class CreateJobApplicationDto {
   @IsOptional()
   @IsArray()
   @ValidateNested({ each: true })
-  @Type(() => CreatePublicJobCertificationDto)
+  @JsonNested(() => CreatePublicJobCertificationDto)
   certifications?: CreatePublicJobCertificationDto[];
 }

@@ -24,6 +24,7 @@ import {
   GenderColumn,
   MobileColumn,
   NameColumn,
+  UuidColumn,
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { GenderEnum } from '@/shared/types';
@@ -101,9 +102,6 @@ export class JobApplicationEntity extends BaseEntity {
   @Column({ name: 'years_of_experience', type: 'decimal', nullable: true })
   yearsOfExperience: number | null;
 
-  @Column({ name: 'cover_letter', type: 'text', nullable: true })
-  coverLetter: string | null;
-
   @Column({ name: 'linkedin_url', type: 'text', nullable: true })
   linkedinUrl: string | null;
 
@@ -149,6 +147,12 @@ export class JobApplicationEntity extends BaseEntity {
   @Column({ name: 'remark', type: 'varchar', length: 255, nullable: true })
   remark: string | null;
 
+  @UuidColumn({ name: 'resume_id', nullable: true })
+  resumeId: string | null;
+
+  @UuidColumn({ name: 'cover_letter_id', nullable: true })
+  coverLetterId: string | null;
+
   @Column({
     name: 'preferred_contact_method',
     type: 'enum',
@@ -190,6 +194,20 @@ export class JobApplicationEntity extends BaseEntity {
     },
   )
   attachments: JobAttachmentEntity[] | null;
+
+  @OneToOne(() => JobAttachmentEntity, (attachment) => attachment.coverLetter, {
+    nullable: true,
+    cascade: true,
+  })
+  @JoinColumn({ name: 'cover_letter_id' })
+  coverLetter: JobAttachmentEntity | null;
+
+  @OneToOne(() => JobAttachmentEntity, (attachment) => attachment.resume, {
+    nullable: true,
+    cascade: true,
+  })
+  @JoinColumn({ name: 'resume_id' })
+  resume: JobAttachmentEntity | null;
 
   @OneToOne(
     () => JobApplicationAddressEntity,

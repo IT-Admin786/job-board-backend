@@ -14,8 +14,7 @@ import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogFindOne } from '@/blog/blogs/types';
 import { BlogStatusEnum } from '@/blog/types';
 import { FileUploadService } from '@/shared/modules';
-
-const BLOG_FEATURED_IMAGE_FOLDER = 'blogs';
+import { FileUploadFolderEnum } from '@/shared/types';
 
 @Injectable()
 export class BlogsService {
@@ -98,7 +97,7 @@ export class BlogsService {
       ? (
           await this.fileUploadService.upload(
             featuredImage,
-            BLOG_FEATURED_IMAGE_FOLDER,
+            FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
           )
         ).url
       : undefined;
@@ -129,7 +128,7 @@ export class BlogsService {
       ? (
           await this.fileUploadService.upload(
             featuredImage,
-            BLOG_FEATURED_IMAGE_FOLDER,
+            FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
           )
         ).url
       : undefined;

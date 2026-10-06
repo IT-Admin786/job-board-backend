@@ -16,6 +16,7 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import { FileUploadService } from '@/shared/modules';
+import { FileUploadFolderEnum } from '@/shared/types';
 
 @Controller('global')
 @ApiTags('Public Common routes')
@@ -74,6 +75,6 @@ export class GlobalController {
   @Post('upload')
   @UploadFile('file')
   async upload(@UploadedFile() file: Express.Multer.File) {
-    return this.fileUploadService.upload(file, 'test');
+    return this.fileUploadService.upload(file, FileUploadFolderEnum.TEST);
   }
 }

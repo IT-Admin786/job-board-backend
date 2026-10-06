@@ -8,6 +8,7 @@ import {
   UpdateJobApplicationDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   JobApplicationsService,
   ResumeService,
@@ -17,7 +18,9 @@ import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
   UploadedFile,
+  UploadedFileField,
   UploadFile,
+  UploadFileFields,
   UuidParam,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
@@ -32,34 +35,51 @@ export class JobApplicationsPublicController {
 
   @Post()
   @ApiSuccessResponseNoData('Job Application Saved Successfully')
+  @UploadFileFields(['resume', 'coverLetter'], {
+    bodyDto: CreateJobApplicationDto,
+  })
   async saveJobApplication(
     @Body() dto: CreateJobApplicationDto,
+    @UploadedFileField('resume') resume: Express.Multer.File,
+    @UploadedFileField('coverLetter', { fileIsRequired: false })
+    coverLetter?: Express.Multer.File,
   ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
-    const application =
-      await this.jobApplicationService.saveJobApplication(dto);
-
-    return {
-      success: true,
-      message: 'Job application saved successfully',
-      data: application,
-    };
-  }
-
-  @Put(':jobApplicationId')
-  @ApiSuccessResponseNoData('Job Application Updated Successfully')
-  async updateJobApplication(
-    @UuidParam('jobApplicationId') jobApplicationId: string,
-    @Body() dto: UpdateJobApplicationDto,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
-    const application = await this.jobApplicationService.updateJobApplication(
-      jobApplicationId,
+    const application = await this.jobApplicationService.saveJobApplication(
       dto,
+      resume,
+      coverLetter,
     );
 
     return {
       success: true,
       message: 'Job application saved successfully',
-      data: application,
+      data: this.entityToResponse(application),
+    };
+  }
+
+  @Put(':jobApplicationId')
+  @ApiSuccessResponseNoData('Job Application Updated Successfully')
+  @UploadFileFields(['resume', 'coverLetter'], {
+    bodyDto: UpdateJobApplicationDto,
+  })
+  async updateJobApplication(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Body() dto: UpdateJobApplicationDto,
+    @UploadedFileField('resume') resume: Express.Multer.File,
+    @UploadedFileField('coverLetter', { fileIsRequired: false })
+    coverLetter?: Express.Multer.File,
+  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
+    const application = await this.jobApplicationService.updateJobApplication(
+      jobApplicationId,
+      dto,
+      resume,
+      coverLetter,
+    );
+
+    return {
+      success: true,
+      message: 'Job application saved successfully',
+      data: this.entityToResponse(application),
     };
   }
 
@@ -80,6 +100,18 @@ export class JobApplicationsPublicController {
       success: true,
       message: 'Resume uploaded successfully',
       data: toResumeUploadResponseDto(result),
+    };
+  }
+
+  // helper functions
+
+  entityToResponse(
+    application: JobApplicationEntity,
+  ): JobApplicationResponseDto {
+    return {
+      ...application,
+      resume: application.resume?.attachmentUrl,
+      coverLetter: application.coverLetter?.attachmentUrl,
     };
   }
 }

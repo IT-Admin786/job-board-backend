@@ -112,7 +112,6 @@ export class JobApplicationSeeder implements Seeder {
       application.isAuthorizedToWork = true;
       application.willingToRelocate = i % 2 === 0;
       application.yearsOfExperience = 2 + i;
-      application.coverLetter = `I am excited to apply for the ${job.title} position and believe my experience makes me a strong fit.`;
       application.agreeToTerms = true;
       application.eSignature = `${contact.firstName} ${contact.lastName}`;
       application.status = status;
