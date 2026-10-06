@@ -1,6 +1,11 @@
 import { Column } from 'typeorm';
 
-import { NameColumn, StringColumn, UuidColumn } from '@/shared/decorators';
+import {
+  BooleanColumn,
+  NameColumn,
+  StringColumn,
+  UuidColumn,
+} from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity/base.entity';
 
 export class BaseCertificationEntity extends BaseEntity {
@@ -16,8 +21,11 @@ export class BaseCertificationEntity extends BaseEntity {
   @Column({ name: 'issue_date', type: 'date', nullable: true })
   issueDate: Date | null;
 
-  @Column({ name: 'expiration_date', type: 'date' })
-  expirationDate: Date;
+  @Column({ name: 'expiration_date', type: 'date', nullable: true })
+  expirationDate: Date | null;
+
+  @BooleanColumn({ name: 'does_not_expire', nullable: true })
+  doesNotExpire: boolean | null;
 
   @NameColumn({
     name: 'certification_state',
