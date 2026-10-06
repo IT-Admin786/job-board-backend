@@ -1,5 +1,8 @@
-import { Length } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
+import { IsIn, IsOptional, Length } from 'class-validator';
 
+import { BLOG_SAVE_STATUSES, BlogStatusEnum } from '@/blog/types';
+import type { BlogSaveStatus } from '@/blog/types';
 import { IsSlug, StringField } from '@/shared/decorators';
 
 export class CreateBlogDto {
@@ -54,4 +57,13 @@ export class CreateBlogDto {
     optional: true,
   })
   metaKeywords?: string;
+
+  @ApiPropertyOptional({
+    description: 'blog status, defaults to draft on create',
+    enum: BLOG_SAVE_STATUSES,
+    example: BlogStatusEnum.DRAFT,
+  })
+  @IsOptional()
+  @IsIn(BLOG_SAVE_STATUSES)
+  status?: BlogSaveStatus;
 }

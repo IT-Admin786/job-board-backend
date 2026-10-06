@@ -78,7 +78,7 @@ export class BlogsAdminController {
 
   @Post()
   @ApiOperation({
-    summary: 'Create new draft blog authored by the authenticated admin',
+    summary: 'Create new blog authored by the authenticated admin',
   })
   @ApiCreatedSuccessResponse(BlogResponseDto, 'Blog created successfully')
   @ApiConflictResponse({ description: 'Blog with same slug already exists' })
@@ -159,6 +159,23 @@ export class BlogsAdminController {
     return {
       success: true,
       message: 'Blog archived successfully',
+      data: blog,
+    };
+  }
+
+  @Patch(':blogId/unarchive')
+  @ApiOperation({ summary: 'Unarchive the blog, moving it back to draft' })
+  @ApiSuccessResponse(BlogResponseDto, 'Blog unarchived successfully')
+  @ApiNotFoundResponse({ description: 'Blog not found' })
+  @ApiConflictResponse({ description: 'Blog is not archived' })
+  async unarchive(
+    @UuidParam('blogId') blogId: string,
+  ): Promise<ApiResponseDto<BlogEntity>> {
+    const blog = await this.blogsService.unarchive(blogId);
+
+    return {
+      success: true,
+      message: 'Blog unarchived successfully',
       data: blog,
     };
   }
