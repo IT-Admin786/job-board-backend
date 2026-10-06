@@ -45,6 +45,7 @@ export class JobApplicationsService {
     coverLetter?: Express.Multer.File,
   ) {
     await this.jobsService.findById(dto.jobId);
+    this.normalizeCertifications(dto);
 
     return this.jobApplicationRepository.createPublic(
       dto,
@@ -60,6 +61,8 @@ export class JobApplicationsService {
     resume: Express.Multer.File,
     coverLetter?: Express.Multer.File,
   ) {
+    this.normalizeCertifications(dto);
+
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
       dto,
@@ -136,6 +139,17 @@ export class JobApplicationsService {
     }
 
     return job;
+  }
+
+  // A certification that doesn't expire can't carry an expiration date.
+  private normalizeCertifications(
+    dto: CreateJobApplicationDto | UpdateJobApplicationDto,
+  ) {
+    dto.certifications?.forEach((certification) => {
+      if (certification.doesNotExpire) {
+        certification.expirationDate = null;
+      }
+    });
   }
 
   // Uploads resume/cover letter only when the application doesn't already

@@ -87,6 +87,13 @@ export function UuidColumn(options: ColumnOptions = {}) {
   });
 }
 
+export function BooleanColumn(options: ColumnOptions = {}) {
+  return Column({
+    ...options,
+    type: 'boolean',
+  });
+}
+
 export function DateColumn(options: ColumnOptions = {}) {
   return Column({
     ...options,
