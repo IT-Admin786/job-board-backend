@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { ResumeParseStatusEnum } from '@/job/types';
+import { NameField, StringField } from '@/shared/decorators';
 
 export class ResumeUploadResumeDto {
   @ApiProperty({ example: '3c1b6b0e-2a3e-4a8a-9b1c-1a2b3c4d5e6f' })
@@ -66,26 +67,26 @@ class NormalizedWorkExperienceEntryDto {
 }
 
 class NormalizedCertificationDateDto {
-  @ApiProperty({ example: '2022-01-01' })
+  @StringField({ example: '2022-01-01' })
   date: string;
 
-  @ApiPropertyOptional({
+  @StringField({
     example: 'year',
-    nullable: true,
+    optional: true,
     description:
       'Which parts of date are known: "year", "month" or "day". "2022-01-01" with precision "year" means 2022.',
   })
-  precision: string | null;
+  precision?: string | null;
 }
 
 class NormalizedCertificationEntryDto {
   @ApiPropertyOptional({ type: NormalizedCertificationDateDto, nullable: true })
   date: NormalizedCertificationDateDto | null;
 
-  @ApiPropertyOptional({ example: 'Amazon Web Services', nullable: true })
-  issuer: string | null;
+  @StringField({ example: 'Amazon Web Services', optional: true })
+  issuer?: string | null;
 
-  @ApiProperty({ example: 'AWS Certified Solutions Architect, Associate.' })
+  @NameField({ example: 'AWS Certified Solutions Architect, Associate.' })
   name: string;
 }
 
