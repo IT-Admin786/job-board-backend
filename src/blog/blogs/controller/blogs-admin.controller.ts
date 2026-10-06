@@ -9,6 +9,7 @@ import {
   Query,
 } from '@nestjs/common';
 import {
+  ApiBadRequestResponse,
   ApiConflictResponse,
   ApiNotFoundResponse,
   ApiOperation,
@@ -167,7 +168,7 @@ export class BlogsAdminController {
   @ApiOperation({ summary: 'Unarchive the blog, moving it back to draft' })
   @ApiSuccessResponse(BlogResponseDto, 'Blog unarchived successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
-  @ApiConflictResponse({ description: 'Blog is not archived' })
+  @ApiBadRequestResponse({ description: 'Blog is not archived' })
   async unarchive(
     @UuidParam('blogId') blogId: string,
   ): Promise<ApiResponseDto<BlogEntity>> {

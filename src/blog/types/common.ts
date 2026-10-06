@@ -10,8 +10,6 @@ export const BLOG_SAVE_STATUSES = [
   BlogStatusEnum.PUBLISHED,
 ] as const;
 
-export type BlogSaveStatus = (typeof BLOG_SAVE_STATUSES)[number];
-
 export enum BlogCommentStatusEnum {
   PENDING = 'pending',
   APPROVED = 'approved',

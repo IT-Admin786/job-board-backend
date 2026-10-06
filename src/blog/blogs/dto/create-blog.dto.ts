@@ -1,8 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsIn, IsOptional, Length } from 'class-validator';
+import { IsEnum, IsOptional, Length } from 'class-validator';
 
 import { BLOG_SAVE_STATUSES, BlogStatusEnum } from '@/blog/types';
-import type { BlogSaveStatus } from '@/blog/types';
 import { IsSlug, StringField } from '@/shared/decorators';
 
 export class CreateBlogDto {
@@ -64,6 +63,6 @@ export class CreateBlogDto {
     example: BlogStatusEnum.DRAFT,
   })
   @IsOptional()
-  @IsIn(BLOG_SAVE_STATUSES)
-  status?: BlogSaveStatus;
+  @IsEnum(BLOG_SAVE_STATUSES)
+  status?: BlogStatusEnum;
 }

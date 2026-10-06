@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -189,7 +190,7 @@ export class BlogsService {
     const blog = await this.findById(blogId);
 
     if (blog.status !== BlogStatusEnum.ARCHIVED) {
-      throw new ConflictException('Blog is not archived');
+      throw new BadRequestException('Blog is not archived');
     }
 
     await this.blogRepository.unarchive(blog);
