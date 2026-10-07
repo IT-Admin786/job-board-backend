@@ -31,9 +31,7 @@ export class BlogRepository {
       );
     }
 
-    // Archived blogs are only listed through the archived filter, which
-    // replaces the status filter.
-    if (dto.archived) {
+    if (dto.status === BlogFilterStatusEnum.ARCHIVED) {
       queryBuilder.andWhere('blog.status = :status', {
         status: BlogStatusEnum.ARCHIVED,
       });

@@ -10,12 +10,12 @@ export const BLOG_SAVE_STATUSES = [
   BlogStatusEnum.PUBLISHED,
 ] as const;
 
-// Statuses the admin blog listing can filter by. Archived blogs are listed
-// through the separate `archived` filter instead.
+// Statuses the admin blog listing can filter by, including archived blogs.
 export enum BlogFilterStatusEnum {
   ALL = 'all',
   DRAFT = 'draft',
   PUBLISHED = 'published',
+  ARCHIVED = 'archived',
 }
 
 export enum BlogCommentStatusEnum {
