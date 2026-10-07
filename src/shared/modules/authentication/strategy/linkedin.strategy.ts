@@ -7,10 +7,7 @@ import {
 import type { StateStore } from 'passport-oauth2';
 
 import { env } from '@/env';
-import {
-  LINKEDIN_OAUTH_STATE_COOKIE,
-  LINKEDIN_STRATEGY,
-} from '@/shared/modules/authentication/constants';
+import { COOKIES, STRATEGY } from '@/shared/constants';
 import {
   LinkedinUserInfo,
   OauthProfile,
@@ -49,7 +46,7 @@ class LinkedinOidcStrategy extends OAuth2Strategy {
 @Injectable()
 export class LinkedinStrategy extends PassportStrategy(
   LinkedinOidcStrategy,
-  LINKEDIN_STRATEGY,
+  STRATEGY.LINKEDIN_STRATEGY,
 ) {
   constructor() {
     super({
@@ -62,7 +59,7 @@ export class LinkedinStrategy extends PassportStrategy(
       // LinkedIn expects space-separated scopes (passport-oauth2 defaults to a comma).
       scopeSeparator: ' ',
       store: new OauthStateStore(
-        LINKEDIN_OAUTH_STATE_COOKIE,
+        COOKIES.LINKEDIN_OAUTH_STATE_COOKIE,
         LINKEDIN_OAUTH_URL,
       ) as unknown as StateStore,
     });

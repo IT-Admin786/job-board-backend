@@ -5,26 +5,23 @@ import { ExtractJwt, Strategy } from 'passport-jwt';
 import { StaffEntity } from '@/auth/staffs/entity';
 import { StaffsService } from '@/auth/staffs/service';
 import { env } from '@/env';
-import {
-  STAFF_ACCESS_TOKEN_COOKIE,
-  STAFF_JWT_STRATEGY,
-} from '@/shared/modules/authentication/constants';
+import { COOKIES, STRATEGY } from '@/shared/constants';
 import {
   AccessTokenPayload,
   AuthSubjectEnum,
 } from '@/shared/modules/authentication/type';
-import { fromCookie } from '@/shared/modules/authentication/utils';
+import { fromCookie } from '@/shared/utils';
 
 @Injectable()
 export class StaffJwtStrategy extends PassportStrategy(
   Strategy,
-  STAFF_JWT_STRATEGY,
+  STRATEGY.STAFF_JWT_STRATEGY,
 ) {
   constructor(private readonly staffsService: StaffsService) {
     super({
       jwtFromRequest: ExtractJwt.fromExtractors([
         ExtractJwt.fromAuthHeaderAsBearerToken(),
-        fromCookie(STAFF_ACCESS_TOKEN_COOKIE),
+        fromCookie(COOKIES.STAFF_ACCESS_TOKEN_COOKIE),
       ]),
       ignoreExpiration: false,
       secretOrKey: env.JWT_ACCESS_SECRET,

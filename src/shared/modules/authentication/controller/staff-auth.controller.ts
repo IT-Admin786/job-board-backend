@@ -4,12 +4,12 @@ import type { Request, Response } from 'express';
 
 import { StaffResponseDto } from '@/auth/staffs/dto';
 import { StaffEntity } from '@/auth/staffs/entity';
+import { COOKIES } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
-import { STAFF_REFRESH_TOKEN_COOKIE } from '@/shared/modules/authentication/constants';
 import {
   CurrentStaff,
   StaffAuth,
@@ -21,11 +21,7 @@ import {
 } from '@/shared/modules/authentication/dto';
 import { AuthService } from '@/shared/modules/authentication/service';
 import { AuthSubjectEnum } from '@/shared/modules/authentication/type';
-import {
-  clearAuthCookies,
-  getCookie,
-  setAuthCookies,
-} from '@/shared/modules/authentication/utils';
+import { clearAuthCookies, getCookie, setAuthCookies } from '@/shared/utils';
 
 @Controller('auth/staff')
 @ApiTags('Staff Auth')
@@ -62,7 +58,7 @@ export class StaffAuthController {
   ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
     const data = await this.authService.staffRefresh(
       refreshTokenDto.refreshToken ||
-        getCookie(request, STAFF_REFRESH_TOKEN_COOKIE),
+        getCookie(request, COOKIES.STAFF_REFRESH_TOKEN_COOKIE),
     );
 
     setAuthCookies(response, AuthSubjectEnum.STAFF, data);

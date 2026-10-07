@@ -89,9 +89,7 @@ export class StaffsService {
     }
 
     const { deactivated, ...updateDto } = updateStaffDto;
-    // Only touch deactivatedAt when `deactivated` is sent — an edit that
-    // omits it must not reactivate a deactivated staff member — and keep the
-    // original timestamp when re-sending `true`.
+
     let deactivatedAt = staff.deactivatedAt;
 
     if (deactivated !== undefined) {

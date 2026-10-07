@@ -2,7 +2,8 @@ import { randomBytes, timingSafeEqual } from 'crypto';
 import type { Request } from 'express';
 import type { Metadata } from 'passport-oauth2';
 
-import { baseCookieOptions } from './auth-cookie';
+import { COOKIES } from '@/shared/constants';
+import { baseCookieOptions, setCookie } from '@/shared/utils';
 
 const STATE_COOKIE_MAX_AGE = 10 * 60 * 1000; // 10 minutes
 
@@ -18,7 +19,7 @@ export class OauthStateStore {
   // cookiePath must cover both the start route and its callback, e.g.
   // /api/v1/auth/contact/google.
   constructor(
-    private readonly cookieName: string,
+    private readonly cookieName: COOKIES,
     private readonly cookiePath: string,
   ) {}
 
@@ -31,12 +32,13 @@ export class OauthStateStore {
 
     // Must be sent on the provider's top-level redirect back to the callback, so
     // `lax` (not `none`/`strict`) in every environment.
-    req.res?.cookie(this.cookieName, state, {
-      ...baseCookieOptions,
-      sameSite: 'lax',
-      path: this.cookiePath,
-      maxAge: STATE_COOKIE_MAX_AGE,
-    });
+    if (req.res) {
+      setCookie(req.res, this.cookieName, state, {
+        sameSite: 'lax',
+        path: this.cookiePath,
+        maxAge: STATE_COOKIE_MAX_AGE,
+      });
+    }
 
     callback(null, state);
   }

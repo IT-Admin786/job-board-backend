@@ -14,12 +14,12 @@ import type { Request, Response } from 'express';
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { env } from '@/env';
+import { COOKIES } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
-import { CONTACT_REFRESH_TOKEN_COOKIE } from '@/shared/modules/authentication/constants';
 import {
   ContactAuth,
   CurrentContact,
@@ -38,12 +38,8 @@ import {
   AuthSubjectEnum,
   OauthProfile,
 } from '@/shared/modules/authentication/type';
-import {
-  clearAuthCookies,
-  getCookie,
-  setAuthCookies,
-} from '@/shared/modules/authentication/utils';
 import { OauthProviderEnum } from '@/shared/types';
+import { clearAuthCookies, getCookie, setAuthCookies } from '@/shared/utils';
 
 @Controller('auth/contact')
 @ApiTags('Contact Auth')
@@ -80,7 +76,7 @@ export class ContactAuthController {
   ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
     const data = await this.authService.contactRefresh(
       refreshTokenDto.refreshToken ||
-        getCookie(request, CONTACT_REFRESH_TOKEN_COOKIE),
+        getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
     );
 
     setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
@@ -104,7 +100,7 @@ export class ContactAuthController {
   ): Promise<ApiResponseDto> {
     await this.authService.contactLogout(
       refreshTokenDto.refreshToken ||
-        getCookie(request, CONTACT_REFRESH_TOKEN_COOKIE),
+        getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
     );
 
     clearAuthCookies(response, AuthSubjectEnum.CONTACT);

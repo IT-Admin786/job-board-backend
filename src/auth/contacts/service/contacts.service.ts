@@ -157,8 +157,7 @@ export class ContactsService {
       emails,
       mobiles,
     };
-    // Same rules as StaffsService.update: only change deactivatedAt when
-    // `deactivated` is sent, keeping the original timestamp on `true`.
+
     let deactivatedAt = contact.deactivatedAt;
 
     if (deactivated !== undefined) {

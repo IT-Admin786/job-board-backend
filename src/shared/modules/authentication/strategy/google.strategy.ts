@@ -4,10 +4,7 @@ import { Profile, Strategy } from 'passport-google-oauth20';
 import type { StateStore } from 'passport-oauth2';
 
 import { env } from '@/env';
-import {
-  GOOGLE_OAUTH_STATE_COOKIE,
-  GOOGLE_STRATEGY,
-} from '@/shared/modules/authentication/constants';
+import { COOKIES, STRATEGY } from '@/shared/constants';
 import { OauthProfile } from '@/shared/modules/authentication/type';
 import { OauthStateStore } from '@/shared/modules/authentication/utils';
 
@@ -16,7 +13,7 @@ const GOOGLE_OAUTH_URL = `/api/${env.API_VERSION}/auth/contact/google`;
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(
   Strategy,
-  GOOGLE_STRATEGY,
+  STRATEGY.GOOGLE_STRATEGY,
 ) {
   constructor() {
     super({
@@ -25,7 +22,7 @@ export class GoogleStrategy extends PassportStrategy(
       callbackURL: env.GOOGLE_CALLBACK_URL as string,
       scope: ['openid', 'email', 'profile'],
       store: new OauthStateStore(
-        GOOGLE_OAUTH_STATE_COOKIE,
+        COOKIES.GOOGLE_OAUTH_STATE_COOKIE,
         GOOGLE_OAUTH_URL,
       ) as unknown as StateStore,
     });

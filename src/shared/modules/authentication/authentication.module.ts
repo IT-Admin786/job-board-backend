@@ -10,7 +10,7 @@ import { env } from '@/env';
 import {
   IS_GOOGLE_OAUTH_ENABLED,
   IS_LINKEDIN_OAUTH_ENABLED,
-} from './constants';
+} from '@/shared/constants';
 import { ContactAuthController, StaffAuthController } from './controller';
 import {
   ContactJwtAuthGuard,

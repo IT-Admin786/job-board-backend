@@ -93,7 +93,9 @@ export class AuthService {
     // passwordHash is null for contacts created without credentials
     // (resume applicants, OAuth sign-ups) — those can never log in with a password.
     if (!contact?.passwordHash) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS);
+      throw new UnauthorizedException(
+        'This account does not have a password set up. Please sign in using your connected social account or set up a password first.',
+      );
     }
 
     const isPasswordValid = await argon2.verify(
