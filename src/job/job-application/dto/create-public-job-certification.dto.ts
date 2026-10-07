@@ -1,4 +1,5 @@
 import {
+  BooleanField,
   DateField,
   NameField,
   StringField,
@@ -31,8 +32,16 @@ export class CreatePublicJobCertificationDto {
 
   @DateField({
     example: '2027-01-01',
+    optional: true,
   })
-  expirationDate: string;
+  expirationDate?: string | null;
+
+  @BooleanField({
+    example: false,
+    description: 'True when the certification has no expiration date',
+    optional: true,
+  })
+  doesNotExpire?: boolean;
 
   @StringField({
     example: 'New Jersey',

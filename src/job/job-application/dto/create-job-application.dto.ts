@@ -124,6 +124,7 @@ export class CreateJobApplicationDto {
         certificateId: 'CERT-123456',
         issueDate: '2022-01-01',
         expirationDate: '2027-01-01',
+        doesNotExpire: false,
         certificationState: 'New Jersey',
       },
     ],
