@@ -23,7 +23,7 @@ import { AuthService } from '@/shared/modules/authentication/service';
 import { AuthSubjectEnum } from '@/shared/modules/authentication/type';
 import { clearAuthCookies, getCookie, setAuthCookies } from '@/shared/utils';
 
-@Controller('auth/staff')
+@Controller('admin/auth/staff')
 @ApiTags('Staff Auth')
 export class StaffAuthController {
   constructor(private readonly authService: AuthService) {}
