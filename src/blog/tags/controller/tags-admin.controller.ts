@@ -21,7 +21,6 @@ import {
   FindTagDto,
   TagResponseDto,
   UpdateTagDto,
-  UpdateTagStatusDto,
 } from '@/blog/tags/dto';
 import { TagEntity } from '@/blog/tags/entity';
 import { TagsService } from '@/blog/tags/service';
@@ -104,24 +103,41 @@ export class TagsAdminController {
     };
   }
 
-  @Patch(':tagId/status')
+  @Patch(':tagId/activate')
   @ApiOperation({
-    summary:
-      'Activate or deactivate the tag. Deactivated tags stay on the blogs ' +
-      'they are assigned to but cannot be assigned to more',
+    summary: 'Activate the tag. Active tags can be assigned to blogs again.',
   })
-  @ApiSuccessResponse(TagResponseDto, 'Tag status updated successfully')
+  @ApiSuccessResponse(TagResponseDto, 'Tag activated successfully')
   @ApiNotFoundResponse({ description: 'Tag not found' })
-  @ApiConflictResponse({ description: 'Tag already has this status' })
-  async updateStatus(
+  @ApiConflictResponse({ description: 'Tag is already active' })
+  async activate(
     @UuidParam('tagId') tagId: string,
-    @Body() dto: UpdateTagStatusDto,
   ): Promise<ApiResponseDto<TagEntity>> {
-    const tag = await this.tagsService.updateStatus(tagId, dto.status);
+    const tag = await this.tagsService.activate(tagId);
 
     return {
       success: true,
-      message: 'Tag status updated successfully',
+      message: 'Tag activated successfully',
+      data: tag,
+    };
+  }
+
+  @Patch(':tagId/deactivate')
+  @ApiOperation({
+    summary:
+      'Deactivate the tag. Deactivated tags stay on the blogs they are assigned to but cannot be assigned to more.',
+  })
+  @ApiSuccessResponse(TagResponseDto, 'Tag deactivated successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  @ApiConflictResponse({ description: 'Tag is already inactive' })
+  async deactivate(
+    @UuidParam('tagId') tagId: string,
+  ): Promise<ApiResponseDto<TagEntity>> {
+    const tag = await this.tagsService.deactivate(tagId);
+
+    return {
+      success: true,
+      message: 'Tag deactivated successfully',
       data: tag,
     };
   }
@@ -139,6 +155,19 @@ export class TagsAdminController {
     return {
       success: true,
       message: 'Tag deleted successfully',
+    };
+  }
+
+  @Patch(':tagId/restore')
+  @ApiOperation({ summary: 'Restore a deleted tag' })
+  @ApiSuccessResponseNoData('Tag restored successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  async restore(@UuidParam('tagId') tagId: string): Promise<ApiResponseDto> {
+    await this.tagsService.restore(tagId);
+
+    return {
+      success: true,
+      message: 'Tag restored successfully',
     };
   }
 }

@@ -31,18 +31,8 @@ export class BlogRepository {
       );
     }
 
-    if (dto.status === BlogFilterStatusEnum.ARCHIVED) {
-      queryBuilder.andWhere('blog.status = :status', {
-        status: BlogStatusEnum.ARCHIVED,
-      });
-    } else {
-      queryBuilder.andWhere('blog.status <> :archivedStatus', {
-        archivedStatus: BlogStatusEnum.ARCHIVED,
-      });
-
-      if (dto.status && dto.status !== BlogFilterStatusEnum.ALL) {
-        queryBuilder.andWhere('blog.status = :status', { status: dto.status });
-      }
+    if (dto.status && dto.status !== BlogFilterStatusEnum.ALL) {
+      queryBuilder.andWhere('blog.status = :status', { status: dto.status });
     }
 
     queryBuilder.addSelect('blog.createdAt').orderBy('blog.createdAt', 'DESC');

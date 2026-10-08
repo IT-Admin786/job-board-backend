@@ -1,8 +1,8 @@
 import { CreateTagDto } from '@/blog/tags/dto';
-import { TagStatusEnum } from '@/blog/types';
+import { ActiveStatusEnum } from '@/shared/types';
 
 export type TagCreate = CreateTagDto & {
-  status: TagStatusEnum;
+  status: ActiveStatusEnum;
 };
 
 export type TagUpdate = Partial<CreateTagDto>;

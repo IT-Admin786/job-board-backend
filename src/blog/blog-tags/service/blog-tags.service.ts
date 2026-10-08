@@ -8,7 +8,7 @@ import { AssignBlogTagsDto } from '@/blog/blog-tags/dto';
 import { BlogTagRepository } from '@/blog/blog-tags/repository';
 import { BlogsService } from '@/blog/blogs/service';
 import { TagsService } from '@/blog/tags/service';
-import { TagStatusEnum } from '@/blog/types';
+import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
 export class BlogTagsService {
@@ -30,7 +30,7 @@ export class BlogTagsService {
   async findAllPublic(blogId: string) {
     await this.blogsService.findPublishedById(blogId);
 
-    return this.tagsService.findAllForBlog(blogId, TagStatusEnum.ACTIVE);
+    return this.tagsService.findAllForBlog(blogId, ActiveStatusEnum.ACTIVE);
   }
 
   async assign(blogId: string, dto: AssignBlogTagsDto) {

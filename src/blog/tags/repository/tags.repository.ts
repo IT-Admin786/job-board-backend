@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, SelectQueryBuilder } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { FindTagDto } from '@/blog/tags/dto';
 import { TagEntity } from '@/blog/tags/entity';
@@ -10,7 +10,7 @@ import {
   TagSortByEnum,
   TagUpdate,
 } from '@/blog/tags/types';
-import { TagStatusEnum } from '@/blog/types';
+import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -53,7 +53,7 @@ export class TagRepository {
   }
 
   // Tags assigned to the blog, optionally limited to one status.
-  async findAllForBlog(blogId: string, status?: TagStatusEnum) {
+  async findAllForBlog(blogId: string, status?: ActiveStatusEnum) {
     const queryBuilder = this.createDetailQueryBuilder().innerJoin(
       'tag.blogTags',
       'blogTag',
@@ -91,20 +91,21 @@ export class TagRepository {
     return queryBuilder.getOne();
   }
 
-  async findById(tagId: string) {
+  async findById(tagId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: {
         tagId,
       },
+      withDeleted,
     });
   }
 
   async findByIds(tagIds: string[]) {
-    return this.repository.find({
-      where: {
-        tagId: In(tagIds),
-      },
-    });
+    return this.repository
+      .createQueryBuilder('tag')
+      .where('tag.tagId IN (:...tagIds)', { tagIds })
+      .distinct(true)
+      .getMany();
   }
 
   async isAssignedToAnyBlog(tagId: string) {
@@ -125,13 +126,17 @@ export class TagRepository {
     return this.repository.save(tag);
   }
 
-  async updateStatus(tag: TagEntity, status: TagStatusEnum) {
+  async updateStatus(tag: TagEntity, status: ActiveStatusEnum) {
     tag.status = status;
     return this.repository.save(tag);
   }
 
   async delete(tagId: string) {
     return this.repository.softDelete({ tagId });
+  }
+
+  async restore(tagId: string) {
+    return this.repository.restore({ tagId });
   }
 
   // ====== Helper functions ======

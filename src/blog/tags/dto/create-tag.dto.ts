@@ -1,17 +1,12 @@
-import { Transform } from 'class-transformer';
-import { Length } from 'class-validator';
-
-import { StringField } from '@/shared/decorators';
+import { NameField } from '@/shared/decorators';
 
 // status is always set by the backend: a new tag starts active.
 export class CreateTagDto {
-  @StringField({
+  @NameField({
     description: 'tag name, unique across all non-deleted tags',
     example: 'Technology',
+    minLength: 1,
+    maxLength: 100,
   })
-  @Transform(({ value }: { value: unknown }) =>
-    typeof value === 'string' ? value.trim() : value,
-  )
-  @Length(1, 100)
   name: string;
 }

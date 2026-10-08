@@ -7,9 +7,9 @@ import {
 } from 'typeorm';
 
 import { BlogTagEntity } from '@/blog/blog-tags/entity';
-import { TagStatusEnum } from '@/blog/types';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
+import { ActiveStatusEnum } from '@/shared/types';
 
 @Entity({ schema: 'blog', name: 'tags' })
 @Index('IDX_TAGS_DELETED_AT', ['deletedAt'])
@@ -27,10 +27,10 @@ export class TagEntity extends BaseEntity {
   @Column({
     name: 'status',
     type: 'enum',
-    enum: TagStatusEnum,
-    default: TagStatusEnum.ACTIVE,
+    enum: ActiveStatusEnum,
+    default: ActiveStatusEnum.ACTIVE,
   })
-  status: TagStatusEnum;
+  status: ActiveStatusEnum;
 
   // Relations
 

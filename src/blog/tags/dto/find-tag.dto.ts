@@ -2,8 +2,8 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
 
 import { TagSortByEnum } from '@/blog/tags/types';
-import { TagStatusEnum } from '@/blog/types';
 import { BaseFilterRequestDto } from '@/shared/dto';
+import { ActiveStatusEnum } from '@/shared/types';
 
 export class FindTagPublicDto extends BaseFilterRequestDto {
   @ApiPropertyOptional({
@@ -18,9 +18,9 @@ export class FindTagPublicDto extends BaseFilterRequestDto {
 export class FindTagDto extends FindTagPublicDto {
   @ApiPropertyOptional({
     description: 'tag status',
-    enum: TagStatusEnum,
+    enum: ActiveStatusEnum,
   })
   @IsOptional()
-  @IsEnum(TagStatusEnum)
-  status?: TagStatusEnum;
+  @IsEnum(ActiveStatusEnum)
+  status?: ActiveStatusEnum;
 }

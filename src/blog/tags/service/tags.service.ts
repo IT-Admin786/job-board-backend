@@ -13,7 +13,7 @@ import {
 } from '@/blog/tags/dto';
 import { TagRepository } from '@/blog/tags/repository';
 import { TagFindOne } from '@/blog/tags/types';
-import { TagStatusEnum } from '@/blog/types';
+import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
 export class TagsService {
@@ -29,13 +29,13 @@ export class TagsService {
   async findAllPublic(dto: FindTagPublicDto) {
     const [tags, total] = await this.tagRepository.findAll({
       ...dto,
-      status: TagStatusEnum.ACTIVE,
+      status: ActiveStatusEnum.ACTIVE,
     });
 
     return { data: tags, total };
   }
 
-  async findAllForBlog(blogId: string, status?: TagStatusEnum) {
+  async findAllForBlog(blogId: string, status?: ActiveStatusEnum) {
     return this.tagRepository.findAllForBlog(blogId, status);
   }
 
@@ -62,17 +62,22 @@ export class TagsService {
   // The tags must all exist and be active to be newly assigned to a blog.
   async findActiveByIds(tagIds: string[]) {
     const tags = await this.tagRepository.findByIds(tagIds);
+    const foundIds = new Set<string>();
+    const inactiveNames: string[] = [];
 
-    const foundIds = new Set(tags.map((tag) => tag.tagId));
+    for (const tag of tags) {
+      foundIds.add(tag.tagId);
+
+      if (tag.status !== ActiveStatusEnum.ACTIVE) {
+        inactiveNames.push(tag.name);
+      }
+    }
+
     const missingIds = tagIds.filter((tagId) => !foundIds.has(tagId));
 
     if (missingIds.length) {
       throw new BadRequestException(`Tags not found: ${missingIds.join(', ')}`);
     }
-
-    const inactiveNames = tags
-      .filter((tag) => tag.status !== TagStatusEnum.ACTIVE)
-      .map((tag) => tag.name);
 
     if (inactiveNames.length) {
       throw new BadRequestException(
@@ -88,7 +93,7 @@ export class TagsService {
 
     const tag = await this.tagRepository.create({
       ...dto,
-      status: TagStatusEnum.ACTIVE,
+      status: ActiveStatusEnum.ACTIVE,
     });
 
     return this.findDetailById(tag.tagId);
@@ -106,9 +111,17 @@ export class TagsService {
     return this.findDetailById(tagId);
   }
 
+  async activate(tagId: string) {
+    return this.updateStatus(tagId, ActiveStatusEnum.ACTIVE);
+  }
+
+  async deactivate(tagId: string) {
+    return this.updateStatus(tagId, ActiveStatusEnum.INACTIVE);
+  }
+
   // Deactivating keeps the tag on the blogs it is already assigned to; it
   // just can't be assigned to more.
-  async updateStatus(tagId: string, status: TagStatusEnum) {
+  async updateStatus(tagId: string, status: ActiveStatusEnum) {
     const tag = await this.findById(tagId);
 
     if (tag.status === status) {
@@ -118,6 +131,16 @@ export class TagsService {
     await this.tagRepository.updateStatus(tag, status);
 
     return this.findDetailById(tagId);
+  }
+
+  async restore(tagId: string) {
+    const tag = await this.tagRepository.findById(tagId, true);
+
+    if (!tag) {
+      throw new NotFoundException('Tag not found');
+    }
+
+    return this.tagRepository.restore(tagId);
   }
 
   // Soft delete, and only for tags no blog uses — deleting must never
