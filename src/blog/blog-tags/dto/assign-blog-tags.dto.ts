@@ -1,9 +1,4 @@
-import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  ArrayUnique,
-  IsUUID,
-} from 'class-validator';
+import { ArrayMaxSize, ArrayMinSize, IsUUID } from 'class-validator';
 
 import { StringArrayField } from '@/shared/decorators';
 
@@ -15,6 +10,5 @@ export class AssignBlogTagsDto {
   @IsUUID(undefined, { each: true })
   @ArrayMinSize(1)
   @ArrayMaxSize(100)
-  @ArrayUnique()
   tagIds: string[];
 }
