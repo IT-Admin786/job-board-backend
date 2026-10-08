@@ -100,6 +100,7 @@ export class StaffRepository {
       .addSelect('staff.passwordHash')
       .leftJoinAndSelect('staff.staffRole', 'staffRole')
       .where('staff.email = :email', { email })
+      .andWhere('staff.deletedAt IS NULL')
       .getOne();
   }
 

@@ -34,6 +34,11 @@ export class SessionsService {
     return session;
   }
 
+  // For AuthService token refresh/logout — returns null instead of throwing.
+  async findByIdForAuth(sessionId: string) {
+    return this.sessionRepository.findById(sessionId);
+  }
+
   async create(dto: CreateSessionDto) {
     await this.checkExistingSession(dto.refreshTokenHash);
 

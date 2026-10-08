@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
 
-import { UuidField } from '@/shared/decorators';
+import { StringField, UuidField } from '@/shared/decorators';
 import { OauthProviderEnum } from '@/shared/types';
 
 export class CreateOauthAccountDto {
@@ -16,6 +16,9 @@ export class CreateOauthAccountDto {
   @IsEnum(OauthProviderEnum)
   provider: OauthProviderEnum;
 
-  @UuidField({ description: 'provider user id' })
+  @StringField({
+    description: 'provider user id',
+    example: '109876543210987654321',
+  })
   providerUserId: string;
 }
