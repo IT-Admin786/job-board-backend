@@ -89,10 +89,11 @@ export class StaffsService {
     }
 
     const { deactivated, ...updateDto } = updateStaffDto;
-    let deactivatedAt: Date | null = null;
 
-    if (deactivated !== undefined && deactivated) {
-      deactivatedAt = new Date();
+    let deactivatedAt = staff.deactivatedAt;
+
+    if (deactivated !== undefined) {
+      deactivatedAt = deactivated ? (staff.deactivatedAt ?? new Date()) : null;
     }
 
     return this.staffRepository.update(staff, {

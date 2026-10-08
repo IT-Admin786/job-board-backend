@@ -130,6 +130,7 @@ export class ContactRepository {
       relations: {
         emails: true,
         mobiles: true,
+        role: true,
       },
       withDeleted,
     });
@@ -147,6 +148,20 @@ export class ContactRepository {
         mobiles: true,
       },
     });
+  }
+
+  findByEmailWithPassword(email: string) {
+    return this.repository
+      .createQueryBuilder('contact')
+      .addSelect('contact.passwordHash')
+      .innerJoinAndSelect(
+        'contact.emails',
+        'email',
+        'LOWER(email.email) = LOWER(:email)',
+        { email },
+      )
+      .where('contact.deletedAt IS NULL')
+      .getOne();
   }
 
   async create(

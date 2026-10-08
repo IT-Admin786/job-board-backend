@@ -10,6 +10,7 @@ import {
   UpdateOauthAccountDto,
 } from '@/auth/oauth-accounts/dto';
 import { OauthAccountRepository } from '@/auth/oauth-accounts/repository';
+import { OauthProviderEnum } from '@/shared/types';
 
 @Injectable()
 export class OauthAccountsService {
@@ -38,8 +39,19 @@ export class OauthAccountsService {
     return oauthAccount;
   }
 
+  // For AuthService.googleLogin — returns null instead of throwing.
+  findByProviderUserIdForAuth(
+    provider: OauthProviderEnum,
+    providerUserId: string,
+  ) {
+    return this.oauthAccountRepository.findByProviderUserId(
+      provider,
+      providerUserId,
+    );
+  }
+
   async create(dto: CreateOauthAccountDto) {
-    await this.checkExistingOauthAccount(dto.providerUserId);
+    await this.checkExistingOauthAccount(dto.provider, dto.providerUserId);
 
     return this.oauthAccountRepository.create(dto);
   }
@@ -47,11 +59,18 @@ export class OauthAccountsService {
   async update(oauthAccountId: string, dto: UpdateOauthAccountDto) {
     const oauthAccount = await this.findById(oauthAccountId);
 
+    const provider = dto.provider ?? oauthAccount.provider;
+    const providerUserId = dto.providerUserId ?? oauthAccount.providerUserId;
+
     if (
-      dto.providerUserId &&
-      oauthAccount.providerUserId !== dto.providerUserId
+      provider !== oauthAccount.provider ||
+      providerUserId !== oauthAccount.providerUserId
     ) {
-      await this.checkExistingOauthAccount(dto.providerUserId, oauthAccountId);
+      await this.checkExistingOauthAccount(
+        provider,
+        providerUserId,
+        oauthAccountId,
+      );
     }
 
     return await this.oauthAccountRepository.update(oauthAccount, dto);
@@ -77,15 +96,20 @@ export class OauthAccountsService {
 
   // Helpers
 
-  async checkExistingOauthAccount(providerUserId: string, IgnoreId?: string) {
+  async checkExistingOauthAccount(
+    provider: OauthProviderEnum,
+    providerUserId: string,
+    IgnoreId?: string,
+  ) {
     const existingOauthAccount = await this.oauthAccountRepository.exists(
+      provider,
       providerUserId,
       IgnoreId,
     );
 
     if (existingOauthAccount) {
       throw new ConflictException(
-        'Oauth account already present with the same provider user id',
+        'Oauth account already present with the same provider and provider user id',
       );
     }
   }

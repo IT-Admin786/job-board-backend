@@ -8,6 +8,7 @@ import {
   UpdateOauthAccountDto,
 } from '@/auth/oauth-accounts/dto';
 import { OauthAccountEntity } from '@/auth/oauth-accounts/entity';
+import { OauthProviderEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -38,9 +39,23 @@ export class OauthAccountRepository {
     });
   }
 
-  async exists(providerUserId: string, ignoreId?: string) {
+  async findByProviderUserId(
+    provider: OauthProviderEnum,
+    providerUserId: string,
+  ) {
+    return this.repository.findOne({
+      where: { provider, providerUserId },
+    });
+  }
+
+  async exists(
+    provider: OauthProviderEnum,
+    providerUserId: string,
+    ignoreId?: string,
+  ) {
     return this.repository.exists({
       where: {
+        provider,
         providerUserId,
         ...(ignoreId && {
           oauthAccountId: Not(ignoreId),

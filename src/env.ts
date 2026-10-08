@@ -80,6 +80,40 @@ export const serverSchema = {
     .int()
     .positive()
     .default(60000),
+
+  // Staff + contact auth (JWT)
+  JWT_ACCESS_SECRET: z
+    .string()
+    .min(
+      32,
+      'JWT_ACCESS_SECRET is required and must be at least 32 characters',
+    ),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .min(
+      32,
+      'JWT_REFRESH_SECRET is required and must be at least 32 characters',
+    ),
+
+  JWT_ACCESS_EXPIRES_IN: z.coerce.number().int().positive().default(900), // 15 minutes
+  JWT_REFRESH_EXPIRES_IN: z.coerce.number().int().positive().default(604800), // 7 days
+
+  // Google OAuth (contacts only). Optional — the Google strategy and its
+  // routes are only enabled when all three are set.
+  GOOGLE_CLIENT_ID: z.string().optional(),
+  GOOGLE_CLIENT_SECRET: z.string().optional(),
+  GOOGLE_CALLBACK_URL: z.url().optional(),
+
+  // Frontend page the Google callback redirects to after setting the auth
+  // cookies. When unset, the callback responds with JSON instead.
+  GOOGLE_SUCCESS_REDIRECT_URL: z.url().optional(),
+
+  // LinkedIn OAuth — "Sign In with LinkedIn using OpenID Connect" (contacts
+  // only). Optional — same rules as the Google ones above.
+  LINKEDIN_CLIENT_ID: z.string().optional(),
+  LINKEDIN_CLIENT_SECRET: z.string().optional(),
+  LINKEDIN_CALLBACK_URL: z.url().optional(),
+  LINKEDIN_SUCCESS_REDIRECT_URL: z.url().optional(),
 };
 
 export const env = createEnv({

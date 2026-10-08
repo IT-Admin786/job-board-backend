@@ -52,6 +52,14 @@ export class ContactsService {
     return await this.contactRepository.findByEmail(email);
   }
 
+  async findOneByEmailForAuth(email: string): Promise<ContactEntity | null> {
+    return this.contactRepository.findByEmailWithPassword(email);
+  }
+
+  async findOneByIdForAuth(id: string): Promise<ContactEntity | null> {
+    return this.contactRepository.findOneById(id);
+  }
+
   async create(createContactDto: CreateContactDto) {
     const { password, deactivated, emails, mobiles, ...rest } =
       createContactDto;
@@ -149,7 +157,14 @@ export class ContactsService {
       emails,
       mobiles,
     };
-    const deactivatedAt = deactivated ? new Date() : null;
+
+    let deactivatedAt = contact.deactivatedAt;
+
+    if (deactivated !== undefined) {
+      deactivatedAt = deactivated
+        ? (contact.deactivatedAt ?? new Date())
+        : null;
+    }
 
     await this.checkForConflicts(
       { ...emailsAndMobiles, linkedinUrl: updateDto.linkedinUrl },
