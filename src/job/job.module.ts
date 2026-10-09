@@ -2,13 +2,13 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
-import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobRecruitmentTimelineEntity } from '@/job/entity/job-recruitment-timelines.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { TypeEntity } from '@/job/entity/types.entity';
 import { BenefitsModule } from './benefits/benefits.module';
 import { JobCertificationEntity } from './entity/job-certifications.entity';
+import { JobApplicationAddressesModule } from './job-application-addresses/job-application-addresses.module';
 import { JobApplicationsModule } from './job-application/job-applications.module';
 import { JobBenefitTemplatesModule } from './job-benefit-templates/job-benefit-templates.module';
 import { JobCategoriesModule } from './job-categories/job-categories.module';
@@ -26,7 +26,6 @@ import { JobsModule } from './jobs/jobs.module';
         TypeEntity,
         JobRecruitmentTimelineEntity,
         ApplicationLanguageEntity,
-        JobApplicationAddressEntity,
         JobReferenceEntity,
         JobCertificationEntity,
       ],
@@ -41,6 +40,7 @@ import { JobsModule } from './jobs/jobs.module';
     JobBenefitTemplatesModule,
     JobEducationsModule,
     JobEmploymentHistoriesModule,
+    JobApplicationAddressesModule,
   ],
 })
 export class JobModule {}

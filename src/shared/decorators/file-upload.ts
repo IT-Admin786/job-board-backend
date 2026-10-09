@@ -152,7 +152,10 @@ export function UploadedFileField(
   fieldName: string,
   options: UploadOptions = {},
 ) {
-  return UploadedFieldFile(fieldName, ParseFileValidations(options));
+  return UploadedFieldFile(
+    fieldName,
+    ParseFileValidations({ ...options, fieldName }),
+  );
 }
 
 // Parameter decorator: extracts + validates the uploaded file.

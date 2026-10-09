@@ -52,4 +52,12 @@ export default tseslint.config(
       'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
+  {
+    // Passing mocked methods to expect() (e.g. expect(repo.findById)) is
+    // safe — Jest never calls them with a detached `this`.
+    files: ['**/*.spec.ts'],
+    rules: {
+      '@typescript-eslint/unbound-method': 'off',
+    },
+  },
 );

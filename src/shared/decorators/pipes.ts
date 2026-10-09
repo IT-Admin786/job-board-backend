@@ -1,8 +1,13 @@
-import { HttpStatus, ParseFilePipeBuilder } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpStatus,
+  ParseFilePipeBuilder,
+} from '@nestjs/common';
 
 import { env } from '@/env';
 import { regexEscapePattern } from '@/shared/constants/regex';
 import { UploadOptions } from '@/shared/types';
+import { capitalize } from '@/shared/utils';
 
 function toMimeTypePattern(mimeTypes: string[]): RegExp {
   const escaped = mimeTypes.map((type) =>
@@ -22,5 +27,13 @@ export function ParseFileValidations(options: UploadOptions = {}) {
     .build({
       errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,
       fileIsRequired: options.fileIsRequired ?? true,
+      exceptionFactory: (error) => {
+        if (error === 'File is required' && options.fieldName) {
+          throw new BadRequestException(
+            `${capitalize(options.fieldName)} is required`,
+          );
+        }
+        throw new BadRequestException(error);
+      },
     });
 }

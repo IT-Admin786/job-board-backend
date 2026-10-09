@@ -20,20 +20,11 @@ export class BaseEducationEntity extends BaseEntity {
   @Column({ name: 'name_of_school', type: 'varchar' })
   nameOfSchool: string;
 
-  @Column('uuid', { name: 'school_id', nullable: true })
-  schoolId: string | null;
-
-  @Column({ name: 'city', type: 'varchar', nullable: true })
-  city: string | null;
+  @Column({ name: 'address', type: 'varchar', nullable: true })
+  address: string | null;
 
   @Column({ name: 'state', type: 'varchar', nullable: true })
   state: string | null;
-
-  @Column({ name: 'attended_from', type: 'date' })
-  attendedFrom: Date;
-
-  @Column({ name: 'attended_to', type: 'date', nullable: true })
-  attendedTo: Date | null;
 
   @Column({ name: 'graduation_date', type: 'date', nullable: true })
   graduationDate: Date | null;
@@ -41,12 +32,9 @@ export class BaseEducationEntity extends BaseEntity {
   @Column({ name: 'is_currently_persuing', type: 'bool', nullable: true })
   isCurrentlyPersuing: boolean | null;
 
-  @Column({ name: 'degree', type: 'varchar' })
-  degree: string;
+  @Column({ name: 'degree', type: 'varchar', nullable: true })
+  degree: string | null;
 
-  @Column({ name: 'major', type: 'varchar', nullable: true })
-  major: string | null;
-
-  @Column({ name: 'gpa', type: 'decimal' })
-  gpa: string;
+  @Column({ name: 'gpa', type: 'decimal', nullable: true })
+  gpa: string | null;
 }

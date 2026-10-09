@@ -1,6 +1,7 @@
 import {
   Column,
   Entity,
+  Index,
   JoinColumn,
   ManyToOne,
   OneToMany,
@@ -10,9 +11,9 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
-import { JobApplicationAddressEntity } from '@/job/entity/job-application-addresses.entity';
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
+import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobEducationEntity } from '@/job/job-educations/entity';
@@ -30,6 +31,14 @@ import { BaseEntity } from '@/shared/entity';
 import { GenderEnum } from '@/shared/types';
 
 @Entity({ schema: 'job', name: 'job_applications' })
+@Index('UQ_JOB_APPLICATION_EMAIL_JOB_ID', ['email', 'jobId'], {
+  unique: true,
+  where: `deleted_at IS NULL`,
+})
+@Index('UQ_JOB_APPLICATION_PRIMARY_MOBILE_JOB_ID', ['primaryMobile', 'jobId'], {
+  unique: true,
+  where: `deleted_at IS NULL`,
+})
 export class JobApplicationEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_application_id' })
   jobApplicationId: string;

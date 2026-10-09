@@ -4,7 +4,6 @@ import {
   BooleanField,
   DateField,
   NameField,
-  NumberField,
   StringField,
 } from '@/shared/decorators';
 import { EducationLevel } from '@/shared/types';
@@ -19,49 +18,33 @@ export class CreateJobEducationDto {
     example: EducationLevel.HIGH_SCHOOL,
   })
   @IsEnum(EducationLevel)
-  schoolLevel: EducationLevel;
+  educationLevel: EducationLevel;
 
-  @NameField({
-    example: 'USA',
+  @StringField({
+    example: 'New York, USA',
+    optional: true,
   })
-  schoolCountry: string;
+  address: string | null;
 
   @NameField({
     example: 'Bachelor of Science',
   })
   degree: string;
 
-  @NumberField({
-    example: 4.0,
+  @StringField({
+    example: '4.0',
     optional: true,
   })
-  gpa?: number;
-
-  @NameField({
-    example: 'Maths',
-    optional: true,
-  })
-  major?: string;
+  gpa?: string;
 
   @DateField({
     example: '2020-01-01',
   })
   graduationDate: Date;
 
-  @DateField({
-    example: '2020-01-01',
-  })
-  attendedFrom: Date;
-
-  @DateField({
-    example: '2020-01-01',
-    optional: true,
-  })
-  attendedTo?: Date;
-
   @BooleanField({
     example: true,
     optional: true,
   })
-  isCurrentlyStudent?: boolean;
+  isCurrentlyPersuing?: boolean;
 }

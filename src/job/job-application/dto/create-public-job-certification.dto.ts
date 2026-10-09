@@ -34,7 +34,7 @@ export class CreatePublicJobCertificationDto {
     example: '2027-01-01',
     optional: true,
   })
-  expirationDate?: string | null;
+  expirationDate?: string;
 
   @BooleanField({
     example: false,
@@ -47,5 +47,5 @@ export class CreatePublicJobCertificationDto {
     example: 'New Jersey',
     optional: true,
   })
-  certificationState?: string;
+  address?: string;
 }

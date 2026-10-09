@@ -32,4 +32,16 @@ export class JobAttachmentRepository {
   ): Promise<void> {
     await this.repository.update({ jobAttachmentId }, input);
   }
+
+  async findOneById(jobApplicationId: string) {
+    return await this.repository.findOne({
+      where: { jobAttachmentId: jobApplicationId },
+    });
+  }
+
+  async softDelete(jobAttachment: JobAttachmentEntity) {
+    return await this.repository.softDelete({
+      jobAttachmentId: jobAttachment.jobAttachmentId,
+    });
+  }
 }

@@ -27,9 +27,9 @@ export class BaseCertificationEntity extends BaseEntity {
   @BooleanColumn({ name: 'does_not_expire', nullable: true })
   doesNotExpire: boolean | null;
 
-  @NameColumn({
-    name: 'certification_state',
+  @StringColumn({
+    name: 'address',
     nullable: true,
   })
-  certificationState: string | null;
+  address: string | null;
 }

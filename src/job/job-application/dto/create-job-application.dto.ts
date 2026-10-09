@@ -14,10 +14,7 @@ import {
   UrlField,
   UuidField,
 } from '@/shared/decorators';
-import {
-  BaseAddressRequestDto,
-  BaseAddressRequestWithoutLabelDto,
-} from '@/shared/dto';
+import { BaseAddressRequestWithoutLabelDto } from '@/shared/dto';
 import { EducationLevel, GenderEnum } from '@/shared/types';
 import { CreatePublicJobCertificationDto } from './create-public-job-certification.dto';
 
@@ -60,7 +57,7 @@ export class CreateJobApplicationDto {
   gender?: GenderEnum;
 
   @ApiPropertyOptional({
-    type: BaseAddressRequestDto,
+    type: BaseAddressRequestWithoutLabelDto,
   })
   @IsOptional()
   @ValidateNested()
@@ -80,14 +77,11 @@ export class CreateJobApplicationDto {
       {
         nameOfSchool: 'Campbell Elementary School',
         educationLevel: EducationLevel.HIGH_SCHOOL,
-        schoolCountry: 'USA',
-        degree: 'Bachelor of Science',
+        degree: 'Bachelor of Science in Computer Science',
         gpa: '4.0',
-        major: 'Maths',
         graduationDate: '2020-01-01',
-        attendedFrom: '2016-01-01',
-        attendedTo: '2020-01-01',
-        isCurrentlyStudent: false,
+        address: 'New York, USA',
+        isCurrentlyPersuing: false,
       },
     ],
   })
@@ -125,7 +119,7 @@ export class CreateJobApplicationDto {
         issueDate: '2022-01-01',
         expirationDate: '2027-01-01',
         doesNotExpire: false,
-        certificationState: 'New Jersey',
+        address: 'Metuchen, New Jersey',
       },
     ],
   })
