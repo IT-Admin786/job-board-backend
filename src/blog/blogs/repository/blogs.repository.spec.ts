@@ -1,7 +1,10 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { DataSource } from 'typeorm';
 
 import { BlogsModule } from '@/blog/blogs/blogs.module';
+import { FindBlogDto } from '@/blog/blogs/dto';
 import { createTestingModule } from '@/shared/modules';
 import { BlogRepository } from './blogs.repository';
 
@@ -24,5 +27,15 @@ describe('BlogRepository', () => {
 
   it('should be defined', () => {
     expect(instance).toBeDefined();
+  });
+
+  it('should allow archived as a valid status filter for admin blogs', async () => {
+    const dto = plainToInstance(FindBlogDto, {
+      status: 'archived',
+    });
+
+    const errors = await validate(dto);
+
+    expect(errors).toHaveLength(0);
   });
 });

@@ -35,8 +35,13 @@ export function NameField(options: FieldOptions<string>) {
     },
   );
 
+  decorators.push(
+    Transform(({ value }: { value?: unknown }) =>
+      typeof value === 'string' ? value.trim() : value,
+    ),
+  );
   decorators.push(IsString());
-  decorators.push(Length(2, 100));
+  decorators.push(Length(options.minLength ?? 2, options.maxLength ?? 100));
 
   return applyDecorators(...decorators);
 }
@@ -113,7 +118,13 @@ export function StringField(options: FieldOptions) {
     description: options.description,
   });
 
-  return applyDecorators(...decorators, IsString());
+  return applyDecorators(
+    ...decorators,
+    Transform(({ value }: { value?: unknown }) =>
+      typeof value === 'string' ? value.trim() : value,
+    ),
+    IsString(),
+  );
 }
 
 export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {

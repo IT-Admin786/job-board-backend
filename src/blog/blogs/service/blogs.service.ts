@@ -13,7 +13,7 @@ import {
 } from '@/blog/blogs/dto';
 import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogFindOne } from '@/blog/blogs/types';
-import { BlogStatusEnum } from '@/blog/types';
+import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 
@@ -34,7 +34,7 @@ export class BlogsService {
   async findAllPublic(dto: FindBlogPublicDto) {
     const [blogs, total] = await this.blogRepository.findAll({
       ...dto,
-      status: BlogStatusEnum.PUBLISHED,
+      status: BlogFilterStatusEnum.PUBLISHED,
     });
 
     return { data: blogs, total };

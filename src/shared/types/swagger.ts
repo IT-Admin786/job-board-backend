@@ -4,4 +4,6 @@ export interface FieldOptions<T = string> {
   example?: T;
   type?: 'string' | 'number' | 'boolean' | 'array';
   unique?: boolean; // Used for array field transform
+  minLength?: number;
+  maxLength?: number;
 }

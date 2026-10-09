@@ -1,0 +1,173 @@
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  Patch,
+  Post,
+  Put,
+  Query,
+} from '@nestjs/common';
+import {
+  ApiConflictResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import { AdminCookieAuth } from '@/admin-auth/decorator';
+import {
+  CreateTagDto,
+  FindTagDto,
+  TagResponseDto,
+  UpdateTagDto,
+} from '@/blog/tags/dto';
+import { TagEntity } from '@/blog/tags/entity';
+import { TagsService } from '@/blog/tags/service';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  ApiSuccessResponseNoData,
+  UuidParam,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+
+@Controller('admin/tags')
+@ApiTags('Tags Admin')
+@AdminCookieAuth()
+export class TagsAdminController {
+  constructor(private readonly tagsService: TagsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Find tags of any status based on filters' })
+  @ApiPaginationResponse(TagResponseDto, 'Tags fetched successfully')
+  async findAll(
+    @Query() dto: FindTagDto,
+  ): Promise<ApiPaginationResponseDto<TagEntity>> {
+    const { data, total } = await this.tagsService.findAll(dto);
+
+    return {
+      success: true,
+      message: 'Tags fetched successfully',
+      data,
+      total,
+    };
+  }
+
+  @Get(':tagId')
+  @ApiOperation({ summary: 'Find tag of any status based on tag id' })
+  @ApiSuccessResponse(TagResponseDto, 'Tag found successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  async findById(
+    @UuidParam('tagId') tagId: string,
+  ): Promise<ApiResponseDto<TagEntity>> {
+    const tag = await this.tagsService.findDetailById(tagId);
+
+    return {
+      success: true,
+      message: 'Tag found successfully',
+      data: tag,
+    };
+  }
+
+  @Post()
+  @ApiOperation({ summary: 'Create new active tag' })
+  @ApiCreatedSuccessResponse(TagResponseDto, 'Tag created successfully')
+  @ApiConflictResponse({ description: 'Tag with same name already exists' })
+  async create(@Body() dto: CreateTagDto): Promise<ApiResponseDto<TagEntity>> {
+    const tag = await this.tagsService.create(dto);
+
+    return {
+      success: true,
+      message: 'Tag created successfully',
+      data: tag,
+    };
+  }
+
+  @Put(':tagId')
+  @ApiOperation({ summary: 'Update tag data' })
+  @ApiSuccessResponse(TagResponseDto, 'Tag updated successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  @ApiConflictResponse({ description: 'Tag with same name already exists' })
+  async update(
+    @UuidParam('tagId') tagId: string,
+    @Body() dto: UpdateTagDto,
+  ): Promise<ApiResponseDto<TagEntity>> {
+    const tag = await this.tagsService.update(tagId, dto);
+
+    return {
+      success: true,
+      message: 'Tag updated successfully',
+      data: tag,
+    };
+  }
+
+  @Patch(':tagId/activate')
+  @ApiOperation({
+    summary: 'Activate the tag. Active tags can be assigned to blogs again.',
+  })
+  @ApiSuccessResponse(TagResponseDto, 'Tag activated successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  @ApiConflictResponse({ description: 'Tag is already active' })
+  async activate(
+    @UuidParam('tagId') tagId: string,
+  ): Promise<ApiResponseDto<TagEntity>> {
+    const tag = await this.tagsService.activate(tagId);
+
+    return {
+      success: true,
+      message: 'Tag activated successfully',
+      data: tag,
+    };
+  }
+
+  @Patch(':tagId/deactivate')
+  @ApiOperation({
+    summary:
+      'Deactivate the tag. Deactivated tags stay on the blogs they are assigned to but cannot be assigned to more.',
+  })
+  @ApiSuccessResponse(TagResponseDto, 'Tag deactivated successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  @ApiConflictResponse({ description: 'Tag is already inactive' })
+  async deactivate(
+    @UuidParam('tagId') tagId: string,
+  ): Promise<ApiResponseDto<TagEntity>> {
+    const tag = await this.tagsService.deactivate(tagId);
+
+    return {
+      success: true,
+      message: 'Tag deactivated successfully',
+      data: tag,
+    };
+  }
+
+  @Delete(':tagId')
+  @ApiOperation({ summary: 'Delete a tag that is not assigned to any blog' })
+  @ApiSuccessResponseNoData('Tag deleted successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  @ApiConflictResponse({
+    description: 'Tag is assigned to one or more blogs',
+  })
+  async delete(@UuidParam('tagId') tagId: string): Promise<ApiResponseDto> {
+    await this.tagsService.delete(tagId);
+
+    return {
+      success: true,
+      message: 'Tag deleted successfully',
+    };
+  }
+
+  @Patch(':tagId/restore')
+  @ApiOperation({ summary: 'Restore a deleted tag' })
+  @ApiSuccessResponseNoData('Tag restored successfully')
+  @ApiNotFoundResponse({ description: 'Tag not found' })
+  async restore(@UuidParam('tagId') tagId: string): Promise<ApiResponseDto> {
+    await this.tagsService.restore(tagId);
+
+    return {
+      success: true,
+      message: 'Tag restored successfully',
+    };
+  }
+}
