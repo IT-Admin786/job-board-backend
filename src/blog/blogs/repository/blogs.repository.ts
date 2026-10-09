@@ -4,7 +4,12 @@ import { Brackets, MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
-import { BlogCreate, BlogFindOne, BlogUpdate } from '@/blog/blogs/types';
+import {
+  BlogCreate,
+  BlogFindOne,
+  BlogUpdate,
+  SaveBlogMediaCallback,
+} from '@/blog/blogs/types';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { paginate } from '@/shared/utils';
 
@@ -46,7 +51,7 @@ export class BlogRepository {
     blogId: string,
     status?: BlogStatusEnum,
   ): Promise<BlogEntity | null> {
-    const queryBuilder = this.createDetailQueryBuilder().where(
+    const queryBuilder = this.createMediaDetailQueryBuilder().where(
       'blog.blogId = :blogId',
       { blogId },
     );
@@ -64,7 +69,7 @@ export class BlogRepository {
     slug: string,
     status?: BlogStatusEnum,
   ): Promise<BlogEntity | null> {
-    const queryBuilder = this.createDetailQueryBuilder().where(
+    const queryBuilder = this.createMediaDetailQueryBuilder().where(
       'blog.slug = :slug',
       { slug },
     );
@@ -101,14 +106,31 @@ export class BlogRepository {
     });
   }
 
-  async create(dto: BlogCreate) {
-    const newBlog = this.repository.create(dto);
-    return this.repository.save(newBlog);
+  // The blog and its media are saved in one transaction.
+  async create(dto: BlogCreate, onSaveMedia: SaveBlogMediaCallback) {
+    return this.repository.manager.transaction(async (manager) => {
+      const newBlog = manager.create(BlogEntity, dto);
+      const savedBlog = await manager.save(newBlog);
+
+      await onSaveMedia(manager, savedBlog.blogId);
+
+      return savedBlog;
+    });
   }
 
-  async update(blog: BlogEntity, dto: BlogUpdate) {
-    this.repository.merge(blog, dto);
-    return this.repository.save(blog);
+  async update(
+    blog: BlogEntity,
+    dto: BlogUpdate,
+    onSaveMedia: SaveBlogMediaCallback,
+  ) {
+    return this.repository.manager.transaction(async (manager) => {
+      manager.merge(BlogEntity, blog, dto);
+      const savedBlog = await manager.save(blog);
+
+      await onSaveMedia(manager, blog.blogId);
+
+      return savedBlog;
+    });
   }
 
   async publish(blog: BlogEntity) {
@@ -157,5 +179,25 @@ export class BlogRepository {
     return this.repository
       .createQueryBuilder('blog')
       .leftJoinAndSelect('blog.author', 'author');
+  }
+
+  // Single-blog detail also loads the blog's media, featured first (enum
+  // order) and then content in display order. Listings skip this join.
+  private createMediaDetailQueryBuilder(): SelectQueryBuilder<BlogEntity> {
+    return this.createDetailQueryBuilder()
+      .leftJoin('blog.blogMedia', 'blogMedia')
+      .leftJoin('blogMedia.media', 'media')
+      .addSelect([
+        'blogMedia.blogMediaId',
+        'blogMedia.mediaRole',
+        'blogMedia.displayOrder',
+        'media.mediaId',
+        'media.fileUrl',
+        'media.mediaType',
+        'media.mimeType',
+        'media.altText',
+      ])
+      .orderBy('blogMedia.mediaRole', 'ASC')
+      .addOrderBy('blogMedia.displayOrder', 'ASC');
   }
 }

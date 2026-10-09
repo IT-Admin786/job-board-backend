@@ -10,6 +10,7 @@ import {
 } from 'typeorm';
 
 import { StaffEntity } from '@/auth/staffs/entity';
+import { BlogMediaEntity } from '@/blog/blog-media/entity';
 import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import { BlogCommentStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { StringColumn, TextColumn, UuidColumn } from '@/shared/decorators';
@@ -39,6 +40,8 @@ export class BlogEntity extends BaseEntity {
   @Column({ name: 'excerpt', type: 'text', nullable: true })
   excerpt: string | null;
 
+  // Url of the featured media, kept in sync with the featured blog_media row
+  // so listings can show it without joining media.
   @Column({ name: 'featured_image', type: 'text', nullable: true })
   featuredImage: string | null;
 
@@ -86,4 +89,7 @@ export class BlogEntity extends BaseEntity {
 
   @OneToMany(() => BlogTagEntity, (blogTag) => blogTag.blog)
   blogTags: BlogTagEntity[];
+
+  @OneToMany(() => BlogMediaEntity, (blogMedia) => blogMedia.blog)
+  blogMedia: BlogMediaEntity[];
 }

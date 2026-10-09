@@ -23,3 +23,15 @@ export enum BlogCommentStatusEnum {
   APPROVED = 'approved',
   REJECTED = 'rejected',
 }
+
+export enum MediaTypeEnum {
+  IMAGE = 'image',
+  VIDEO = 'video',
+}
+
+// A blog has at most one featured media; content media are ordered by
+// display_order.
+export enum BlogMediaRoleEnum {
+  FEATURED = 'featured',
+  CONTENT = 'content',
+}

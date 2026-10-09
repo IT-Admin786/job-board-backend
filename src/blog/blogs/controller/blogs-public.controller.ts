@@ -1,7 +1,11 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { BlogResponseDto, FindBlogPublicDto } from '@/blog/blogs/dto';
+import {
+  BlogDetailResponseDto,
+  BlogResponseDto,
+  FindBlogPublicDto,
+} from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
 import {
@@ -34,7 +38,7 @@ export class BlogsPublicController {
 
   @Get(':slug')
   @ApiOperation({ summary: 'Find published blog based on blog slug' })
-  @ApiSuccessResponse(BlogResponseDto, 'Blog found successfully')
+  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog found successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   async findBySlug(
     @SlugParam('slug') slug: string,

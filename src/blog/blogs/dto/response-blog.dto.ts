@@ -1,6 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { BlogStatusEnum } from '@/blog/types';
+import { BlogMediaRoleEnum, BlogStatusEnum, MediaTypeEnum } from '@/blog/types';
 import {
   DateField,
   StringField,
@@ -25,6 +25,43 @@ export class BlogAuthorResponseDto {
     optional: true,
   })
   profileUrl: string | null;
+}
+
+export class BlogMediaFileResponseDto {
+  @ApiProperty({ example: '9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40' })
+  mediaId: string;
+
+  @ApiProperty({
+    example: 'https://example.com/uploads/blogs/media/autism-classroom.jpg',
+  })
+  fileUrl: string;
+
+  @ApiProperty({ enum: MediaTypeEnum, example: MediaTypeEnum.IMAGE })
+  mediaType: MediaTypeEnum;
+
+  @ApiProperty({ type: String, example: 'image/jpeg', nullable: true })
+  mimeType: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: 'Teacher reading with a student in a classroom',
+    nullable: true,
+  })
+  altText: string | null;
+}
+
+export class BlogMediaResponseDto {
+  @ApiProperty({ example: '5e8a1f2c-7b3d-4c9e-a6f1-2d4b8c7e9a01' })
+  blogMediaId: string;
+
+  @ApiProperty({ enum: BlogMediaRoleEnum, example: BlogMediaRoleEnum.CONTENT })
+  mediaRole: BlogMediaRoleEnum;
+
+  @ApiProperty({ example: 0 })
+  displayOrder: number;
+
+  @ApiProperty({ type: BlogMediaFileResponseDto })
+  media: BlogMediaFileResponseDto;
 }
 
 export class BlogResponseDto extends BaseResponseDto {
@@ -106,4 +143,11 @@ export class BlogResponseDto extends BaseResponseDto {
 
   @ApiProperty({ example: 4 })
   commentCount: number;
+}
+
+// Single-blog responses also carry the blog's media: the featured media
+// first, then content media in display order.
+export class BlogDetailResponseDto extends BlogResponseDto {
+  @ApiProperty({ type: [BlogMediaResponseDto] })
+  blogMedia: BlogMediaResponseDto[];
 }

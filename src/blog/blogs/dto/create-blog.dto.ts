@@ -1,7 +1,12 @@
-import { IsEnum, Length } from 'class-validator';
+import { ArrayMaxSize, IsEnum, IsUUID, Length } from 'class-validator';
 
 import { BLOG_SAVE_STATUSES, BlogStatusEnum } from '@/blog/types';
-import { IsSlug, StringField } from '@/shared/decorators';
+import {
+  IsSlug,
+  StringArrayField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 
 export class CreateBlogDto {
   @StringField({
@@ -63,4 +68,25 @@ export class CreateBlogDto {
   })
   @IsEnum(BLOG_SAVE_STATUSES)
   status?: BlogStatusEnum;
+
+  @UuidField({
+    description:
+      'id of an existing image to use as the featured image; cannot be ' +
+      'sent together with a featuredImage file',
+    example: '9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40',
+    optional: true,
+  })
+  featuredMediaId?: string;
+
+  @StringArrayField({
+    description:
+      'ids of existing media used in the blog content, in display order. ' +
+      'On update this replaces the current content media; omit it to keep ' +
+      'them, or send an empty list to remove them all',
+    example: ['9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40'],
+    optional: true,
+  })
+  @IsUUID(undefined, { each: true })
+  @ArrayMaxSize(100)
+  contentMediaIds?: string[];
 }
