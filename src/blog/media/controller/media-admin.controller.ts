@@ -16,7 +16,6 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 
-import { AdminCookieAuth } from '@/admin-auth/decorator';
 import {
   CreateMediaDto,
   FindMediaDto,
@@ -35,6 +34,7 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 const MEDIA_MIME_TYPES = [
   'image/jpeg',
@@ -49,7 +49,7 @@ const MEDIA_MIME_TYPES = [
 // of draft blogs. Published blogs return their media in the blog response.
 @Controller('admin/media')
 @ApiTags('Media Admin')
-@AdminCookieAuth()
+@StaffAuth()
 export class MediaAdminController {
   constructor(private readonly mediaService: MediaService) {}
 

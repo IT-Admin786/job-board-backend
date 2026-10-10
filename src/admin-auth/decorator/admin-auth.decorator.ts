@@ -5,7 +5,7 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 
-import { AdminCookieGuard, AdminGuard } from '@/admin-auth/guard';
+import { AdminGuard } from '@/admin-auth/guard';
 
 function buildAdminAuthDecorator(
   guard: Type<unknown>,
@@ -36,15 +36,5 @@ export function AdminAuth() {
     AdminGuard,
     'Missing, invalid or expired admin token',
     ApiBearerAuth(),
-  );
-}
-
-// Same checks as AdminAuth(), but reads the admin JWT from the
-// `Authentication` cookie instead — for the admin webportal's browser
-// session.
-export function AdminCookieAuth() {
-  return buildAdminAuthDecorator(
-    AdminCookieGuard,
-    'Missing, invalid or expired admin token cookie',
   );
 }
