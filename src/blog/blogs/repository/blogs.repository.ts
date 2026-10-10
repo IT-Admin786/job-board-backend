@@ -185,18 +185,8 @@ export class BlogRepository {
   // order) and then content in display order. Listings skip this join.
   private createMediaDetailQueryBuilder(): SelectQueryBuilder<BlogEntity> {
     return this.createDetailQueryBuilder()
-      .leftJoin('blog.blogMedia', 'blogMedia')
-      .leftJoin('blogMedia.media', 'media')
-      .addSelect([
-        'blogMedia.blogMediaId',
-        'blogMedia.mediaRole',
-        'blogMedia.displayOrder',
-        'media.mediaId',
-        'media.fileUrl',
-        'media.mediaType',
-        'media.mimeType',
-        'media.altText',
-      ])
+      .leftJoinAndSelect('blog.blogMedia', 'blogMedia')
+      .leftJoinAndSelect('blogMedia.media', 'media')
       .orderBy('blogMedia.mediaRole', 'ASC')
       .addOrderBy('blogMedia.displayOrder', 'ASC');
   }

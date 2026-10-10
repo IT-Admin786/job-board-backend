@@ -44,14 +44,18 @@ export class BlogMediaService {
     const currentBlogMedia = blogId
       ? await this.blogMediaRepository.findAllForBlog(blogId)
       : [];
-    const currentFeaturedId = currentBlogMedia.find(
-      ({ mediaRole }) => mediaRole === BlogMediaRoleEnum.FEATURED,
-    )?.mediaId;
-    const finalContentIds =
-      contentMediaIds ??
-      currentBlogMedia
-        .filter(({ mediaRole }) => mediaRole === BlogMediaRoleEnum.CONTENT)
-        .map(({ mediaId }) => mediaId);
+    let currentFeaturedId: string | undefined;
+    const existingContentIds: string[] = [];
+
+    for (const { mediaId, mediaRole } of currentBlogMedia) {
+      if (mediaRole === BlogMediaRoleEnum.FEATURED) {
+        currentFeaturedId ??= mediaId;
+      } else if (mediaRole === BlogMediaRoleEnum.CONTENT) {
+        existingContentIds.push(mediaId);
+      }
+    }
+
+    const finalContentIds = contentMediaIds ?? existingContentIds;
 
     // An uploaded featuredImage is new, so it can't clash with content media.
     const finalFeaturedId =
