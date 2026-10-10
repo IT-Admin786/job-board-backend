@@ -2,7 +2,6 @@ import { Body, Controller, Get, Post, Res } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 
-import { AdminCookieAuth, CurrentAdmin } from '@/admin-auth/decorator';
 import {
   AdminLoginDto,
   AdminLoginResponseDto,
@@ -14,6 +13,10 @@ import { StaffEntity } from '@/auth/staffs/entity';
 import { env } from '@/env';
 import { ApiSuccessResponse } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
+import {
+  CurrentStaff,
+  StaffAuth,
+} from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/auth')
 @ApiTags('Admin Auth')
@@ -31,10 +34,6 @@ export class AdminAuthController {
   ): Promise<ApiResponseDto<AdminLoginResponseDto>> {
     const data = await this.adminAuthService.login(adminLoginDto);
 
-    // Also set as a cookie — GET /admin/auth/me (and any @AdminCookieAuth()
-    // route) reads the token from here, not the response body, since the
-    // admin webportal is a browser session rather than a bearer-token API
-    // client.
     response.cookie(ADMIN_AUTH_COOKIE_NAME, data.accessToken, {
       httpOnly: true,
       secure: env.NODE_ENV === 'production',
@@ -51,12 +50,12 @@ export class AdminAuthController {
   }
 
   @Get('me')
-  @AdminCookieAuth()
+  @StaffAuth()
   @ApiOperation({
     summary: 'Verify the current admin JWT',
   })
   @ApiSuccessResponse(AdminMeResponseDto, 'Admin verified successfully')
-  me(@CurrentAdmin() admin: StaffEntity): ApiResponseDto<AdminMeResponseDto> {
+  me(@CurrentStaff() admin: StaffEntity): ApiResponseDto<AdminMeResponseDto> {
     const data = this.adminAuthService.getMe(admin);
 
     return {
