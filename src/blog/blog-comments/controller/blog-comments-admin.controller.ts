@@ -6,7 +6,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
-import { AdminCookieAuth } from '@/admin-auth/decorator';
 import {
   BlogCommentAdminResponseDto,
   FindBlogCommentAdminDto,
@@ -20,10 +19,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/blogs/:blogId/comments')
 @ApiTags('Blog Comments Admin')
-@AdminCookieAuth()
+@StaffAuth()
 export class BlogCommentsAdminController {
   constructor(private readonly blogCommentsService: BlogCommentsService) {}
 
