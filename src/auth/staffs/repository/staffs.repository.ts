@@ -104,9 +104,9 @@ export class StaffRepository {
       .getOne();
   }
 
-  // For AdminGuard — re-checks the staff's current active status and role
-  // on every request rather than trusting the JWT payload, so deactivating
-  // a staff member or changing their role takes effect immediately.
+  // For StaffJwtStrategy — re-checks the staff's current active status on
+  // every request rather than trusting the JWT payload, so deactivating a
+  // staff member takes effect immediately.
   findOneByIdWithRole(id: string) {
     return this.repository.findOne({
       where: { staffId: id },
