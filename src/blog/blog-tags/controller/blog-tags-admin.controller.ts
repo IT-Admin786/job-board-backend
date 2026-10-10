@@ -7,7 +7,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
-import { AdminCookieAuth } from '@/admin-auth/decorator';
 import { AssignBlogTagsDto } from '@/blog/blog-tags/dto';
 import { BlogTagsService } from '@/blog/blog-tags/service';
 import { TagResponseDto } from '@/blog/tags/dto';
@@ -18,10 +17,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/blogs/:blogId/tags')
 @ApiTags('Blog Tags Admin')
-@AdminCookieAuth()
+@StaffAuth()
 export class BlogTagsAdminController {
   constructor(private readonly blogTagsService: BlogTagsService) {}
 

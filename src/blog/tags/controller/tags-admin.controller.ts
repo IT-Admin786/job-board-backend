@@ -15,7 +15,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 
-import { AdminCookieAuth } from '@/admin-auth/decorator';
 import {
   CreateTagDto,
   FindTagDto,
@@ -32,10 +31,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/tags')
 @ApiTags('Tags Admin')
-@AdminCookieAuth()
+@StaffAuth()
 export class TagsAdminController {
   constructor(private readonly tagsService: TagsService) {}
 
