@@ -11,4 +11,4 @@ export interface AdminJwtPayload {
 
 // Cookie the admin webportal stores the admin JWT in and forwards on
 // server-side requests.
-export const ADMIN_AUTH_COOKIE_NAME = 'Authentication';
+export const ADMIN_AUTH_COOKIE_NAME = 'staff_access_token';
