@@ -1,20 +1,16 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { StringField, UuidField } from '@/shared/decorators';
+import { BaseAddressWithoutLabelResponseDto } from '@/shared/dto';
 
-import { BaseAddressResponseDto } from '@/shared/dto';
-
-export class JobApplicationAddressResponseDto extends OmitType(
-  BaseAddressResponseDto,
-  ['label'],
-) {
-  @ApiProperty({})
+export class JobApplicationAddressResponseDto extends BaseAddressWithoutLabelResponseDto {
+  @UuidField({})
   jobApplicationAddressId: string;
 
-  @ApiProperty({})
+  @StringField({})
   jobApplicationId: string;
 
-  @ApiProperty({ example: 'US' })
-  countryCode: string;
+  @StringField({ example: 'US', nullable: true })
+  countryCode: string | null;
 
-  @ApiProperty({ example: 'NY', nullable: true })
+  @StringField({ example: 'NY', nullable: true })
   stateCode: string | null;
 }

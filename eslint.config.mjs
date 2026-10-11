@@ -1,5 +1,6 @@
 // @ts-check
 import eslint from '@eslint/js';
+import eslintPluginJest from 'eslint-plugin-jest';
 import eslintPluginPrettierRecommended from 'eslint-plugin-prettier/recommended';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -53,11 +54,13 @@ export default tseslint.config(
     },
   },
   {
-    // Passing mocked methods to expect() (e.g. expect(repo.findById)) is
-    // safe — Jest never calls them with a detached `this`.
+    // jest/unbound-method extends the typescript-eslint rule to allow passing
+    // mocked methods to expect(), e.g. expect(repo.findById).
     files: ['**/*.spec.ts'],
+    plugins: { jest: eslintPluginJest },
     rules: {
       '@typescript-eslint/unbound-method': 'off',
+      'jest/unbound-method': 'error',
     },
   },
 );

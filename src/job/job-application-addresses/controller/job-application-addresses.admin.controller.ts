@@ -16,7 +16,6 @@ import {
   JobApplicationAddressResponseDto,
   UpdateJobApplicationAddressDto,
 } from '@/job/job-application-addresses/dto';
-import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationAddressesService } from '@/job/job-application-addresses/service';
 import {
   ApiCreatedSuccessResponse,
@@ -42,7 +41,7 @@ export class JobApplicationAddressesAdminController {
   )
   async findAll(
     @Query() dto: FindJobApplicationAddressDto,
-  ): Promise<ApiPaginationResponseDto<JobApplicationAddressEntity>> {
+  ): Promise<ApiPaginationResponseDto<JobApplicationAddressResponseDto>> {
     const { data, total } =
       await this.jobApplicationAddressesService.findAll(dto);
 
@@ -62,7 +61,7 @@ export class JobApplicationAddressesAdminController {
   )
   async findOneById(
     @UuidParam('jobApplicationAddressId') jobApplicationAddressId: string,
-  ): Promise<ApiResponseDto<JobApplicationAddressEntity>> {
+  ): Promise<ApiResponseDto<JobApplicationAddressResponseDto>> {
     const address = await this.jobApplicationAddressesService.findById(
       jobApplicationAddressId,
     );
@@ -82,7 +81,7 @@ export class JobApplicationAddressesAdminController {
   )
   async create(
     @Body() dto: CreateJobApplicationAddressDto,
-  ): Promise<ApiResponseDto<JobApplicationAddressEntity>> {
+  ): Promise<ApiResponseDto<JobApplicationAddressResponseDto>> {
     const address = await this.jobApplicationAddressesService.create(dto);
 
     return {
@@ -101,7 +100,7 @@ export class JobApplicationAddressesAdminController {
   async update(
     @UuidParam('jobApplicationAddressId') jobApplicationAddressId: string,
     @Body() dto: UpdateJobApplicationAddressDto,
-  ): Promise<ApiResponseDto<JobApplicationAddressEntity>> {
+  ): Promise<ApiResponseDto<JobApplicationAddressResponseDto>> {
     const address = await this.jobApplicationAddressesService.update(
       jobApplicationAddressId,
       dto,

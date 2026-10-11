@@ -55,18 +55,16 @@ export type CreateJobApplicationAddressFunction = (
 ) => Promise<JobApplicationAddressEntity>;
 
 export type FindOneJobApplication = {
-  jobApplicationId?: string;
-  ignoreId?: string;
-  jobId?: string;
-  email?: string;
-  primaryMobile?: string;
+  jobApplicationId?: string | null;
+  ignoreId?: string | null;
+  jobId?: string | null;
+  email?: string | null;
+  primaryMobile?: string | null;
 };
 
 // Another application to the same job with the same email or mobile is a
 // conflict — see JobApplicationRepository.findConflicting.
-export type JobApplicationConflictInput = {
-  jobId: string;
-  email?: string | null;
-  primaryMobile?: string | null;
-  ignoreId?: string;
-};
+export type JobApplicationConflictInput = Omit<
+  FindOneJobApplication,
+  'jobApplicationId'
+>;

@@ -111,6 +111,7 @@ export function StringField(options: FieldOptions) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
   });
 
   return applyDecorators(...decorators, IsString());

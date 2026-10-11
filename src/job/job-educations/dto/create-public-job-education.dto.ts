@@ -24,7 +24,7 @@ export class CreatePublicJobEducationDto {
     example: 'New York, USA',
     optional: true,
   })
-  address: string | null;
+  address?: string;
 
   @NameField({
     example: 'Bachelor of Science',
