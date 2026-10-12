@@ -12,6 +12,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   CreateJobDto,
+  FindJobConflictDto,
   FindJobDto,
   JobResponseDto,
   UpdateJobDto,
@@ -47,6 +48,20 @@ export class JobsAdminController {
       message: 'Jobs fetched successfully',
       data,
       total,
+    };
+  }
+
+  @Get('conflict')
+  @ApiOperation({ summary: 'Find conflicting job' })
+  @ApiSuccessResponse(JobResponseDto, 'Conflict found for the job')
+  async findConflict(
+    @Query() dto: FindJobConflictDto,
+  ): Promise<ApiResponseDto<JobResponseDto>> {
+    const conflict = await this.jobsService.findConflictingSlug(dto);
+    return {
+      success: Boolean(conflict),
+      message: conflict ? 'Conflict found for the job' : 'No conflict found',
+      data: conflict ?? undefined,
     };
   }
 

@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import { JobCategoriesService } from '@/job/job-categories/service';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import {
   CreateJobDto,
+  FindJobConflictDto,
   FindJobDto,
   FindJobPublicDto,
   UpdateJobDto,
@@ -106,6 +108,15 @@ export class JobsService {
     return this.jobRepository.restore(job);
   }
 
+  async findConflictingSlug(dto: FindJobConflictDto) {
+    if (dto.jobId) {
+      const job = await this.findById(dto.jobId);
+      return this.jobRepository.findConflictingSlug(dto.slug, job);
+    }
+
+    return this.jobRepository.findConflictingSlug(dto.slug);
+  }
+
   async commonJobValidations<T extends UpdateJobDto>(dto: T, job?: JobEntity) {
     await handleForeignKeyNotFound(async () => {
       if (dto?.addressId) {
@@ -187,6 +198,16 @@ export class JobsService {
       throw new BadRequestException(
         'Job cannot be set to paused from pending status',
       );
+    }
+
+    if (dto.slug) {
+      const foundJob = await this.jobRepository.findConflictingSlug(
+        dto.slug,
+        job,
+      );
+      if (foundJob) {
+        throw new ConflictException('Slug already exists');
+      }
     }
   }
 }

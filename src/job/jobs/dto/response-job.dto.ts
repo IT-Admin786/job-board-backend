@@ -8,12 +8,12 @@ import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
   JobPayCycleEnum,
+  JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
-import { AddressResponseDto } from '@/school/addresses/dto';
 import { SchoolResponseDto } from '@/school/schools/dto';
-import { StringField } from '@/shared/decorators';
-import { BaseResponseDto } from '@/shared/dto';
+import { StringField, UuidField } from '@/shared/decorators';
+import { BaseAddressResponseDto, BaseResponseDto } from '@/shared/dto';
 
 export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
@@ -23,7 +23,7 @@ export class JobResponseDto extends BaseResponseDto {
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
     optional: true,
   })
-  managerId?: string;
+  managerId?: string | null;
 
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   schoolId: string;
@@ -35,10 +35,13 @@ export class JobResponseDto extends BaseResponseDto {
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
     optional: true,
   })
-  jobProfileId?: string;
+  jobProfileId?: string | null;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
-  addressId: string;
+  @UuidField({
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    optional: true,
+  })
+  addressId?: string | null;
 
   @ApiProperty({ example: 'Special Education Teacher' })
   title: string;
@@ -47,83 +50,83 @@ export class JobResponseDto extends BaseResponseDto {
     example: 'We are looking for a passionate special education teacher.',
     optional: true,
   })
-  description?: string;
+  description?: string | null;
 
   @ApiPropertyOptional({ example: 2 })
-  noOfPositions?: number;
+  noOfPositions?: number | null;
 
   @ApiPropertyOptional({ example: 'https://example.com/apply' })
-  applyFromUrl?: string;
+  applyFromUrl?: string | null;
 
   @ApiPropertyOptional({
     enum: JobLocationTypeEnum,
     example: JobLocationTypeEnum.REMOTE,
   })
-  locationType?: JobLocationTypeEnum;
+  locationType?: JobLocationTypeEnum | null;
 
   @ApiPropertyOptional({
     enum: JobContractTypeEnum,
     example: JobContractTypeEnum.FULL_TIME,
   })
-  contractType?: JobContractTypeEnum;
+  contractType?: JobContractTypeEnum | null;
 
   @ApiPropertyOptional({ example: 40000 })
-  minPay?: number;
+  minPay?: number | null;
 
   @ApiPropertyOptional({ example: 60000 })
-  maxPay?: number;
+  maxPay?: number | null;
 
   @ApiPropertyOptional({
-    enum: JobPayCycleEnum,
-    example: JobPayCycleEnum.MONTHLY,
+    enum: JobShowPayByEnum,
+    example: JobShowPayByEnum.HOURLY,
   })
-  showPayBy?: JobPayCycleEnum;
+  showPayBy?: JobShowPayByEnum | null;
 
   @ApiPropertyOptional({
     enum: JobPayCycleEnum,
     example: JobPayCycleEnum.HOURLY,
   })
-  paymentCycle?: JobPayCycleEnum;
+  paymentCycle?: JobPayCycleEnum | null;
 
   @ApiPropertyOptional({ example: false })
-  urgentlyNeeded?: boolean;
+  urgentlyNeeded?: boolean | null;
 
   @ApiProperty({ enum: JobStatusEnum, example: JobStatusEnum.PENDING })
-  status?: JobStatusEnum;
+  status?: JobStatusEnum | null;
 
   @ApiPropertyOptional({ example: 40 })
-  expectedHours?: number;
+  expectedHours?: number | null;
 
   @ApiPropertyOptional({ example: '2026-08-01' })
-  postedOn?: Date;
+  postedOn?: Date | null;
 
   @ApiPropertyOptional({ example: '2026-09-01' })
-  expiresAt?: Date;
+  expiresAt?: Date | null;
 
   @ApiPropertyOptional({
     example: 'Assist students with individualized education plans.',
   })
-  responsibilities?: string;
+  responsibilities?: string | null;
 
   @ApiPropertyOptional({
     example: '4+ years of experience in special education.',
   })
-  requirements?: string;
+  requirements?: string | null;
 
   @ApiPropertyOptional({
     example: 'Experience with IEP software is a plus.',
   })
-  preferredQualifications?: string;
+  preferredQualifications?: string | null;
 
   @ApiPropertyOptional({
     example: 'Monday to Friday, 8 AM to 3 PM.',
   })
-  workSchedule?: string;
+  workSchedule?: string | null;
 
   @ApiPropertyOptional({
     example: 'Health insurance, paid time off, and retirement plan.',
   })
-  benefits?: string;
+  benefits?: string | null;
   @ApiProperty({ example: 'special-education-teacher' })
   slug: string;
 
@@ -131,10 +134,10 @@ export class JobResponseDto extends BaseResponseDto {
   category: JobCategoryResponseDto;
 
   @ApiPropertyOptional()
-  profile?: JobProfileResponseDto;
+  profile?: JobProfileResponseDto | null;
 
   @ApiProperty()
-  address: AddressResponseDto;
+  address: Omit<BaseAddressResponseDto, 'label'>;
 
   @ApiProperty()
   school: SchoolResponseDto;

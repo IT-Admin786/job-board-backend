@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
+import { Brackets, Not, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
@@ -235,6 +235,15 @@ export class JobRepository {
         address: true,
         manager: true,
         staffManager: true,
+      },
+    });
+  }
+
+  async findConflictingSlug(slug: string, job?: JobEntity) {
+    return this.repository.findOne({
+      where: {
+        slug,
+        ...(job ? { jobId: Not(job?.jobId) } : {}),
       },
     });
   }

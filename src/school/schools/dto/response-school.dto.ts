@@ -1,9 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { AddressResponseDto } from '@/school/addresses/dto';
 import { DistrictResponseWithoutAddressDto } from '@/school/districts/dto';
 import { DateField, StringField } from '@/shared/decorators';
-import { BaseResponseDto } from '@/shared/dto';
+import { BaseAddressResponseDto, BaseResponseDto } from '@/shared/dto';
 
 export class SchoolResponseDto extends BaseResponseDto {
   @StringField({ description: 'school id' })
@@ -16,13 +15,13 @@ export class SchoolResponseDto extends BaseResponseDto {
   name: string;
 
   @StringField({ description: 'description' })
-  description: string;
+  description: string | null;
 
   @StringField({ description: 'slug' })
   slug: string;
 
   @StringField({ description: 'website url' })
-  website: string;
+  website: string | null;
 
   @StringField({ description: 'logo url' })
   logoUrl: string | null;
@@ -38,7 +37,7 @@ export class SchoolResponseDto extends BaseResponseDto {
   contactMobile: string | null;
 
   @ApiProperty({})
-  address: AddressResponseDto;
+  address: Omit<BaseAddressResponseDto, 'label'>;
 
   @ApiProperty({})
   district: DistrictResponseWithoutAddressDto;

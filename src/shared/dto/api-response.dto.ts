@@ -48,7 +48,7 @@ export class BaseAddressResponseDto extends BaseResponseDto {
   label: string;
 
   @ApiProperty({ example: 'Navi Mumbai' })
-  addressLine1: string;
+  addressLine1: string | null;
 
   @ApiPropertyOptional({ example: 'Sector 20' })
   addressLine2: string | null;

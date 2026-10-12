@@ -128,3 +128,18 @@ export class FindJobDto extends CommonFindJobPublicDto {
   @IsEnum(JobStatusEnum)
   status?: JobStatusEnum;
 }
+
+export class FindJobConflictDto {
+  @StringField({
+    description: 'job slug',
+    example: 'job-slug',
+  })
+  slug: string;
+
+  @UuidField({
+    description: 'job id',
+    example: 'job-id',
+    optional: true,
+  })
+  jobId?: string;
+}
