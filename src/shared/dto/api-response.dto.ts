@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+// NOTE: Full path import to prevent a cyclic import. The decorators barrel
+// loads swagger-response, which imports this file, so importing from
+// '@/shared/decorators' here returns a half-loaded module.
+import { StringField } from '@/shared/decorators/swagger/common';
 import { PointType } from '@/shared/types';
 
 export class ApiResponseDto<T = undefined> {
@@ -43,28 +47,30 @@ export class BaseResponseDto {
   updatedAt: Date | null;
 }
 
-export class BaseAddressResponseDto extends BaseResponseDto {
-  @ApiProperty({ example: 'Permanent address' })
-  label: string;
+export class BaseAddressWithoutLabelResponseDto extends BaseResponseDto {
+  @StringField({ example: 'Navi Mumbai', nullable: true })
+  addressLine1: string | null;
 
-  @ApiProperty({ example: 'Navi Mumbai' })
-  addressLine1: string;
-
-  @ApiPropertyOptional({ example: 'Sector 20' })
+  @StringField({ example: 'Sector 20', nullable: true })
   addressLine2: string | null;
 
-  @ApiProperty({ example: 'India' })
+  @StringField({ example: 'India' })
   country: string;
 
-  @ApiProperty({ example: 'Maharashtra' })
+  @StringField({ example: 'Maharashtra' })
   state: string;
 
-  @ApiProperty({ example: 'Navi Mumbai' })
+  @StringField({ example: 'Navi Mumbai' })
   city: string;
 
-  @ApiProperty({ example: '401504' })
+  @StringField({ example: '401504' })
   zipCode: string;
 
-  @ApiPropertyOptional({})
+  @ApiPropertyOptional({ nullable: true })
   location: PointType | null;
+}
+
+export class BaseAddressResponseDto extends BaseAddressWithoutLabelResponseDto {
+  @StringField({ example: 'Permanent address' })
+  label: string;
 }

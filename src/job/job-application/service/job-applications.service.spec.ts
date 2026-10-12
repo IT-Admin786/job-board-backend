@@ -1,34 +1,460 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { ConflictException, NotFoundException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
 
+import {
+  CreateJobApplicationDto,
+  UpdateJobApplicationDto,
+} from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
-import { JobAttachmentsModule } from '@/job/job-attachments/job-attachments.module';
+import { JobApplicationsService } from '@/job/job-application/service';
+import { AttachFilesFunction } from '@/job/job-application/types';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobEntity } from '@/job/jobs/entity';
-import { JobsModule } from '@/job/jobs/jobs.module';
-import { createTestingModule, FileUploadModule } from '@/shared/modules';
-import { JobApplicationsService } from './job-applications.service';
+import { JobsService } from '@/job/jobs/service';
+import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
+import { FileUploadService } from '@/shared/modules';
+import { FileUploadFolderEnum, UploadResult } from '@/shared/types';
+
+const JOB_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
+const JOB_APPLICATION_ID = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+
+const createFile = (originalname: string): Express.Multer.File => ({
+  ...createMock<Express.Multer.File>(),
+  originalname,
+  mimetype: 'application/pdf',
+  size: 1024,
+  buffer: Buffer.from('file'),
+});
+
+const createJobApplication = (
+  overrides: Partial<JobApplicationEntity> = {},
+): JobApplicationEntity => ({
+  ...createMock<JobApplicationEntity>(),
+  jobApplicationId: JOB_APPLICATION_ID,
+  jobId: JOB_ID,
+  resumeId: null,
+  coverLetterId: null,
+  ...overrides,
+});
 
 describe('JobApplicationsService', () => {
   let service: JobApplicationsService;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [JobsModule, FileUploadModule, JobAttachmentsModule],
-      entities: [JobApplicationEntity, JobEntity],
-      providers: [JobApplicationRepository, JobApplicationsService],
+  const jobApplicationRepository = createMock<JobApplicationRepository>();
+  const jobsService = createMock<JobsService>();
+  const fileUploadService = createMock<FileUploadService>();
+  const jobAttachmentsService = createMock<JobAttachmentsService>();
+
+  const createDto: CreateJobApplicationDto = {
+    jobId: JOB_ID,
+    firstName: 'Irshad',
+    lastName: 'Kurawale',
+    email: 'irshad.kurawale@gmail.com',
+    primaryMobile: '5432987654',
+  };
+
+  // The repository receives attachFiles as a callback; run it against the
+  // given entity so the service's upload logic is exercised.
+  const runAttachFiles =
+    (jobApplication: JobApplicationEntity) =>
+    async (
+      attachFiles: AttachFilesFunction,
+      resume?: Express.Multer.File,
+      coverLetter?: Express.Multer.File,
+    ) => {
+      await attachFiles(jobApplication, resume, coverLetter);
+      return jobApplication;
+    };
+
+  const mockCreatePublic = (jobApplication: JobApplicationEntity) =>
+    jobApplicationRepository.createPublic.mockImplementation(
+      (
+        _dto: CreateJobApplicationDto,
+        attachFiles: AttachFilesFunction,
+        resume?: Express.Multer.File,
+        coverLetter?: Express.Multer.File,
+      ) => runAttachFiles(jobApplication)(attachFiles, resume, coverLetter),
+    );
+
+  const mockUpdatePublic = (jobApplication: JobApplicationEntity) =>
+    jobApplicationRepository.updatePublic.mockImplementation(
+      (
+        _jobApplicationId: string,
+        _dto: UpdateJobApplicationDto,
+        attachFiles: AttachFilesFunction,
+        resume?: Express.Multer.File,
+        coverLetter?: Express.Multer.File,
+      ) => runAttachFiles(jobApplication)(attachFiles, resume, coverLetter),
+    );
+
+  const mockJob = { ...createMock<JobEntity>(), jobId: JOB_ID };
+
+  const mockFailedUpload = { ...createMock<UploadResult>(), url: '' };
+
+  // Each upload gets a unique URL and each attachment a matching id,
+  // e.g. resume.pdf -> attachment-resume.pdf
+  const mockSuccessfulUploads = () => {
+    fileUploadService.upload.mockImplementation(
+      (file: Express.Multer.File, _folder: FileUploadFolderEnum) =>
+        Promise.resolve({
+          ...createMock<UploadResult>(),
+          url: `https://cdn.test/${file.originalname}`,
+          mimeType: file.mimetype,
+          size: file.size,
+        }),
+    );
+
+    const mockAttachmentEntity = createMock<JobAttachmentEntity>();
+
+    jobAttachmentsService.create.mockImplementation(({ name }) =>
+      Promise.resolve({
+        ...mockAttachmentEntity,
+        jobAttachmentId: `attachment-${name}`,
+      }),
+    );
+  };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        JobApplicationsService,
+        {
+          provide: JobApplicationRepository,
+          useValue: jobApplicationRepository,
+        },
+        { provide: JobsService, useValue: jobsService },
+        { provide: FileUploadService, useValue: fileUploadService },
+        { provide: JobAttachmentsService, useValue: jobAttachmentsService },
+      ],
+    }).compile();
+
+    service = module.get<JobApplicationsService>(JobApplicationsService);
+    jobsService.findById.mockResolvedValue(mockJob);
+    jobApplicationRepository.findConflicting.mockResolvedValue(null);
+  });
+
+  describe('create', () => {
+    it('creates an applied job application for an existing job', async () => {
+      const created = createJobApplication();
+      jobApplicationRepository.create.mockResolvedValue(created);
+
+      const result = await service.create(JOB_ID);
+
+      expect(jobsService.findById).toHaveBeenCalledWith(JOB_ID);
+      expect(jobApplicationRepository.create).toHaveBeenCalledWith({
+        jobId: JOB_ID,
+        status: JobApplicationStatusEnum.APPLIED,
+        appliedAt: expect.any(Date) as Date,
+      });
+      expect(result).toBe(created);
     });
 
-    service = module.get(JobApplicationsService);
-    dataSource = module.get(getDataSourceToken('postgres'));
+    it('throws NotFoundException when the job does not exist', async () => {
+      jobsService.findById.mockRejectedValue(
+        new NotFoundException('Job not found'),
+      );
+
+      await expect(service.create(JOB_ID)).rejects.toThrow(NotFoundException);
+      expect(jobApplicationRepository.create).not.toHaveBeenCalled();
+    });
   });
 
-  afterAll(async () => {
-    await dataSource?.destroy();
+  describe('saveJobApplication', () => {
+    it('throws NotFoundException when the job does not exist', async () => {
+      jobsService.findById.mockRejectedValue(
+        new NotFoundException('Job not found'),
+      );
+
+      await expect(
+        service.saveJobApplication(createDto, createFile('resume.pdf')),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobApplicationRepository.findConflicting).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.createPublic).not.toHaveBeenCalled();
+    });
+
+    it('throws ConflictException when a matching application exists', async () => {
+      jobApplicationRepository.findConflicting.mockResolvedValue(
+        createJobApplication(),
+      );
+
+      await expect(
+        service.saveJobApplication(createDto, createFile('resume.pdf')),
+      ).rejects.toThrow(ConflictException);
+      expect(jobApplicationRepository.findConflicting).toHaveBeenCalledWith({
+        jobId: createDto.jobId,
+        email: createDto.email,
+        primaryMobile: createDto.primaryMobile,
+      });
+      expect(jobApplicationRepository.createPublic).not.toHaveBeenCalled();
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+    });
+
+    it('saves the application and attaches the uploaded resume', async () => {
+      const jobApplication = createJobApplication();
+      const resume = createFile('resume.pdf');
+      mockCreatePublic(jobApplication);
+      mockSuccessfulUploads();
+
+      const result = await service.saveJobApplication(createDto, resume);
+
+      expect(jobApplicationRepository.createPublic).toHaveBeenCalledWith(
+        createDto,
+        expect.any(Function),
+        resume,
+        undefined,
+      );
+      expect(fileUploadService.upload).toHaveBeenCalledTimes(1);
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
+        resume,
+        FileUploadFolderEnum.RESUMES,
+      );
+      expect(jobAttachmentsService.create).toHaveBeenCalledWith({
+        jobApplicationId: JOB_APPLICATION_ID,
+        name: 'resume.pdf',
+        attachmentUrl: 'https://cdn.test/resume.pdf',
+        mimeType: 'application/pdf',
+        size: 1024,
+        status: ResumeParseStatusEnum.UPLOADED,
+      });
+      expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
+      expect(result.resumeId).toBe('attachment-resume.pdf');
+      expect(result.coverLetterId).toBeNull();
+    });
+
+    it('attaches both resume and cover letter to their own folders', async () => {
+      const jobApplication = createJobApplication();
+      const resume = createFile('resume.pdf');
+      const coverLetter = createFile('cover-letter.pdf');
+      mockCreatePublic(jobApplication);
+      mockSuccessfulUploads();
+
+      const result = await service.saveJobApplication(
+        createDto,
+        resume,
+        coverLetter,
+      );
+
+      expect(fileUploadService.upload).toHaveBeenCalledTimes(2);
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
+        resume,
+        FileUploadFolderEnum.RESUMES,
+      );
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
+        coverLetter,
+        FileUploadFolderEnum.COVER_LETTERS,
+      );
+      expect(result.resumeId).toBe('attachment-resume.pdf');
+      expect(result.coverLetterId).toBe('attachment-cover-letter.pdf');
+    });
+
+    it('leaves resumeId null when the upload returns no url', async () => {
+      const jobApplication = createJobApplication();
+      mockCreatePublic(jobApplication);
+      fileUploadService.upload.mockResolvedValue(mockFailedUpload);
+
+      const result = await service.saveJobApplication(
+        createDto,
+        createFile('resume.pdf'),
+      );
+
+      expect(jobAttachmentsService.create).not.toHaveBeenCalled();
+      expect(result.resumeId).toBeNull();
+    });
   });
 
-  it('should be defined', () => {
-    expect(service).toBeDefined();
+  describe('updateJobApplication', () => {
+    const updateDto: UpdateJobApplicationDto = {
+      firstName: 'Irshad',
+    };
+
+    const existingApplication = () =>
+      createJobApplication({
+        email: 'irshad.kurawale@gmail.com',
+        primaryMobile: '5432987654',
+      });
+
+    it('throws NotFoundException when the application does not exist', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(null);
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          createFile('resume.pdf'),
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobApplicationRepository.findConflicting).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+    });
+
+    it('checks conflicts against the stored values for fields not being updated', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        existingApplication(),
+      );
+      mockUpdatePublic(existingApplication());
+
+      await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        updateDto,
+        undefined as unknown as Express.Multer.File,
+      );
+
+      expect(jobApplicationRepository.findConflicting).toHaveBeenCalledWith({
+        jobId: JOB_ID,
+        email: 'irshad.kurawale@gmail.com',
+        primaryMobile: '5432987654',
+        ignoreId: JOB_APPLICATION_ID,
+      });
+    });
+
+    it('checks conflicts against the new values for fields being updated', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        existingApplication(),
+      );
+      mockUpdatePublic(existingApplication());
+
+      await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        { email: 'new.email@gmail.com', primaryMobile: '9876543210' },
+        undefined as unknown as Express.Multer.File,
+      );
+
+      expect(jobApplicationRepository.findConflicting).toHaveBeenCalledWith({
+        jobId: JOB_ID,
+        email: 'new.email@gmail.com',
+        primaryMobile: '9876543210',
+        ignoreId: JOB_APPLICATION_ID,
+      });
+    });
+
+    it('throws ConflictException when another application matches', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        existingApplication(),
+      );
+      jobApplicationRepository.findConflicting.mockResolvedValue(
+        createJobApplication({ jobApplicationId: 'other-application' }),
+      );
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          createFile('resume.pdf'),
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException when the application is removed before saving', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        existingApplication(),
+      );
+      jobApplicationRepository.updatePublic.mockResolvedValue(undefined);
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          createFile('resume.pdf'),
+        ),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('updates without uploading when no files are given', async () => {
+      const jobApplication = createJobApplication({
+        resumeId: 'existing-resume',
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      mockUpdatePublic(jobApplication);
+
+      const result = await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        updateDto,
+        undefined as unknown as Express.Multer.File,
+      );
+
+      expect(jobApplicationRepository.updatePublic).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+        updateDto,
+        expect.any(Function),
+        undefined,
+        undefined,
+      );
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
+      expect(result.resumeId).toBe('existing-resume');
+    });
+
+    it('soft deletes the previous resume and cover letter when replaced', async () => {
+      const jobApplication = createJobApplication({
+        resumeId: 'old-resume',
+        coverLetterId: 'old-cover-letter',
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      mockUpdatePublic(jobApplication);
+      mockSuccessfulUploads();
+
+      const result = await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        updateDto,
+        createFile('resume.pdf'),
+        createFile('cover-letter.pdf'),
+      );
+
+      expect(jobAttachmentsService.softDelete).toHaveBeenCalledWith(
+        'old-resume',
+      );
+      expect(jobAttachmentsService.softDelete).toHaveBeenCalledWith(
+        'old-cover-letter',
+      );
+      expect(result.resumeId).toBe('attachment-resume.pdf');
+      expect(result.coverLetterId).toBe('attachment-cover-letter.pdf');
+    });
+
+    it('keeps the existing cover letter when only the resume is replaced', async () => {
+      const jobApplication = createJobApplication({
+        resumeId: 'old-resume',
+        coverLetterId: 'old-cover-letter',
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      mockUpdatePublic(jobApplication);
+      mockSuccessfulUploads();
+
+      const result = await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        updateDto,
+        createFile('resume.pdf'),
+      );
+
+      expect(jobAttachmentsService.softDelete).toHaveBeenCalledTimes(1);
+      expect(jobAttachmentsService.softDelete).toHaveBeenCalledWith(
+        'old-resume',
+      );
+      expect(result.resumeId).toBe('attachment-resume.pdf');
+      expect(result.coverLetterId).toBe('old-cover-letter');
+    });
+
+    it('keeps the existing resume when the replacement upload fails', async () => {
+      const jobApplication = createJobApplication({ resumeId: 'old-resume' });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      mockUpdatePublic(jobApplication);
+      fileUploadService.upload.mockResolvedValue(mockFailedUpload);
+
+      const result = await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        updateDto,
+        createFile('resume.pdf'),
+      );
+
+      expect(jobAttachmentsService.create).not.toHaveBeenCalled();
+      expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
+      expect(result.resumeId).toBe('old-resume');
+    });
   });
 });

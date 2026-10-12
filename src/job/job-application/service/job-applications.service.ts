@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import {
   CreateJobApplicationDto,
@@ -8,7 +12,10 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
-import { UpdateCandidateFieldsInput } from '@/job/job-application/types';
+import {
+  JobApplicationConflictInput,
+  UpdateCandidateFieldsInput,
+} from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
@@ -45,6 +52,11 @@ export class JobApplicationsService {
     coverLetter?: Express.Multer.File,
   ) {
     await this.jobsService.findById(dto.jobId);
+    await this.checkForConflict({
+      jobId: dto.jobId,
+      email: dto.email,
+      primaryMobile: dto.primaryMobile,
+    });
 
     return this.jobApplicationRepository.createPublic(
       dto,
@@ -60,6 +72,17 @@ export class JobApplicationsService {
     resume: Express.Multer.File,
     coverLetter?: Express.Multer.File,
   ) {
+    const existing = await this.findOneOrFail(jobApplicationId);
+
+    // The dto is partial, so check against the values the application will
+    // have after the update rather than only the fields being sent.
+    await this.checkForConflict({
+      jobId: existing.jobId,
+      email: dto.email ?? existing.email,
+      primaryMobile: dto.primaryMobile ?? existing.primaryMobile,
+      ignoreId: jobApplicationId,
+    });
+
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
       dto,
@@ -138,28 +161,55 @@ export class JobApplicationsService {
     return job;
   }
 
-  // Uploads resume/cover letter only when the application doesn't already
-  // have one, and links the created attachments onto the entity (unsaved).
+  // Uploads the given resume/cover letter, replacing any existing one, and
+  // links the created attachments onto the entity (unsaved).
   private async attachFiles(
     jobApplication: JobApplicationEntity,
     resume?: Express.Multer.File,
     coverLetter?: Express.Multer.File,
   ) {
-    if (!jobApplication.resumeId && resume) {
-      jobApplication.resumeId = await this.uploadAttachment(
+    if (resume) {
+      jobApplication.resumeId = await this.replaceAttachment(
         jobApplication.jobApplicationId,
+        jobApplication.resumeId,
         resume,
         FileUploadFolderEnum.RESUMES,
       );
     }
 
-    if (!jobApplication.coverLetterId && coverLetter) {
-      jobApplication.coverLetterId = await this.uploadAttachment(
+    if (coverLetter) {
+      jobApplication.coverLetterId = await this.replaceAttachment(
         jobApplication.jobApplicationId,
+        jobApplication.coverLetterId,
         coverLetter,
         FileUploadFolderEnum.COVER_LETTERS,
       );
     }
+  }
+
+  // The current attachment is only soft deleted once the new upload has
+  // succeeded, so a failed upload keeps the existing file.
+  private async replaceAttachment(
+    jobApplicationId: string,
+    currentAttachmentId: string | null,
+    file: Express.Multer.File,
+    folder: FileUploadFolderEnum,
+  ) {
+    const newAttachmentId = await this.uploadAttachment(
+      jobApplicationId,
+      file,
+      folder,
+    );
+
+    if (!newAttachmentId) {
+      return currentAttachmentId;
+    }
+
+    if (currentAttachmentId) {
+      await this.jobAttachmentsService.softDelete(currentAttachmentId);
+    }
+
+    return newAttachmentId;
   }
 
   private async uploadAttachment(
@@ -183,5 +233,14 @@ export class JobApplicationsService {
     });
 
     return attachment.jobAttachmentId;
+  }
+
+  private async checkForConflict(input: JobApplicationConflictInput) {
+    const jobApplication =
+      await this.jobApplicationRepository.findConflicting(input);
+
+    if (jobApplication) {
+      throw new ConflictException('Job application already exists');
+    }
   }
 }

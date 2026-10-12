@@ -1,5 +1,7 @@
+import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
+import { BaseAddressRequestWithoutLabelDto } from '@/shared/dto';
 
 // Candidate fields normalized from a parsed resume that may be persisted
 // onto a job application — see ResumeService.applyCandidateFields and
@@ -46,3 +48,23 @@ export type AttachFilesFunction = (
   resume?: Express.Multer.File,
   coverLetter?: Express.Multer.File,
 ) => Promise<void>;
+
+export type CreateJobApplicationAddressFunction = (
+  jobApplicationId: string,
+  address: BaseAddressRequestWithoutLabelDto,
+) => Promise<JobApplicationAddressEntity>;
+
+export type FindOneJobApplication = {
+  jobApplicationId?: string | null;
+  ignoreId?: string | null;
+  jobId?: string | null;
+  email?: string | null;
+  primaryMobile?: string | null;
+};
+
+// Another application to the same job with the same email or mobile is a
+// conflict — see JobApplicationRepository.findConflicting.
+export type JobApplicationConflictInput = Omit<
+  FindOneJobApplication,
+  'jobApplicationId'
+>;

@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
@@ -27,5 +27,21 @@ export class JobAttachmentsService {
       jobAttachmentId,
       input,
     );
+  }
+
+  async findOneById(jobAttachmentId: string) {
+    const jobAttachment =
+      await this.jobAttachmentRepository.findOneById(jobAttachmentId);
+    if (!jobAttachment) {
+      throw new NotFoundException('Job attachment not found');
+    }
+
+    return jobAttachment;
+  }
+
+  async softDelete(jobAttachmentId: string) {
+    const jobAttachment = await this.findOneById(jobAttachmentId);
+
+    return await this.jobAttachmentRepository.softDelete(jobAttachment);
   }
 }

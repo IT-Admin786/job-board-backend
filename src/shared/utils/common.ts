@@ -11,7 +11,7 @@ import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BaseAddressFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
-import { BooleanStatusEnum, FieldOptions } from '@/shared/types';
+import { BooleanStatusEnum, FieldOptions, PointType } from '@/shared/types';
 
 export function getOptionalDecorators(
   optional?: FieldOptions['optional'],
@@ -237,4 +237,23 @@ export function getDistanceSelect<Entity extends ObjectLiteral>(
   query.setParameters({ destLongitude: longitude, destLatitude: latitude });
 
   return alias;
+}
+
+export function capitalizeWords(str: string, separator = ' ') {
+  return str.split(separator).map(capitalize).join(separator);
+}
+
+export function capitalize(str: string) {
+  return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+export function createLocation(latitude?: number, longitude?: number) {
+  if (latitude === undefined || longitude === undefined) return null;
+
+  const location: PointType = {
+    type: 'Point',
+    coordinates: [longitude, latitude],
+  };
+
+  return location;
 }

@@ -65,7 +65,8 @@ export class JobApplicationsPublicController {
   async updateJobApplication(
     @UuidParam('jobApplicationId') jobApplicationId: string,
     @Body() dto: UpdateJobApplicationDto,
-    @UploadedFileField('resume') resume: Express.Multer.File,
+    @UploadedFileField('resume', { fileIsRequired: false })
+    resume: Express.Multer.File,
     @UploadedFileField('coverLetter', { fileIsRequired: false })
     coverLetter?: Express.Multer.File,
   ): Promise<ApiResponseDto<JobApplicationResponseDto>> {

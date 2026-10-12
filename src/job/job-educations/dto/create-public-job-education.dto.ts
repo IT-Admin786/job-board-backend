@@ -20,10 +20,11 @@ export class CreatePublicJobEducationDto {
   @IsEnum(EducationLevel)
   educationLevel: EducationLevel;
 
-  @NameField({
-    example: 'USA',
+  @StringField({
+    example: 'New York, USA',
+    optional: true,
   })
-  schoolCountry: string;
+  address?: string;
 
   @NameField({
     example: 'Bachelor of Science',
@@ -36,32 +37,14 @@ export class CreatePublicJobEducationDto {
   })
   gpa?: string;
 
-  @NameField({
-    example: 'Maths',
-    optional: true,
-  })
-  major?: string;
-
-  @DateField({
-    example: '2020-01-01',
-    optional: true,
-  })
-  graduationDate?: string;
-
   @DateField({
     example: '2020-01-01',
   })
-  attendedFrom: string;
-
-  @DateField({
-    example: '2020-01-01',
-    optional: true,
-  })
-  attendedTo?: string;
+  graduationDate: Date;
 
   @BooleanField({
     example: true,
     optional: true,
   })
-  isCurrentlyStudent?: boolean;
+  isCurrentlyPersuing?: boolean;
 }
