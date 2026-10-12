@@ -134,12 +134,13 @@ describe('JobApplicationsService', () => {
     }).compile();
 
     service = module.get<JobApplicationsService>(JobApplicationsService);
+    jobsService.findById.mockResolvedValue(mockJob);
+    jobApplicationRepository.findConflicting.mockResolvedValue(null);
   });
 
   describe('create', () => {
     it('creates an applied job application for an existing job', async () => {
       const created = createJobApplication();
-      jobsService.findById.mockResolvedValue(mockJob);
       jobApplicationRepository.create.mockResolvedValue(created);
 
       const result = await service.create(JOB_ID);
@@ -177,7 +178,6 @@ describe('JobApplicationsService', () => {
     });
 
     it('throws ConflictException when a matching application exists', async () => {
-      jobsService.findById.mockResolvedValue(mockJob);
       jobApplicationRepository.findConflicting.mockResolvedValue(
         createJobApplication(),
       );
@@ -197,8 +197,6 @@ describe('JobApplicationsService', () => {
     it('saves the application and attaches the uploaded resume', async () => {
       const jobApplication = createJobApplication();
       const resume = createFile('resume.pdf');
-      jobsService.findById.mockResolvedValue(mockJob);
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockCreatePublic(jobApplication);
       mockSuccessfulUploads();
 
@@ -232,8 +230,6 @@ describe('JobApplicationsService', () => {
       const jobApplication = createJobApplication();
       const resume = createFile('resume.pdf');
       const coverLetter = createFile('cover-letter.pdf');
-      jobsService.findById.mockResolvedValue(mockJob);
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockCreatePublic(jobApplication);
       mockSuccessfulUploads();
 
@@ -243,6 +239,7 @@ describe('JobApplicationsService', () => {
         coverLetter,
       );
 
+      expect(fileUploadService.upload).toHaveBeenCalledTimes(2);
       expect(fileUploadService.upload).toHaveBeenCalledWith(
         resume,
         FileUploadFolderEnum.RESUMES,
@@ -257,8 +254,6 @@ describe('JobApplicationsService', () => {
 
     it('leaves resumeId null when the upload returns no url', async () => {
       const jobApplication = createJobApplication();
-      jobsService.findById.mockResolvedValue(mockJob);
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockCreatePublic(jobApplication);
       fileUploadService.upload.mockResolvedValue(mockFailedUpload);
 
@@ -301,7 +296,6 @@ describe('JobApplicationsService', () => {
       jobApplicationRepository.findById.mockResolvedValue(
         existingApplication(),
       );
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockUpdatePublic(existingApplication());
 
       await service.updateJobApplication(
@@ -322,7 +316,6 @@ describe('JobApplicationsService', () => {
       jobApplicationRepository.findById.mockResolvedValue(
         existingApplication(),
       );
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockUpdatePublic(existingApplication());
 
       await service.updateJobApplication(
@@ -362,7 +355,6 @@ describe('JobApplicationsService', () => {
       jobApplicationRepository.findById.mockResolvedValue(
         existingApplication(),
       );
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       jobApplicationRepository.updatePublic.mockResolvedValue(undefined);
 
       await expect(
@@ -379,7 +371,6 @@ describe('JobApplicationsService', () => {
         resumeId: 'existing-resume',
       });
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockUpdatePublic(jobApplication);
 
       const result = await service.updateJobApplication(
@@ -406,7 +397,6 @@ describe('JobApplicationsService', () => {
         coverLetterId: 'old-cover-letter',
       });
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockUpdatePublic(jobApplication);
       mockSuccessfulUploads();
 
@@ -433,7 +423,6 @@ describe('JobApplicationsService', () => {
         coverLetterId: 'old-cover-letter',
       });
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockUpdatePublic(jobApplication);
       mockSuccessfulUploads();
 
@@ -454,7 +443,6 @@ describe('JobApplicationsService', () => {
     it('keeps the existing resume when the replacement upload fails', async () => {
       const jobApplication = createJobApplication({ resumeId: 'old-resume' });
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
-      jobApplicationRepository.findConflicting.mockResolvedValue(null);
       mockUpdatePublic(jobApplication);
       fileUploadService.upload.mockResolvedValue(mockFailedUpload);
 

@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 // NOTE: Full path import to prevent a cyclic import. The decorators barrel
 // loads swagger-response, which imports this file, so importing from
@@ -47,10 +47,7 @@ export class BaseResponseDto {
   updatedAt: Date | null;
 }
 
-export class BaseAddressResponseDto extends BaseResponseDto {
-  @StringField({ example: 'Permanent address' })
-  label: string;
-
+export class BaseAddressWithoutLabelResponseDto extends BaseResponseDto {
   @StringField({ example: 'Navi Mumbai', nullable: true })
   addressLine1: string | null;
 
@@ -73,7 +70,7 @@ export class BaseAddressResponseDto extends BaseResponseDto {
   location: PointType | null;
 }
 
-export class BaseAddressWithoutLabelResponseDto extends OmitType(
-  BaseAddressResponseDto,
-  ['label'],
-) {}
+export class BaseAddressResponseDto extends BaseAddressWithoutLabelResponseDto {
+  @StringField({ example: 'Permanent address' })
+  label: string;
+}
