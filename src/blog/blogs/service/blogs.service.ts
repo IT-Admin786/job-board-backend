@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { BlogMediaService } from '@/blog/blog-media/service';
 import {
   CreateBlogDto,
   FindBlogDto,
@@ -14,14 +15,12 @@ import {
 import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogFindOne } from '@/blog/blogs/types';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
-import { FileUploadService } from '@/shared/modules';
-import { FileUploadFolderEnum } from '@/shared/types';
 
 @Injectable()
 export class BlogsService {
   constructor(
     private readonly blogRepository: BlogRepository,
-    private readonly fileUploadService: FileUploadService,
+    private readonly blogMediaService: BlogMediaService,
   ) {}
 
   async findAll(dto: FindBlogDto) {
@@ -86,59 +85,67 @@ export class BlogsService {
   }
 
   // authorId always comes from the authenticated staff member, never from
-  // the request body.
+  // the request body. An uploaded featuredImage file is added to the media
+  // library and becomes the featured media.
   async create(
     authorId: string,
     dto: CreateBlogDto,
     featuredImage?: Express.Multer.File,
   ) {
+    const { featuredMediaId, contentMediaIds, ...blogDto } = dto;
+
     await this.checkExistingBlog({ slug: dto.slug });
 
-    const featuredImageUrl = featuredImage
-      ? (
-          await this.fileUploadService.upload(
-            featuredImage,
-            FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
-          )
-        ).url
-      : undefined;
+    const { sync, featuredImageUrl } =
+      await this.blogMediaService.resolveChanges(
+        null,
+        { featuredMediaId, contentMediaIds },
+        featuredImage,
+      );
 
-    const blog = await this.blogRepository.create({
-      ...dto,
-      authorId,
-      featuredImage: featuredImageUrl,
-      ...(dto.status === BlogStatusEnum.PUBLISHED && {
-        publishedAt: new Date(),
-      }),
-    });
+    const blog = await this.blogRepository.create(
+      {
+        ...blogDto,
+        authorId,
+        featuredImage: featuredImageUrl,
+        ...(dto.status === BlogStatusEnum.PUBLISHED && {
+          publishedAt: new Date(),
+        }),
+      },
+      (manager, blogId) => this.blogMediaService.sync(blogId, sync, manager),
+    );
 
     return this.findDetailById(blog.blogId);
   }
 
-  // The featured image is only replaced when a new file is sent; omitting
-  // it keeps the current image. A replaced image is removed from storage.
+  // The featured media is only replaced when a new file or featuredMediaId
+  // is sent, and content media only when contentMediaIds is sent; omitting
+  // them keeps the current media. Media taken off a blog stay in the media
+  // library and in storage, since other blogs may use them.
   async update(
     blogId: string,
     dto: UpdateBlogDto,
     featuredImage?: Express.Multer.File,
   ) {
+    const {
+      featuredMediaId,
+      contentMediaIds,
+      removeFeaturedMedia,
+      ...blogDto
+    } = dto;
+
     const blog = await this.findById(blogId);
 
     if (dto.slug) {
       await this.checkExistingBlog({ slug: dto.slug }, blogId);
     }
 
-    const featuredImageUrl = featuredImage
-      ? (
-          await this.fileUploadService.upload(
-            featuredImage,
-            FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
-          )
-        ).url
-      : undefined;
-
-    // merge() overwrites blog.featuredImage, so keep the old url first.
-    const previousFeaturedImage = blog.featuredImage;
+    const { sync, featuredImageUrl } =
+      await this.blogMediaService.resolveChanges(
+        blogId,
+        { featuredMediaId, contentMediaIds, removeFeaturedMedia },
+        featuredImage,
+      );
 
     // publishedAt is only stamped on the transition into published, so
     // re-saving an already published blog keeps its original date.
@@ -146,15 +153,17 @@ export class BlogsService {
       dto.status === BlogStatusEnum.PUBLISHED &&
       blog.status !== BlogStatusEnum.PUBLISHED;
 
-    await this.blogRepository.update(blog, {
-      ...dto,
-      ...(featuredImageUrl && { featuredImage: featuredImageUrl }),
-      ...(isBeingPublished && { publishedAt: new Date() }),
-    });
-
-    if (featuredImageUrl && previousFeaturedImage) {
-      await this.deleteFeaturedImage(previousFeaturedImage);
-    }
+    await this.blogRepository.update(
+      blog,
+      {
+        ...blogDto,
+        ...(featuredImageUrl !== undefined && {
+          featuredImage: featuredImageUrl,
+        }),
+        ...(isBeingPublished && { publishedAt: new Date() }),
+      },
+      (manager) => this.blogMediaService.sync(blogId, sync, manager),
+    );
 
     return this.findDetailById(blogId);
   }
@@ -238,18 +247,6 @@ export class BlogsService {
 
     if (existingBlog !== null) {
       throw new ConflictException('Blog with same slug already exists');
-    }
-  }
-
-  // Best effort: the blog is already saved, so a failed cleanup (e.g. an
-  // old url that isn't from our storage provider) must not fail the update.
-  private async deleteFeaturedImage(url: string) {
-    try {
-      await this.fileUploadService.delete(url);
-    } catch (error) {
-      console.log(
-        `Failed to delete replaced blog featured image ${url}: ${error instanceof Error ? error.message : String(error)}`,
-      );
     }
   }
 }

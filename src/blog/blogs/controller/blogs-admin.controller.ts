@@ -18,6 +18,7 @@ import {
 
 import { StaffEntity } from '@/auth/staffs/entity';
 import {
+  BlogDetailResponseDto,
   BlogResponseDto,
   CreateBlogDto,
   FindBlogDto,
@@ -66,7 +67,7 @@ export class BlogsAdminController {
 
   @Get(':blogId')
   @ApiOperation({ summary: 'Find blog of any status based on blog id' })
-  @ApiSuccessResponse(BlogResponseDto, 'Blog found successfully')
+  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog found successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   async findById(
     @UuidParam('blogId') blogId: string,
@@ -84,8 +85,11 @@ export class BlogsAdminController {
   @ApiOperation({
     summary: 'Create new blog authored by the authenticated admin',
   })
-  @ApiCreatedSuccessResponse(BlogResponseDto, 'Blog created successfully')
+  @ApiCreatedSuccessResponse(BlogDetailResponseDto, 'Blog created successfully')
   @ApiConflictResponse({ description: 'Blog with same slug already exists' })
+  @ApiBadRequestResponse({
+    description: 'Media not found or not usable in the requested role',
+  })
   @UploadFile('featuredImage', { bodyDto: CreateBlogDto })
   async create(
     @CurrentStaff() admin: StaffEntity,
@@ -111,9 +115,12 @@ export class BlogsAdminController {
 
   @Put(':blogId')
   @ApiOperation({ summary: 'Update blog data' })
-  @ApiSuccessResponse(BlogResponseDto, 'Blog updated successfully')
+  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog updated successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   @ApiConflictResponse({ description: 'Blog with same slug already exists' })
+  @ApiBadRequestResponse({
+    description: 'Media not found or not usable in the requested role',
+  })
   @UploadFile('featuredImage', { bodyDto: UpdateBlogDto })
   async update(
     @UuidParam('blogId') blogId: string,
@@ -135,7 +142,7 @@ export class BlogsAdminController {
 
   @Patch(':blogId/publish')
   @ApiOperation({ summary: 'Publish the blog' })
-  @ApiSuccessResponse(BlogResponseDto, 'Blog published successfully')
+  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog published successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   @ApiConflictResponse({ description: 'Blog is already published' })
   async publish(
@@ -152,7 +159,7 @@ export class BlogsAdminController {
 
   @Patch(':blogId/archive')
   @ApiOperation({ summary: 'Archive the blog' })
-  @ApiSuccessResponse(BlogResponseDto, 'Blog archived successfully')
+  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog archived successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   @ApiConflictResponse({ description: 'Blog is already archived' })
   async archive(
@@ -169,7 +176,7 @@ export class BlogsAdminController {
 
   @Patch(':blogId/unarchive')
   @ApiOperation({ summary: 'Unarchive the blog, moving it back to draft' })
-  @ApiSuccessResponse(BlogResponseDto, 'Blog unarchived successfully')
+  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog unarchived successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   @ApiBadRequestResponse({ description: 'Blog is not archived' })
   async unarchive(

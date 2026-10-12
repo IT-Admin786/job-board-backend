@@ -2,9 +2,10 @@ import argon2 from 'argon2';
 import type { DataSource } from 'typeorm';
 import type { Seeder } from 'typeorm-extension';
 
-import { ADMIN_STAFF_ROLE_NAME } from '@/admin-auth/types';
 import { StaffRoleEntity } from '@/auth/staff-roles/entity';
 import { StaffEntity } from '@/auth/staffs/entity';
+
+const ADMIN_STAFF_ROLE_NAME = 'admin';
 
 const SUPERADMIN_EMAIL = (
   process.env.SEED_SUPERADMIN_EMAIL ?? 'superadmin@example.com'
@@ -14,8 +15,7 @@ const SUPERADMIN_PASSWORD =
 
 /**
  * Creates the system-defined admin staff role and a single superadmin staff
- * account assigned to it. The role uses ADMIN_STAFF_ROLE_NAME so the account
- * passes AdminAuthService.login and AdminGuard.
+ * account assigned to it.
  * Re-runnable: reuses the role and skips the staff if the email already exists.
  */
 export class SuperadminStaffSeeder implements Seeder {

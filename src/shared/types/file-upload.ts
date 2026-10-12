@@ -10,6 +10,7 @@ export enum FileUploadFolderEnum {
   RESUMES = 'resumes',
   COVER_LETTERS = 'cover-letters',
   BLOG_FEATURED_IMAGES = 'blogs/featured-images',
+  BLOG_MEDIA = 'blogs/media',
 }
 
 export type UploadFileOptions = {

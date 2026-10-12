@@ -62,14 +62,14 @@ export class StaffsService {
     return staff;
   }
 
-  // For AdminAuthService.login — returns null instead of throwing so the
+  // For AuthService.staffLogin — returns null instead of throwing so the
   // caller can respond with a generic "invalid credentials" error rather
   // than leaking whether the email exists.
   findOneByEmailForAuth(email: string): Promise<StaffEntity | null> {
     return this.staffRepository.findOneByEmailWithPassword(email);
   }
 
-  // For AdminGuard — see StaffRepository.findOneByIdWithRole.
+  // For StaffJwtStrategy — see StaffRepository.findOneByIdWithRole.
   findOneByIdForAuth(id: string): Promise<StaffEntity | null> {
     return this.staffRepository.findOneByIdWithRole(id);
   }
