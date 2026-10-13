@@ -16,6 +16,7 @@ import { AddressResponseDto } from '@/school/addresses/dto';
 import { SchoolResponseDto } from '@/school/schools/dto';
 import {
   BooleanField,
+  DateField,
   NumberField,
   StringField,
   UrlField,
@@ -132,6 +133,7 @@ export class JobResponseDto extends BaseResponseDto {
     example: JobShowPayByEnum.HOURLY,
     nullable: true,
   })
+  @IsEnum(JobShowPayByEnum)
   showPayBy: JobShowPayByEnum | null;
 
   @BooleanField({ example: false, nullable: true })
@@ -142,6 +144,7 @@ export class JobResponseDto extends BaseResponseDto {
     example: JobPayCycleEnum.HOURLY,
     nullable: true,
   })
+  @IsEnum(JobPayCycleEnum)
   paymentCycle: JobPayCycleEnum | null;
 
   @BooleanField({ example: false, nullable: true })
@@ -165,7 +168,7 @@ export class JobResponseDto extends BaseResponseDto {
   })
   postedOn: Date | null;
 
-  @StringField({
+  @DateField({
     format: 'date',
     example: '2026-09-01',
     nullable: true,
