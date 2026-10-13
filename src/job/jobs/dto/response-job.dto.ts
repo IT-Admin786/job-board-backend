@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StaffResponseDto } from '@/auth/staffs/dto';
@@ -8,22 +8,32 @@ import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
   JobPayCycleEnum,
+  JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
 import { AddressResponseDto } from '@/school/addresses/dto';
 import { SchoolResponseDto } from '@/school/schools/dto';
-import { StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobId: string;
 
-  @StringField({
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    optional: true,
+    nullable: true,
   })
-  managerId?: string;
+  managerId: string | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    nullable: true,
+  })
+  staffManagerId: string | null;
 
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   schoolId: string;
@@ -31,128 +41,171 @@ export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobCategoryId: string;
 
-  @StringField({
-    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    optional: true,
-  })
-  jobProfileId?: string;
-
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
-  addressId: string;
+  jobProfileId: string;
+
+  @ApiProperty({
+    type: String,
+    format: 'uuid',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    nullable: true,
+  })
+  addressId: string | null;
 
   @ApiProperty({ example: 'Special Education Teacher' })
   title: string;
 
-  @StringField({
-    example: 'We are looking for a passionate special education teacher.',
-    optional: true,
-  })
-  description?: string;
-
-  @ApiPropertyOptional({ example: 2 })
-  noOfPositions?: number;
-
-  @ApiPropertyOptional({ example: 'https://example.com/apply' })
-  applyFromUrl?: string;
-
-  @ApiPropertyOptional({
-    enum: JobLocationTypeEnum,
-    example: JobLocationTypeEnum.REMOTE,
-  })
-  locationType?: JobLocationTypeEnum;
-
-  @ApiPropertyOptional({
-    enum: JobContractTypeEnum,
-    example: JobContractTypeEnum.FULL_TIME,
-  })
-  contractType?: JobContractTypeEnum;
-
-  @ApiPropertyOptional({ example: 40000 })
-  minPay?: number;
-
-  @ApiPropertyOptional({ example: 60000 })
-  maxPay?: number;
-
-  @ApiPropertyOptional({
-    enum: JobPayCycleEnum,
-    example: JobPayCycleEnum.MONTHLY,
-  })
-  showPayBy?: JobPayCycleEnum;
-
-  @ApiPropertyOptional({
-    enum: JobPayCycleEnum,
-    example: JobPayCycleEnum.HOURLY,
-  })
-  paymentCycle?: JobPayCycleEnum;
-
-  @ApiPropertyOptional({ example: false })
-  urgentlyNeeded?: boolean;
-
-  @ApiProperty({ enum: JobStatusEnum, example: JobStatusEnum.PENDING })
-  status?: JobStatusEnum;
-
-  @ApiPropertyOptional({ example: 40 })
-  expectedHours?: number;
-
-  @ApiPropertyOptional({ example: '2026-08-01' })
-  postedOn?: Date;
-
-  @ApiPropertyOptional({ example: '2026-09-01' })
-  expiresAt?: Date;
-
-  @ApiPropertyOptional({
-    example: 'Assist students with individualized education plans.',
-  })
-  responsibilities?: string;
-
-  @ApiPropertyOptional({
-    example: '4+ years of experience in special education.',
-  })
-  requirements?: string;
-
-  @ApiPropertyOptional({
-    example: 'Experience with IEP software is a plus.',
-  })
-  preferredQualifications?: string;
-
-  @ApiPropertyOptional({
-    example: 'Monday to Friday, 8 AM to 3 PM.',
-  })
-  workSchedule?: string;
-
-  @ApiPropertyOptional({
-    example: 'Health insurance, paid time off, and retirement plan.',
-  })
-  benefits?: string;
   @ApiProperty({ example: 'special-education-teacher' })
   slug: string;
 
-  @ApiProperty()
+  @ApiProperty({
+    type: String,
+    example: 'We are looking for a passionate special education teacher.',
+    nullable: true,
+  })
+  description: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: 'Assist students with individualized education plans.',
+    nullable: true,
+  })
+  responsibilities: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: '4+ years of experience in special education.',
+    nullable: true,
+  })
+  requirements: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: 'Experience with IEP software is a plus.',
+    nullable: true,
+  })
+  preferredQualifications: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: 'Monday to Friday, 8 AM to 3 PM.',
+    nullable: true,
+  })
+  workSchedule: string | null;
+
+  @ApiProperty({
+    type: String,
+    example: 'Health insurance, paid time off, and retirement plan.',
+    nullable: true,
+  })
+  benefits: string | null;
+
+  @ApiProperty({ type: Number, example: 2, nullable: true })
+  noOfPositions: number | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'uri',
+    example: 'https://example.com/apply',
+    nullable: true,
+  })
+  applyFromUrl: string | null;
+
+  @ApiProperty({
+    enum: JobLocationTypeEnum,
+    example: JobLocationTypeEnum.REMOTE,
+    nullable: true,
+  })
+  locationType: JobLocationTypeEnum | null;
+
+  @ApiProperty({
+    enum: JobContractTypeEnum,
+    example: JobContractTypeEnum.FULL_TIME,
+    nullable: true,
+  })
+  contractType: JobContractTypeEnum | null;
+
+  @ApiProperty({ type: Number, example: 40000, nullable: true })
+  minPay: number | null;
+
+  @ApiProperty({ type: Number, example: 60000, nullable: true })
+  maxPay: number | null;
+
+  @ApiProperty({
+    enum: JobShowPayByEnum,
+    example: JobShowPayByEnum.HOURLY,
+    nullable: true,
+  })
+  showPayBy: JobShowPayByEnum | null;
+
+  @ApiProperty({ type: Boolean, example: false, nullable: true })
+  doNotDisclosePay: boolean | null;
+
+  @ApiProperty({
+    enum: JobPayCycleEnum,
+    example: JobPayCycleEnum.HOURLY,
+    nullable: true,
+  })
+  paymentCycle: JobPayCycleEnum | null;
+
+  @ApiProperty({ type: Boolean, example: false, nullable: true })
+  urgentlyNeeded: boolean | null;
+
+  @ApiProperty({
+    enum: JobStatusEnum,
+    example: JobStatusEnum.PENDING,
+    nullable: true,
+  })
+  status: JobStatusEnum | null;
+
+  @ApiProperty({ type: Number, example: 40, nullable: true })
+  expectedHours: number | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    example: '2026-08-01',
+    nullable: true,
+  })
+  postedOn: Date | null;
+
+  @ApiProperty({
+    type: String,
+    format: 'date',
+    example: '2026-09-01',
+    nullable: true,
+  })
+  expiresAt: Date | null;
+
+  @ApiProperty({ example: false })
+  featured: boolean;
+
+  @ApiProperty({ type: JobCategoryResponseDto })
   category: JobCategoryResponseDto;
 
-  @ApiPropertyOptional()
-  profile?: JobProfileResponseDto;
+  @ApiProperty({ type: JobProfileResponseDto, nullable: true })
+  profile: JobProfileResponseDto | null;
 
-  @ApiProperty()
-  address: AddressResponseDto;
+  @ApiProperty({ type: AddressResponseDto, nullable: true })
+  address: AddressResponseDto | null;
 
-  @ApiProperty()
+  @ApiProperty({ type: SchoolResponseDto })
   school: SchoolResponseDto;
 
-  @ApiProperty()
-  staffManager: StaffResponseDto;
+  @ApiProperty({ type: StaffResponseDto, nullable: true })
+  staffManager: StaffResponseDto | null;
 
-  @ApiProperty()
-  manager: ContactResponseDto;
+  @ApiProperty({ type: ContactResponseDto, nullable: true })
+  manager: ContactResponseDto | null;
 }
 
-class JobResponseOmit extends OmitType(JobResponseDto, [
+export class JobResponseOmitDto extends OmitType(JobResponseDto, [
   'manager',
   'staffManager',
 ]) {}
-export class JobPublicDetailResponseDto extends JobResponseOmit {
-  @ApiProperty({ type: [JobResponseOmit] })
-  similarJobs: JobResponseOmit[];
+export class JobPublicDetailResponseDto extends JobResponseOmitDto {
+  @ApiProperty({ type: [JobResponseOmitDto] })
+  similarJobs: JobResponseOmitDto[];
 
   @ApiProperty({ example: 84 })
   applicantsCount: number;
