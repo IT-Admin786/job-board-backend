@@ -12,6 +12,7 @@ import {
   CreateJobDto,
   FindJobDto,
   FindJobPublicDto,
+  FindSimilarJobsDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
@@ -70,6 +71,12 @@ export class JobsService {
     const similarJobs = await this.jobRepository.findSimilar(job);
 
     return { ...job, similarJobs };
+  }
+
+  async findSimilarJobs(job: JobEntity, dto: FindSimilarJobsDto) {
+    const similarJobs = await this.jobRepository.findSimilar(job, dto.limit);
+
+    return { data: similarJobs, total: similarJobs.length };
   }
 
   async create(dto: CreateJobDto) {

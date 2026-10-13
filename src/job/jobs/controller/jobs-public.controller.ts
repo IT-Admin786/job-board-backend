@@ -1,11 +1,20 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
-import { FindJobPublicDto, JobPublicDetailResponseDto } from '@/job/jobs/dto';
+import {
+  FindJobPublicDto,
+  FindSimilarJobsDto,
+  JobPublicDetailResponseDto,
+  JobResponseOmitDto,
+} from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
 import { JobDetail } from '@/job/jobs/types';
-import { ApiSuccessResponse, SlugParam } from '@/shared/decorators';
-import { ApiResponseDto } from '@/shared/dto';
+import {
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  SlugParam,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('jobs')
 @ApiTags('Jobs Public')
@@ -32,6 +41,24 @@ export class JobsPublicController {
       success: true,
       message: 'Job details found successfully',
       data: job,
+    };
+  }
+
+  @Get(':slug/similar')
+  @ApiOperation({ summary: 'Find similar jobs based on job slug' })
+  @ApiPaginationResponse(JobResponseOmitDto, 'Similar jobs found successfully')
+  async findSimilarJobs(
+    @SlugParam('slug') slug: string,
+    @Query() dto: FindSimilarJobsDto,
+  ): Promise<ApiPaginationResponseDto<JobResponseOmitDto>> {
+    const job = await this.jobService.findBySlugPublic(slug);
+    const { data, total } = await this.jobService.findSimilarJobs(job, dto);
+
+    return {
+      success: true,
+      message: 'Similar jobs found successfully',
+      data,
+      total,
     };
   }
 }

@@ -1,4 +1,6 @@
-export interface FieldOptions<T = string> {
+import { ApiPropertyOptions } from '@nestjs/swagger';
+
+export type FieldOptions<T = string> = ApiPropertyOptions & {
   optional?: boolean;
   description?: string;
   nullable?: boolean;
@@ -7,4 +9,4 @@ export interface FieldOptions<T = string> {
   unique?: boolean; // Used for array field transform
   minLength?: number;
   maxLength?: number;
-}
+};

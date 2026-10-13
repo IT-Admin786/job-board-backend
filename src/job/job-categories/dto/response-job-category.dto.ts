@@ -12,7 +12,7 @@ export class JobCategoryResponseDto extends BaseResponseDto {
 
   @DateField({
     example: '2025-02-02',
-    optional: true,
+    nullable: true,
   })
-  deactivatedAt?: Date;
+  deactivatedAt: Date | null;
 }

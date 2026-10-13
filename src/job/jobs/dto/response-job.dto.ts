@@ -1,4 +1,5 @@
-import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StaffResponseDto } from '@/auth/staffs/dto';
@@ -8,151 +9,201 @@ import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
   JobPayCycleEnum,
+  JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
 import { AddressResponseDto } from '@/school/addresses/dto';
 import { SchoolResponseDto } from '@/school/schools/dto';
-import { StringField } from '@/shared/decorators';
+import {
+  BooleanField,
+  DateField,
+  NumberField,
+  StringField,
+  UrlField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobId: string;
 
-  @StringField({
+  @UuidField({
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    optional: true,
+    nullable: true,
   })
-  managerId?: string;
+  managerId: string | null;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @UuidField({
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    nullable: true,
+  })
+  staffManagerId: string | null;
+
+  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   schoolId: string;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobCategoryId: string;
 
-  @StringField({
+  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  jobProfileId: string;
+
+  @UuidField({
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    optional: true,
+    nullable: true,
   })
-  jobProfileId?: string;
+  addressId: string | null;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
-  addressId: string;
-
-  @ApiProperty({ example: 'Special Education Teacher' })
+  @StringField({ example: 'Special Education Teacher' })
   title: string;
+
+  @StringField({ example: 'special-education-teacher' })
+  slug: string;
 
   @StringField({
     example: 'We are looking for a passionate special education teacher.',
-    optional: true,
+    nullable: true,
   })
-  description?: string;
+  description: string | null;
 
-  @ApiPropertyOptional({ example: 2 })
-  noOfPositions?: number;
+  @StringField({
+    example: 'Assist students with individualized education plans.',
+    nullable: true,
+  })
+  responsibilities: string | null;
 
-  @ApiPropertyOptional({ example: 'https://example.com/apply' })
-  applyFromUrl?: string;
+  @StringField({
+    example: '4+ years of experience in special education.',
+    nullable: true,
+  })
+  requirements: string | null;
 
-  @ApiPropertyOptional({
+  @StringField({
+    example: 'Experience with IEP software is a plus.',
+    nullable: true,
+  })
+  preferredQualifications: string | null;
+
+  @StringField({
+    example: 'Monday to Friday, 8 AM to 3 PM.',
+    nullable: true,
+  })
+  workSchedule: string | null;
+
+  @StringField({
+    example: 'Health insurance, paid time off, and retirement plan.',
+    nullable: true,
+  })
+  benefits: string | null;
+
+  @NumberField({ example: 2, nullable: true })
+  noOfPositions: number | null;
+
+  @UrlField({
+    example: 'https://example.com/apply',
+    nullable: true,
+  })
+  applyFromUrl: string | null;
+
+  @StringField({
     enum: JobLocationTypeEnum,
     example: JobLocationTypeEnum.REMOTE,
+    nullable: true,
   })
-  locationType?: JobLocationTypeEnum;
+  @IsEnum(JobLocationTypeEnum)
+  locationType: JobLocationTypeEnum | null;
 
-  @ApiPropertyOptional({
+  @StringField({
     enum: JobContractTypeEnum,
     example: JobContractTypeEnum.FULL_TIME,
+    nullable: true,
   })
-  contractType?: JobContractTypeEnum;
+  @IsEnum(JobContractTypeEnum)
+  contractType: JobContractTypeEnum | null;
 
-  @ApiPropertyOptional({ example: 40000 })
-  minPay?: number;
+  @NumberField({ example: 40000, nullable: true })
+  minPay: number | null;
 
-  @ApiPropertyOptional({ example: 60000 })
-  maxPay?: number;
+  @NumberField({ example: 60000, nullable: true })
+  maxPay: number | null;
 
-  @ApiPropertyOptional({
-    enum: JobPayCycleEnum,
-    example: JobPayCycleEnum.MONTHLY,
+  @StringField({
+    enum: JobShowPayByEnum,
+    example: JobShowPayByEnum.HOURLY,
+    nullable: true,
   })
-  showPayBy?: JobPayCycleEnum;
+  @IsEnum(JobShowPayByEnum)
+  showPayBy: JobShowPayByEnum | null;
 
-  @ApiPropertyOptional({
+  @BooleanField({ example: false, nullable: true })
+  doNotDisclosePay: boolean | null;
+
+  @StringField({
     enum: JobPayCycleEnum,
     example: JobPayCycleEnum.HOURLY,
+    nullable: true,
   })
-  paymentCycle?: JobPayCycleEnum;
+  @IsEnum(JobPayCycleEnum)
+  paymentCycle: JobPayCycleEnum | null;
 
-  @ApiPropertyOptional({ example: false })
-  urgentlyNeeded?: boolean;
+  @BooleanField({ example: false, nullable: true })
+  urgentlyNeeded: boolean | null;
 
-  @ApiProperty({ enum: JobStatusEnum, example: JobStatusEnum.PENDING })
-  status?: JobStatusEnum;
-
-  @ApiPropertyOptional({ example: 40 })
-  expectedHours?: number;
-
-  @ApiPropertyOptional({ example: '2026-08-01' })
-  postedOn?: Date;
-
-  @ApiPropertyOptional({ example: '2026-09-01' })
-  expiresAt?: Date;
-
-  @ApiPropertyOptional({
-    example: 'Assist students with individualized education plans.',
+  @StringField({
+    enum: JobStatusEnum,
+    example: JobStatusEnum.PENDING,
+    nullable: true,
   })
-  responsibilities?: string;
+  @IsEnum(JobStatusEnum)
+  status: JobStatusEnum | null;
 
-  @ApiPropertyOptional({
-    example: '4+ years of experience in special education.',
+  @NumberField({ example: 40, nullable: true })
+  expectedHours: number | null;
+
+  @StringField({
+    format: 'date',
+    example: '2026-08-01',
+    nullable: true,
   })
-  requirements?: string;
+  postedOn: Date | null;
 
-  @ApiPropertyOptional({
-    example: 'Experience with IEP software is a plus.',
+  @DateField({
+    format: 'date',
+    example: '2026-09-01',
+    nullable: true,
   })
-  preferredQualifications?: string;
+  expiresAt: Date | null;
 
-  @ApiPropertyOptional({
-    example: 'Monday to Friday, 8 AM to 3 PM.',
-  })
-  workSchedule?: string;
+  @BooleanField({ example: false })
+  featured: boolean;
 
-  @ApiPropertyOptional({
-    example: 'Health insurance, paid time off, and retirement plan.',
-  })
-  benefits?: string;
-  @ApiProperty({ example: 'special-education-teacher' })
-  slug: string;
-
-  @ApiProperty()
+  @ApiProperty({ type: JobCategoryResponseDto })
   category: JobCategoryResponseDto;
 
-  @ApiPropertyOptional()
-  profile?: JobProfileResponseDto;
+  @ApiProperty({ type: JobProfileResponseDto, nullable: true })
+  profile: JobProfileResponseDto | null;
 
-  @ApiProperty()
-  address: AddressResponseDto;
+  @ApiProperty({ type: AddressResponseDto, nullable: true })
+  address: AddressResponseDto | null;
 
-  @ApiProperty()
+  @ApiProperty({ type: SchoolResponseDto })
   school: SchoolResponseDto;
 
-  @ApiProperty()
-  staffManager: StaffResponseDto;
+  @ApiProperty({ type: StaffResponseDto, nullable: true })
+  staffManager: StaffResponseDto | null;
 
-  @ApiProperty()
-  manager: ContactResponseDto;
+  @ApiProperty({ type: ContactResponseDto, nullable: true })
+  manager: ContactResponseDto | null;
 }
 
-class JobResponseOmit extends OmitType(JobResponseDto, [
+export class JobResponseOmitDto extends OmitType(JobResponseDto, [
   'manager',
   'staffManager',
 ]) {}
-export class JobPublicDetailResponseDto extends JobResponseOmit {
-  @ApiProperty({ type: [JobResponseOmit] })
-  similarJobs: JobResponseOmit[];
+export class JobPublicDetailResponseDto extends JobResponseOmitDto {
+  @ApiProperty({ type: [JobResponseOmitDto] })
+  similarJobs: JobResponseOmitDto[];
 
   @ApiProperty({ example: 84 })
   applicantsCount: number;

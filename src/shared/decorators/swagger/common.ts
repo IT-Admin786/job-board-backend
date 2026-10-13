@@ -108,6 +108,7 @@ export function DateField(options: FieldOptions) {
     description: options.description,
     type: 'string',
     format: 'date-time',
+    ...options,
   });
   return applyDecorators(...optionalDecorators, IsDateString());
 }
@@ -117,6 +118,7 @@ export function StringField(options: FieldOptions) {
     example: options.example,
     description: options.description,
     nullable: options.nullable,
+    ...options,
   });
 
   return applyDecorators(
@@ -164,6 +166,7 @@ export function UuidField(options: FieldOptions) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example || 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
     description: options.description,
+    ...options,
   });
 
   return applyDecorators(...decorators, IsUUID());
@@ -173,6 +176,7 @@ export function NumberField(options: FieldOptions<number>) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    ...options,
   });
 
   return applyDecorators(...decorators, IsNumber());
@@ -214,6 +218,7 @@ export function UrlField(options: FieldOptions<string>) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    ...options,
   });
 
   return applyDecorators(...decorators, IsUrl());

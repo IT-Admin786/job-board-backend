@@ -57,8 +57,14 @@ export class BaseAddressWithoutLabelResponseDto extends BaseResponseDto {
   @StringField({ example: 'India' })
   country: string;
 
+  @StringField({ example: 'US' })
+  countryCode: string;
+
   @StringField({ example: 'Maharashtra' })
   state: string;
+
+  @StringField({ example: 'MH', nullable: true })
+  stateCode: string | null;
 
   @StringField({ example: 'Navi Mumbai' })
   city: string;

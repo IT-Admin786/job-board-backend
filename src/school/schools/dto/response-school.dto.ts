@@ -15,31 +15,36 @@ export class SchoolResponseDto extends BaseResponseDto {
   @StringField({ description: 'name' })
   name: string;
 
-  @StringField({ description: 'description' })
-  description: string;
+  @StringField({ description: 'description', nullable: true })
+  description: string | null;
 
   @StringField({ description: 'slug' })
   slug: string;
 
-  @StringField({ description: 'website url' })
-  website: string;
+  @StringField({ description: 'website url', nullable: true })
+  website: string | null;
 
-  @StringField({ description: 'logo url' })
+  @StringField({ description: 'logo url', nullable: true })
   logoUrl: string | null;
 
   @DateField({
     description: 'marketing subscribed at',
+    nullable: true,
   })
   marketingSubscribedAt: Date | null;
 
   @StringField({
     description: 'contact mobile',
+    nullable: true,
   })
   contactMobile: string | null;
 
-  @ApiProperty({})
+  @StringField({ description: 'address id', nullable: true })
+  addressId: string | null;
+
+  @ApiProperty({ type: AddressResponseDto })
   address: AddressResponseDto;
 
-  @ApiProperty({})
+  @ApiProperty({ type: DistrictResponseWithoutAddressDto })
   district: DistrictResponseWithoutAddressDto;
 }

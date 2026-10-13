@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional } from 'class-validator';
+import { IsEnum, IsNumber, IsOptional, Max, Min } from 'class-validator';
 
 import { JobSortByEnum } from '@/job/jobs/types/job-public';
 import {
@@ -105,6 +105,17 @@ export class FindJobPublicDto extends CommonFindJobPublicDto {
     example: '2026-01-01',
   })
   postedDateAfter?: string;
+}
+
+export class FindSimilarJobsDto {
+  @NumberField({
+    example: 3,
+    description: 'Number of similar jobs to return',
+    optional: true,
+  })
+  @Min(1)
+  @Max(20)
+  limit?: number;
 }
 
 export class FindJobDto extends CommonFindJobPublicDto {

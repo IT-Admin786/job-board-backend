@@ -7,10 +7,4 @@ export class JobApplicationAddressResponseDto extends BaseAddressWithoutLabelRes
 
   @StringField({})
   jobApplicationId: string;
-
-  @StringField({ example: 'US', nullable: true })
-  countryCode: string | null;
-
-  @StringField({ example: 'NY', nullable: true })
-  stateCode: string | null;
 }
