@@ -1,4 +1,5 @@
 import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StaffResponseDto } from '@/auth/staffs/dto';
@@ -13,171 +14,165 @@ import {
 } from '@/job/types';
 import { AddressResponseDto } from '@/school/addresses/dto';
 import { SchoolResponseDto } from '@/school/schools/dto';
+import {
+  BooleanField,
+  NumberField,
+  StringField,
+  UrlField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobId: string;
 
-  @ApiProperty({
-    type: String,
-    format: 'uuid',
+  @UuidField({
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
     nullable: true,
   })
   managerId: string | null;
 
-  @ApiProperty({
-    type: String,
-    format: 'uuid',
+  @UuidField({
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
     nullable: true,
   })
   staffManagerId: string | null;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   schoolId: string;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobCategoryId: string;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobProfileId: string;
 
-  @ApiProperty({
-    type: String,
-    format: 'uuid',
+  @UuidField({
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
     nullable: true,
   })
   addressId: string | null;
 
-  @ApiProperty({ example: 'Special Education Teacher' })
+  @StringField({ example: 'Special Education Teacher' })
   title: string;
 
-  @ApiProperty({ example: 'special-education-teacher' })
+  @StringField({ example: 'special-education-teacher' })
   slug: string;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     example: 'We are looking for a passionate special education teacher.',
     nullable: true,
   })
   description: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     example: 'Assist students with individualized education plans.',
     nullable: true,
   })
   responsibilities: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     example: '4+ years of experience in special education.',
     nullable: true,
   })
   requirements: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     example: 'Experience with IEP software is a plus.',
     nullable: true,
   })
   preferredQualifications: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     example: 'Monday to Friday, 8 AM to 3 PM.',
     nullable: true,
   })
   workSchedule: string | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     example: 'Health insurance, paid time off, and retirement plan.',
     nullable: true,
   })
   benefits: string | null;
 
-  @ApiProperty({ type: Number, example: 2, nullable: true })
+  @NumberField({ example: 2, nullable: true })
   noOfPositions: number | null;
 
-  @ApiProperty({
-    type: String,
-    format: 'uri',
+  @UrlField({
     example: 'https://example.com/apply',
     nullable: true,
   })
   applyFromUrl: string | null;
 
-  @ApiProperty({
+  @StringField({
     enum: JobLocationTypeEnum,
     example: JobLocationTypeEnum.REMOTE,
     nullable: true,
   })
+  @IsEnum(JobLocationTypeEnum)
   locationType: JobLocationTypeEnum | null;
 
-  @ApiProperty({
+  @StringField({
     enum: JobContractTypeEnum,
     example: JobContractTypeEnum.FULL_TIME,
     nullable: true,
   })
+  @IsEnum(JobContractTypeEnum)
   contractType: JobContractTypeEnum | null;
 
-  @ApiProperty({ type: Number, example: 40000, nullable: true })
+  @NumberField({ example: 40000, nullable: true })
   minPay: number | null;
 
-  @ApiProperty({ type: Number, example: 60000, nullable: true })
+  @NumberField({ example: 60000, nullable: true })
   maxPay: number | null;
 
-  @ApiProperty({
+  @StringField({
     enum: JobShowPayByEnum,
     example: JobShowPayByEnum.HOURLY,
     nullable: true,
   })
   showPayBy: JobShowPayByEnum | null;
 
-  @ApiProperty({ type: Boolean, example: false, nullable: true })
+  @BooleanField({ example: false, nullable: true })
   doNotDisclosePay: boolean | null;
 
-  @ApiProperty({
+  @StringField({
     enum: JobPayCycleEnum,
     example: JobPayCycleEnum.HOURLY,
     nullable: true,
   })
   paymentCycle: JobPayCycleEnum | null;
 
-  @ApiProperty({ type: Boolean, example: false, nullable: true })
+  @BooleanField({ example: false, nullable: true })
   urgentlyNeeded: boolean | null;
 
-  @ApiProperty({
+  @StringField({
     enum: JobStatusEnum,
     example: JobStatusEnum.PENDING,
     nullable: true,
   })
+  @IsEnum(JobStatusEnum)
   status: JobStatusEnum | null;
 
-  @ApiProperty({ type: Number, example: 40, nullable: true })
+  @NumberField({ example: 40, nullable: true })
   expectedHours: number | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     format: 'date',
     example: '2026-08-01',
     nullable: true,
   })
   postedOn: Date | null;
 
-  @ApiProperty({
-    type: String,
+  @StringField({
     format: 'date',
     example: '2026-09-01',
     nullable: true,
   })
   expiresAt: Date | null;
 
-  @ApiProperty({ example: false })
+  @BooleanField({ example: false })
   featured: boolean;
 
   @ApiProperty({ type: JobCategoryResponseDto })

@@ -56,7 +56,7 @@ export class JobsPublicController {
 
     return {
       success: true,
-      message: 'Related jobs found successfully',
+      message: 'Similar jobs found successfully',
       data,
       total,
     };
