@@ -109,12 +109,18 @@ export class JobsService {
   }
 
   async findConflictingSlug(dto: FindJobConflictDto) {
-    if (dto.jobId) {
-      const job = await this.findById(dto.jobId);
-      return this.jobRepository.findConflictingSlug(dto.slug, job);
+    let foundJob: JobEntity | null = null;
+
+    if (dto.ignoredJobId) {
+      const job = await this.findById(dto.ignoredJobId);
+      foundJob = await this.jobRepository.findConflictingSlug(dto.slug, job);
     }
 
-    return this.jobRepository.findConflictingSlug(dto.slug);
+    foundJob = await this.jobRepository.findConflictingSlug(dto.slug);
+
+    const availableSlugs: string[] = [];
+
+    return { foundJob, availableSlugs };
   }
 
   async commonJobValidations<T extends UpdateJobDto>(dto: T, job?: JobEntity) {

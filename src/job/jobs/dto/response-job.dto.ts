@@ -12,7 +12,7 @@ import {
   JobStatusEnum,
 } from '@/job/types';
 import { SchoolResponseDto } from '@/school/schools/dto';
-import { StringField, UuidField } from '@/shared/decorators';
+import { StringArrayField, StringField, UuidField } from '@/shared/decorators';
 import { BaseAddressResponseDto, BaseResponseDto } from '@/shared/dto';
 
 export class JobResponseDto extends BaseResponseDto {
@@ -147,6 +147,17 @@ export class JobResponseDto extends BaseResponseDto {
 
   @ApiProperty()
   manager: ContactResponseDto;
+}
+
+export class JobConflictResponseDto {
+  @ApiPropertyOptional({ type: JobResponseDto, nullable: true })
+  foundJob: JobResponseDto | null;
+
+  @StringArrayField({
+    example: ['special-education-teacher', 'teacher-education'],
+    optional: true,
+  })
+  availableSlugs?: string[];
 }
 
 class JobResponseOmit extends OmitType(JobResponseDto, [

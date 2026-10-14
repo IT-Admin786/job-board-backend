@@ -132,14 +132,14 @@ export class FindJobDto extends CommonFindJobPublicDto {
 export class FindJobConflictDto {
   @StringField({
     description: 'job slug',
-    example: 'job-slug',
+    example: 'special-education-teacher',
   })
   slug: string;
 
   @UuidField({
-    description: 'job id',
-    example: 'job-id',
+    description: 'ignored job ID',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
     optional: true,
   })
-  jobId?: string;
+  ignoredJobId?: string;
 }

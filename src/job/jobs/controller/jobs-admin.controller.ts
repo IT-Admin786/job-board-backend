@@ -14,6 +14,7 @@ import {
   CreateJobDto,
   FindJobConflictDto,
   FindJobDto,
+  JobConflictResponseDto,
   JobResponseDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
@@ -53,15 +54,18 @@ export class JobsAdminController {
 
   @Get('conflict')
   @ApiOperation({ summary: 'Find conflicting job' })
-  @ApiSuccessResponse(JobResponseDto, 'Conflict found for the job')
+  @ApiSuccessResponse(JobConflictResponseDto, 'Conflict found for the job')
   async findConflict(
     @Query() dto: FindJobConflictDto,
-  ): Promise<ApiResponseDto<JobResponseDto>> {
-    const conflict = await this.jobsService.findConflictingSlug(dto);
+  ): Promise<ApiResponseDto<JobConflictResponseDto>> {
+    const data = await this.jobsService.findConflictingSlug(dto);
+
     return {
-      success: Boolean(conflict),
-      message: conflict ? 'Conflict found for the job' : 'No conflict found',
-      data: conflict ?? undefined,
+      success: Boolean(data?.foundJob),
+      message: data?.foundJob
+        ? 'Conflict found for the job'
+        : 'No conflict found',
+      data,
     };
   }
 
