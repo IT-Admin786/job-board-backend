@@ -1,8 +1,8 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { ContactEducationEntity } from './entity';
 import { ContactEducationsController } from './controller';
+import { ContactEducationEntity } from './entity';
 import { ContactEducationsService } from './service';
 
 @Module({

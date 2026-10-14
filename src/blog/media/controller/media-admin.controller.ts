@@ -43,6 +43,13 @@ const MEDIA_MIME_TYPES = [
   'image/gif',
   'video/mp4',
   'video/webm',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain',
+  'text/csv',
 ];
 
 // Admin only: there is no public media listing, since it would expose media
@@ -87,7 +94,8 @@ export class MediaAdminController {
 
   @Post()
   @ApiOperation({
-    summary: 'Upload an image or video to the media library',
+    summary:
+      'Upload an image, video, document or text file to the media library',
   })
   @ApiCreatedSuccessResponse(MediaResponseDto, 'Media uploaded successfully')
   @ApiUnprocessableEntityResponse({

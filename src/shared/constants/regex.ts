@@ -16,3 +16,8 @@ export const cloudinaryResourceUrl =
   /\/(image|video|raw)\/upload\/(?:v\d+\/)?(.+)$/;
 
 export const fileExtension = /\.[a-zA-Z0-9]+$/;
+
+// {{variable}} placeholders in email templates; group 1 is the variable name.
+export const emailTemplatePlaceholder = /\{\{\s*([\w.-]+)\s*\}\}/g;
+
+export const htmlSpecialChars = /[&<>"']/g;

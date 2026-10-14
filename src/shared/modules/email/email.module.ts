@@ -1,0 +1,32 @@
+import { Global, Module, Type } from '@nestjs/common';
+
+import { env } from '@/env';
+import { MAIL_PROVIDER } from '@/shared/constants';
+import { MailDriverEnum, MailProvider } from '@/shared/types';
+import { EmailService } from './email.service';
+import {
+  BrevoMailProvider,
+  NodemailerMailProvider,
+  SendgridMailProvider,
+} from './providers';
+
+// Single source of truth for every registered driver. TypeScript enforces
+// that every MailDriverEnum value has an entry here.
+const mailProviders: Record<MailDriverEnum, Type<MailProvider>> = {
+  [MailDriverEnum.NODEMAILER]: NodemailerMailProvider,
+  [MailDriverEnum.SENDGRID]: SendgridMailProvider,
+  [MailDriverEnum.BREVO]: BrevoMailProvider,
+};
+
+@Global()
+@Module({
+  providers: [
+    {
+      provide: MAIL_PROVIDER,
+      useClass: mailProviders[env.MAIL_DRIVER],
+    },
+    EmailService,
+  ],
+  exports: [EmailService],
+})
+export class EmailModule {}

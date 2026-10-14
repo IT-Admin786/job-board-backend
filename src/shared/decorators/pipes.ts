@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  FileTypeValidator,
   HttpStatus,
   ParseFilePipeBuilder,
 } from '@nestjs/common';
@@ -17,12 +18,52 @@ function toMimeTypePattern(mimeTypes: string[]): RegExp {
   return new RegExp(`^(${escaped.join('|')})$`);
 }
 
+// Legacy Office files (.xls) are OLE compound files - magic-number detection
+// only reports the generic container type, never application/vnd.ms-excel.
+const COMPOUND_FILE_SIGNATURE = Buffer.from('d0cf11e0a1b11ae1', 'hex');
+const LEGACY_EXCEL_MIME_TYPE = 'application/vnd.ms-excel';
+
+// FileTypeValidator checks the file's magic number, which plain-text formats
+// (txt, csv, ...) don't have, so they'd always be rejected. Only for files the
+// client declares as text/* does this fall back to the declared mimetype - and
+// even then a file whose bytes reveal a binary type must still be allowed.
+class MagicNumberFileTypeValidator extends FileTypeValidator {
+  private readonly textFallback = new FileTypeValidator({
+    fileType: this.validationOptions.fileType,
+    fallbackToMimetype: true,
+  });
+
+  async isValid(file?: Express.Multer.File): Promise<boolean> {
+    if (file?.mimetype?.startsWith('text/')) {
+      return this.textFallback.isValid(file);
+    }
+
+    // Windows browsers also send .csv files as application/vnd.ms-excel, so
+    // a real .xls (compound file) or a signature-less text file is accepted.
+    if (file?.mimetype === LEGACY_EXCEL_MIME_TYPE) {
+      if (file.buffer?.subarray(0, 8).equals(COMPOUND_FILE_SIGNATURE)) {
+        return this.validationOptions.fileType instanceof RegExp
+          ? this.validationOptions.fileType.test(file.mimetype)
+          : file.mimetype === this.validationOptions.fileType;
+      }
+
+      return this.textFallback.isValid(file);
+    }
+
+    return super.isValid(file);
+  }
+}
+
 export function ParseFileValidations(options: UploadOptions = {}) {
   const mimeTypes = options.mimeTypes ?? env.FILE_UPLOAD_ALLOWED_MIME_TYPES;
   const maxSize = options.maxSize ?? env.FILE_UPLOAD_MAX_SIZE;
 
   return new ParseFilePipeBuilder()
-    .addFileTypeValidator({ fileType: toMimeTypePattern(mimeTypes) })
+    .addValidator(
+      new MagicNumberFileTypeValidator({
+        fileType: toMimeTypePattern(mimeTypes),
+      }),
+    )
     .addMaxSizeValidator({ maxSize })
     .build({
       errorHttpStatusCode: HttpStatus.UNPROCESSABLE_ENTITY,

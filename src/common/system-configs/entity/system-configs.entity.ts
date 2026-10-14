@@ -1,6 +1,7 @@
+import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
+
 import { BaseEntity } from '@/shared/entity';
 import { InputTypesEnum } from '@/shared/types';
-import { Column, Entity, PrimaryGeneratedColumn } from 'typeorm';
 
 @Entity({ schema: 'common', name: 'system_configs' })
 export class SystemConfigEntity extends BaseEntity {

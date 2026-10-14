@@ -60,7 +60,7 @@ export class MediaService {
   }
 
   // The file's mime type has already been checked against the allowed
-  // image/video types by the controller.
+  // image/video/document/text types by the controller.
   async upload(
     file: Express.Multer.File,
     dto: CreateMediaDto,
@@ -75,9 +75,7 @@ export class MediaService {
       ...dto,
       fileName: file.originalname.slice(0, 255),
       fileUrl: url,
-      mediaType: mimeType.startsWith('video/')
-        ? MediaTypeEnum.VIDEO
-        : MediaTypeEnum.IMAGE,
+      mediaType: this.mediaTypeFromMimeType(mimeType),
       mimeType,
       fileSize: size,
     });
@@ -116,5 +114,21 @@ export class MediaService {
     }
 
     return this.mediaRepository.restore(mediaId);
+  }
+
+  private mediaTypeFromMimeType(mimeType: string): MediaTypeEnum {
+    if (mimeType.startsWith('image/')) {
+      return MediaTypeEnum.IMAGE;
+    }
+
+    if (mimeType.startsWith('video/')) {
+      return MediaTypeEnum.VIDEO;
+    }
+
+    if (mimeType.startsWith('text/')) {
+      return MediaTypeEnum.TEXT;
+    }
+
+    return MediaTypeEnum.DOCUMENT;
   }
 }

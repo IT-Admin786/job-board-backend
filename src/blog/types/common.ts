@@ -27,6 +27,8 @@ export enum BlogCommentStatusEnum {
 export enum MediaTypeEnum {
   IMAGE = 'image',
   VIDEO = 'video',
+  DOCUMENT = 'document',
+  TEXT = 'text',
 }
 
 // A blog has at most one featured media; content media are ordered by
