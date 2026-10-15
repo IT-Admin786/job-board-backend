@@ -71,9 +71,9 @@ $ npm run test:cov
 
 ```ts
 await this.emailService.send({
-  to: ['a@example.com', { email: 'b@example.com', name: 'B' }],
-  cc: 'c@example.com',
-  replyTo: 'support@example.com',
+  to: [{ email: 'a@example.com' }, { email: 'b@example.com', name: 'B' }],
+  cc: { email: 'c@example.com' },
+  replyTo: { email: 'support@example.com' },
   subject: 'Hello',
   html: '<p>Hello</p>',
   text: 'Hello',
@@ -84,7 +84,7 @@ await this.emailService.send({
 // EmailTemplateNameEnum and its { subject, html, text } to EMAIL_TEMPLATES.
 // They use {{variable}} placeholders; the rendered `html` is sanitized with DOMPurify.
 await this.emailService.sendTemplate({
-  to: 'a@example.com',
+  to: { email: 'a@example.com' },
   template: EmailTemplateNameEnum.WELCOME,
   variables: { name: 'Tom' },
 });

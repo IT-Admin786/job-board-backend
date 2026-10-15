@@ -11,7 +11,6 @@ import type {
   EmailAddress,
   EmailAttachment,
   EmailMessage,
-  EmailRecipient,
   EmailRecipients,
   MailProvider,
   SendEmailOptions,
@@ -94,11 +93,11 @@ export class EmailService {
     }
 
     return {
-      from: this.toAddress(from),
+      from,
       to,
       cc: this.uniqueAddresses(this.toAddresses(options.cc), seen),
       bcc: this.uniqueAddresses(this.toAddresses(options.bcc), seen),
-      replyTo: options.replyTo ? this.toAddress(options.replyTo) : undefined,
+      replyTo: options.replyTo,
       subject: options.subject,
       html: options.html,
       text: options.text,
@@ -116,21 +115,14 @@ export class EmailService {
     return { email: env.MAIL_FROM_ADDRESS, name: env.MAIL_FROM_NAME };
   }
 
-  private toAddress(recipient: EmailRecipient): EmailAddress {
-    return typeof recipient === 'string' ? { email: recipient } : recipient;
-  }
-
   private toAddresses(recipients?: EmailRecipients): EmailAddress[] {
     if (!recipients) {
       return [];
     }
 
-    const list =
-      Array.isArray(recipients) || recipients instanceof Set
-        ? Array.from(recipients)
-        : [recipients];
-
-    return list.map((recipient) => this.toAddress(recipient));
+    return Array.isArray(recipients) || recipients instanceof Set
+      ? Array.from(recipients)
+      : [recipients];
   }
 
   private uniqueAddresses(

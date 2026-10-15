@@ -9,10 +9,6 @@ export type EmailAddress = {
   name?: string;
 };
 
-// Accepts either a bare address or an { email, name } pair everywhere a
-// recipient/sender is expected.
-export type EmailRecipient = string | EmailAddress;
-
 export type EmailAttachment = {
   filename: string;
   // Raw bytes or a pre-encoded base64 string.
@@ -37,18 +33,17 @@ export type EmailTemplateVariables = Record<
   string | number | boolean | null | undefined
 >;
 
-// A single recipient, an array or a Set. Sets only dedupe identical strings or
-// object references, so EmailService still dedupes by normalized address.
-export type EmailRecipients =
-  EmailRecipient | EmailRecipient[] | Set<EmailRecipient>;
+// A single recipient, an array or a Set. Sets only dedupe identical object
+// references, so EmailService still dedupes by normalized address.
+export type EmailRecipients = EmailAddress | EmailAddress[] | Set<EmailAddress>;
 
 type BaseSendEmailOptions = {
   to: EmailRecipients;
   cc?: EmailRecipients;
   bcc?: EmailRecipients;
-  replyTo?: EmailRecipient;
+  replyTo?: EmailAddress;
   // Falls back to MAIL_FROM_ADDRESS / MAIL_FROM_NAME.
-  from?: EmailRecipient;
+  from?: EmailAddress;
   attachments?: EmailAttachment[];
 };
 
@@ -63,8 +58,8 @@ export type SendTemplateEmailOptions = BaseSendEmailOptions & {
   variables?: EmailTemplateVariables;
 };
 
-// Fully normalized message every provider receives - addresses are always
-// objects, lists are always arrays and attachment content is always a Buffer.
+// Fully normalized message every provider receives - lists are always arrays
+// and attachment content is always a Buffer.
 export type EmailMessage = {
   from: EmailAddress;
   to: EmailAddress[];
