@@ -16,7 +16,6 @@ import {
   FindEmailTemplateDto,
   UpdateEmailTemplateDto,
 } from '@/common/email-templates/dto';
-import { EmailTemplateEntity } from '@/common/email-templates/entity';
 import { EmailTemplatesService } from '@/common/email-templates/service';
 import {
   ApiCreatedSuccessResponse,
@@ -44,7 +43,7 @@ export class EmailTemplatesAdminController {
   )
   async findAll(
     @Query() dto: FindEmailTemplateDto,
-  ): Promise<ApiPaginationResponseDto<EmailTemplateEntity>> {
+  ): Promise<ApiPaginationResponseDto<EmailTemplateResponseDto>> {
     const { data, total } = await this.emailTemplatesService.findAll(dto);
 
     return {
@@ -65,7 +64,7 @@ export class EmailTemplatesAdminController {
   )
   async findById(
     @UuidParam('emailTemplateId') emailTemplateId: string,
-  ): Promise<ApiResponseDto<EmailTemplateEntity>> {
+  ): Promise<ApiResponseDto<EmailTemplateResponseDto>> {
     const emailTemplate =
       await this.emailTemplatesService.findById(emailTemplateId);
 
@@ -84,7 +83,7 @@ export class EmailTemplatesAdminController {
   )
   async create(
     @Body() dto: CreateEmailTemplateDto,
-  ): Promise<ApiResponseDto<EmailTemplateEntity>> {
+  ): Promise<ApiResponseDto<EmailTemplateResponseDto>> {
     const emailTemplate = await this.emailTemplatesService.create(dto);
 
     return {
@@ -103,7 +102,7 @@ export class EmailTemplatesAdminController {
   async update(
     @UuidParam('emailTemplateId') emailTemplateId: string,
     @Body() dto: UpdateEmailTemplateDto,
-  ): Promise<ApiResponseDto<EmailTemplateEntity>> {
+  ): Promise<ApiResponseDto<EmailTemplateResponseDto>> {
     const emailTemplate = await this.emailTemplatesService.update(
       emailTemplateId,
       dto,
@@ -124,7 +123,7 @@ export class EmailTemplatesAdminController {
   )
   async activate(
     @UuidParam('emailTemplateId') emailTemplateId: string,
-  ): Promise<ApiResponseDto<EmailTemplateEntity>> {
+  ): Promise<ApiResponseDto<EmailTemplateResponseDto>> {
     const emailTemplate =
       await this.emailTemplatesService.activate(emailTemplateId);
 
@@ -143,7 +142,7 @@ export class EmailTemplatesAdminController {
   )
   async deactivate(
     @UuidParam('emailTemplateId') emailTemplateId: string,
-  ): Promise<ApiResponseDto<EmailTemplateEntity>> {
+  ): Promise<ApiResponseDto<EmailTemplateResponseDto>> {
     const emailTemplate =
       await this.emailTemplatesService.deactivate(emailTemplateId);
 

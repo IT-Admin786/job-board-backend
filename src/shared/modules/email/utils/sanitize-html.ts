@@ -1,11 +1,6 @@
-import createDOMPurify from 'dompurify';
-import { JSDOM } from 'jsdom';
+import DOMPurify from 'isomorphic-dompurify';
 
 import { safeEmailUri } from '@/shared/constants/regex';
-
-// One JSDOM window for the whole process - creating a window per render is
-// slow and leaks memory. DOMPurify only uses it to parse, never to run scripts.
-const purify = createDOMPurify(new JSDOM('').window);
 
 // Email HTML is static markup: no scripts, forms or embedded documents.
 // Inline style attributes stay (most mail clients ignore <style> blocks), and
@@ -28,5 +23,7 @@ const emailSanitizeConfig = {
 };
 
 export function sanitizeEmailHtml(html: string): string {
-  return purify.sanitize(html, emailSanitizeConfig);
+  // isomorphic-dompurify creates a single jsdom window for the process on the
+  // server, so no per-call DOM setup is needed here.
+  return DOMPurify.sanitize(html, emailSanitizeConfig);
 }

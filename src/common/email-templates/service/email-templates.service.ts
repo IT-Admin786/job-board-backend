@@ -13,6 +13,7 @@ import {
 } from '@/common/email-templates/dto';
 import { EmailTemplateRepository } from '@/common/email-templates/repository';
 import { EmailTemplateFindOne } from '@/common/email-templates/types';
+import { sanitizeEmailHtml } from '@/shared/modules/email/utils';
 
 @Injectable()
 export class EmailTemplatesService {
@@ -52,13 +53,19 @@ export class EmailTemplatesService {
 
   async create(dto: CreateEmailTemplateDto) {
     await this.checkExistingEmailTemplate({ name: dto.name });
-    this.checkBody(dto.html, dto.text);
-    this.checkVariables(dto.variables);
 
-    const { deactivated, variables, ...rest } = dto;
+    const { deactivated, variables, html: rawHtml, ...rest } = dto;
+    const html = this.sanitizeHtml(rawHtml);
+
+    this.checkBody(html, dto.text);
+    this.checkVariables(variables);
 
     const emailTemplate = await this.emailTemplateRepository.create(
-      { ...rest, deactivatedAt: deactivated ? new Date() : null },
+      {
+        ...rest,
+        html,
+        deactivatedAt: deactivated ? new Date() : null,
+      },
       variables,
     );
 
@@ -75,18 +82,20 @@ export class EmailTemplatesService {
       );
     }
 
+    const { deactivated, variables, html: rawHtml, ...rest } = dto;
+    const html = this.sanitizeHtml(rawHtml);
+
     this.checkBody(
-      dto.html !== undefined ? dto.html : emailTemplate.html,
+      html !== undefined ? html : emailTemplate.html,
       dto.text !== undefined ? dto.text : emailTemplate.text,
     );
-    this.checkVariables(dto.variables);
-
-    const { deactivated, variables, ...rest } = dto;
+    this.checkVariables(variables);
 
     await this.emailTemplateRepository.update(
       emailTemplate,
       {
         ...rest,
+        ...(html !== undefined && { html }),
         ...(deactivated !== undefined && {
           deactivatedAt: deactivated ? new Date() : null,
         }),
@@ -141,6 +150,13 @@ export class EmailTemplatesService {
         'Email template with same name already exists',
       );
     }
+  }
+
+  // Stored html is sanitized on save so the table never holds scripts, event
+  // handlers or unsafe URLs. {{placeholders}} survive sanitization, and the
+  // rendered html is sanitized again when sending.
+  private sanitizeHtml(html?: string) {
+    return html ? sanitizeEmailHtml(html) : html;
   }
 
   // Mirrors CHK_EMAIL_TEMPLATES_BODY so the client gets a 400, not a 500.

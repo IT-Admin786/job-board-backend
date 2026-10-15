@@ -43,6 +43,6 @@ export class EmailTemplateResponseDto extends BaseResponseDto {
   @ApiProperty({ type: [EmailTemplateVariableResponseDto] })
   variables: EmailTemplateVariableResponseDto[];
 
-  @DateField({ example: '2025-02-02', optional: true })
-  deactivatedAt?: Date;
+  @DateField({ example: '2025-02-02', nullable: true })
+  deactivatedAt: Date | null;
 }
