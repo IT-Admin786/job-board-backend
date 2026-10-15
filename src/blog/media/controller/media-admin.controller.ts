@@ -117,14 +117,22 @@ export class MediaAdminController {
   }
 
   @Put(':mediaId')
-  @ApiOperation({ summary: 'Update media metadata' })
+  @ApiOperation({
+    summary: 'Update media metadata, and replace its file if one is provided',
+  })
   @ApiSuccessResponse(MediaResponseDto, 'Media updated successfully')
   @ApiNotFoundResponse({ description: 'Media not found' })
+  @ApiUnprocessableEntityResponse({
+    description: 'File is too large or of an unsupported type',
+  })
+  @UploadFile('file', { bodyDto: UpdateMediaDto })
   async update(
     @UuidParam('mediaId') mediaId: string,
     @Body() dto: UpdateMediaDto,
+    @UploadedFile({ mimeTypes: MEDIA_MIME_TYPES, fileIsRequired: false })
+    file?: Express.Multer.File,
   ): Promise<ApiResponseDto<MediaEntity>> {
-    const media = await this.mediaService.update(mediaId, dto);
+    const media = await this.mediaService.update(mediaId, dto, file);
 
     return {
       success: true,

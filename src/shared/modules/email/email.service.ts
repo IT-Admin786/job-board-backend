@@ -6,7 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { env } from '@/env';
-import { MAIL_PROVIDER } from '@/shared/constants';
+import { EMAIL_TEMPLATES, MAIL_PROVIDER } from '@/shared/constants';
 import type {
   EmailAddress,
   EmailAttachment,
@@ -66,7 +66,10 @@ export class EmailService {
     variables,
     ...options
   }: SendTemplateEmailOptions): Promise<SendEmailResult> {
-    return this.send({ ...options, ...renderTemplate(template, variables) });
+    return this.send({
+      ...options,
+      ...renderTemplate(EMAIL_TEMPLATES[template], variables),
+    });
   }
 
   private buildMessage(options: SendEmailOptions): EmailMessage {

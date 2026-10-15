@@ -2,6 +2,7 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -13,6 +14,8 @@ import { FileUploadFolderEnum } from '@/shared/types';
 
 @Injectable()
 export class MediaService {
+  private readonly logger = new Logger(MediaService.name);
+
   constructor(
     private readonly mediaRepository: MediaRepository,
     private readonly fileUploadService: FileUploadService,
@@ -83,10 +86,42 @@ export class MediaService {
     return this.findDetailById(media.mediaId);
   }
 
-  async update(mediaId: string, dto: UpdateMediaDto) {
+  // The file is optional: without one only the metadata changes. With one,
+  // the new file is uploaded to the same folder and replaces the old one.
+  async update(
+    mediaId: string,
+    dto: UpdateMediaDto,
+    file?: Express.Multer.File,
+    folder: FileUploadFolderEnum = FileUploadFolderEnum.BLOG_MEDIA,
+  ) {
     const media = await this.findById(mediaId);
 
-    await this.mediaRepository.update(media, dto);
+    if (!file) {
+      await this.mediaRepository.update(media, dto);
+
+      return this.findDetailById(mediaId);
+    }
+
+    const oldFileUrl = media.fileUrl;
+    const { url, mimeType, size } = await this.fileUploadService.upload(
+      file,
+      folder,
+    );
+
+    await this.mediaRepository.update(media, {
+      ...dto,
+      fileName: file.originalname.slice(0, 255),
+      fileUrl: url,
+      mediaType: this.mediaTypeFromMimeType(mimeType),
+      mimeType,
+      fileSize: size,
+    });
+
+    // The media already points at the new file, so failing to remove the old
+    // one must not fail the request - it only leaves an orphaned file.
+    await this.fileUploadService.delete(oldFileUrl).catch(() => {
+      this.logger.warn(`Failed to delete replaced file of media ${mediaId}`);
+    });
 
     return this.findDetailById(mediaId);
   }

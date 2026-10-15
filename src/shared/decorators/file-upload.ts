@@ -1,7 +1,10 @@
 import {
   applyDecorators,
+  CallHandler,
   createParamDecorator,
   ExecutionContext,
+  mixin,
+  NestInterceptor,
   UploadedFile as NestUploadedFile,
   UploadedFiles as NestUploadedFiles,
   Type,
@@ -28,6 +31,28 @@ import {
   UploadOptions,
 } from '@/shared/types';
 import { ParseFileValidations } from './pipes';
+
+// Swagger's "Send empty value" (and some clients) send an untouched file input
+// as an empty text field. Multer puts that in req.body, where it fails the
+// forbidNonWhitelisted validation. A file field never belongs in the body, so
+// it is dropped - the request is treated as having no file.
+function StripFileFieldsFromBody(fieldNames: string[]) {
+  class StripFileFieldsInterceptor implements NestInterceptor {
+    intercept(context: ExecutionContext, next: CallHandler) {
+      const { body } = context
+        .switchToHttp()
+        .getRequest<Request<unknown, unknown, Record<string, unknown>>>();
+
+      for (const fieldName of fieldNames) {
+        delete body?.[fieldName];
+      }
+
+      return next.handle();
+    }
+  }
+
+  return mixin(StripFileFieldsInterceptor);
+}
 
 function buildBodySchema(
   fileProperties: Record<string, Record<string, unknown>>,
@@ -64,6 +89,7 @@ export function UploadFile(fieldName: string, options: UploadFileOptions = {}) {
         storage: memoryStorage(),
         limits: { fileSize: maxSize },
       }),
+      StripFileFieldsFromBody([fieldName]),
     ),
   );
 }
@@ -98,6 +124,7 @@ export function UploadFiles(
         storage: memoryStorage(),
         limits: { fileSize: maxSize },
       }),
+      StripFileFieldsFromBody([fieldName]),
     ),
   );
 }
@@ -133,6 +160,7 @@ export function UploadFileFields(
           limits: { fileSize: maxSize },
         },
       ),
+      StripFileFieldsFromBody(fieldNames),
     ),
   );
 }

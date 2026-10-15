@@ -80,10 +80,12 @@ await this.emailService.send({
   attachments: [{ filename: 'cv.pdf', content: buffer, contentType: 'application/pdf' }],
 });
 
-// Templates use {{variable}} placeholders; values are HTML-escaped in `html`.
+// Templates are registered by unique name: add a value to
+// EmailTemplateNameEnum and its { subject, html, text } to EMAIL_TEMPLATES.
+// They use {{variable}} placeholders; the rendered `html` is sanitized with DOMPurify.
 await this.emailService.sendTemplate({
   to: 'a@example.com',
-  template: { subject: 'Welcome {{name}}', html: '<p>Hi {{name}}</p>' },
+  template: EmailTemplateNameEnum.WELCOME,
   variables: { name: 'Tom' },
 });
 ```
