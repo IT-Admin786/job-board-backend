@@ -1,5 +1,6 @@
 import { Global, Module, Type } from '@nestjs/common';
 
+import { EmailTemplatesModule } from '@/common/email-templates/email-templates.module';
 import { env } from '@/env';
 import { MAIL_PROVIDER } from '@/shared/constants';
 import { MailDriverEnum, MailProvider } from '@/shared/types';
@@ -20,6 +21,7 @@ const mailProviders: Record<MailDriverEnum, Type<MailProvider>> = {
 
 @Global()
 @Module({
+  imports: [EmailTemplatesModule],
   providers: [
     {
       provide: MAIL_PROVIDER,

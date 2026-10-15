@@ -16,11 +16,6 @@ export type EmailAttachment = {
   contentType?: string;
 };
 
-// Unique name of every email template. Add a value here, then its template in
-// EMAIL_TEMPLATES (src/shared/constants/email.ts) - TypeScript requires exactly
-// one template per name.
-export enum EmailTemplateNameEnum {}
-
 // Placeholders use {{variableName}} syntax in subject, html and text.
 export type EmailTemplate = {
   subject: string;
@@ -54,7 +49,8 @@ export type SendEmailOptions = BaseSendEmailOptions & {
 };
 
 export type SendTemplateEmailOptions = BaseSendEmailOptions & {
-  template: EmailTemplateNameEnum;
+  // Unique name of an active row in common.email_templates.
+  template: string;
   variables?: EmailTemplateVariables;
 };
 
@@ -82,4 +78,11 @@ export type SendEmailResult = {
 
 export interface MailProvider {
   send(message: EmailMessage): Promise<SendEmailResult>;
+}
+
+export enum EmailTemplateVariableTypeEnum {
+  TEXT = 'text',
+  URL = 'url',
+  NUMBER = 'number',
+  DATE = 'date',
 }

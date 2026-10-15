@@ -7,20 +7,25 @@ function interpolate(
   variables: EmailTemplateVariables,
 ): string {
   return source.replace(emailTemplatePlaceholder, (_, key: string) =>
-    String(variables[key]),
+    String(variables[key] ?? ''),
   );
 }
 
 export function renderTemplate(
   template: EmailTemplate,
   variables: EmailTemplateVariables = {},
+  // Variables that may be omitted - they render as an empty string.
+  optionalVariables: string[] = [],
 ): EmailTemplate {
   const sources = [template.subject, template.html, template.text];
   const missing = new Set<string>();
 
   for (const source of sources) {
     for (const [, key] of source?.matchAll(emailTemplatePlaceholder) ?? []) {
-      if (variables[key] === undefined || variables[key] === null) {
+      if (
+        (variables[key] === undefined || variables[key] === null) &&
+        !optionalVariables.includes(key)
+      ) {
         missing.add(key);
       }
     }

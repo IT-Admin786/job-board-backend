@@ -5,8 +5,9 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 
+import { EmailTemplatesService } from '@/common/email-templates/service';
 import { env } from '@/env';
-import { EMAIL_TEMPLATES, MAIL_PROVIDER } from '@/shared/constants';
+import { MAIL_PROVIDER } from '@/shared/constants';
 import type {
   EmailAddress,
   EmailAttachment,
@@ -26,6 +27,7 @@ export class EmailService {
   constructor(
     @Inject(MAIL_PROVIDER)
     private readonly provider: MailProvider,
+    private readonly emailTemplatesService: EmailTemplatesService,
   ) {}
 
   async send(options: SendEmailOptions): Promise<SendEmailResult> {
@@ -65,9 +67,23 @@ export class EmailService {
     variables,
     ...options
   }: SendTemplateEmailOptions): Promise<SendEmailResult> {
+    const emailTemplate =
+      await this.emailTemplatesService.findActiveByName(template);
+    const optionalVariables = emailTemplate.variables
+      .filter(({ isRequired }) => !isRequired)
+      .map(({ name }) => name);
+
     return this.send({
       ...options,
-      ...renderTemplate(EMAIL_TEMPLATES[template], variables),
+      ...renderTemplate(
+        {
+          subject: emailTemplate.subject,
+          html: emailTemplate.html ?? undefined,
+          text: emailTemplate.text ?? undefined,
+        },
+        variables,
+        optionalVariables,
+      ),
     });
   }
 

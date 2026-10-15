@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 
+import { EmailTemplatesService } from '@/common/email-templates/service';
 import { MAIL_PROVIDER } from '@/shared/constants';
 import { EmailService } from './email.service';
 
@@ -8,7 +9,11 @@ describe('EmailService', () => {
 
   beforeAll(async () => {
     const module = await Test.createTestingModule({
-      providers: [EmailService, { provide: MAIL_PROVIDER, useValue: {} }],
+      providers: [
+        EmailService,
+        { provide: MAIL_PROVIDER, useValue: {} },
+        { provide: EmailTemplatesService, useValue: {} },
+      ],
     }).compile();
 
     service = module.get(EmailService);
