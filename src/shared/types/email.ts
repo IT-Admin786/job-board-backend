@@ -32,10 +32,15 @@ export type EmailTemplateVariables = Record<
   string | number | boolean | null | undefined
 >;
 
+// A single recipient, an array or a Set. Sets only dedupe identical strings or
+// object references, so EmailService still dedupes by normalized address.
+export type EmailRecipients =
+  EmailRecipient | EmailRecipient[] | Set<EmailRecipient>;
+
 type BaseSendEmailOptions = {
-  to: EmailRecipient | EmailRecipient[];
-  cc?: EmailRecipient | EmailRecipient[];
-  bcc?: EmailRecipient | EmailRecipient[];
+  to: EmailRecipients;
+  cc?: EmailRecipients;
+  bcc?: EmailRecipients;
   replyTo?: EmailRecipient;
   // Falls back to MAIL_FROM_ADDRESS / MAIL_FROM_NAME.
   from?: EmailRecipient;

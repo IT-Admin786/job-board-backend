@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { createTransport, type Transporter } from 'nodemailer';
 import type Mail from 'nodemailer/lib/mailer';
+import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 
 import { env } from '@/env';
 import { MailDeliveryError } from '@/shared/modules/email/utils';
@@ -15,7 +16,7 @@ import {
 @Injectable()
 export class NodemailerMailProvider implements MailProvider {
   private readonly logger = new Logger(NodemailerMailProvider.name);
-  private readonly transporter?: Transporter;
+  private readonly transporter?: Transporter<SMTPTransport.SentMessageInfo>;
 
   constructor() {
     // Nodemailer is the default driver, so a missing SMTP_HOST must not stop
@@ -28,9 +29,17 @@ export class NodemailerMailProvider implements MailProvider {
       return;
     }
 
-    if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
+    // Unauthenticated SMTP (e.g. Mailpit locally) is supported, so both
+    // credentials may be absent - but never only one of them.
+    if (env.SMTP_USER && !env.SMTP_PASSWORD) {
       throw new Error(
-        'SMTP_USER and SMTP_PASSWORD must be set together when MAIL_DRIVER=nodemailer',
+        'SMTP_PASSWORD is required when SMTP_USER is set (MAIL_DRIVER=nodemailer)',
+      );
+    }
+
+    if (env.SMTP_PASSWORD && !env.SMTP_USER) {
+      throw new Error(
+        'SMTP_USER is required when SMTP_PASSWORD is set (MAIL_DRIVER=nodemailer)',
       );
     }
 
@@ -53,7 +62,7 @@ export class NodemailerMailProvider implements MailProvider {
     }
 
     try {
-      const info = (await this.transporter.sendMail({
+      const info = await this.transporter.sendMail({
         from: this.toAddress(message.from),
         to: message.to.map((address) => this.toAddress(address)),
         cc: message.cc.map((address) => this.toAddress(address)),
@@ -63,12 +72,17 @@ export class NodemailerMailProvider implements MailProvider {
         html: message.html,
         text: message.text,
         attachments: message.attachments,
-      })) as { messageId?: string };
+      });
 
       return { messageId: info.messageId };
     } catch (error) {
       // SMTP errors can include server responses; keep only the error code.
-      const code = (error as { code?: string }).code ?? 'unknown';
+      const code =
+        error instanceof Error &&
+        'code' in error &&
+        typeof error.code === 'string'
+          ? error.code
+          : 'unknown';
 
       throw new MailDeliveryError(
         MailDriverEnum.NODEMAILER,

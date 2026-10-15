@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
-import { SENDGRID_API_URL } from '@/shared/constants';
 import { postJson } from '@/shared/modules/email/utils';
 import {
   EmailMessage,
@@ -36,7 +35,7 @@ export class SendgridMailProvider implements MailProvider {
 
     const response = await postJson(
       MailDriverEnum.SENDGRID,
-      SENDGRID_API_URL,
+      env.SENDGRID_API_URL,
       { Authorization: `Bearer ${this.apiKey}` },
       {
         personalizations: [

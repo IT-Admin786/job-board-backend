@@ -12,6 +12,7 @@ import type {
   EmailAttachment,
   EmailMessage,
   EmailRecipient,
+  EmailRecipients,
   MailProvider,
   SendEmailOptions,
   SendEmailResult,
@@ -116,14 +117,15 @@ export class EmailService {
     return typeof recipient === 'string' ? { email: recipient } : recipient;
   }
 
-  private toAddresses(
-    recipients?: EmailRecipient | EmailRecipient[],
-  ): EmailAddress[] {
+  private toAddresses(recipients?: EmailRecipients): EmailAddress[] {
     if (!recipients) {
       return [];
     }
 
-    const list = Array.isArray(recipients) ? recipients : [recipients];
+    const list =
+      Array.isArray(recipients) || recipients instanceof Set
+        ? Array.from(recipients)
+        : [recipients];
 
     return list.map((recipient) => this.toAddress(recipient));
   }

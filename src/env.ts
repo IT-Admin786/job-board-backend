@@ -147,6 +147,10 @@ export const serverSchema = {
   // Only required when MAIL_DRIVER=sendgrid / MAIL_DRIVER=brevo respectively.
   SENDGRID_API_KEY: stringSchema.optional(),
   BREVO_API_KEY: stringSchema.optional(),
+  // HTTP send endpoints for the API-based drivers. Defaults are the providers'
+  // production endpoints; override to point at a sandbox or mock server.
+  SENDGRID_API_URL: z.url().default('https://api.sendgrid.com/v3/mail/send'),
+  BREVO_API_URL: z.url().default('https://api.brevo.com/v3/smtp/email'),
 };
 
 export const env = createEnv({

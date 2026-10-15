@@ -1,8 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
-import { BREVO_API_URL } from '@/shared/constants';
-import { postJson } from '@/shared/modules/email/utils';
+import { MailDeliveryError, postJson } from '@/shared/modules/email/utils';
 import {
   EmailMessage,
   MailDriverEnum,
@@ -25,7 +24,7 @@ export class BrevoMailProvider implements MailProvider {
   async send(message: EmailMessage): Promise<SendEmailResult> {
     const response = await postJson(
       MailDriverEnum.BREVO,
-      BREVO_API_URL,
+      env.BREVO_API_URL,
       { 'api-key': this.apiKey, Accept: 'application/json' },
       {
         sender: message.from,
@@ -46,10 +45,34 @@ export class BrevoMailProvider implements MailProvider {
       },
     );
 
-    const body = (await response.json().catch(() => null)) as {
-      messageId?: string;
-    } | null;
+    // postJson has already rejected non-2xx responses, so the message was
+    // accepted. A parse failure here is reported separately from an API
+    // rejection, and the raw body is never included in the error.
+    const raw = await response.text();
 
-    return { messageId: body?.messageId };
+    if (!raw.trim()) {
+      return { messageId: undefined };
+    }
+
+    let body: unknown;
+
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      throw new MailDeliveryError(
+        MailDriverEnum.BREVO,
+        `brevo returned an invalid JSON response with status ${response.status}`,
+        response.status,
+      );
+    }
+
+    const messageId =
+      body && typeof body === 'object' && 'messageId' in body
+        ? body.messageId
+        : undefined;
+
+    return {
+      messageId: typeof messageId === 'string' ? messageId : undefined,
+    };
   }
 }
