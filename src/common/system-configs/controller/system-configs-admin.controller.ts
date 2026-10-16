@@ -26,8 +26,10 @@ import {
   ApiSuccessResponse,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/system-configs')
+@StaffAuth()
 @ApiTags('System Configs (Completed)')
 export class SystemConfigsController {
   constructor(private readonly systemConfigService: SystemConfigsService) {}
