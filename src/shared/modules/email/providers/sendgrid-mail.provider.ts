@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { env } from '@/env';
 import { postJson } from '@/shared/modules/email/utils';
 import {
-  EmailMessage,
   MailDriverEnum,
+  MailMessage,
   MailProvider,
-  SendEmailResult,
+  SendMailResult,
 } from '@/shared/types';
 
 @Injectable()
@@ -21,7 +21,7 @@ export class SendgridMailProvider implements MailProvider {
     this.apiKey = env.SENDGRID_API_KEY;
   }
 
-  async send(message: EmailMessage): Promise<SendEmailResult> {
+  async send(message: MailMessage): Promise<SendMailResult> {
     const content = [];
 
     // SendGrid requires text/plain to come before text/html.

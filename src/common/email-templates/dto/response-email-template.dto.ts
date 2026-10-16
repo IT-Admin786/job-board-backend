@@ -2,7 +2,7 @@ import { ApiProperty } from '@nestjs/swagger';
 
 import { DateField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
-import { EmailTemplateVariableTypeEnum } from '@/shared/types';
+import { MailTemplateVariableTypeEnum } from '@/shared/types';
 
 export class EmailTemplateVariableResponseDto {
   @ApiProperty({ example: '7b1f3c52-8a0e-4d6f-9c5a-2e8b4d1f6a90' })
@@ -12,10 +12,10 @@ export class EmailTemplateVariableResponseDto {
   name: string;
 
   @ApiProperty({
-    enum: EmailTemplateVariableTypeEnum,
-    example: EmailTemplateVariableTypeEnum.TEXT,
+    enum: MailTemplateVariableTypeEnum,
+    example: MailTemplateVariableTypeEnum.TEXT,
   })
-  type: EmailTemplateVariableTypeEnum;
+  type: MailTemplateVariableTypeEnum;
 
   @ApiProperty({ example: true })
   isRequired: boolean;

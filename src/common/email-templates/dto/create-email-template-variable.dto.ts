@@ -2,7 +2,7 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
 
 import { BooleanField, NameField } from '@/shared/decorators';
-import { EmailTemplateVariableTypeEnum } from '@/shared/types';
+import { MailTemplateVariableTypeEnum } from '@/shared/types';
 
 export class CreateEmailTemplateVariableDto {
   @NameField({
@@ -12,12 +12,12 @@ export class CreateEmailTemplateVariableDto {
   name: string;
 
   @ApiPropertyOptional({
-    enum: EmailTemplateVariableTypeEnum,
-    default: EmailTemplateVariableTypeEnum.TEXT,
+    enum: MailTemplateVariableTypeEnum,
+    default: MailTemplateVariableTypeEnum.TEXT,
   })
   @IsOptional()
-  @IsEnum(EmailTemplateVariableTypeEnum)
-  type?: EmailTemplateVariableTypeEnum = EmailTemplateVariableTypeEnum.TEXT;
+  @IsEnum(MailTemplateVariableTypeEnum)
+  type?: MailTemplateVariableTypeEnum = MailTemplateVariableTypeEnum.TEXT;
 
   @BooleanField({
     description: 'Whether a value must be passed when sending (default true)',

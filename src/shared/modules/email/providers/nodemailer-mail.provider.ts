@@ -6,11 +6,11 @@ import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import { env } from '@/env';
 import { MailDeliveryError } from '@/shared/modules/email/utils';
 import {
-  EmailAddress,
-  EmailMessage,
+  MailAddress,
   MailDriverEnum,
+  MailMessage,
   MailProvider,
-  SendEmailResult,
+  SendMailResult,
 } from '@/shared/types';
 
 @Injectable()
@@ -53,7 +53,7 @@ export class NodemailerMailProvider implements MailProvider {
     });
   }
 
-  async send(message: EmailMessage): Promise<SendEmailResult> {
+  async send(message: MailMessage): Promise<SendMailResult> {
     if (!this.transporter) {
       throw new MailDeliveryError(
         MailDriverEnum.NODEMAILER,
@@ -91,7 +91,7 @@ export class NodemailerMailProvider implements MailProvider {
     }
   }
 
-  private toAddress({ email, name }: EmailAddress): Mail.Address | string {
+  private toAddress({ email, name }: MailAddress): Mail.Address | string {
     return name ? { name, address: email } : email;
   }
 }

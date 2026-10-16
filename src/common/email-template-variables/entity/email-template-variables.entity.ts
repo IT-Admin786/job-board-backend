@@ -14,7 +14,7 @@ import {
   UuidColumn,
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { EmailTemplateVariableTypeEnum } from '@/shared/types';
+import { MailTemplateVariableTypeEnum } from '@/shared/types';
 
 @Entity({ schema: 'common', name: 'email_template_variables' })
 @Index('IDX_EMAIL_TEMPLATE_VARIABLES_DELETED_AT', ['deletedAt'])
@@ -39,10 +39,10 @@ export class EmailTemplateVariableEntity extends BaseEntity {
 
   @EnumColumn({
     name: 'type',
-    enum: EmailTemplateVariableTypeEnum,
-    default: EmailTemplateVariableTypeEnum.TEXT,
+    enum: MailTemplateVariableTypeEnum,
+    default: MailTemplateVariableTypeEnum.TEXT,
   })
-  type: EmailTemplateVariableTypeEnum;
+  type: MailTemplateVariableTypeEnum;
 
   @BooleanColumn({ name: 'is_required', default: true })
   isRequired: boolean;

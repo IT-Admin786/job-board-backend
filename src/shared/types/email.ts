@@ -4,12 +4,7 @@ export enum MailDriverEnum {
   BREVO = 'brevo',
 }
 
-export type EmailAddress = {
-  email: string;
-  name?: string;
-};
-
-export type EmailAttachment = {
+export type MailAttachment = {
   filename: string;
   // Raw bytes or a pre-encoded base64 string.
   content: Buffer | string;
@@ -17,51 +12,55 @@ export type EmailAttachment = {
 };
 
 // Placeholders use {{variableName}} syntax in subject, html and text.
-export type EmailTemplate = {
+export type MailTemplate = {
   subject: string;
   html?: string;
   text?: string;
 };
 
-export type EmailTemplateVariables = Record<
+export type MailTemplateVariables = Record<
   string,
   string | number | boolean | null | undefined
 >;
 
-// A single recipient, an array or a Set. Sets only dedupe identical object
-// references, so EmailService still dedupes by normalized address.
-export type EmailRecipients = EmailAddress | EmailAddress[] | Set<EmailAddress>;
-
-type BaseSendEmailOptions = {
-  to: EmailRecipients;
-  cc?: EmailRecipients;
-  bcc?: EmailRecipients;
-  replyTo?: EmailAddress;
-  // Falls back to MAIL_FROM_ADDRESS / MAIL_FROM_NAME.
-  from?: EmailAddress;
-  attachments?: EmailAttachment[];
+export type MailAddress = {
+  email: string;
+  name?: string;
 };
 
-export type SendEmailOptions = BaseSendEmailOptions & {
+// A single recipient, an array or a Set.
+export type MailAddresses = MailAddress | MailAddress[] | Set<MailAddress>;
+
+type BaseSendMailOptions = {
+  to: MailAddresses;
+  cc?: MailAddresses;
+  bcc?: MailAddresses;
+  replyTo?: MailAddress;
+  // Falls back to MAIL_FROM_ADDRESS / MAIL_FROM_NAME.
+  from?: MailAddress;
+  attachments?: MailAttachment[];
+};
+
+export type SendMailOptions = BaseSendMailOptions & {
   subject: string;
   html?: string;
   text?: string;
 };
 
-export type SendTemplateEmailOptions = BaseSendEmailOptions & {
+export type SendTemplateMailOptions = BaseSendMailOptions & {
   // Unique name of an active row in common.email_templates.
   template: string;
-  variables?: EmailTemplateVariables;
+  variables?: MailTemplateVariables;
 };
 
 // Fully normalized message every provider receives - lists are always arrays
 // and attachment content is always a Buffer.
-export type EmailMessage = {
-  from: EmailAddress;
-  to: EmailAddress[];
-  cc: EmailAddress[];
-  bcc: EmailAddress[];
-  replyTo?: EmailAddress;
+export type MailMessage = {
+  from: MailAddress;
+  to: MailAddress[];
+  cc: MailAddress[];
+  bcc: MailAddress[];
+  replyTo?: MailAddress;
   subject: string;
   html?: string;
   text?: string;
@@ -72,15 +71,15 @@ export type EmailMessage = {
   }[];
 };
 
-export type SendEmailResult = {
+export type SendMailResult = {
   messageId?: string;
 };
 
 export interface MailProvider {
-  send(message: EmailMessage): Promise<SendEmailResult>;
+  send(message: MailMessage): Promise<SendMailResult>;
 }
 
-export enum EmailTemplateVariableTypeEnum {
+export enum MailTemplateVariableTypeEnum {
   TEXT = 'text',
   URL = 'url',
   NUMBER = 'number',

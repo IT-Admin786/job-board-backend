@@ -9,14 +9,14 @@ import { EmailTemplatesService } from '@/common/email-templates/service';
 import { env } from '@/env';
 import { MAIL_PROVIDER } from '@/shared/constants';
 import type {
-  EmailAddress,
-  EmailAttachment,
-  EmailMessage,
-  EmailRecipients,
+  MailAddress,
+  MailAddresses,
+  MailAttachment,
+  MailMessage,
   MailProvider,
-  SendEmailOptions,
-  SendEmailResult,
-  SendTemplateEmailOptions,
+  SendMailOptions,
+  SendMailResult,
+  SendTemplateMailOptions,
 } from '@/shared/types';
 import { MailDeliveryError, renderTemplate } from './utils';
 
@@ -30,7 +30,7 @@ export class EmailService {
     private readonly emailTemplatesService: EmailTemplatesService,
   ) {}
 
-  async send(options: SendEmailOptions): Promise<SendEmailResult> {
+  async send(options: SendMailOptions): Promise<SendMailResult> {
     const message = this.buildMessage(options);
 
     try {
@@ -66,7 +66,7 @@ export class EmailService {
     template,
     variables,
     ...options
-  }: SendTemplateEmailOptions): Promise<SendEmailResult> {
+  }: SendTemplateMailOptions): Promise<SendMailResult> {
     const emailTemplate =
       await this.emailTemplatesService.findActiveByName(template);
     const optionalVariables = emailTemplate.variables
@@ -87,7 +87,7 @@ export class EmailService {
     });
   }
 
-  private buildMessage(options: SendEmailOptions): EmailMessage {
+  private buildMessage(options: SendMailOptions): MailMessage {
     const from = options.from ?? this.defaultFrom();
     // Shared across to -> cc -> bcc so an address is only kept in the first
     // list it appears in - SendGrid rejects the whole message otherwise.
@@ -123,7 +123,7 @@ export class EmailService {
     };
   }
 
-  private defaultFrom(): EmailAddress | undefined {
+  private defaultFrom(): MailAddress | undefined {
     if (!env.MAIL_FROM_ADDRESS) {
       return undefined;
     }
@@ -131,7 +131,7 @@ export class EmailService {
     return { email: env.MAIL_FROM_ADDRESS, name: env.MAIL_FROM_NAME };
   }
 
-  private toAddresses(recipients?: EmailRecipients): EmailAddress[] {
+  private toAddresses(recipients?: MailAddresses): MailAddress[] {
     if (!recipients) {
       return [];
     }
@@ -142,9 +142,9 @@ export class EmailService {
   }
 
   private uniqueAddresses(
-    addresses: EmailAddress[],
+    addresses: MailAddress[],
     seen: Set<string>,
-  ): EmailAddress[] {
+  ): MailAddress[] {
     return addresses.filter(({ email }) => {
       const key = email.trim().toLowerCase();
 
@@ -157,7 +157,7 @@ export class EmailService {
     });
   }
 
-  private toAttachment(attachment: EmailAttachment) {
+  private toAttachment(attachment: MailAttachment) {
     return {
       filename: attachment.filename,
       content: Buffer.isBuffer(attachment.content)

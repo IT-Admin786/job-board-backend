@@ -5,13 +5,10 @@ import { unified } from 'unified';
 import { visit } from 'unist-util-visit';
 
 import { emailTemplatePlaceholder } from '@/shared/constants/regex';
-import { EmailTemplate, EmailTemplateVariables } from '@/shared/types';
+import { MailTemplate, MailTemplateVariables } from '@/shared/types';
 import { sanitizeEmailHtml } from './sanitize-html';
 
-function interpolate(
-  source: string,
-  variables: EmailTemplateVariables,
-): string {
+function interpolate(source: string, variables: MailTemplateVariables): string {
   return source.replace(emailTemplatePlaceholder, (_, key: string) =>
     String(variables[key] ?? ''),
   );
@@ -20,7 +17,7 @@ function interpolate(
 // rehype plugin: fills {{variable}} placeholders in text nodes and attribute
 // values of the parsed html. Values are inserted as plain text, so
 // rehype-stringify escapes them - a value can never add markup.
-function rehypeTemplateVariables(variables: EmailTemplateVariables) {
+function rehypeTemplateVariables(variables: MailTemplateVariables) {
   return (tree: Root) => {
     visit(tree, (node) => {
       if (node.type === 'text') {
@@ -45,7 +42,7 @@ function rehypeTemplateVariables(variables: EmailTemplateVariables) {
   };
 }
 
-function renderHtml(html: string, variables: EmailTemplateVariables): string {
+function renderHtml(html: string, variables: MailTemplateVariables): string {
   return String(
     unified()
       .use(rehypeParse, { fragment: true })
@@ -62,11 +59,11 @@ function renderHtml(html: string, variables: EmailTemplateVariables): string {
 // programming error, so it throws rather than sending an email that still
 // contains raw "{{...}}" placeholders.
 export function renderTemplate(
-  template: EmailTemplate,
-  variables: EmailTemplateVariables = {},
+  template: MailTemplate,
+  variables: MailTemplateVariables = {},
   // Variables that may be omitted - they render as an empty string.
   optionalVariables: string[] = [],
-): EmailTemplate {
+): MailTemplate {
   const sources = [template.subject, template.html, template.text];
   const missing = new Set<string>();
 

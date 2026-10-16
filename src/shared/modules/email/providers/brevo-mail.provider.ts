@@ -3,10 +3,10 @@ import { Injectable } from '@nestjs/common';
 import { env } from '@/env';
 import { MailDeliveryError, postJson } from '@/shared/modules/email/utils';
 import {
-  EmailMessage,
   MailDriverEnum,
+  MailMessage,
   MailProvider,
-  SendEmailResult,
+  SendMailResult,
 } from '@/shared/types';
 
 @Injectable()
@@ -21,7 +21,7 @@ export class BrevoMailProvider implements MailProvider {
     this.apiKey = env.BREVO_API_KEY;
   }
 
-  async send(message: EmailMessage): Promise<SendEmailResult> {
+  async send(message: MailMessage): Promise<SendMailResult> {
     const response = await postJson(
       MailDriverEnum.BREVO,
       env.BREVO_API_URL,
