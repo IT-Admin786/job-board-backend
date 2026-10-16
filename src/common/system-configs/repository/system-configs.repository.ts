@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { IsNull, Repository } from 'typeorm';
 
 import {
   CreateSystemConfigDto,
@@ -83,6 +83,12 @@ export class SystemConfigRepository {
     }
 
     return queryBuilder.getOne();
+  }
+
+  async findActiveByKey(configKey: string) {
+    return this.repository.findOne({
+      where: { configKey, deactivatedAt: IsNull() },
+    });
   }
 
   async findById(systemConfigId: string, withDeleted: boolean = false) {

@@ -1,6 +1,7 @@
 import { getDataSourceToken } from '@nestjs/typeorm';
 import { DataSource } from 'typeorm';
 
+import { SystemConfigsModule } from '@/common/system-configs/system-configs.module';
 import { GlobalService } from '@/global/service';
 import { JobsModule } from '@/job/jobs/jobs.module';
 import { SchoolsModule } from '@/school/schools/schools.module';
@@ -13,7 +14,12 @@ describe('GlobalController', () => {
 
   beforeAll(async () => {
     const module = await createTestingModule({
-      imports: [JobsModule, SchoolsModule, FileUploadModule],
+      imports: [
+        JobsModule,
+        SchoolsModule,
+        SystemConfigsModule,
+        FileUploadModule,
+      ],
       providers: [GlobalService],
       controllers: [GlobalController],
     });

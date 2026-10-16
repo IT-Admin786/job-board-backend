@@ -4,6 +4,7 @@ import {
   InternalServerErrorException,
 } from '@nestjs/common';
 
+import { SystemConfigsService } from '@/common/system-configs/service';
 import { env } from '@/env';
 import {
   LocationAutocompleteDto,
@@ -19,13 +20,18 @@ import {
 import { JobsService } from '@/job/jobs/service';
 import { JobStatusEnum } from '@/job/types';
 import { SchoolsService } from '@/school/schools/service';
-import { DEFAULT_PAGE_LIMIT } from '@/shared/constants';
+import {
+  DEFAULT_LOCATION_ALLOWED_COUNTRY_CODES,
+  DEFAULT_PAGE_LIMIT,
+  LOCATION_ALLOWED_COUNTRY_CODES_CONFIG_KEY,
+} from '@/shared/constants';
 
 @Injectable()
 export class GlobalService {
   constructor(
     private readonly jobService: JobsService,
     private readonly schoolService: SchoolsService,
+    private readonly systemConfigsService: SystemConfigsService,
   ) {}
 
   async getMetrics(): Promise<MetricsResponseDto> {
@@ -85,6 +91,8 @@ export class GlobalService {
   async getLocationAutocomplete(
     dto: LocationAutocompleteDto,
   ): Promise<LocationResponseDto[]> {
+    const allowedCountryCodes = await this.getAllowedCountryCodes();
+
     const apiUrl = new URL(`${env.LOCATION_IQ_BASE_API_URL}/autocomplete`);
     apiUrl.searchParams.append('key', env.LOCATION_IQ_ACCESS_TOKEN);
     apiUrl.searchParams.append('q', dto.search);
@@ -93,6 +101,7 @@ export class GlobalService {
       dto.limit?.toString() ?? DEFAULT_PAGE_LIMIT.toString(),
     );
     apiUrl.searchParams.append('dedupe', '1');
+    apiUrl.searchParams.append('countrycodes', allowedCountryCodes.join(','));
 
     const response = await fetch(apiUrl.toString());
     if (response.ok) {
@@ -113,8 +122,8 @@ export class GlobalService {
       }
     } else {
       console.error(
-        '[ERROR] Location autocomplete request failed with response: ',
-        response,
+        '[ERROR] Location autocomplete request failed with status: ',
+        response.status,
       );
       switch (response.status) {
         case 400:
@@ -125,6 +134,26 @@ export class GlobalService {
           throw new InternalServerErrorException();
       }
     }
+  }
+
+  async getAllowedCountryCodes(): Promise<string[]> {
+    const configValue = await this.systemConfigsService.findActiveValueByKey(
+      LOCATION_ALLOWED_COUNTRY_CODES_CONFIG_KEY,
+    );
+
+    // Invalid entries are dropped individually; valid ones in the same value are kept
+    const countryCodes = [
+      ...new Set(
+        (configValue ?? '')
+          .split(',')
+          .map((countryCode) => countryCode.trim().toLowerCase())
+          .filter((countryCode) => /^[a-z]{2}$/.test(countryCode)),
+      ),
+    ];
+
+    return countryCodes.length > 0
+      ? countryCodes
+      : DEFAULT_LOCATION_ALLOWED_COUNTRY_CODES;
   }
 
   mapLocationResponseToLocationDto(
