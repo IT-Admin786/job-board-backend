@@ -10,7 +10,6 @@ import { env } from '@/env';
 import { MAIL_PROVIDER } from '@/shared/constants';
 import type {
   MailAddress,
-  MailAddresses,
   MailAttachment,
   MailMessage,
   MailProvider,
@@ -92,7 +91,7 @@ export class EmailService {
     // Shared across to -> cc -> bcc so an address is only kept in the first
     // list it appears in - SendGrid rejects the whole message otherwise.
     const seen = new Set<string>();
-    const to = this.uniqueAddresses(this.toAddresses(options.to), seen);
+    const to = this.uniqueAddresses(options.to ?? [], seen);
 
     if (!from) {
       throw new Error(
@@ -111,8 +110,8 @@ export class EmailService {
     return {
       from,
       to,
-      cc: this.uniqueAddresses(this.toAddresses(options.cc), seen),
-      bcc: this.uniqueAddresses(this.toAddresses(options.bcc), seen),
+      cc: this.uniqueAddresses(options.cc ?? [], seen),
+      bcc: this.uniqueAddresses(options.bcc ?? [], seen),
       replyTo: options.replyTo,
       subject: options.subject,
       html: options.html,
@@ -129,16 +128,6 @@ export class EmailService {
     }
 
     return { email: env.MAIL_FROM_ADDRESS, name: env.MAIL_FROM_NAME };
-  }
-
-  private toAddresses(recipients?: MailAddresses): MailAddress[] {
-    if (!recipients) {
-      return [];
-    }
-
-    return Array.isArray(recipients) || recipients instanceof Set
-      ? Array.from(recipients)
-      : [recipients];
   }
 
   private uniqueAddresses(

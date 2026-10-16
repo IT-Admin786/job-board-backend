@@ -28,8 +28,8 @@ export type MailAddress = {
   name?: string;
 };
 
-// A single recipient, an array or a Set.
-export type MailAddresses = MailAddress | MailAddress[] | Set<MailAddress>;
+// A list of recipients.
+export type MailAddresses = MailAddress[];
 
 type BaseSendMailOptions = {
   to: MailAddresses;
