@@ -1,6 +1,6 @@
 import { Column } from 'typeorm';
 
-import { NameColumn, EmailColumn, MobileColumn } from '@/shared/decorators';
+import { EmailColumn, MobileColumn, NameColumn } from '@/shared/decorators';
 import { BaseAddressEntity } from './base-address.entity';
 
 export class BaseReferencesEntity extends BaseAddressEntity {

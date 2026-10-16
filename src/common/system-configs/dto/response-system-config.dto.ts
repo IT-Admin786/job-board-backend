@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { InputTypesEnum } from '@/shared/types';
 import { BaseResponseDto } from '@/shared/dto';
+import { InputTypesEnum } from '@/shared/types';
 
 export class SystemConfigResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '' })

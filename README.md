@@ -57,6 +57,41 @@ $ npm run test:e2e
 $ npm run test:cov
 ```
 
+## Email
+
+`EmailModule` (`src/shared/modules/email`) is global — inject `EmailService` anywhere without importing the module.
+
+| `MAIL_DRIVER`            | Required config                                                         |
+| ------------------------ | ----------------------------------------------------------------------- |
+| `nodemailer` (default)   | `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, optional `SMTP_USER`/`SMTP_PASSWORD` |
+| `sendgrid`               | `SENDGRID_API_KEY`, optional `SENDGRID_API_URL`                          |
+| `brevo`                  | `BREVO_API_KEY`, optional `BREVO_API_URL`                                |
+
+`MAIL_DRIVER` is case-insensitive, `smtp` is an alias for `nodemailer`, and a blank value means `nodemailer`. Recipients repeated across to/cc/bcc are sent once. `MAIL_FROM_ADDRESS` / `MAIL_FROM_NAME` set the default sender. An unknown `MAIL_DRIVER` or a missing SendGrid/Brevo key fails at startup. A missing `SMTP_HOST` only logs a warning, so the app still boots, and sends fail until it's set.
+
+```ts
+await this.emailService.send({
+  to: [{ email: 'a@example.com' }, { email: 'b@example.com', name: 'B' }],
+  cc: { email: 'c@example.com' },
+  replyTo: { email: 'support@example.com' },
+  subject: 'Hello',
+  html: '<p>Hello</p>',
+  text: 'Hello',
+  attachments: [{ filename: 'cv.pdf', content: buffer, contentType: 'application/pdf' }],
+});
+
+// Templates live in common.email_templates (managed via /admin/email-templates)
+// and are sent by their unique name. They use {{variable}} placeholders; the
+// rendered `html` is sanitized with DOMPurify.
+await this.emailService.sendTemplate({
+  to: { email: 'a@example.com' },
+  template: 'welcome',
+  variables: { name: 'Tom' },
+});
+```
+
+If a provider fails, the client gets a generic `503 Failed to send email`. The sanitized reason is logged on the server.
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

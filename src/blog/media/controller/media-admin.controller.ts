@@ -43,6 +43,13 @@ const MEDIA_MIME_TYPES = [
   'image/gif',
   'video/mp4',
   'video/webm',
+  'application/pdf',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  'application/vnd.ms-excel',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  'text/plain',
+  'text/csv',
 ];
 
 // Admin only: there is no public media listing, since it would expose media
@@ -87,7 +94,8 @@ export class MediaAdminController {
 
   @Post()
   @ApiOperation({
-    summary: 'Upload an image or video to the media library',
+    summary:
+      'Upload an image, video, document or text file to the media library',
   })
   @ApiCreatedSuccessResponse(MediaResponseDto, 'Media uploaded successfully')
   @ApiUnprocessableEntityResponse({
@@ -109,14 +117,22 @@ export class MediaAdminController {
   }
 
   @Put(':mediaId')
-  @ApiOperation({ summary: 'Update media metadata' })
+  @ApiOperation({
+    summary: 'Update media metadata, and replace its file if one is provided',
+  })
   @ApiSuccessResponse(MediaResponseDto, 'Media updated successfully')
   @ApiNotFoundResponse({ description: 'Media not found' })
+  @ApiUnprocessableEntityResponse({
+    description: 'File is too large or of an unsupported type',
+  })
+  @UploadFile('file', { bodyDto: UpdateMediaDto })
   async update(
     @UuidParam('mediaId') mediaId: string,
     @Body() dto: UpdateMediaDto,
+    @UploadedFile({ mimeTypes: MEDIA_MIME_TYPES, fileIsRequired: false })
+    file?: Express.Multer.File,
   ): Promise<ApiResponseDto<MediaEntity>> {
-    const media = await this.mediaService.update(mediaId, dto);
+    const media = await this.mediaService.update(mediaId, dto, file);
 
     return {
       success: true,

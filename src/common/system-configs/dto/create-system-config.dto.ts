@@ -1,8 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
 
 import { InputTypesEnum } from '@/shared/types';
-import { Type } from 'class-transformer';
 
 export class CreateSystemConfigDto {
   @ApiProperty({

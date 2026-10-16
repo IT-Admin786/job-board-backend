@@ -9,4 +9,4 @@ export type MediaCreate = CreateMediaDto & {
   fileSize: number;
 };
 
-export type MediaUpdate = Partial<CreateMediaDto>;
+export type MediaUpdate = Partial<MediaCreate>;

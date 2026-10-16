@@ -1,5 +1,7 @@
 import { Module } from '@nestjs/common';
 
+import { EmailTemplateVariablesModule } from '@/common/email-template-variables/email-template-variables.module';
+import { EmailTemplatesModule } from '@/common/email-templates/email-templates.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
 import { MastersModule } from '@/common/masters/masters.module';
 import { SystemConfigsModule } from '@/common/system-configs/system-configs.module';
@@ -15,6 +17,8 @@ import { SchoolTypesModule } from './school-types/school-types.module';
     CertificationAreaTypesModule,
     CertificationAreasModule,
     SchoolTypesModule,
+    EmailTemplatesModule,
+    EmailTemplateVariablesModule,
   ],
 })
 export class CommonModule {}

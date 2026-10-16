@@ -2,7 +2,7 @@ import { createEnv } from '@t3-oss/env-core';
 import { config } from 'dotenv';
 import z from 'zod';
 
-import { FileUploadProviderEnum } from '@/shared/types';
+import { FileUploadProviderEnum, MailDriverEnum } from '@/shared/types';
 
 config({ quiet: true });
 
@@ -106,6 +106,51 @@ export const serverSchema = {
   LINKEDIN_CLIENT_SECRET: z.string().optional(),
   LINKEDIN_CALLBACK_URL: z.url().optional(),
   LINKEDIN_SUCCESS_REDIRECT_URL: z.url().optional(),
+
+  // Email. Missing/blank MAIL_DRIVER falls back to nodemailer, and "smtp" is
+  // accepted as an alias for it. Matching is case-insensitive.
+  MAIL_DRIVER: z.preprocess(
+    (value) => {
+      const driver =
+        typeof value === 'string' ? value.trim().toLowerCase() : value;
+
+      if (driver === '') {
+        return undefined;
+      }
+
+      return driver === 'smtp' ? MailDriverEnum.NODEMAILER : driver;
+    },
+    z
+      .enum(MailDriverEnum, {
+        error: `MAIL_DRIVER must be one of: ${Object.values(MailDriverEnum).join(', ')}, smtp`,
+      })
+      .default(MailDriverEnum.NODEMAILER),
+  ),
+  MAIL_FROM_ADDRESS: z.email().trim().optional(),
+  MAIL_FROM_NAME: stringSchema.optional(),
+
+  // Only required when MAIL_DRIVER=nodemailer - NodemailerMailProvider
+  // asserts these are set at startup instead of forcing them on every environment.
+  SMTP_HOST: stringSchema.optional(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  // true for port 465 (implicit TLS), false for STARTTLS on 587/25.
+  SMTP_SECURE: z
+    .preprocess(
+      (value) => (typeof value === 'string' ? value.toLowerCase() : value),
+      z.enum(['true', 'false']),
+    )
+    .default('false')
+    .transform((value) => value === 'true'),
+  SMTP_USER: stringSchema.optional(),
+  SMTP_PASSWORD: z.string().optional(),
+
+  // Only required when MAIL_DRIVER=sendgrid / MAIL_DRIVER=brevo respectively.
+  SENDGRID_API_KEY: stringSchema.optional(),
+  BREVO_API_KEY: stringSchema.optional(),
+  // HTTP send endpoints for the API-based drivers. Defaults are the providers'
+  // production endpoints; override to point at a sandbox or mock server.
+  SENDGRID_API_URL: z.url().default('https://api.sendgrid.com/v3/mail/send'),
+  BREVO_API_URL: z.url().default('https://api.brevo.com/v3/smtp/email'),
 };
 
 export const env = createEnv({
