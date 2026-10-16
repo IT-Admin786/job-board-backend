@@ -110,14 +110,9 @@ export class GlobalService {
       );
 
       if (success) {
-        // Defensive: drop anything LocationIQ returns outside the allowed countries
-        return data
-          .filter((autocomplete) =>
-            this.isAllowedCountry(autocomplete, allowedCountryCodes),
-          )
-          .map((autocomplete) => {
-            return this.mapLocationResponseToLocationDto(autocomplete);
-          });
+        return data.map((autocomplete) => {
+          return this.mapLocationResponseToLocationDto(autocomplete);
+        });
       } else {
         console.error(
           '[ERROR] Zod error while parsing location autocomplete: ',
@@ -159,17 +154,6 @@ export class GlobalService {
     return countryCodes.length > 0
       ? countryCodes
       : DEFAULT_LOCATION_ALLOWED_COUNTRY_CODES;
-  }
-
-  isAllowedCountry(
-    autocomplete: LocationIQAutocomplete,
-    allowedCountryCodes: string[],
-  ): boolean {
-    const countryCode = autocomplete.address?.country_code;
-    return (
-      typeof countryCode === 'string' &&
-      allowedCountryCodes.includes(countryCode.trim().toLowerCase())
-    );
   }
 
   mapLocationResponseToLocationDto(

@@ -9,6 +9,7 @@ import {
   FindSystemConfigDto,
   UpdateSystemConfigDto,
 } from '@/common/system-configs/dto';
+import { SystemConfigEntity } from '@/common/system-configs/entity';
 import { SystemConfigRepository } from '@/common/system-configs/repository';
 import { SystemConfigFindOne } from '@/common/system-configs/types';
 
@@ -56,12 +57,13 @@ export class SystemConfigsService {
     });
 
     const systemConfig = await this.systemConfigRepository.create(dto);
-    this.clearValueCache();
+    this.setCachedValue(systemConfig);
     return systemConfig;
   }
 
   async update(systemConfigId: string, dto: UpdateSystemConfigDto) {
     const systemConfig = await this.findById(systemConfigId);
+    const previousConfigKey = systemConfig.configKey;
 
     await this.checkExistingSystemKey(
       {
@@ -74,7 +76,9 @@ export class SystemConfigsService {
       systemConfig,
       dto,
     );
-    this.clearValueCache();
+    // The key itself may have been renamed, so drop the entry under the old key
+    this.removeCachedValue(previousConfigKey);
+    this.setCachedValue(updatedSystemConfig);
     return updatedSystemConfig;
   }
 
@@ -87,7 +91,7 @@ export class SystemConfigsService {
     }
 
     const result = await this.systemConfigRepository.activate(systemConfig);
-    this.clearValueCache();
+    this.setCachedValue(result);
     return result;
   }
 
@@ -100,7 +104,7 @@ export class SystemConfigsService {
     }
 
     const result = await this.systemConfigRepository.deactivate(systemConfig);
-    this.clearValueCache();
+    this.removeCachedValue(systemConfig.configKey);
     return result;
   }
 
@@ -113,7 +117,7 @@ export class SystemConfigsService {
     }
 
     const result = await this.systemConfigRepository.delete(systemConfig);
-    this.clearValueCache();
+    this.removeCachedValue(systemConfig.configKey);
     return result;
   }
 
@@ -128,14 +132,14 @@ export class SystemConfigsService {
     }
 
     const result = await this.systemConfigRepository.restore(systemConfig);
-    this.clearValueCache();
+    this.setCachedValue(result);
     return result;
   }
 
   /**
    * Returns the value of an active (not deactivated / deleted) config, cached
-   * in memory for SYSTEM_CONFIG_CACHE_TTL_MS. The cache is cleared on every
-   * write made through this service; other instances pick changes up on expiry.
+   * in memory for SYSTEM_CONFIG_CACHE_TTL_MS. Writes made through this service
+   * update or remove only the affected key; other instances pick changes up on expiry.
    */
   async findActiveValueByKey(configKey: string): Promise<string | null> {
     const cached = this.valueCache.get(configKey);
@@ -155,8 +159,21 @@ export class SystemConfigsService {
     return value;
   }
 
-  clearValueCache() {
-    this.valueCache.clear();
+  // Caches the config's value if it is active, otherwise drops its entry
+  setCachedValue(systemConfig: SystemConfigEntity) {
+    if (systemConfig.deactivatedAt || systemConfig.deletedAt) {
+      this.removeCachedValue(systemConfig.configKey);
+      return;
+    }
+
+    this.valueCache.set(systemConfig.configKey, {
+      value: systemConfig.configValue,
+      expiresAt: Date.now() + SYSTEM_CONFIG_CACHE_TTL_MS,
+    });
+  }
+
+  removeCachedValue(configKey: string) {
+    this.valueCache.delete(configKey);
   }
 
   // ====== Helper functions ======
