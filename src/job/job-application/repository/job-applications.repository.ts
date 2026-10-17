@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Not, Repository } from 'typeorm';
+import {
+  Brackets,
+  EntityManager,
+  In,
+  Not,
+  QueryFailedError,
+  Repository,
+} from 'typeorm';
 
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import {
@@ -17,6 +24,7 @@ import {
   JobApplicationStatusUpdate,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { createLocation, paginate } from '@/shared/utils';
 
@@ -249,10 +257,114 @@ export class JobApplicationRepository {
     return this.repository.update({ jobApplicationId }, dto);
   }
 
-  async updateCandidateFields(
+  // Soft deletes the other live applications for the same job that share
+  // the parsed email or primary mobile, with their attachments, and writes
+  // the candidate fields in one transaction, so a failure keeps the old
+  // applications. Returns the removed attachments' urls so their files can
+  // be deleted after commit.
+  //
+  // The partial unique indexes on (email, job_id) and (primary_mobile,
+  // job_id) stop two concurrent uploads from both keeping an application:
+  // the later one hits a unique violation once the first commits, and is
+  // retried once so it replaces the application that just committed.
+  async replaceDuplicatesAndUpdateCandidateFields(
     jobApplicationId: string,
+    jobId: string,
     fields: UpdateCandidateFieldsInput,
-  ) {
-    return this.repository.update({ jobApplicationId }, fields);
+  ): Promise<string[]> {
+    try {
+      return await this.runReplaceDuplicates(jobApplicationId, jobId, fields);
+    } catch (error) {
+      if (!this.isUniqueViolation(error)) {
+        throw error;
+      }
+
+      return this.runReplaceDuplicates(jobApplicationId, jobId, fields);
+    }
+  }
+
+  // ====== Helper functions ======
+
+  private async runReplaceDuplicates(
+    jobApplicationId: string,
+    jobId: string,
+    fields: UpdateCandidateFieldsInput,
+  ): Promise<string[]> {
+    return this.repository.manager.transaction(async (manager) => {
+      const duplicateIds = await this.findDuplicateIdsForUpdate(manager, {
+        jobId,
+        ignoreId: jobApplicationId,
+        email: fields.email,
+        primaryMobile: fields.primaryMobile,
+      });
+
+      let removedAttachmentUrls: string[] = [];
+
+      if (duplicateIds.length > 0) {
+        const attachments = await manager.find(JobAttachmentEntity, {
+          where: { jobApplicationId: In(duplicateIds) },
+        });
+        removedAttachmentUrls = attachments.map(
+          (attachment) => attachment.attachmentUrl,
+        );
+
+        await manager.softDelete(JobAttachmentEntity, {
+          jobApplicationId: In(duplicateIds),
+        });
+        await manager.softDelete(JobApplicationEntity, {
+          jobApplicationId: In(duplicateIds),
+        });
+      }
+
+      await manager.update(JobApplicationEntity, { jobApplicationId }, fields);
+
+      return removedAttachmentUrls;
+    });
+  }
+
+  // Missing email/mobile never match, so an application is only a
+  // duplicate on a value both actually have. Rows are locked so a
+  // concurrent upload waits rather than deleting them a second time.
+  private async findDuplicateIdsForUpdate(
+    manager: EntityManager,
+    input: JobApplicationConflictInput,
+  ): Promise<string[]> {
+    if (!input.email && !input.primaryMobile) {
+      return [];
+    }
+
+    const duplicates = await manager
+      .createQueryBuilder(JobApplicationEntity, 'jobApplication')
+      .select('jobApplication.jobApplicationId')
+      .where('jobApplication.jobId = :jobId', { jobId: input.jobId })
+      .andWhere('jobApplication.jobApplicationId != :ignoreId', {
+        ignoreId: input.ignoreId,
+      })
+      .andWhere(
+        new Brackets((qb) => {
+          if (input.email) {
+            qb.orWhere('jobApplication.email = :email', {
+              email: input.email,
+            });
+          }
+
+          if (input.primaryMobile) {
+            qb.orWhere('jobApplication.primaryMobile = :primaryMobile', {
+              primaryMobile: input.primaryMobile,
+            });
+          }
+        }),
+      )
+      .setLock('pessimistic_write')
+      .getMany();
+
+    return duplicates.map((duplicate) => duplicate.jobApplicationId);
+  }
+
+  private isUniqueViolation(error: unknown): boolean {
+    return (
+      error instanceof QueryFailedError &&
+      (error.driverError as { code?: string }).code === '23505'
+    );
   }
 }
