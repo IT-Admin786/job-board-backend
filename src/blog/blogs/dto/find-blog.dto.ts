@@ -1,10 +1,30 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
 
-import { BlogFilterStatusEnum } from '@/blog/types';
+import { BlogFilterStatusEnum, BlogSortByEnum } from '@/blog/types';
+import { StringField, UuidField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 
-export class FindBlogDto extends BaseFilterRequestDto {
+// Filters shared by the public and admin blog listings.
+export class FindBlogPublicDto extends BaseFilterRequestDto {
+  @UuidField({
+    description: 'category (tag) id; only blogs with this tag are returned',
+    optional: true,
+  })
+  tagId?: string;
+
+  @StringField({
+    description: 'sort order; defaults to newest',
+    optional: true,
+    example: BlogSortByEnum.NEWEST,
+    enum: BlogSortByEnum,
+    default: BlogSortByEnum.NEWEST,
+  })
+  @IsEnum(BlogSortByEnum)
+  sortBy?: BlogSortByEnum;
+}
+
+export class FindBlogDto extends FindBlogPublicDto {
   @ApiPropertyOptional({
     description:
       'blog status filter; defaults to all and supports draft, published, ' +
@@ -15,5 +35,3 @@ export class FindBlogDto extends BaseFilterRequestDto {
   @IsEnum(BlogFilterStatusEnum)
   status?: BlogFilterStatusEnum;
 }
-
-export class FindBlogPublicDto extends BaseFilterRequestDto {}

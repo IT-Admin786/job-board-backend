@@ -10,7 +10,11 @@ import {
   BlogUpdate,
   SaveBlogMediaCallback,
 } from '@/blog/blogs/types';
-import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
+import {
+  BlogFilterStatusEnum,
+  BlogSortByEnum,
+  BlogStatusEnum,
+} from '@/blog/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -40,7 +44,27 @@ export class BlogRepository {
       queryBuilder.andWhere('blog.status = :status', { status: dto.status });
     }
 
-    queryBuilder.addSelect('blog.createdAt').orderBy('blog.createdAt', 'DESC');
+    if (dto.tagId) {
+      queryBuilder.andWhere(
+        'EXISTS (SELECT 1 FROM "blog"."blog_tags" bt WHERE bt.blog_id = blog.blog_id AND bt.tag_id = :tagId)',
+        { tagId: dto.tagId },
+      );
+    }
+
+    queryBuilder.addSelect('blog.createdAt');
+
+    switch (dto.sortBy) {
+      case BlogSortByEnum.OLDEST:
+        queryBuilder.orderBy('blog.createdAt', 'ASC');
+        break;
+      case BlogSortByEnum.POPULAR:
+        queryBuilder
+          .orderBy('blog.likeCount', 'DESC')
+          .addOrderBy('blog.createdAt', 'DESC');
+        break;
+      default:
+        queryBuilder.orderBy('blog.createdAt', 'DESC');
+    }
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 

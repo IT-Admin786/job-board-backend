@@ -227,7 +227,7 @@ export class BlogsService {
   }
 
   // Likes are a plain counter: individual likes aren't stored, so there is
-  // no per-user "already liked" check. These have no controller yet.
+  // no per-user "already liked" check.
   async like(blogId: string) {
     await this.findPublishedById(blogId);
 
