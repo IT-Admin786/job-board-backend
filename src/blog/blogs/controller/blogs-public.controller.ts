@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
@@ -11,7 +11,9 @@ import { BlogsService } from '@/blog/blogs/service';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
+  ApiSuccessResponseNoData,
   SlugParam,
+  UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
@@ -49,6 +51,32 @@ export class BlogsPublicController {
       success: true,
       message: 'Blog found successfully',
       data: blog,
+    };
+  }
+
+  @Post(':blogId/like')
+  @ApiOperation({ summary: 'Like a published blog' })
+  @ApiSuccessResponseNoData('Blog liked successfully')
+  @ApiNotFoundResponse({ description: 'Blog not found' })
+  async like(@UuidParam('blogId') blogId: string): Promise<ApiResponseDto> {
+    await this.blogsService.like(blogId);
+
+    return {
+      success: true,
+      message: 'Blog liked successfully',
+    };
+  }
+
+  @Post(':blogId/unlike')
+  @ApiOperation({ summary: 'Remove a like from a blog' })
+  @ApiSuccessResponseNoData('Blog unliked successfully')
+  @ApiNotFoundResponse({ description: 'Blog not found' })
+  async unlike(@UuidParam('blogId') blogId: string): Promise<ApiResponseDto> {
+    await this.blogsService.unlike(blogId);
+
+    return {
+      success: true,
+      message: 'Blog unliked successfully',
     };
   }
 }

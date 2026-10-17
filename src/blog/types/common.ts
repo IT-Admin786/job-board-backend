@@ -37,3 +37,10 @@ export enum BlogMediaRoleEnum {
   FEATURED = 'featured',
   CONTENT = 'content',
 }
+
+// Sort orders for blog listings; popular ranks by like count.
+export enum BlogSortByEnum {
+  NEWEST = 'newest',
+  OLDEST = 'oldest',
+  POPULAR = 'popular',
+}
