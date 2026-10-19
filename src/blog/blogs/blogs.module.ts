@@ -5,7 +5,7 @@ import { BlogMediaModule } from '@/blog/blog-media/blog-media.module';
 import { BlogsAdminController, BlogsPublicController } from './controller';
 import { BlogEntity } from './entity';
 import { BlogRepository } from './repository';
-import { BlogsService } from './service';
+import { BlogRevalidationService, BlogsService } from './service';
 
 @Module({
   imports: [
@@ -13,7 +13,7 @@ import { BlogsService } from './service';
     BlogMediaModule,
   ],
   controllers: [BlogsAdminController, BlogsPublicController],
-  providers: [BlogsService, BlogRepository],
+  providers: [BlogsService, BlogRevalidationService, BlogRepository],
   exports: [BlogsService],
 })
 export class BlogsModule {}

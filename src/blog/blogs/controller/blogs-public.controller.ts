@@ -1,15 +1,23 @@
 import { Controller, Get, Post, Query } from '@nestjs/common';
-import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiNotFoundResponse,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  getSchemaPath,
+} from '@nestjs/swagger';
 
 import {
+  BlogCategoryCountResponseDto,
   BlogDetailResponseDto,
-  BlogResponseDto,
+  BlogListItemResponseDto,
   FindBlogPublicDto,
 } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
+import { BlogListResponse } from '@/blog/blogs/types';
 import {
-  ApiPaginationResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
   SlugParam,
@@ -24,17 +32,41 @@ export class BlogsPublicController {
 
   @Get()
   @ApiOperation({ summary: 'Find published blogs based on filters' })
-  @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully')
-  async findAll(
-    @Query() dto: FindBlogPublicDto,
-  ): Promise<ApiPaginationResponseDto<BlogEntity>> {
-    const { data, total } = await this.blogsService.findAllPublic(dto);
+  @ApiExtraModels(
+    ApiPaginationResponseDto,
+    BlogListItemResponseDto,
+    BlogCategoryCountResponseDto,
+  )
+  @ApiOkResponse({
+    description: 'Blogs fetched successfully',
+    schema: {
+      allOf: [
+        { $ref: getSchemaPath(ApiPaginationResponseDto) },
+        {
+          properties: {
+            data: {
+              type: 'array',
+              items: { $ref: getSchemaPath(BlogListItemResponseDto) },
+            },
+            categoryCounts: {
+              type: 'array',
+              items: { $ref: getSchemaPath(BlogCategoryCountResponseDto) },
+            },
+          },
+        },
+      ],
+    },
+  })
+  async findAll(@Query() dto: FindBlogPublicDto): Promise<BlogListResponse> {
+    const { data, total, categoryCounts } =
+      await this.blogsService.findAllPublic(dto);
 
     return {
       success: true,
       message: 'Blogs fetched successfully',
       data,
       total,
+      categoryCounts,
     };
   }
 

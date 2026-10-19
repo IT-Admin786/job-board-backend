@@ -15,12 +15,15 @@ import {
 import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogFindOne } from '@/blog/blogs/types';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
+import { ActiveStatusEnum } from '@/shared/types';
+import { BlogRevalidationService } from './blog-revalidation.service';
 
 @Injectable()
 export class BlogsService {
   constructor(
     private readonly blogRepository: BlogRepository,
     private readonly blogMediaService: BlogMediaService,
+    private readonly blogRevalidationService: BlogRevalidationService,
   ) {}
 
   async findAll(dto: FindBlogDto) {
@@ -29,14 +32,26 @@ export class BlogsService {
     return { data: blogs, total };
   }
 
-  // Public listings only ever show published blogs.
+  // Public listings only ever show published blogs and active categories.
+  // The page of blogs and the per-category counts are fetched in parallel,
+  // and blogTags is flattened into a plain categories list.
   async findAllPublic(dto: FindBlogPublicDto) {
-    const [blogs, total] = await this.blogRepository.findAll({
-      ...dto,
-      status: BlogFilterStatusEnum.PUBLISHED,
-    });
+    const filters = { ...dto, status: BlogFilterStatusEnum.PUBLISHED };
 
-    return { data: blogs, total };
+    const [[blogs, total], categoryCounts] = await Promise.all([
+      this.blogRepository.findAll(filters, ActiveStatusEnum.ACTIVE),
+      this.blogRepository.countByCategory(filters),
+    ]);
+
+    const data = blogs.map(({ blogTags, ...blog }) => ({
+      ...blog,
+      categories: blogTags
+        .filter((blogTag) => blogTag.tag)
+        .map(({ tag }) => ({ tagId: tag.tagId, name: tag.name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
+    }));
+
+    return { data, total, categoryCounts };
   }
 
   async findDetailById(blogId: string) {
@@ -115,6 +130,8 @@ export class BlogsService {
       (manager, blogId) => this.blogMediaService.sync(blogId, sync, manager),
     );
 
+    this.blogRevalidationService.revalidate(blog.slug);
+
     return this.findDetailById(blog.blogId);
   }
 
@@ -135,6 +152,9 @@ export class BlogsService {
     } = dto;
 
     const blog = await this.findById(blogId);
+    // The update merges into this entity, so keep the slug the portal may
+    // still have cached.
+    const previousSlug = blog.slug;
 
     if (dto.slug) {
       await this.checkExistingBlog({ slug: dto.slug }, blogId);
@@ -165,6 +185,8 @@ export class BlogsService {
       (manager) => this.blogMediaService.sync(blogId, sync, manager),
     );
 
+    this.blogRevalidationService.revalidate(previousSlug, blog.slug);
+
     return this.findDetailById(blogId);
   }
 
@@ -176,6 +198,7 @@ export class BlogsService {
     }
 
     await this.blogRepository.publish(blog);
+    this.blogRevalidationService.revalidate(blog.slug);
 
     return this.findDetailById(blogId);
   }
@@ -188,6 +211,7 @@ export class BlogsService {
     }
 
     await this.blogRepository.archive(blog);
+    this.blogRevalidationService.revalidate(blog.slug);
 
     return this.findDetailById(blogId);
   }
@@ -202,14 +226,18 @@ export class BlogsService {
     }
 
     await this.blogRepository.unarchive(blog);
+    this.blogRevalidationService.revalidate(blog.slug);
 
     return this.findDetailById(blogId);
   }
 
   async delete(blogId: string) {
-    await this.findById(blogId);
+    const blog = await this.findById(blogId);
 
-    return this.blogRepository.delete(blogId);
+    const result = await this.blogRepository.delete(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
+
+    return result;
   }
 
   async restore(blogId: string) {
@@ -223,21 +251,26 @@ export class BlogsService {
     // have taken it while this one was deleted.
     await this.checkExistingBlog({ slug: blog.slug }, blogId);
 
-    return this.blogRepository.restore(blogId);
+    const result = await this.blogRepository.restore(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
+
+    return result;
   }
 
   // Likes are a plain counter: individual likes aren't stored, so there is
   // no per-user "already liked" check.
   async like(blogId: string) {
-    await this.findPublishedById(blogId);
+    const blog = await this.findPublishedById(blogId);
 
     await this.blogRepository.incrementLikeCount(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
   }
 
   async unlike(blogId: string) {
-    await this.findById(blogId);
+    const blog = await this.findById(blogId);
 
     await this.blogRepository.decrementLikeCount(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
   }
 
   // ====== Helper functions ======

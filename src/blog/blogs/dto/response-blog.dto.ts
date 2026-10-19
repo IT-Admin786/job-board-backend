@@ -64,6 +64,24 @@ export class BlogMediaResponseDto {
   media: BlogMediaFileResponseDto;
 }
 
+export class BlogCategoryResponseDto {
+  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
+  tagId: string;
+
+  @ApiProperty({ example: 'Autism' })
+  name: string;
+}
+
+export class BlogCategoryCountResponseDto extends BlogCategoryResponseDto {
+  @ApiProperty({
+    description:
+      'blogs in this category matching the search/status filters, ' +
+      'ignoring tagId and pagination',
+    example: 8,
+  })
+  blogCount: number;
+}
+
 export class BlogResponseDto extends BaseResponseDto {
   @ApiProperty({ example: '0776f4c2-b2c7-4aee-9347-330d697d4d00' })
   blogId: string;
@@ -143,6 +161,12 @@ export class BlogResponseDto extends BaseResponseDto {
 
   @ApiProperty({ example: 4 })
   commentCount: number;
+}
+
+// Listing items also carry the blog's categories (tags), sorted by name.
+export class BlogListItemResponseDto extends BlogResponseDto {
+  @ApiProperty({ type: [BlogCategoryResponseDto] })
+  categories: BlogCategoryResponseDto[];
 }
 
 // Single-blog responses also carry the blog's media: the featured media

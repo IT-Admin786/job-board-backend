@@ -1,20 +1,23 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
+import { MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import {
+  BlogCategoryCount,
   BlogCreate,
   BlogFindOne,
   BlogUpdate,
   SaveBlogMediaCallback,
 } from '@/blog/blogs/types';
+import { TagEntity } from '@/blog/tags/entity';
 import {
   BlogFilterStatusEnum,
   BlogSortByEnum,
   BlogStatusEnum,
 } from '@/blog/types';
+import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -24,20 +27,23 @@ export class BlogRepository {
     private readonly repository: Repository<BlogEntity>,
   ) {}
 
-  async findAll(dto: FindBlogDto) {
+  // With categoryStatus, each blog also comes with its categories (tags) of
+  // that status; it limits the attached tags, not the blogs returned.
+  async findAll(dto: FindBlogDto, categoryStatus?: ActiveStatusEnum) {
     const queryBuilder = this.createDetailQueryBuilder();
 
+    if (categoryStatus) {
+      queryBuilder
+        .leftJoinAndSelect('blog.blogTags', 'blogTag')
+        .leftJoinAndSelect('blogTag.tag', 'tag', 'tag.status = :tagStatus', {
+          tagStatus: categoryStatus,
+        });
+    }
+
     if (dto.search) {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.orWhere('blog.title ILIKE :search', {
-            search: `%${dto.search}%`,
-          });
-          qb.orWhere('blog.excerpt ILIKE :search', {
-            search: `%${dto.search}%`,
-          });
-        }),
-      );
+      queryBuilder.andWhere(this.searchCondition(), {
+        search: `%${dto.search}%`,
+      });
     }
 
     if (dto.status && dto.status !== BlogFilterStatusEnum.ALL) {
@@ -69,6 +75,41 @@ export class BlogRepository {
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder.getManyAndCount();
+  }
+
+  // Blog count per active category, honouring the search and status filters
+  // but not tagId or pagination, so every category keeps its full count.
+  // Categories without matching blogs are included with a count of 0.
+  async countByCategory(dto: FindBlogDto): Promise<BlogCategoryCount[]> {
+    const blogConditions = [];
+
+    if (dto.search) {
+      blogConditions.push(this.searchCondition());
+    }
+
+    if (dto.status && dto.status !== BlogFilterStatusEnum.ALL) {
+      blogConditions.push('blog.status = :status');
+    }
+
+    const rows = await this.repository.manager
+      .createQueryBuilder(TagEntity, 'tag')
+      .leftJoin('tag.blogTags', 'blogTag')
+      .leftJoin(
+        'blogTag.blog',
+        'blog',
+        blogConditions.length ? blogConditions.join(' AND ') : undefined,
+        { search: `%${dto.search}%`, status: dto.status },
+      )
+      .select('tag.tagId', 'tagId')
+      .addSelect('tag.name', 'name')
+      .addSelect('COUNT(DISTINCT blog.blogId)::int', 'blogCount')
+      .where('tag.status = :tagStatus', { tagStatus: ActiveStatusEnum.ACTIVE })
+      .groupBy('tag.tagId')
+      .addGroupBy('tag.name')
+      .orderBy('tag.name', 'ASC')
+      .getRawMany<BlogCategoryCount>();
+
+    return rows;
   }
 
   async findDetailById(
@@ -196,6 +237,12 @@ export class BlogRepository {
   }
 
   // ====== Helper functions ======
+
+  // Parenthesised, since a plain string condition isn't wrapped by TypeORM
+  // and the OR would otherwise escape the other filters.
+  private searchCondition() {
+    return '(blog.title ILIKE :search OR blog.excerpt ILIKE :search)';
+  }
 
   // Blog + author. likeCount is a column on the blog itself and commentCount
   // is a virtual column on the entity.
