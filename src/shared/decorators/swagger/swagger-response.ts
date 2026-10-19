@@ -112,9 +112,13 @@ export function ApiSuccessArrayResponse<TModel extends Type<object>>(
   );
 }
 
+// data is a page of model items by default. With isArray: false, data is a
+// single model object that holds the page itself (e.g. alongside extra
+// aggregates) and total still counts the paginated items.
 export function ApiPaginationResponse<TModel extends Type<object>>(
   model: TModel,
   description: string,
+  { isArray = true }: { isArray?: boolean } = {},
 ) {
   return applyDecorators(
     ApiExtraModels(ApiPaginationResponseDto, model),
@@ -128,12 +132,9 @@ export function ApiPaginationResponse<TModel extends Type<object>>(
           },
           {
             properties: {
-              data: {
-                type: 'array',
-                items: {
-                  $ref: getSchemaPath(model),
-                },
-              },
+              data: isArray
+                ? { type: 'array', items: { $ref: getSchemaPath(model) } }
+                : { $ref: getSchemaPath(model) },
             },
           },
         ],

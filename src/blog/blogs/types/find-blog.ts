@@ -15,6 +15,14 @@ export type BlogListItem = Omit<BlogEntity, 'blogTags'> & {
   categories: Pick<BlogCategoryCount, 'tagId' | 'name'>[];
 };
 
-export interface BlogListResponse extends ApiPaginationResponseDto<BlogListItem> {
-  categoryCounts: BlogCategoryCount[];
+// The page of blogs sits in data next to the category counts, so data is an
+// object rather than the usual array; total still counts blogs.
+export interface BlogListResponse extends Omit<
+  ApiPaginationResponseDto<BlogListItem>,
+  'data'
+> {
+  data: {
+    blogs: BlogListItem[];
+    categoryCounts: BlogCategoryCount[];
+  };
 }

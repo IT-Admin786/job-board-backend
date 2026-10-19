@@ -169,6 +169,17 @@ export class BlogListItemResponseDto extends BlogResponseDto {
   categories: BlogCategoryResponseDto[];
 }
 
+export class BlogListResponseDto {
+  @ApiProperty({ type: [BlogListItemResponseDto] })
+  blogs: BlogListItemResponseDto[];
+
+  @ApiProperty({
+    type: [BlogCategoryCountResponseDto],
+    description: 'every active category with its blog count, sorted by name',
+  })
+  categoryCounts: BlogCategoryCountResponseDto[];
+}
+
 // Single-blog responses also carry the blog's media: the featured media
 // first, then content media in display order.
 export class BlogDetailResponseDto extends BlogResponseDto {

@@ -45,7 +45,7 @@ export class BlogsService {
       this.blogRepository.countByCategory(filters),
     ]);
 
-    const data = blogs.map(({ blogTags, ...blog }) => ({
+    const blogsWithCategories = blogs.map(({ blogTags, ...blog }) => ({
       ...blog,
       categories: blogTags
         .filter((blogTag) => blogTag.tag)
@@ -53,7 +53,10 @@ export class BlogsService {
         .sort((a, b) => a.name.localeCompare(b.name)),
     }));
 
-    return { data, total, categoryCounts };
+    return {
+      data: { blogs: blogsWithCategories, categoryCounts },
+      total,
+    };
   }
 
   async findDetailById(blogId: string) {

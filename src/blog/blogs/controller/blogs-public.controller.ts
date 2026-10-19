@@ -1,29 +1,22 @@
 import { Controller, Get, Post, Query } from '@nestjs/common';
-import {
-  ApiExtraModels,
-  ApiNotFoundResponse,
-  ApiOkResponse,
-  ApiOperation,
-  ApiTags,
-  getSchemaPath,
-} from '@nestjs/swagger';
+import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
-  BlogCategoryCountResponseDto,
   BlogDetailResponseDto,
-  BlogListItemResponseDto,
+  BlogListResponseDto,
   FindBlogPublicDto,
 } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
 import { BlogListResponse } from '@/blog/blogs/types';
 import {
+  ApiPaginationResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
   SlugParam,
   UuidParam,
 } from '@/shared/decorators';
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { ApiResponseDto } from '@/shared/dto';
 
 @Controller('blogs')
 @ApiTags('Blogs Public')
@@ -32,41 +25,17 @@ export class BlogsPublicController {
 
   @Get()
   @ApiOperation({ summary: 'Find published blogs based on filters' })
-  @ApiExtraModels(
-    ApiPaginationResponseDto,
-    BlogListItemResponseDto,
-    BlogCategoryCountResponseDto,
-  )
-  @ApiOkResponse({
-    description: 'Blogs fetched successfully',
-    schema: {
-      allOf: [
-        { $ref: getSchemaPath(ApiPaginationResponseDto) },
-        {
-          properties: {
-            data: {
-              type: 'array',
-              items: { $ref: getSchemaPath(BlogListItemResponseDto) },
-            },
-            categoryCounts: {
-              type: 'array',
-              items: { $ref: getSchemaPath(BlogCategoryCountResponseDto) },
-            },
-          },
-        },
-      ],
-    },
+  @ApiPaginationResponse(BlogListResponseDto, 'Blogs fetched successfully', {
+    isArray: false,
   })
   async findAll(@Query() dto: FindBlogPublicDto): Promise<BlogListResponse> {
-    const { data, total, categoryCounts } =
-      await this.blogsService.findAllPublic(dto);
+    const { data, total } = await this.blogsService.findAllPublic(dto);
 
     return {
       success: true,
       message: 'Blogs fetched successfully',
       data,
       total,
-      categoryCounts,
     };
   }
 
