@@ -250,12 +250,9 @@ export class JobApplicationRepository {
     return this.repository.update({ jobApplicationId }, dto);
   }
 
-  // Soft deletes the other live applications for the same job that share
-  // the parsed email or primary mobile, with their attachments, and writes
-  // the candidate fields in one transaction, so a failure keeps the old
-  // applications. Returns the removed attachments' urls so their files can
-  // be deleted after commit.
-  async replaceDuplicatesAndUpdateCandidateFields(
+  // ====== Helper functions ======
+
+  async runReplaceDuplicates(
     jobApplicationId: string,
     jobId: string,
     fields: UpdateCandidateFieldsInput,
@@ -291,8 +288,6 @@ export class JobApplicationRepository {
       return removedAttachmentUrls;
     });
   }
-
-  // ====== Helper functions ======
 
   // Missing email/mobile never match, so an application is only a
   // duplicate on a value both actually have. Rows are locked so a

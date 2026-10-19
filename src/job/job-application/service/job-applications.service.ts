@@ -126,7 +126,7 @@ export class JobApplicationsService {
     fields: UpdateCandidateFieldsInput,
   ) {
     const removedAttachmentUrls =
-      await this.jobApplicationRepository.replaceDuplicatesAndUpdateCandidateFields(
+      await this.jobApplicationRepository.runReplaceDuplicates(
         jobApplicationId,
         jobId,
         fields,
