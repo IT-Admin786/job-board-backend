@@ -1,6 +1,7 @@
 import {
   ConflictException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 
@@ -24,6 +25,8 @@ import { FileUploadFolderEnum } from '@/shared/types';
 
 @Injectable()
 export class JobApplicationsService {
+  private readonly logger = new Logger(JobApplicationsService.name);
+
   constructor(
     private readonly jobApplicationRepository: JobApplicationRepository,
     private readonly jobsService: JobsService,
@@ -112,17 +115,34 @@ export class JobApplicationsService {
     return this.findOneOrFail(jobApplicationId);
   }
 
-  // Used by ResumeService.applyCandidateFields to persist parsed resume
-  // data onto the job application — no read-modify-write needed since it's
-  // an unconditional field-level update, unlike updateStatus() above.
-  async updateCandidateFields(
+  // Used by ResumeService.applyCandidateFields: an earlier application for
+  // the same job with the same parsed email or primary mobile is replaced
+  // by this one. The old resume files are only deleted from storage once
+  // the database change has committed, and best effort — a storage failure
+  // leaves an orphaned file rather than failing the upload.
+  async replaceDuplicatesAndUpdateCandidateFields(
     jobApplicationId: string,
+    jobId: string,
     fields: UpdateCandidateFieldsInput,
   ) {
-    await this.jobApplicationRepository.updateCandidateFields(
-      jobApplicationId,
-      fields,
-    );
+    const removedAttachmentUrls =
+      await this.jobApplicationRepository.runReplaceDuplicates(
+        jobApplicationId,
+        jobId,
+        fields,
+      );
+
+    if (removedAttachmentUrls.length === 0) {
+      return;
+    }
+
+    await this.fileUploadService
+      .deleteMany(removedAttachmentUrls)
+      .catch((error) => {
+        this.logger.warn(
+          `Failed to delete replaced job application files: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
   }
 
   async updateStatus(

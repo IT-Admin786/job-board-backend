@@ -5,7 +5,7 @@ import { BaseAddressRequestWithoutLabelDto } from '@/shared/dto';
 
 // Candidate fields normalized from a parsed resume that may be persisted
 // onto a job application — see ResumeService.applyCandidateFields and
-// JobApplicationRepository.updateCandidateFields.
+// JobApplicationRepository.replaceDuplicatesAndUpdateCandidateFields.
 export type UpdateCandidateFieldsInput = Partial<
   Pick<
     JobApplicationEntity,

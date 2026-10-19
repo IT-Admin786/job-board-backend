@@ -63,7 +63,9 @@ export class ResumeService {
    * jobId must reference an existing job (404 otherwise); a new
    * JobApplication is created for it, and the successfully parsed candidate
    * data — the only source of candidate information, since the request
-   * carries none — is persisted onto it.
+   * carries none — is persisted onto it. An earlier application for the
+   * same job with the same parsed email or phone is replaced by the new one
+   * (see JobApplicationsService.replaceDuplicatesAndUpdateCandidateFields).
    */
   async uploadAndParse(
     jobId: string,
@@ -88,6 +90,7 @@ export class ResumeService {
 
     return this.parseAndPersist(
       jobApplicationId,
+      jobId,
       attachment,
       file.buffer,
       file.originalname,
@@ -98,6 +101,7 @@ export class ResumeService {
 
   private async parseAndPersist(
     jobApplicationId: string,
+    jobId: string,
     attachment: UploadedAttachment,
     buffer: Buffer,
     fileName: string,
@@ -127,7 +131,12 @@ export class ResumeService {
       } = await this.syncContact(candidate);
 
       try {
-        await this.applyCandidateFields(jobApplicationId, contactId, candidate);
+        await this.applyCandidateFields(
+          jobApplicationId,
+          jobId,
+          contactId,
+          candidate,
+        );
       } catch (error) {
         // A brand-new applicant Contact was just inserted specifically to
         // be linked to this application — if linking it now fails, don't
@@ -472,6 +481,7 @@ export class ResumeService {
 
   private async applyCandidateFields(
     jobApplicationId: string,
+    jobId: string,
     contactId: string | null,
     data: NormalizedResumeData,
   ): Promise<void> {
@@ -500,8 +510,9 @@ export class ResumeService {
 
     if (Object.keys(fields).length === 0) return;
 
-    await this.jobApplicationsService.updateCandidateFields(
+    await this.jobApplicationsService.replaceDuplicatesAndUpdateCandidateFields(
       jobApplicationId,
+      jobId,
       fields,
     );
   }
