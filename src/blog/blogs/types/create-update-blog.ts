@@ -2,8 +2,12 @@ import { EntityManager } from 'typeorm';
 
 import { CreateBlogDto } from '@/blog/blogs/dto';
 
-// The blog's own columns; media ids are saved to blog_media instead.
-type BlogColumns = Omit<CreateBlogDto, 'featuredMediaId' | 'contentMediaIds'>;
+// The blog's own columns; media ids are saved to blog_media and tag ids to
+// blog_tags instead.
+type BlogColumns = Omit<
+  CreateBlogDto,
+  'featuredMediaId' | 'contentMediaIds' | 'tagIds'
+>;
 
 export type BlogCreate = BlogColumns & {
   authorId: string;

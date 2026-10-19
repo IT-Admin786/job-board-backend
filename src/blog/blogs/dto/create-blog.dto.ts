@@ -89,4 +89,16 @@ export class CreateBlogDto {
   @IsUUID(undefined, { each: true })
   @ArrayMaxSize(100)
   contentMediaIds?: string[];
+
+  @StringArrayField({
+    description:
+      'ids of active categories (tags) for the blog. On update this ' +
+      'replaces the current categories; omit it to keep them, or send an ' +
+      'empty list to remove them all',
+    example: ['3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90'],
+    optional: true,
+  })
+  @IsUUID(undefined, { each: true })
+  @ArrayMaxSize(100)
+  tagIds?: string[];
 }

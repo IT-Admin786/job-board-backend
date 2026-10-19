@@ -1,7 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { MoreThan, Repository, SelectQueryBuilder } from 'typeorm';
+import {
+  EntityManager,
+  MoreThan,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 
+import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import {
@@ -196,6 +202,27 @@ export class BlogRepository {
 
       return savedBlog;
     });
+  }
+
+  async findTagIds(blogId: string) {
+    const blogTags = await this.repository.manager.find(BlogTagEntity, {
+      where: { blogId },
+    });
+
+    return blogTags.map((blogTag) => blogTag.tagId);
+  }
+
+  // Replaces the blog's categories with exactly tagIds, inside the caller's
+  // transaction.
+  async replaceTags(manager: EntityManager, blogId: string, tagIds: string[]) {
+    await manager.delete(BlogTagEntity, { blogId });
+
+    if (tagIds.length) {
+      await manager.insert(
+        BlogTagEntity,
+        tagIds.map((tagId) => ({ blogId, tagId })),
+      );
+    }
   }
 
   async publish(blog: BlogEntity) {

@@ -14,6 +14,7 @@ import {
 } from '@/blog/blogs/dto';
 import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogFindOne } from '@/blog/blogs/types';
+import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { ActiveStatusEnum } from '@/shared/types';
 import { BlogRevalidationService } from './blog-revalidation.service';
@@ -24,6 +25,7 @@ export class BlogsService {
     private readonly blogRepository: BlogRepository,
     private readonly blogMediaService: BlogMediaService,
     private readonly blogRevalidationService: BlogRevalidationService,
+    private readonly tagsService: TagsService,
   ) {}
 
   async findAll(dto: FindBlogDto) {
@@ -107,9 +109,10 @@ export class BlogsService {
     dto: CreateBlogDto,
     featuredImage?: Express.Multer.File,
   ) {
-    const { featuredMediaId, contentMediaIds, ...blogDto } = dto;
+    const { featuredMediaId, contentMediaIds, tagIds, ...blogDto } = dto;
 
     await this.checkExistingBlog({ slug: dto.slug });
+    await this.checkAssignableTags(null, tagIds);
 
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
@@ -127,7 +130,13 @@ export class BlogsService {
           publishedAt: new Date(),
         }),
       },
-      (manager, blogId) => this.blogMediaService.sync(blogId, sync, manager),
+      async (manager, blogId) => {
+        await this.blogMediaService.sync(blogId, sync, manager);
+
+        if (tagIds) {
+          await this.blogRepository.replaceTags(manager, blogId, tagIds);
+        }
+      },
     );
 
     this.blogRevalidationService.revalidate(blog.slug);
@@ -148,6 +157,7 @@ export class BlogsService {
       featuredMediaId,
       contentMediaIds,
       removeFeaturedMedia,
+      tagIds,
       ...blogDto
     } = dto;
 
@@ -159,6 +169,8 @@ export class BlogsService {
     if (dto.slug) {
       await this.checkExistingBlog({ slug: dto.slug }, blogId);
     }
+
+    await this.checkAssignableTags(blogId, tagIds);
 
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
@@ -182,7 +194,13 @@ export class BlogsService {
         }),
         ...(isBeingPublished && { publishedAt: new Date() }),
       },
-      (manager) => this.blogMediaService.sync(blogId, sync, manager),
+      async (manager) => {
+        await this.blogMediaService.sync(blogId, sync, manager);
+
+        if (tagIds) {
+          await this.blogRepository.replaceTags(manager, blogId, tagIds);
+        }
+      },
     );
 
     this.blogRevalidationService.revalidate(previousSlug, blog.slug);
@@ -274,6 +292,23 @@ export class BlogsService {
   }
 
   // ====== Helper functions ======
+
+  // Newly added categories must exist and be active. Ones the blog already
+  // has may stay even if they were deactivated since.
+  async checkAssignableTags(blogId: string | null, tagIds?: string[]) {
+    if (!tagIds?.length) {
+      return;
+    }
+
+    const currentTagIds = blogId
+      ? new Set(await this.blogRepository.findTagIds(blogId))
+      : new Set<string>();
+    const newTagIds = tagIds.filter((tagId) => !currentTagIds.has(tagId));
+
+    if (newTagIds.length) {
+      await this.tagsService.findActiveByIds(newTagIds);
+    }
+  }
 
   async checkExistingBlog(dto: BlogFindOne, ignoreId?: string) {
     const existingBlog = await this.blogRepository.findOne(dto, ignoreId);
