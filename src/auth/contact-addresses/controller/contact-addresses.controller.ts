@@ -3,50 +3,141 @@ import {
   Controller,
   Delete,
   Get,
-  Param,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
-import { ApiTags } from '@nestjs/swagger';
+import {
+  ApiConflictResponse,
+  ApiNotFoundResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import {
+  ContactAddressResponseDto,
   CreateContactAddressDto,
+  FindContactAddressDto,
   UpdateContactAddressDto,
 } from '@/auth/contact-addresses/dto';
 import { ContactAddressesService } from '@/auth/contact-addresses/service';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  ApiSuccessResponseNoData,
+  UuidParam,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/contact-addresses')
 @ApiTags('Contact Addresses')
+@StaffAuth()
 export class ContactAddressesController {
   constructor(
     private readonly contactAddressesService: ContactAddressesService,
   ) {}
 
-  @Post()
-  create(@Body() createContactAddressDto: CreateContactAddressDto) {
-    return this.contactAddressesService.create(createContactAddressDto);
-  }
-
   @Get()
-  findAll() {
-    return this.contactAddressesService.findAll();
+  @ApiOperation({ summary: 'Find contact addresses based on filters' })
+  @ApiPaginationResponse(
+    ContactAddressResponseDto,
+    'Contact addresses fetched successfully',
+  )
+  async findAll(
+    @Query() dto: FindContactAddressDto,
+  ): Promise<ApiPaginationResponseDto<ContactAddressResponseDto>> {
+    const { data, total } = await this.contactAddressesService.findAll(dto);
+
+    return {
+      success: true,
+      message: 'Contact addresses fetched successfully',
+      data,
+      total,
+    };
   }
 
-  @Get(':id')
-  findOne(@Param('id') id: string) {
-    return this.contactAddressesService.findOne(+id);
+  @Get(':contactAddressId')
+  @ApiOperation({ summary: 'Find contact address based on id' })
+  @ApiSuccessResponse(
+    ContactAddressResponseDto,
+    'Contact address found successfully',
+  )
+  @ApiNotFoundResponse({ description: 'Contact address not found' })
+  async findById(
+    @UuidParam('contactAddressId') contactAddressId: string,
+  ): Promise<ApiResponseDto<ContactAddressResponseDto>> {
+    const address =
+      await this.contactAddressesService.findById(contactAddressId);
+
+    return {
+      success: true,
+      message: 'Contact address found successfully',
+      data: address,
+    };
   }
 
-  @Patch(':id')
-  update(
-    @Param('id') id: string,
-    @Body() updateContactAddressDto: UpdateContactAddressDto,
-  ) {
-    return this.contactAddressesService.update(+id, updateContactAddressDto);
+  @Post()
+  @ApiOperation({ summary: 'Create new contact address' })
+  @ApiCreatedSuccessResponse(
+    ContactAddressResponseDto,
+    'Contact address created successfully',
+  )
+  @ApiNotFoundResponse({ description: 'Contact not found' })
+  @ApiConflictResponse({
+    description: 'Address with same label already exists for this contact',
+  })
+  async create(
+    @Body() dto: CreateContactAddressDto,
+  ): Promise<ApiResponseDto<ContactAddressResponseDto>> {
+    const address = await this.contactAddressesService.create(dto);
+
+    return {
+      success: true,
+      message: 'Contact address created successfully',
+      data: address,
+    };
   }
 
-  @Delete(':id')
-  remove(@Param('id') id: string) {
-    return this.contactAddressesService.remove(+id);
+  @Patch(':contactAddressId')
+  @ApiOperation({ summary: 'Update contact address data' })
+  @ApiSuccessResponse(
+    ContactAddressResponseDto,
+    'Contact address updated successfully',
+  )
+  @ApiNotFoundResponse({ description: 'Contact address not found' })
+  @ApiConflictResponse({
+    description: 'Address with same label already exists for this contact',
+  })
+  async update(
+    @UuidParam('contactAddressId') contactAddressId: string,
+    @Body() dto: UpdateContactAddressDto,
+  ): Promise<ApiResponseDto<ContactAddressResponseDto>> {
+    const address = await this.contactAddressesService.update(
+      contactAddressId,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Contact address updated successfully',
+      data: address,
+    };
+  }
+
+  @Delete(':contactAddressId')
+  @ApiOperation({ summary: 'Delete contact address data' })
+  @ApiSuccessResponseNoData('Contact address deleted successfully')
+  @ApiNotFoundResponse({ description: 'Contact address not found' })
+  async delete(
+    @UuidParam('contactAddressId') contactAddressId: string,
+  ): Promise<ApiResponseDto> {
+    await this.contactAddressesService.delete(contactAddressId);
+
+    return {
+      success: true,
+      message: 'Contact address deleted successfully',
+    };
   }
 }

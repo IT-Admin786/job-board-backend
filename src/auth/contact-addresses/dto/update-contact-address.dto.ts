@@ -1,7 +1,9 @@
-import { PartialType } from '@nestjs/mapped-types';
+import { OmitType, PartialType } from '@nestjs/swagger';
 
 import { CreateContactAddressDto } from './create-contact-address.dto';
 
+// An address can't be moved to another contact, so contactId isn't
+// updatable.
 export class UpdateContactAddressDto extends PartialType(
-  CreateContactAddressDto,
+  OmitType(CreateContactAddressDto, ['contactId'] as const),
 ) {}
