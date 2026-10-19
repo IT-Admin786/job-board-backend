@@ -20,7 +20,6 @@ import {
   FindContactAddressDto,
   UpdateContactAddressDto,
 } from '@/auth/contact-addresses/dto';
-import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactAddressesService } from '@/auth/contact-addresses/service';
 import {
   ApiCreatedSuccessResponse,
@@ -48,7 +47,7 @@ export class ContactAddressesController {
   )
   async findAll(
     @Query() dto: FindContactAddressDto,
-  ): Promise<ApiPaginationResponseDto<ContactAddressEntity>> {
+  ): Promise<ApiPaginationResponseDto<ContactAddressResponseDto>> {
     const { data, total } = await this.contactAddressesService.findAll(dto);
 
     return {
@@ -68,7 +67,7 @@ export class ContactAddressesController {
   @ApiNotFoundResponse({ description: 'Contact address not found' })
   async findById(
     @UuidParam('contactAddressId') contactAddressId: string,
-  ): Promise<ApiResponseDto<ContactAddressEntity>> {
+  ): Promise<ApiResponseDto<ContactAddressResponseDto>> {
     const address =
       await this.contactAddressesService.findById(contactAddressId);
 
@@ -91,7 +90,7 @@ export class ContactAddressesController {
   })
   async create(
     @Body() dto: CreateContactAddressDto,
-  ): Promise<ApiResponseDto<ContactAddressEntity>> {
+  ): Promise<ApiResponseDto<ContactAddressResponseDto>> {
     const address = await this.contactAddressesService.create(dto);
 
     return {
@@ -114,7 +113,7 @@ export class ContactAddressesController {
   async update(
     @UuidParam('contactAddressId') contactAddressId: string,
     @Body() dto: UpdateContactAddressDto,
-  ): Promise<ApiResponseDto<ContactAddressEntity>> {
+  ): Promise<ApiResponseDto<ContactAddressResponseDto>> {
     const address = await this.contactAddressesService.update(
       contactAddressId,
       dto,
