@@ -22,6 +22,7 @@ import {
   ContactUniqueFields,
   ContactUpdate,
   CreateApplicantContactInput,
+  CreateEmployerContactInput,
 } from '@/auth/contacts/type';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
@@ -51,7 +52,7 @@ export class ContactsService {
     const role = await this.rolesService.findOrCreateEmployerRole();
 
     const existingContact = await this.contactRepository.findByEmail(workEmail);
-    if (existingContact) {
+    if (existingContact && !this.isEmployer(existingContact)) {
       return this.onboardExistingEmployer(
         existingContact,
         role.roleId,
@@ -60,34 +61,21 @@ export class ContactsService {
       );
     }
 
-    const emailsAndMobiles = {
-      emails: [workEmail],
-      mobiles: [mobile],
-    };
-
-    await this.checkForConflicts({
-      ...emailsAndMobiles,
-      linkedinUrl: profile.linkedinUrl,
-    });
-
-    const contact = await this.contactRepository.create(
+    const contact = await this.createContactWithoutPassword(
       {
         ...profile,
-        roleId: role.roleId,
-        passwordHash: null,
-        deactivatedAt: null,
+        lastName: profile.lastName ?? null,
+        email: workEmail,
+        mobile,
       },
-      emailsAndMobiles,
-      {
-        onCreateEmailsAndMobiles: (manager, newContact, newEmailsAndMobiles) =>
-          this.createEmailsAndMobiles(manager, newContact, newEmailsAndMobiles),
-      },
+      role.roleId,
     );
 
     return this.findEmployerProfile(contact.contactId);
   }
 
-  // workEmail / mobile replace the contact's emails / mobiles.
+  // mobile replaces the contact's mobiles. The work email can't be changed
+  // here, since the new address would never be verified.
   async updateEmployerAccount(
     contactId: string,
     dto: UpdateEmployerAccountDto,
@@ -98,9 +86,8 @@ export class ContactsService {
       throw new ForbiddenException('Contact is not an employer');
     }
 
-    const { workEmail, mobile, ...profile } = dto;
+    const { mobile, ...profile } = dto;
     const emailsAndMobiles = {
-      emails: workEmail ? [workEmail] : undefined,
       mobiles: mobile ? [mobile] : undefined,
     };
 
@@ -301,9 +288,10 @@ export class ContactsService {
 
   // ====== Helper functions ======
 
-  // Shared by createApplicantContact() / createEmployerContact().
+  // Shared by createApplicantContact() / createEmployerContact() /
+  // saveEmployerAccount().
   private async createContactWithoutPassword(
-    input: CreateApplicantContactInput,
+    input: CreateEmployerContactInput,
     roleId: string,
   ): Promise<ContactEntity> {
     const emails = [input.email];
@@ -325,6 +313,8 @@ export class ContactsService {
       lastName: input.lastName || null,
       linkedinUrl,
       dob: input.dob,
+      gender: input.gender,
+      unverifiedSchoolName: input.unverifiedSchoolName,
       roleId,
       passwordHash: null,
       deactivatedAt: null,

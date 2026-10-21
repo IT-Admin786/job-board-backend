@@ -1,9 +1,9 @@
-import { PartialType } from '@nestjs/swagger';
+import { OmitType, PartialType } from '@nestjs/swagger';
 
 import { SaveEmployerAccountDto } from './save-employer-account.dto';
 
-// Every field is optional. A nested array that is sent replaces all of the
-// employer's existing rows of that kind; one that is left out is not touched.
+// Every field is optional. The work email is left out: it's the login
+// address, and changing it here would skip verifying the new one.
 export class UpdateEmployerAccountDto extends PartialType(
-  SaveEmployerAccountDto,
+  OmitType(SaveEmployerAccountDto, ['workEmail'] as const),
 ) {}

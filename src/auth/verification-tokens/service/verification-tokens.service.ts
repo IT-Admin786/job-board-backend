@@ -9,6 +9,7 @@ import {
   FindVerificationTokenDto,
   UpdateVerificationTokenDto,
 } from '@/auth/verification-tokens/dto';
+import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { VerificationTokenRepository } from '@/auth/verification-tokens/repository';
 import { VerificationTokenPurposeEnum } from '@/shared/types';
 
@@ -28,11 +29,28 @@ export class VerificationTokensService {
     };
   }
 
-  async findOneForEmailVerification(contactId: string) {
-    return await this.verificationTokenRepository.findOneForEmailVerification({
+  async findLatest(contactId: string, purpose: VerificationTokenPurposeEnum) {
+    return await this.verificationTokenRepository.findLatest({
       contactId,
-      purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+      purpose,
     });
+  }
+
+  // Returns the failed attempt count after this one.
+  async incrementFailedAttempts(verificationToken: VerificationTokenEntity) {
+    return await this.verificationTokenRepository.incrementFailedAttempts(
+      verificationToken,
+    );
+  }
+
+  async deleteAllForContact(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+  ) {
+    return await this.verificationTokenRepository.deleteAllForContact(
+      contactId,
+      purpose,
+    );
   }
 
   async findById(verificationTokenId: string) {

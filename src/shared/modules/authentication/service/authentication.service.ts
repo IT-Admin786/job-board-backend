@@ -6,6 +6,7 @@ import {
   HttpStatus,
   Injectable,
   InternalServerErrorException,
+  Logger,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
@@ -38,12 +39,13 @@ import {
   OauthProviderEnum,
   VerificationTokenPurposeEnum,
 } from '@/shared/types';
-import { debugLog } from '@/shared/utils';
 
 const INVALID_CREDENTIALS = 'Invalid email or password';
 const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
 const NOT_AN_EMPLOYER = 'This account is not an employer account';
 const OTP_RESEND_COOLDOWN_MINUTES = 1;
+const MAX_OTP_ATTEMPTS = 5;
+const INCORRECT_OTP = 'Incorrect email or otp';
 
 // Subjects whose tokens are backed by a row in auth.sessions.
 type SessionSubject = AuthSubjectEnum.CONTACT | AuthSubjectEnum.EMPLOYER;
@@ -55,6 +57,8 @@ const OAUTH_PROVIDER_NAMES: Partial<Record<OauthProviderEnum, string>> = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
+
   constructor(
     private readonly jwtService: JwtService,
     private readonly staffsService: StaffsService,
@@ -131,6 +135,8 @@ export class AuthService {
   // auth/employer. Same session flow as contacts, but with their own token
   // type and cookies, so a contact token is never accepted on an employer
   // route (and vice versa).
+  // Emails a one-time login code. A new code can be requested once every
+  // OTP_RESEND_COOLDOWN_MINUTES, and it replaces any earlier unused code.
   async employerEmailLogin(dto: EmailLoginDto) {
     const contact = await this.contactsService.findByEmail(dto.email);
 
@@ -138,30 +144,12 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
-    if (!this.contactsService.isEmployer(contact)) {
-      throw new UnauthorizedException(NOT_AN_EMPLOYER);
-    }
+    this.assertActiveEmployer(contact);
 
-    await this.sendEmailLoginOtp(contact.contactId, dto.email);
-  }
-
-  // Sends a new OTP only if the last one was issued more than
-  // OTP_RESEND_COOLDOWN_MINUTES ago.
-  async employerResendEmailLoginOtp(dto: EmailLoginDto) {
-    const contact = await this.contactsService.findByEmail(dto.email);
-
-    if (!contact) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS);
-    }
-
-    if (!this.contactsService.isEmployer(contact)) {
-      throw new UnauthorizedException(NOT_AN_EMPLOYER);
-    }
-
-    const lastToken =
-      await this.verificationTokensService.findOneForEmailVerification(
-        contact.contactId,
-      );
+    const lastToken = await this.verificationTokensService.findLatest(
+      contact.contactId,
+      VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+    );
 
     if (
       lastToken &&
@@ -176,21 +164,33 @@ export class AuthService {
     await this.sendEmailLoginOtp(contact.contactId, dto.email);
   }
 
+  // Same as employerEmailLogin(), which already enforces the cooldown.
+  async employerResendEmailLoginOtp(dto: EmailLoginDto) {
+    return this.employerEmailLogin(dto);
+  }
+
+  // The code is invalidated after MAX_OTP_ATTEMPTS wrong guesses.
   async verifyEmailLoginOtp(dto: VerifyEmailLoginDto) {
     const contact = await this.contactsService.findByEmail(dto.email);
 
     if (!contact) {
-      throw new BadRequestException('Incorrect email or otp');
+      throw new BadRequestException(INCORRECT_OTP);
     }
 
-    const verificationToken =
-      await this.verificationTokensService.findOneForEmailVerification(
-        contact.contactId,
-      );
+    this.assertActiveEmployer(contact);
 
-    if (!verificationToken) {
-      throw new BadRequestException('Incorrect email or otp');
+    const verificationToken = await this.verificationTokensService.findLatest(
+      contact.contactId,
+      VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+    );
+
+    if (
+      !verificationToken ||
+      verificationToken.failedAttempts >= MAX_OTP_ATTEMPTS
+    ) {
+      throw new BadRequestException(INCORRECT_OTP);
     }
+
     if (new Date() > verificationToken.expiresAt) {
       throw new BadRequestException(
         'Otp has expired, please request a new one.',
@@ -203,12 +203,29 @@ export class AuthService {
     );
 
     if (!isHashValid) {
-      throw new BadRequestException('Incorrect email or otp');
+      const failedAttempts =
+        await this.verificationTokensService.incrementFailedAttempts(
+          verificationToken,
+        );
+
+      if (failedAttempts >= MAX_OTP_ATTEMPTS) {
+        await this.verificationTokensService.deleteAllForContact(
+          contact.contactId,
+          VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+        );
+        throw new BadRequestException(
+          'Too many incorrect attempts, please request a new otp',
+        );
+      }
+
+      throw new BadRequestException(INCORRECT_OTP);
     }
 
-    await this.verificationTokensService.delete(
-      verificationToken.verificationTokenId,
+    await this.verificationTokensService.deleteAllForContact(
+      contact.contactId,
+      VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
     );
+
     return this.createContactSession(
       contact.contactId,
       AuthSubjectEnum.EMPLOYER,
@@ -286,16 +303,32 @@ export class AuthService {
 
   // Helpers
 
+  // Expects the contact to be loaded with its role (e.g. findByEmail()).
+  private assertActiveEmployer(contact: ContactEntity) {
+    if (!this.contactsService.isEmployer(contact)) {
+      throw new UnauthorizedException(NOT_AN_EMPLOYER);
+    }
+
+    if (contact.deactivatedAt !== null) {
+      throw new UnauthorizedException('This account is not active');
+    }
+  }
+
   private async sendEmailLoginOtp(contactId: string, email: string) {
     const otp = randomInt(100000, 999999);
     const otpHash = await argon2.hash(otp.toString());
 
     const expiresAt = await this.getExpiresAt();
 
+    await this.verificationTokensService.deleteAllForContact(
+      contactId,
+      VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+    );
+
     const verificationToken = await this.verificationTokensService.create({
       contactId,
       tokenHash: otpHash,
-      purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+      purpose: VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
       used: false,
       expiresAt: expiresAt.toISOString(),
     });
@@ -326,7 +359,7 @@ export class AuthService {
     );
 
     if (!otpExpirationMinutes) {
-      debugLog.error('Please set VERIFICATION_OTP_EXPIRY');
+      this.logger.error('Please set VERIFICATION_OTP_EXPIRY');
       throw new InternalServerErrorException();
     }
 
@@ -334,7 +367,7 @@ export class AuthService {
       !Number.isSafeInteger(otpExpirationMinutes) ||
       otpExpirationMinutes < 0
     ) {
-      debugLog.error('VERIFICATION_OTP_EXPIRY must be a positive integer');
+      this.logger.error('VERIFICATION_OTP_EXPIRY must be a positive integer');
       throw new InternalServerErrorException();
     }
 

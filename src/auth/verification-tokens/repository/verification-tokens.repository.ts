@@ -8,6 +8,7 @@ import {
   VerificationTokenCreate,
   VerificationTokenUpdate,
 } from '@/auth/verification-tokens/types';
+import { VerificationTokenPurposeEnum } from '@/shared/types';
 import { applyBooleanQueryFilter, paginate } from '@/shared/utils';
 
 @Injectable()
@@ -47,7 +48,7 @@ export class VerificationTokenRepository {
 
   // Latest token for the contact/purpose. createdAt is select: false on
   // BaseEntity, so it's added explicitly for the OTP resend cooldown.
-  async findOneForEmailVerification(dto: FindVerificationTokenDto) {
+  async findLatest(dto: FindVerificationTokenDto) {
     return this.repository
       .createQueryBuilder('verificationTokens')
       .addSelect('verificationTokens.createdAt')
@@ -59,6 +60,29 @@ export class VerificationTokenRepository {
       })
       .orderBy('verificationTokens.createdAt', 'DESC')
       .getOne();
+  }
+
+  // Increments in the database and returns the new count, so concurrent
+  // attempts can't all read the same stale value.
+  async incrementFailedAttempts(verificationToken: VerificationTokenEntity) {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ failedAttempts: () => 'failed_attempts + 1' })
+      .where('verification_token_id = :verificationTokenId', {
+        verificationTokenId: verificationToken.verificationTokenId,
+      })
+      .returning('failed_attempts')
+      .execute();
+
+    return (result.raw as { failed_attempts: number }[])[0].failed_attempts;
+  }
+
+  async deleteAllForContact(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+  ) {
+    return this.repository.softDelete({ contactId, purpose });
   }
 
   async exists(tokenHash: string, ignoreId?: string) {

@@ -22,6 +22,7 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { SessionEntity } from '@/auth/sessions/entity';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
+import { SchoolEntity } from '@/school/schools/entity';
 import {
   DateColumn,
   GenderColumn,
@@ -99,6 +100,13 @@ export class ContactEntity extends BaseEntity {
   @ManyToOne(() => RoleEntity, (role) => role.contacts)
   @JoinColumn({ name: 'role_id' })
   role: RoleEntity;
+
+  @ManyToOne(() => SchoolEntity, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'school_id' })
+  school: SchoolEntity | null;
 
   @OneToMany(
     () => ContactPermissionEntity,

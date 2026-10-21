@@ -1,3 +1,5 @@
+import { GenderEnum } from '@/shared/types';
+
 export interface CreateApplicantContactInput {
   firstName: string;
   lastName: string | null;
@@ -6,6 +8,11 @@ export interface CreateApplicantContactInput {
   alternateMobile?: string;
   linkedinUrl?: string;
   dob?: string;
+}
+
+export interface CreateEmployerContactInput extends CreateApplicantContactInput {
+  gender?: GenderEnum;
+  unverifiedSchoolName?: string;
 }
 
 export interface ContactUniqueFields {
