@@ -38,6 +38,9 @@ export class VerificationTokenEntity extends BaseEntity {
   @DateColumn({ name: 'used_at', nullable: true })
   usedAt: Date | null;
 
+  @DateColumn({ name: 'expires_at' })
+  expiresAt: Date;
+
   // Relations
 
   @ManyToOne(() => ContactEntity, (contact) => contact.verificationTokens, {

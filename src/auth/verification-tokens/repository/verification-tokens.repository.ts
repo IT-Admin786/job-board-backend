@@ -45,6 +45,22 @@ export class VerificationTokenRepository {
     return await queryBuilder.getManyAndCount();
   }
 
+  // Latest token for the contact/purpose. createdAt is select: false on
+  // BaseEntity, so it's added explicitly for the OTP resend cooldown.
+  async findOneForEmailVerification(dto: FindVerificationTokenDto) {
+    return this.repository
+      .createQueryBuilder('verificationTokens')
+      .addSelect('verificationTokens.createdAt')
+      .where('verificationTokens.contactId = :contactId', {
+        contactId: dto.contactId,
+      })
+      .andWhere('verificationTokens.purpose = :purpose', {
+        purpose: dto.purpose,
+      })
+      .orderBy('verificationTokens.createdAt', 'DESC')
+      .getOne();
+  }
+
   async exists(tokenHash: string, ignoreId?: string) {
     return this.repository.exists({
       where: {

@@ -1,11 +1,16 @@
-import { createHash, randomBytes } from 'crypto';
+import { createHash, randomBytes, randomInt } from 'crypto';
 import {
+  BadRequestException,
   ConflictException,
+  HttpException,
+  HttpStatus,
   Injectable,
+  InternalServerErrorException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import argon2 from 'argon2';
+import { addMinutes } from 'date-fns';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
@@ -13,8 +18,14 @@ import { OauthAccountsService } from '@/auth/oauth-accounts/service';
 import { SessionEntity } from '@/auth/sessions/entity';
 import { SessionsService } from '@/auth/sessions/service';
 import { StaffsService } from '@/auth/staffs/service';
+import { VerificationTokensService } from '@/auth/verification-tokens/service';
+import { SystemConfigsService } from '@/common/system-configs/service';
 import { env } from '@/env';
-import { LoginDto } from '@/shared/modules/authentication/dto';
+import {
+  EmailLoginDto,
+  LoginDto,
+  VerifyEmailLoginDto,
+} from '@/shared/modules/authentication/dto';
 import {
   AccessTokenPayload,
   AuthSubjectEnum,
@@ -22,10 +33,20 @@ import {
   OauthProfile,
   RefreshTokenPayload,
 } from '@/shared/modules/authentication/type';
-import { OauthProviderEnum } from '@/shared/types';
+import { EmailService } from '@/shared/modules/email';
+import {
+  OauthProviderEnum,
+  VerificationTokenPurposeEnum,
+} from '@/shared/types';
+import { debugLog } from '@/shared/utils';
 
 const INVALID_CREDENTIALS = 'Invalid email or password';
 const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
+const NOT_AN_EMPLOYER = 'This account is not an employer account';
+const OTP_RESEND_COOLDOWN_MINUTES = 1;
+
+// Subjects whose tokens are backed by a row in auth.sessions.
+type SessionSubject = AuthSubjectEnum.CONTACT | AuthSubjectEnum.EMPLOYER;
 
 const OAUTH_PROVIDER_NAMES: Partial<Record<OauthProviderEnum, string>> = {
   [OauthProviderEnum.GOOGLE]: 'Google',
@@ -40,6 +61,9 @@ export class AuthService {
     private readonly contactsService: ContactsService,
     private readonly sessionsService: SessionsService,
     private readonly oauthAccountsService: OauthAccountsService,
+    private readonly verificationTokensService: VerificationTokensService,
+    private readonly emailSendingService: EmailService,
+    private readonly systemConfigService: SystemConfigsService,
   ) {}
 
   async staffLogin(dto: LoginDto): Promise<AuthTokens> {
@@ -88,6 +112,236 @@ export class AuthService {
   // is replayed.
 
   async contactLogin(dto: LoginDto): Promise<AuthTokens> {
+    const contact = await this.verifyContactPassword(dto);
+    return this.createContactSession(
+      contact.contactId,
+      AuthSubjectEnum.CONTACT,
+    );
+  }
+
+  async contactRefresh(refreshToken: string | undefined): Promise<AuthTokens> {
+    return this.refreshSession(refreshToken, AuthSubjectEnum.CONTACT);
+  }
+
+  async contactLogout(refreshToken: string | undefined): Promise<void> {
+    return this.logoutSession(refreshToken, AuthSubjectEnum.CONTACT);
+  }
+
+  // Employers — contacts with the employer role, signed in through
+  // auth/employer. Same session flow as contacts, but with their own token
+  // type and cookies, so a contact token is never accepted on an employer
+  // route (and vice versa).
+  async employerEmailLogin(dto: EmailLoginDto) {
+    const contact = await this.contactsService.findByEmail(dto.email);
+
+    if (!contact) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
+    if (!this.contactsService.isEmployer(contact)) {
+      throw new UnauthorizedException(NOT_AN_EMPLOYER);
+    }
+
+    await this.sendEmailLoginOtp(contact.contactId, dto.email);
+  }
+
+  // Sends a new OTP only if the last one was issued more than
+  // OTP_RESEND_COOLDOWN_MINUTES ago.
+  async employerResendEmailLoginOtp(dto: EmailLoginDto) {
+    const contact = await this.contactsService.findByEmail(dto.email);
+
+    if (!contact) {
+      throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
+    if (!this.contactsService.isEmployer(contact)) {
+      throw new UnauthorizedException(NOT_AN_EMPLOYER);
+    }
+
+    const lastToken =
+      await this.verificationTokensService.findOneForEmailVerification(
+        contact.contactId,
+      );
+
+    if (
+      lastToken &&
+      new Date() < addMinutes(lastToken.createdAt, OTP_RESEND_COOLDOWN_MINUTES)
+    ) {
+      throw new HttpException(
+        `Please wait ${OTP_RESEND_COOLDOWN_MINUTES} minute before requesting a new otp`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
+    await this.sendEmailLoginOtp(contact.contactId, dto.email);
+  }
+
+  async verifyEmailLoginOtp(dto: VerifyEmailLoginDto) {
+    const contact = await this.contactsService.findByEmail(dto.email);
+
+    if (!contact) {
+      throw new BadRequestException('Incorrect email or otp');
+    }
+
+    const verificationToken =
+      await this.verificationTokensService.findOneForEmailVerification(
+        contact.contactId,
+      );
+
+    if (!verificationToken) {
+      throw new BadRequestException('Incorrect email or otp');
+    }
+    if (new Date() > verificationToken.expiresAt) {
+      throw new BadRequestException(
+        'Otp has expired, please request a new one.',
+      );
+    }
+
+    const isHashValid = await argon2.verify(
+      verificationToken.tokenHash,
+      dto.otp.toString(),
+    );
+
+    if (!isHashValid) {
+      throw new BadRequestException('Incorrect email or otp');
+    }
+
+    await this.verificationTokensService.delete(
+      verificationToken.verificationTokenId,
+    );
+    return this.createContactSession(
+      contact.contactId,
+      AuthSubjectEnum.EMPLOYER,
+    );
+  }
+
+  async employerLogin(dto: LoginDto): Promise<AuthTokens> {
+    const { contactId } = await this.verifyContactPassword(dto);
+    const contact = await this.contactsService.findOneByIdForAuth(contactId);
+
+    if (!contact || !this.contactsService.isEmployer(contact)) {
+      throw new UnauthorizedException(NOT_AN_EMPLOYER);
+    }
+
+    return this.createContactSession(contactId, AuthSubjectEnum.EMPLOYER);
+  }
+
+  async employerRefresh(refreshToken: string | undefined): Promise<AuthTokens> {
+    return this.refreshSession(refreshToken, AuthSubjectEnum.EMPLOYER);
+  }
+
+  async employerLogout(refreshToken: string | undefined): Promise<void> {
+    return this.logoutSession(refreshToken, AuthSubjectEnum.EMPLOYER);
+  }
+
+  // Same flow for every provider:
+  // 1. Provider account already linked → log in as that contact.
+  // 2. Else, a contact already owns this (provider-verified) email → link
+  //    it. Only when that contact can't have been set up by someone else to
+  //    hijack the OAuth sign-in: either the email is verified on our side
+  //    or the contact has no password.
+  // 3. Else → sign up a new contact (applicant role, no password).
+  // For the employer subject, step 3 signs up an employer instead, and a
+  // contact found in step 1 or 2 is moved to the employer role.
+  async oauthLogin(
+    provider: OauthProviderEnum,
+    profile: OauthProfile,
+    subject: SessionSubject = AuthSubjectEnum.CONTACT,
+  ): Promise<AuthTokens> {
+    const linkedAccount =
+      await this.oauthAccountsService.findByProviderUserIdForAuth(
+        provider,
+        profile.providerUserId,
+      );
+
+    let contactId = linkedAccount?.contactId;
+
+    if (!contactId) {
+      const contact = await this.findOrCreateOauthContact(
+        provider,
+        profile,
+        subject,
+      );
+      contactId = contact.contactId;
+
+      await this.oauthAccountsService.create({
+        contactId,
+        provider,
+        providerUserId: profile.providerUserId,
+      });
+    }
+
+    const contact = await this.contactsService.findOneByIdForAuth(contactId);
+
+    if (!contact || contact.deactivatedAt !== null) {
+      throw new UnauthorizedException('This account is not active');
+    }
+
+    if (subject === AuthSubjectEnum.EMPLOYER) {
+      await this.contactsService.assignEmployerRole(contact);
+    }
+
+    return this.createContactSession(contact.contactId, subject);
+  }
+
+  // Helpers
+
+  private async sendEmailLoginOtp(contactId: string, email: string) {
+    const otp = randomInt(100000, 999999);
+    const otpHash = await argon2.hash(otp.toString());
+
+    const expiresAt = await this.getExpiresAt();
+
+    const verificationToken = await this.verificationTokensService.create({
+      contactId,
+      tokenHash: otpHash,
+      purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+      used: false,
+      expiresAt: expiresAt.toISOString(),
+    });
+
+    if (verificationToken) {
+      const result = await this.emailSendingService.send({
+        to: [
+          {
+            email,
+          },
+        ],
+        subject: 'Otp for verification',
+        text: `Otp for verification: ${otp}`,
+      });
+      if (!result.messageId) {
+        throw new InternalServerErrorException('Email not sent');
+      }
+    } else {
+      throw new InternalServerErrorException('Verification token not created');
+    }
+  }
+
+  private async getExpiresAt(): Promise<Date> {
+    const otpExpirationMinutes = Number(
+      await this.systemConfigService.findActiveValueByKey(
+        'VERIFICATION_OTP_EXPIRY',
+      ),
+    );
+
+    if (!otpExpirationMinutes) {
+      debugLog.error('Please set VERIFICATION_OTP_EXPIRY');
+      throw new InternalServerErrorException();
+    }
+
+    if (
+      !Number.isSafeInteger(otpExpirationMinutes) ||
+      otpExpirationMinutes < 0
+    ) {
+      debugLog.error('VERIFICATION_OTP_EXPIRY must be a positive integer');
+      throw new InternalServerErrorException();
+    }
+
+    return addMinutes(new Date(), otpExpirationMinutes);
+  }
+
+  private async verifyContactPassword(dto: LoginDto): Promise<ContactEntity> {
     const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
 
     // passwordHash is null for contacts created without credentials
@@ -107,14 +361,14 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
-    return this.createContactSession(contact.contactId);
+    return contact;
   }
 
-  async contactRefresh(refreshToken: string | undefined): Promise<AuthTokens> {
-    const payload = await this.verifyRefreshToken(
-      refreshToken,
-      AuthSubjectEnum.CONTACT,
-    );
+  private async refreshSession(
+    refreshToken: string | undefined,
+    subject: SessionSubject,
+  ): Promise<AuthTokens> {
+    const payload = await this.verifyRefreshToken(refreshToken, subject);
     const session = await this.findActiveSession(payload);
 
     if (session.refreshTokenHash !== this.hashTokenId(payload.jti!)) {
@@ -129,7 +383,12 @@ export class AuthService {
       session.contactId,
     );
 
-    if (!contact || contact.deactivatedAt !== null) {
+    if (
+      !contact ||
+      contact.deactivatedAt !== null ||
+      (subject === AuthSubjectEnum.EMPLOYER &&
+        !this.contactsService.isEmployer(contact))
+    ) {
       await this.revokeSession(session);
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
     }
@@ -142,19 +401,19 @@ export class AuthService {
     });
 
     return this.signTokens(
-      { sub: contact.contactId, type: AuthSubjectEnum.CONTACT },
+      { sub: contact.contactId, type: subject },
       { sid: session.sessionId, jti: tokenId },
     );
   }
 
   // Always succeeds — an invalid/expired token just means there is nothing
   // left to revoke.
-  async contactLogout(refreshToken: string | undefined): Promise<void> {
+  private async logoutSession(
+    refreshToken: string | undefined,
+    subject: SessionSubject,
+  ): Promise<void> {
     try {
-      const payload = await this.verifyRefreshToken(
-        refreshToken,
-        AuthSubjectEnum.CONTACT,
-      );
+      const payload = await this.verifyRefreshToken(refreshToken, subject);
       const session = await this.findActiveSession(payload);
 
       if (session.refreshTokenHash === this.hashTokenId(payload.jti!)) {
@@ -165,50 +424,10 @@ export class AuthService {
     }
   }
 
-  // Same flow for every provider:
-  // 1. Provider account already linked → log in as that contact.
-  // 2. Else, a contact already owns this (provider-verified) email → link
-  //    it. Only when that contact can't have been set up by someone else to
-  //    hijack the OAuth sign-in: either the email is verified on our side
-  //    or the contact has no password.
-  // 3. Else → sign up a new contact (applicant role, no password).
-  async oauthLogin(
-    provider: OauthProviderEnum,
-    profile: OauthProfile,
-  ): Promise<AuthTokens> {
-    const linkedAccount =
-      await this.oauthAccountsService.findByProviderUserIdForAuth(
-        provider,
-        profile.providerUserId,
-      );
-
-    let contactId = linkedAccount?.contactId;
-
-    if (!contactId) {
-      const contact = await this.findOrCreateOauthContact(provider, profile);
-      contactId = contact.contactId;
-
-      await this.oauthAccountsService.create({
-        contactId,
-        provider,
-        providerUserId: profile.providerUserId,
-      });
-    }
-
-    const contact = await this.contactsService.findOneByIdForAuth(contactId);
-
-    if (!contact || contact.deactivatedAt !== null) {
-      throw new UnauthorizedException('This account is not active');
-    }
-
-    return this.createContactSession(contact.contactId);
-  }
-
-  // Helpers
-
   private async findOrCreateOauthContact(
     provider: OauthProviderEnum,
     profile: OauthProfile,
+    subject: SessionSubject,
   ): Promise<ContactEntity> {
     if (!profile.email || !profile.emailVerified) {
       const providerName = OAUTH_PROVIDER_NAMES[provider] ?? provider;
@@ -234,14 +453,21 @@ export class AuthService {
       return existing;
     }
 
-    return this.contactsService.createApplicantContact({
+    const input = {
       firstName: profile.firstName,
       lastName: profile.lastName,
       email: profile.email,
-    });
+    };
+
+    return subject === AuthSubjectEnum.EMPLOYER
+      ? this.contactsService.createEmployerContact(input)
+      : this.contactsService.createApplicantContact(input);
   }
 
-  private async createContactSession(contactId: string): Promise<AuthTokens> {
+  private async createContactSession(
+    contactId: string,
+    subject: SessionSubject,
+  ): Promise<AuthTokens> {
     const tokenId = this.createTokenId();
 
     const session = await this.sessionsService.create({
@@ -252,7 +478,7 @@ export class AuthService {
     });
 
     return this.signTokens(
-      { sub: contactId, type: AuthSubjectEnum.CONTACT },
+      { sub: contactId, type: subject },
       { sid: session.sessionId, jti: tokenId },
     );
   }
@@ -303,7 +529,7 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
     }
 
-    if (type === AuthSubjectEnum.CONTACT && (!payload.sid || !payload.jti)) {
+    if (type !== AuthSubjectEnum.STAFF && (!payload.sid || !payload.jti)) {
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
     }
 

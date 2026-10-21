@@ -16,6 +16,10 @@ const AUTH_COOKIE_NAMES = {
     access: COOKIES.CONTACT_ACCESS_TOKEN_COOKIE,
     refresh: COOKIES.CONTACT_REFRESH_TOKEN_COOKIE,
   },
+  [AuthSubjectEnum.EMPLOYER]: {
+    access: COOKIES.EMPLOYER_ACCESS_TOKEN_COOKIE,
+    refresh: COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE,
+  },
 };
 
 export const baseCookieOptions: CookieOptions = {

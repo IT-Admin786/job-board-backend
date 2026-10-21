@@ -151,6 +151,14 @@ export const serverSchema = {
   // production endpoints; override to point at a sandbox or mock server.
   SENDGRID_API_URL: z.url().default('https://api.sendgrid.com/v3/mail/send'),
   BREVO_API_URL: z.url().default('https://api.brevo.com/v3/smtp/email'),
+  // Employer sign-in through the same Google / LinkedIn apps. Each callback
+  // URL must also be registered as a redirect URL in the provider's console.
+  // Optional — employer OAuth is only enabled when the provider's client id
+  // and secret above and its callback URL here are set.
+  EMPLOYER_GOOGLE_CALLBACK_URL: z.url().optional(),
+  EMPLOYER_GOOGLE_SUCCESS_REDIRECT_URL: z.url().optional(),
+  EMPLOYER_LINKEDIN_CALLBACK_URL: z.url().optional(),
+  EMPLOYER_LINKEDIN_SUCCESS_REDIRECT_URL: z.url().optional(),
 };
 
 export const env = createEnv({

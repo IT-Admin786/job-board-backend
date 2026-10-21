@@ -1,0 +1,261 @@
+import {
+  Body,
+  Controller,
+  Get,
+  HttpException,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
+import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
+import type { Request, Response } from 'express';
+
+import { ContactResponseDto } from '@/auth/contacts/dto';
+import { ContactEntity } from '@/auth/contacts/entity';
+import { env } from '@/env';
+import { COOKIES } from '@/shared/constants';
+import {
+  ApiSuccessResponse,
+  ApiSuccessResponseNoData,
+} from '@/shared/decorators';
+import { ApiResponseDto } from '@/shared/dto';
+import {
+  CurrentEmployer,
+  EmployerAuth,
+} from '@/shared/modules/authentication/decorator';
+import {
+  AuthTokensResponseDto,
+  EmailLoginDto,
+  LoginDto,
+  RefreshTokenDto,
+  VerifyEmailLoginDto,
+} from '@/shared/modules/authentication/dto';
+import {
+  EmployerGoogleAuthGuard,
+  EmployerLinkedinAuthGuard,
+} from '@/shared/modules/authentication/guard';
+import { AuthService } from '@/shared/modules/authentication/service';
+import {
+  AuthSubjectEnum,
+  OauthProfile,
+} from '@/shared/modules/authentication/type';
+import { OauthProviderEnum } from '@/shared/types';
+import { clearAuthCookies, getCookie, setAuthCookies } from '@/shared/utils';
+
+// Same as ContactAuthController, for contacts with the employer role. Issues
+// employer tokens (employer_* cookies), which only @EmployerAuth() routes
+// accept.
+@Controller('auth/employer')
+@ApiTags('Employer Auth')
+export class EmployerAuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  @Post('email-login')
+  @ApiOperation({ summary: 'Log in as an employer with work email' })
+  @ApiSuccessResponseNoData('Otp sent to email, please verify')
+  async emailLogin(@Body() loginDto: EmailLoginDto): Promise<ApiResponseDto> {
+    await this.authService.employerEmailLogin(loginDto);
+
+    return {
+      success: true,
+      message: 'Otp sent to email, please verify',
+    };
+  }
+
+  @Post('resend-email-login-otp')
+  @ApiOperation({
+    summary: 'Resend the employer email login otp (at most once per minute)',
+  })
+  @ApiSuccessResponseNoData('Otp sent to email, please verify')
+  async resendEmailLoginOtp(
+    @Body() loginDto: EmailLoginDto,
+  ): Promise<ApiResponseDto> {
+    await this.authService.employerResendEmailLoginOtp(loginDto);
+
+    return {
+      success: true,
+      message: 'Otp sent to email, please verify',
+    };
+  }
+
+  @Post('verify-email-login')
+  @ApiOperation({ summary: 'Verify email login' })
+  @ApiSuccessResponse(AuthTokensResponseDto, 'Logged in successfully')
+  async verifyEmailLogin(
+    @Body() verifyEmailLoginDto: VerifyEmailLoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+    const data =
+      await this.authService.verifyEmailLoginOtp(verifyEmailLoginDto);
+
+    setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
+
+    return {
+      success: true,
+      message: 'Logged in successfully',
+      data,
+    };
+  }
+
+  @Post('login')
+  @ApiOperation({ summary: 'Log in as an employer with email and password' })
+  @ApiSuccessResponse(AuthTokensResponseDto, 'Logged in successfully')
+  async login(
+    @Body() loginDto: LoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+    const data = await this.authService.employerLogin(loginDto);
+
+    setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
+
+    return {
+      success: true,
+      message: 'Logged in successfully',
+      data,
+    };
+  }
+
+  @Post('refresh')
+  @ApiOperation({
+    summary: 'Rotate employer tokens using a refresh token (cookie or body)',
+  })
+  @ApiSuccessResponse(AuthTokensResponseDto, 'Token refreshed successfully')
+  async refresh(
+    @Body() refreshTokenDto: RefreshTokenDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+    const data = await this.authService.employerRefresh(
+      refreshTokenDto.refreshToken ||
+        getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
+    );
+
+    setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
+
+    return {
+      success: true,
+      message: 'Token refreshed successfully',
+      data,
+    };
+  }
+
+  @Post('logout')
+  @ApiOperation({
+    summary: 'Log out: revoke the session and clear the employer auth cookies',
+  })
+  @ApiSuccessResponseNoData('Logged out successfully')
+  async logout(
+    @Body() refreshTokenDto: RefreshTokenDto,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto> {
+    await this.authService.employerLogout(
+      refreshTokenDto.refreshToken ||
+        getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
+    );
+
+    clearAuthCookies(response, AuthSubjectEnum.EMPLOYER);
+
+    return {
+      success: true,
+      message: 'Logged out successfully',
+    };
+  }
+
+  @Get('me')
+  @EmployerAuth()
+  @ApiOperation({ summary: 'Get the authenticated employer' })
+  @ApiSuccessResponse(ContactResponseDto, 'Employer verified successfully')
+  me(
+    @CurrentEmployer() employer: ContactEntity,
+  ): ApiResponseDto<ContactEntity> {
+    return {
+      success: true,
+      message: 'Employer verified successfully',
+      data: employer,
+    };
+  }
+
+  // Browser navigates here; EmployerGoogleAuthGuard redirects to Google's
+  // consent screen.
+  @Get('google')
+  @UseGuards(EmployerGoogleAuthGuard)
+  @ApiOperation({ summary: 'Start employer Google sign-in (browser redirect)' })
+  google(): void {}
+
+  @Get('google/callback')
+  @UseGuards(EmployerGoogleAuthGuard)
+  @ApiExcludeEndpoint()
+  googleCallback(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto> | void> {
+    return this.handleOauthCallback(
+      OauthProviderEnum.GOOGLE,
+      env.EMPLOYER_GOOGLE_SUCCESS_REDIRECT_URL,
+      request,
+      response,
+    );
+  }
+
+  // Same as google/google/callback, for LinkedIn.
+  @Get('linkedin')
+  @UseGuards(EmployerLinkedinAuthGuard)
+  @ApiOperation({
+    summary: 'Start employer LinkedIn sign-in (browser redirect)',
+  })
+  linkedin(): void {}
+
+  @Get('linkedin/callback')
+  @UseGuards(EmployerLinkedinAuthGuard)
+  @ApiExcludeEndpoint()
+  linkedinCallback(
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto> | void> {
+    return this.handleOauthCallback(
+      OauthProviderEnum.LINKEDIN,
+      env.EMPLOYER_LINKEDIN_SUCCESS_REDIRECT_URL,
+      request,
+      response,
+    );
+  }
+
+  // Helpers
+
+  // Same as ContactAuthController.handleOauthCallback(), signing in as an
+  // employer.
+  private async handleOauthCallback(
+    provider: OauthProviderEnum,
+    redirectUrl: string | undefined,
+    request: Request,
+    response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto> | void> {
+    try {
+      const data = await this.authService.oauthLogin(
+        provider,
+        request.user as OauthProfile,
+        AuthSubjectEnum.EMPLOYER,
+      );
+
+      setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
+
+      // Tokens travel only in the httpOnly cookies, never in the URL.
+      if (redirectUrl) return response.redirect(redirectUrl);
+
+      return {
+        success: true,
+        message: 'Logged in successfully',
+        data,
+      };
+    } catch (error) {
+      if (!redirectUrl || !(error instanceof HttpException)) throw error;
+
+      const url = new URL(redirectUrl);
+      url.searchParams.set('error', error.message);
+
+      return response.redirect(url.toString());
+    }
+  }
+}

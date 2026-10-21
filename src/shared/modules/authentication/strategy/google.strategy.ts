@@ -10,22 +10,48 @@ import { OauthStateStore } from '@/shared/modules/authentication/utils';
 
 const GOOGLE_OAUTH_URL = `/api/${env.API_VERSION}/auth/contact/google`;
 
+// Shared with EmployerGoogleStrategy, which only differs in its callback URL
+// and state cookie.
+export function googleStrategyOptions(
+  callbackURL: string,
+  stateCookie: COOKIES,
+  oauthUrl: string,
+) {
+  return {
+    clientID: env.GOOGLE_CLIENT_ID as string,
+    clientSecret: env.GOOGLE_CLIENT_SECRET as string,
+    callbackURL,
+    scope: ['openid', 'email', 'profile'],
+    store: new OauthStateStore(stateCookie, oauthUrl) as unknown as StateStore,
+  };
+}
+
+export function mapGoogleProfile(profile: Profile): OauthProfile {
+  const email = profile.emails?.[0]?.value ?? profile._json.email ?? null;
+
+  return {
+    providerUserId: profile.id,
+    email: email?.toLowerCase() ?? null,
+    emailVerified: profile._json.email_verified === true,
+    firstName: profile.name?.givenName || profile.displayName || 'User',
+    lastName: profile.name?.familyName || null,
+    profileUrl: profile.photos?.[0]?.value ?? null,
+  };
+}
+
 @Injectable()
 export class GoogleStrategy extends PassportStrategy(
   Strategy,
   STRATEGY.GOOGLE_STRATEGY,
 ) {
   constructor() {
-    super({
-      clientID: env.GOOGLE_CLIENT_ID as string,
-      clientSecret: env.GOOGLE_CLIENT_SECRET as string,
-      callbackURL: env.GOOGLE_CALLBACK_URL as string,
-      scope: ['openid', 'email', 'profile'],
-      store: new OauthStateStore(
+    super(
+      googleStrategyOptions(
+        env.GOOGLE_CALLBACK_URL as string,
         COOKIES.GOOGLE_OAUTH_STATE_COOKIE,
         GOOGLE_OAUTH_URL,
-      ) as unknown as StateStore,
-    });
+      ),
+    );
   }
 
   validate(
@@ -33,15 +59,6 @@ export class GoogleStrategy extends PassportStrategy(
     _refreshToken: string,
     profile: Profile,
   ): OauthProfile {
-    const email = profile.emails?.[0]?.value ?? profile._json.email ?? null;
-
-    return {
-      providerUserId: profile.id,
-      email: email?.toLowerCase() ?? null,
-      emailVerified: profile._json.email_verified === true,
-      firstName: profile.name?.givenName || profile.displayName || 'User',
-      lastName: profile.name?.familyName || null,
-      profileUrl: profile.photos?.[0]?.value ?? null,
-    };
+    return mapGoogleProfile(profile);
   }
 }

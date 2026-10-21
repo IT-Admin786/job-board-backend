@@ -58,6 +58,12 @@ export class ContactEntity extends BaseEntity {
   @TextColumn({ name: 'profile_url', nullable: true })
   profileUrl: string | null;
 
+  @UuidColumn({ name: 'school_id', nullable: true })
+  schoolId: string | null;
+
+  @StringColumn({ name: 'unverified_school_name', nullable: true })
+  unverifiedSchoolName: string | null;
+
   @TextColumn({ name: 'linkedin_url', nullable: true })
   linkedinUrl: string | null;
 

@@ -8,6 +8,7 @@ import { CreateRoleDto, UpdateRoleDto } from '@/auth/roles/dto';
 import { FindRoleDto } from '@/auth/roles/dto/find-role.dto';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RoleRepository } from '@/auth/roles/repository';
+import { EMPLOYER_ROLE } from '@/shared/constants';
 
 // No migration seeds a role by this (or any) name in every environment —
 // only a dev-only demo seeder does — so callers must resolve it through
@@ -32,30 +33,12 @@ export class RolesService {
    * attempting an insert and re-fetching on a caught ConflictException.
    */
   async findOrCreateApplicantRole(): Promise<RoleEntity> {
-    const existing =
-      await this.roleRepository.findOneByNameCaseInsensitive(
-        APPLICANT_ROLE_NAME,
-      );
-    if (existing) return existing;
+    return this.findOrCreateRoleByName(APPLICANT_ROLE_NAME);
+  }
 
-    const insertedRoleId =
-      await this.roleRepository.insertIgnoringNameConflict(APPLICANT_ROLE_NAME);
-    if (insertedRoleId) {
-      return this.findOneById(insertedRoleId);
-    }
-
-    // Our insert was skipped because a concurrent request won the race and
-    // inserted this exact name first — its row is guaranteed to already be
-    // committed and visible here.
-    const role =
-      await this.roleRepository.findOneByNameCaseInsensitive(
-        APPLICANT_ROLE_NAME,
-      );
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
-
-    return role;
+  // Same lookup-or-provision behaviour as findOrCreateApplicantRole().
+  async findOrCreateEmployerRole(): Promise<RoleEntity> {
+    return this.findOrCreateRoleByName(EMPLOYER_ROLE);
   }
 
   async create(createRoleDto: CreateRoleDto) {
@@ -129,5 +112,27 @@ export class RolesService {
   async restore(id: string) {
     await this.findOneById(id, true);
     await this.roleRepository.restore(id);
+  }
+
+  private async findOrCreateRoleByName(name: string): Promise<RoleEntity> {
+    const existing =
+      await this.roleRepository.findOneByNameCaseInsensitive(name);
+    if (existing) return existing;
+
+    const insertedRoleId =
+      await this.roleRepository.insertIgnoringNameConflict(name);
+    if (insertedRoleId) {
+      return this.findOneById(insertedRoleId);
+    }
+
+    // Our insert was skipped because a concurrent request won the race and
+    // inserted this exact name first — its row is guaranteed to already be
+    // committed and visible here.
+    const role = await this.roleRepository.findOneByNameCaseInsensitive(name);
+    if (!role) {
+      throw new NotFoundException('Role not found');
+    }
+
+    return role;
   }
 }

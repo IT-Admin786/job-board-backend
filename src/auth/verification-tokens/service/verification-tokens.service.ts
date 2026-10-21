@@ -10,6 +10,7 @@ import {
   UpdateVerificationTokenDto,
 } from '@/auth/verification-tokens/dto';
 import { VerificationTokenRepository } from '@/auth/verification-tokens/repository';
+import { VerificationTokenPurposeEnum } from '@/shared/types';
 
 @Injectable()
 export class VerificationTokensService {
@@ -25,6 +26,13 @@ export class VerificationTokensService {
       data: verificationTokens,
       total,
     };
+  }
+
+  async findOneForEmailVerification(contactId: string) {
+    return await this.verificationTokenRepository.findOneForEmailVerification({
+      contactId,
+      purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+    });
   }
 
   async findById(verificationTokenId: string) {

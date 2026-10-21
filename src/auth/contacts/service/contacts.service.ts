@@ -1,5 +1,6 @@
 import {
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -9,7 +10,9 @@ import { EntityManager } from 'typeorm';
 import {
   CreateContactDto,
   FindContactDto,
+  SaveEmployerAccountDto,
   UpdateContactDto,
+  UpdateEmployerAccountDto,
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
@@ -23,6 +26,7 @@ import {
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RolesService } from '@/auth/roles/service';
+import { EMPLOYER_ROLE } from '@/shared/constants';
 
 @Injectable()
 export class ContactsService {
@@ -36,6 +40,91 @@ export class ContactsService {
   async findAll(dto: FindContactDto) {
     const [data, total] = await this.contactRepository.findAll(dto);
     return { data, total };
+  }
+
+  // Employers sign up without a password, like resume applicants — see
+  // createApplicantContact() for why password_hash is left null.
+  // If a contact already owns the work email, it is onboarded as the employer
+  // instead of creating a new one — see onboardExistingEmployer().
+  async saveEmployerAccount(dto: SaveEmployerAccountDto) {
+    const { workEmail, mobile, ...profile } = dto;
+    const role = await this.rolesService.findOrCreateEmployerRole();
+
+    const existingContact = await this.contactRepository.findByEmail(workEmail);
+    if (existingContact) {
+      return this.onboardExistingEmployer(
+        existingContact,
+        role.roleId,
+        mobile,
+        profile,
+      );
+    }
+
+    const emailsAndMobiles = {
+      emails: [workEmail],
+      mobiles: [mobile],
+    };
+
+    await this.checkForConflicts({
+      ...emailsAndMobiles,
+      linkedinUrl: profile.linkedinUrl,
+    });
+
+    const contact = await this.contactRepository.create(
+      {
+        ...profile,
+        roleId: role.roleId,
+        passwordHash: null,
+        deactivatedAt: null,
+      },
+      emailsAndMobiles,
+      {
+        onCreateEmailsAndMobiles: (manager, newContact, newEmailsAndMobiles) =>
+          this.createEmailsAndMobiles(manager, newContact, newEmailsAndMobiles),
+      },
+    );
+
+    return this.findEmployerProfile(contact.contactId);
+  }
+
+  // workEmail / mobile replace the contact's emails / mobiles.
+  async updateEmployerAccount(
+    contactId: string,
+    dto: UpdateEmployerAccountDto,
+  ) {
+    const contact = await this.findOneById(contactId);
+
+    if (!this.isEmployer(contact)) {
+      throw new ForbiddenException('Contact is not an employer');
+    }
+
+    const { workEmail, mobile, ...profile } = dto;
+    const emailsAndMobiles = {
+      emails: workEmail ? [workEmail] : undefined,
+      mobiles: mobile ? [mobile] : undefined,
+    };
+
+    await this.checkForConflicts(
+      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
+      contact.contactId,
+    );
+
+    await this.contactRepository.update(contact, profile, emailsAndMobiles, {
+      onCreateEmailsAndMobiles: (
+        manager,
+        updatedContact,
+        newEmailsAndMobiles,
+      ) =>
+        this.createEmailsAndMobiles(
+          manager,
+          updatedContact,
+          newEmailsAndMobiles,
+        ),
+      onRemoveEmailsAndMobiles: (manager, removedIds) =>
+        this.removeEmailsAndMobiles(manager, removedIds),
+    });
+
+    return this.findEmployerProfile(contact.contactId);
   }
 
   async findOneById(id: string, withDeleted?: boolean): Promise<ContactEntity> {
@@ -104,36 +193,31 @@ export class ContactsService {
   async createApplicantContact(
     input: CreateApplicantContactInput,
   ): Promise<ContactEntity> {
-    const emails = [input.email];
-    const mobiles: string[] = [];
-
-    if (input.mobile) mobiles.push(input.mobile);
-    if (input.alternateMobile) mobiles.push(input.alternateMobile);
-
-    const emailsAndMobiles = {
-      emails,
-      mobiles,
-    };
-    const linkedinUrl = input.linkedinUrl;
-
-    await this.checkForConflicts({ ...emailsAndMobiles, linkedinUrl });
-
     const role = await this.rolesService.findOrCreateApplicantRole();
+    return this.createContactWithoutPassword(input, role.roleId);
+  }
 
-    const payload: ContactCreate = {
-      firstName: input.firstName,
-      lastName: input.lastName || null,
-      linkedinUrl,
-      dob: input.dob,
-      roleId: role.roleId,
-      passwordHash: null,
-      deactivatedAt: null,
-    };
+  // Same as createApplicantContact(), with the employer role — used by the
+  // employer OAuth sign-up.
+  async createEmployerContact(
+    input: CreateApplicantContactInput,
+  ): Promise<ContactEntity> {
+    const role = await this.rolesService.findOrCreateEmployerRole();
+    return this.createContactWithoutPassword(input, role.roleId);
+  }
 
-    return await this.contactRepository.create(payload, emailsAndMobiles, {
-      onCreateEmailsAndMobiles: (manager, contact, newEmailsAndMobiles) =>
-        this.createEmailsAndMobiles(manager, contact, newEmailsAndMobiles),
-    });
+  // Moves an existing contact to the employer role. A contact has a single
+  // role, so it loses its previous one.
+  async assignEmployerRole(contact: ContactEntity) {
+    if (this.isEmployer(contact)) return;
+
+    const role = await this.rolesService.findOrCreateEmployerRole();
+    await this.contactRepository.update(contact, { roleId: role.roleId });
+  }
+
+  // Expects the contact to be loaded with its role (e.g. findOneById()).
+  isEmployer(contact: ContactEntity) {
+    return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
   }
 
   async updateCandidateFields(contactId: string, dto: ContactUpdate) {
@@ -216,6 +300,96 @@ export class ContactsService {
   }
 
   // ====== Helper functions ======
+
+  // Shared by createApplicantContact() / createEmployerContact().
+  private async createContactWithoutPassword(
+    input: CreateApplicantContactInput,
+    roleId: string,
+  ): Promise<ContactEntity> {
+    const emails = [input.email];
+    const mobiles: string[] = [];
+
+    if (input.mobile) mobiles.push(input.mobile);
+    if (input.alternateMobile) mobiles.push(input.alternateMobile);
+
+    const emailsAndMobiles = {
+      emails,
+      mobiles,
+    };
+    const linkedinUrl = input.linkedinUrl;
+
+    await this.checkForConflicts({ ...emailsAndMobiles, linkedinUrl });
+
+    const payload: ContactCreate = {
+      firstName: input.firstName,
+      lastName: input.lastName || null,
+      linkedinUrl,
+      dob: input.dob,
+      roleId,
+      passwordHash: null,
+      deactivatedAt: null,
+    };
+
+    return await this.contactRepository.create(payload, emailsAndMobiles, {
+      onCreateEmailsAndMobiles: (manager, contact, newEmailsAndMobiles) =>
+        this.createEmailsAndMobiles(manager, contact, newEmailsAndMobiles),
+    });
+  }
+
+  // Only fills the fields the contact doesn't have yet, values that already
+  // exist are kept as they are. The mobile is added only when the contact has
+  // none, since passing it to update() would replace the existing ones.
+  private async onboardExistingEmployer(
+    contact: ContactEntity,
+    roleId: string,
+    mobile: string,
+    profile: Omit<SaveEmployerAccountDto, 'workEmail' | 'mobile'>,
+  ) {
+    const missingFields = Object.fromEntries(
+      Object.entries(profile).filter(
+        ([key, value]) =>
+          value !== undefined && contact[key as keyof ContactEntity] == null,
+      ),
+    ) as ContactUpdate;
+    const emailsAndMobiles = {
+      mobiles: contact.mobiles?.length ? undefined : [mobile],
+    };
+
+    await this.checkForConflicts(
+      { ...emailsAndMobiles, linkedinUrl: missingFields.linkedinUrl },
+      contact.contactId,
+    );
+
+    await this.contactRepository.update(
+      contact,
+      { ...missingFields, roleId },
+      emailsAndMobiles,
+      {
+        onCreateEmailsAndMobiles: (
+          manager,
+          updatedContact,
+          newEmailsAndMobiles,
+        ) =>
+          this.createEmailsAndMobiles(
+            manager,
+            updatedContact,
+            newEmailsAndMobiles,
+          ),
+      },
+    );
+
+    return this.findEmployerProfile(contact.contactId);
+  }
+
+  private async findEmployerProfile(contactId: string) {
+    const contact = await this.contactRepository.findOneWithProfile(contactId);
+
+    if (!contact) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return contact;
+  }
 
   // Runs inside ContactRepository's transaction (via the manager it passes
   // in) - creates the given contact's emails/mobiles through their own

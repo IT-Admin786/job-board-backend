@@ -20,3 +20,11 @@ export const CurrentContact = createParamDecorator(
     return request.user as ContactEntity;
   },
 );
+
+// Use inside a route protected by @EmployerAuth().
+export const CurrentEmployer = createParamDecorator(
+  (_: unknown, ctx: ExecutionContext): ContactEntity => {
+    const request = ctx.switchToHttp().getRequest<Request>();
+    return request.user as ContactEntity;
+  },
+);
