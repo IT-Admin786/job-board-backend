@@ -14,7 +14,7 @@ import {
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
-  CurrentEmployer,
+  CurrentContact,
   EmployerAuth,
 } from '@/shared/modules/authentication/decorator';
 
@@ -49,7 +49,7 @@ export class EmployersPublicController {
     'Employer account updated successfully',
   )
   async updateEmployerAccount(
-    @CurrentEmployer() currentEmployer: ContactEntity,
+    @CurrentContact() currentEmployer: ContactEntity,
     @Body() dto: UpdateEmployerAccountDto,
   ): Promise<ApiResponseDto<ContactResponseWithRelationsDto>> {
     const contact = await this.contactsService.updateEmployerAccount(

@@ -190,7 +190,8 @@ export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ type: AddressResponseDto, nullable: true })
   address: AddressResponseDto | null;
 
-  @ApiProperty({ type: SchoolResponseDto, nullable: true })
+  @StringField({ enum: JobLocationTypeEnum, nullable: true })
+  @IsEnum(JobLocationTypeEnum)
   school: SchoolResponseDto | null;
 
   @ApiProperty({ type: StaffResponseDto, nullable: true })

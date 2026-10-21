@@ -23,6 +23,7 @@ import {
   ContactUpdate,
   CreateApplicantContactInput,
   CreateEmployerContactInput,
+  EmployerProfile,
 } from '@/auth/contacts/type';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
@@ -71,7 +72,7 @@ export class ContactsService {
       role.roleId,
     );
 
-    return this.findEmployerProfile(contact.contactId);
+    return this.findOneById(contact.contactId);
   }
 
   // mobile replaces the contact's mobiles. The work email can't be changed
@@ -111,7 +112,7 @@ export class ContactsService {
         this.removeEmailsAndMobiles(manager, removedIds),
     });
 
-    return this.findEmployerProfile(contact.contactId);
+    return this.findOneById(contact.contactId);
   }
 
   async findOneById(id: string, withDeleted?: boolean): Promise<ContactEntity> {
@@ -333,14 +334,15 @@ export class ContactsService {
     contact: ContactEntity,
     roleId: string,
     mobile: string,
-    profile: Omit<SaveEmployerAccountDto, 'workEmail' | 'mobile'>,
+    profile: EmployerProfile,
   ) {
     const missingFields = Object.fromEntries(
       Object.entries(profile).filter(
-        ([key, value]) =>
-          value !== undefined && contact[key as keyof ContactEntity] == null,
+        ([key, value]: [keyof EmployerProfile, string]) =>
+          value !== undefined && contact[key] == null,
       ),
-    ) as ContactUpdate;
+    ) satisfies ContactUpdate;
+
     const emailsAndMobiles = {
       mobiles: contact.mobiles?.length ? undefined : [mobile],
     };
@@ -368,17 +370,7 @@ export class ContactsService {
       },
     );
 
-    return this.findEmployerProfile(contact.contactId);
-  }
-
-  private async findEmployerProfile(contactId: string) {
-    const contact = await this.contactRepository.findOneById(contactId);
-
-    if (!contact) {
-      throw new NotFoundException('Contact not found');
-    }
-
-    return contact;
+    return this.findOneById(contact.contactId);
   }
 
   // Runs inside ContactRepository's transaction (via the manager it passes

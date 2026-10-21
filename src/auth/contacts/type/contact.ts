@@ -1,3 +1,4 @@
+import { SaveEmployerAccountDto } from '@/auth/contacts/dto';
 import { GenderEnum } from '@/shared/types';
 
 export interface CreateApplicantContactInput {
@@ -20,3 +21,8 @@ export interface ContactUniqueFields {
   mobiles?: string[];
   linkedinUrl?: string;
 }
+
+export type EmployerProfile = Omit<
+  SaveEmployerAccountDto,
+  'workEmail' | 'mobile'
+>;

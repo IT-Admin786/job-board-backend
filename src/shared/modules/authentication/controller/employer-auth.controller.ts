@@ -21,7 +21,7 @@ import {
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
-  CurrentEmployer,
+  CurrentContact,
   EmployerAuth,
 } from '@/shared/modules/authentication/decorator';
 import {
@@ -167,9 +167,7 @@ export class EmployerAuthController {
   @EmployerAuth()
   @ApiOperation({ summary: 'Get the authenticated employer' })
   @ApiSuccessResponse(ContactResponseDto, 'Employer verified successfully')
-  me(
-    @CurrentEmployer() employer: ContactEntity,
-  ): ApiResponseDto<ContactEntity> {
+  me(@CurrentContact() employer: ContactEntity): ApiResponseDto<ContactEntity> {
     return {
       success: true,
       message: 'Employer verified successfully',
