@@ -382,7 +382,7 @@ export class ContactsService {
   }
 
   private async findEmployerProfile(contactId: string) {
-    const contact = await this.contactRepository.findOneWithProfile(contactId);
+    const contact = await this.contactRepository.findOneById(contactId);
 
     if (!contact) {
       throw new NotFoundException('Contact not found');
