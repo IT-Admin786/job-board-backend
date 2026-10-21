@@ -2,13 +2,12 @@ import { Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
-  BlogDetailResponseDto,
   BlogListResponseDto,
+  BlogPublicDetailResponseDto,
   FindBlogPublicDto,
 } from '@/blog/blogs/dto';
-import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
-import { BlogListResponse } from '@/blog/blogs/types';
+import { BlogDetail, BlogListResponse } from '@/blog/blogs/types';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
@@ -41,11 +40,11 @@ export class BlogsPublicController {
 
   @Get(':slug')
   @ApiOperation({ summary: 'Find published blog based on blog slug' })
-  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog found successfully')
+  @ApiSuccessResponse(BlogPublicDetailResponseDto, 'Blog found successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   async findBySlug(
     @SlugParam('slug') slug: string,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogDetail>> {
     const blog = await this.blogsService.findPublishedDetailBySlug(slug);
 
     return {

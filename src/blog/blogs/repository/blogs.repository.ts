@@ -85,37 +85,32 @@ export class BlogRepository {
 
   // Blog count per active category, honouring the search and status filters
   // but not tagId or pagination, so every category keeps its full count.
-  // Categories without matching blogs are included with a count of 0.
+  // The count is a correlated subquery, so filters narrow the counted blogs
+  // without dropping categories that have none (they get a count of 0).
   async countByCategory(dto: FindBlogDto): Promise<BlogCategoryCount[]> {
-    const blogConditions = [];
+    const countQueryBuilder = this.repository
+      .createQueryBuilder('blog')
+      .select('COUNT(*)::int')
+      .innerJoin('blog.blogTags', 'blogTag')
+      .where('blogTag.tagId = tag.tagId');
 
     if (dto.search) {
-      blogConditions.push(this.searchCondition());
+      countQueryBuilder.andWhere(this.searchCondition());
     }
 
     if (dto.status && dto.status !== BlogFilterStatusEnum.ALL) {
-      blogConditions.push('blog.status = :status');
+      countQueryBuilder.andWhere('blog.status = :status');
     }
 
-    const rows = await this.repository.manager
+    return this.repository.manager
       .createQueryBuilder(TagEntity, 'tag')
-      .leftJoin('tag.blogTags', 'blogTag')
-      .leftJoin(
-        'blogTag.blog',
-        'blog',
-        blogConditions.length ? blogConditions.join(' AND ') : undefined,
-        { search: `%${dto.search}%`, status: dto.status },
-      )
       .select('tag.tagId', 'tagId')
       .addSelect('tag.name', 'name')
-      .addSelect('COUNT(DISTINCT blog.blogId)::int', 'blogCount')
+      .addSelect(`(${countQueryBuilder.getQuery()})`, 'blogCount')
       .where('tag.status = :tagStatus', { tagStatus: ActiveStatusEnum.ACTIVE })
-      .groupBy('tag.tagId')
-      .addGroupBy('tag.name')
+      .setParameters({ search: `%${dto.search}%`, status: dto.status })
       .orderBy('tag.name', 'ASC')
       .getRawMany<BlogCategoryCount>();
-
-    return rows;
   }
 
   async findDetailById(
@@ -136,14 +131,25 @@ export class BlogRepository {
     return blog;
   }
 
+  // With categoryStatus, the blog also comes with its categories (tags) of
+  // that status, as in findAll.
   async findDetailBySlug(
     slug: string,
     status?: BlogStatusEnum,
+    categoryStatus?: ActiveStatusEnum,
   ): Promise<BlogEntity | null> {
     const queryBuilder = this.createMediaDetailQueryBuilder().where(
       'blog.slug = :slug',
       { slug },
     );
+
+    if (categoryStatus) {
+      queryBuilder
+        .leftJoinAndSelect('blog.blogTags', 'blogTag')
+        .leftJoinAndSelect('blogTag.tag', 'tag', 'tag.status = :tagStatus', {
+          tagStatus: categoryStatus,
+        });
+    }
 
     if (status) {
       queryBuilder.andWhere('blog.status = :status', { status });

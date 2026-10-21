@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { BlogMediaService } from '@/blog/blog-media/service';
+import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import {
   CreateBlogDto,
   FindBlogDto,
@@ -13,7 +14,7 @@ import {
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
 import { BlogRepository } from '@/blog/blogs/repository';
-import { BlogFindOne } from '@/blog/blogs/types';
+import { BlogDetail, BlogFindOne } from '@/blog/blogs/types';
 import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { ActiveStatusEnum } from '@/shared/types';
@@ -47,10 +48,7 @@ export class BlogsService {
 
     const blogsWithCategories = blogs.map(({ blogTags, ...blog }) => ({
       ...blog,
-      categories: blogTags
-        .filter((blogTag) => blogTag.tag)
-        .map(({ tag }) => ({ tagId: tag.tagId, name: tag.name }))
-        .sort((a, b) => a.name.localeCompare(b.name)),
+      categories: this.toCategories(blogTags),
     }));
 
     return {
@@ -70,18 +68,22 @@ export class BlogsService {
   }
 
   // Draft and archived blogs are reported as not found rather than
-  // forbidden, so their existence isn't revealed publicly.
-  async findPublishedDetailBySlug(slug: string) {
+  // forbidden, so their existence isn't revealed publicly. Only active
+  // categories are attached, flattened like the public listing.
+  async findPublishedDetailBySlug(slug: string): Promise<BlogDetail> {
     const blog = await this.blogRepository.findDetailBySlug(
       slug,
       BlogStatusEnum.PUBLISHED,
+      ActiveStatusEnum.ACTIVE,
     );
 
     if (!blog) {
       throw new NotFoundException('Blog not found');
     }
 
-    return blog;
+    const { blogTags, ...blogDetail } = blog;
+
+    return { ...blogDetail, categories: this.toCategories(blogTags) };
   }
 
   async findById(blogId: string) {
@@ -295,6 +297,14 @@ export class BlogsService {
   }
 
   // ====== Helper functions ======
+
+  // Tags filtered out by the join's status condition come back as null.
+  private toCategories(blogTags: BlogTagEntity[]) {
+    return blogTags
+      .filter((blogTag) => blogTag.tag)
+      .map(({ tag }) => ({ tagId: tag.tagId, name: tag.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
 
   // Newly added categories must exist and be active. Ones the blog already
   // has may stay even if they were deactivated since.

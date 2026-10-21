@@ -186,3 +186,10 @@ export class BlogDetailResponseDto extends BlogResponseDto {
   @ApiProperty({ type: [BlogMediaResponseDto] })
   blogMedia: BlogMediaResponseDto[];
 }
+
+// The public detail also carries the blog's active categories (tags),
+// sorted by name.
+export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {
+  @ApiProperty({ type: [BlogCategoryResponseDto] })
+  categories: BlogCategoryResponseDto[];
+}
