@@ -1,16 +1,25 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import {
   CreateContactAddressDto,
+  FindContactAddressDto,
   ResumeAddressFieldsDto,
   UpdateContactAddressDto,
 } from '@/auth/contact-addresses/dto';
 import { ContactAddressRepository } from '@/auth/contact-addresses/repository';
+import { ContactAddressFindOne } from '@/auth/contact-addresses/types';
+import { ContactsService } from '@/auth/contacts/service';
+import { createLocation } from '@/shared/utils';
 
 @Injectable()
 export class ContactAddressesService {
   constructor(
     private readonly contactAddressRepository: ContactAddressRepository,
+    private readonly contactsService: ContactsService,
   ) {}
 
   /**
@@ -50,23 +59,81 @@ export class ContactAddressesService {
     await this.contactAddressRepository.save(address);
   }
 
-  create(_createContactAddressDto: CreateContactAddressDto) {
-    return 'This action adds a new contactAddress';
+  async findAll(dto: FindContactAddressDto) {
+    const [addresses, total] = await this.contactAddressRepository.findAll(dto);
+
+    return { data: addresses, total };
   }
 
-  findAll() {
-    return `This action returns all contactAddresses`;
+  async findById(contactAddressId: string) {
+    const address =
+      await this.contactAddressRepository.findById(contactAddressId);
+
+    if (!address) {
+      throw new NotFoundException('Contact address not found');
+    }
+
+    return address;
   }
 
-  findOne(id: number) {
-    return `This action returns a #${id} contactAddress`;
+  async create(dto: CreateContactAddressDto) {
+    const { latitude, longitude, ...addressDto } = dto;
+
+    await this.contactsService.findOneById(dto.contactId);
+    await this.checkExistingAddress({
+      contactId: dto.contactId,
+      label: dto.label,
+    });
+
+    return this.contactAddressRepository.create({
+      ...addressDto,
+      location: createLocation(latitude, longitude),
+    });
   }
 
-  update(id: number, _updateContactAddressDto: UpdateContactAddressDto) {
-    return `This action updates a #${id} contactAddress`;
+  // The location only changes when both coordinates are sent, so omitting
+  // them keeps the current one.
+  async update(contactAddressId: string, dto: UpdateContactAddressDto) {
+    const { latitude, longitude, ...addressDto } = dto;
+
+    const address = await this.findById(contactAddressId);
+
+    if (dto.label && dto.label !== address.label) {
+      await this.checkExistingAddress(
+        { contactId: address.contactId, label: dto.label },
+        contactAddressId,
+      );
+    }
+
+    const location = createLocation(latitude, longitude);
+
+    return this.contactAddressRepository.update(address, {
+      ...addressDto,
+      ...(location && { location }),
+    });
   }
 
-  remove(id: number) {
-    return `This action removes a #${id} contactAddress`;
+  async delete(contactAddressId: string) {
+    await this.findById(contactAddressId);
+
+    return this.contactAddressRepository.delete(contactAddressId);
+  }
+
+  // ====== Helper functions ======
+
+  async checkExistingAddress(dto: ContactAddressFindOne, ignoreId?: string) {
+    const address = await this.contactAddressRepository.findOne(dto, ignoreId);
+
+    if (!address) return;
+
+    if (address.deletedAt) {
+      throw new ConflictException(
+        'A deleted address with same label exists for this contact',
+      );
+    }
+
+    throw new ConflictException(
+      'Address with same label already exists for this contact',
+    );
   }
 }
