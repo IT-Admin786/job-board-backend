@@ -1,34 +1,35 @@
-import { faker } from '@faker-js/faker';
 import { setSeederFactory } from 'typeorm-extension';
 
-import { slugify } from '@/database/utils/slugify';
+import { UsSchoolSeed } from '@/database/types/us-school-destrict';
 import { SchoolEntity } from '@/school/schools/entity';
 
 type SchoolFactoryMeta = {
+  school: UsSchoolSeed;
+  districtName: string;
   districtId: string;
   addressId: string;
-  city: string;
+  slug: string;
 };
 
-const SCHOOL_LEVELS = ['Elementary', 'Middle', 'High'];
-
 setSeederFactory(SchoolEntity, (meta) => {
-  const seed = meta as SchoolFactoryMeta;
-
-  const level = faker.helpers.arrayElement(SCHOOL_LEVELS);
-  const name = `${seed.city} ${faker.person.lastName()} ${level} School`;
-  const slug = slugify(`${name}-${faker.string.alphanumeric(6)}`);
+  const {
+    school: seed,
+    districtName,
+    districtId,
+    addressId,
+    slug,
+  } = meta as SchoolFactoryMeta;
 
   const school = new SchoolEntity();
-  school.name = name;
+  school.name = seed.name;
   school.slug = slug;
-  school.description = faker.lorem.paragraph();
-  school.website = faker.internet.url();
+  school.description = `${seed.name} is a public ${seed.level} school in ${seed.city}, ${seed.state}, serving grades ${seed.lowestGrade} through ${seed.highestGrade} as part of ${districtName}.`;
+  school.website = null;
   school.logoUrl = null;
   school.marketingSubscribedAt = null;
-  school.contactMobile = `+1${faker.string.numeric(10)}`;
-  school.districtId = seed.districtId;
-  school.addressId = seed.addressId;
+  school.contactMobile = seed.contactMobile;
+  school.districtId = districtId;
+  school.addressId = addressId;
 
   return school;
 });

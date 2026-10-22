@@ -9,6 +9,8 @@ export type ContactCreate = Omit<
   'emails' | 'password' | 'mobiles' | 'deactivated' | 'lastName'
 > & {
   lastName?: string | null;
+  schoolId?: string | null;
+  unverifiedSchoolName?: string | null;
   passwordHash: string | null;
   deactivatedAt: Date | null;
 };

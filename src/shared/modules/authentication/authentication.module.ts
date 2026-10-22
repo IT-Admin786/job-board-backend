@@ -6,14 +6,26 @@ import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { OauthAccountsModule } from '@/auth/oauth-accounts/oauth-accounts.module';
 import { SessionsModule } from '@/auth/sessions/sessions.module';
 import { StaffsModule } from '@/auth/staffs/staffs.module';
+import { VerificationTokensModule } from '@/auth/verification-tokens/verification-tokens.module';
+import { SystemConfigsModule } from '@/common/system-configs/system-configs.module';
 import { env } from '@/env';
 import {
+  IS_EMPLOYER_GOOGLE_OAUTH_ENABLED,
+  IS_EMPLOYER_LINKEDIN_OAUTH_ENABLED,
   IS_GOOGLE_OAUTH_ENABLED,
   IS_LINKEDIN_OAUTH_ENABLED,
 } from '@/shared/constants';
-import { ContactAuthController, StaffAuthController } from './controller';
+import { EmailModule } from '@/shared/modules/email';
+import {
+  ContactAuthController,
+  EmployerAuthController,
+  StaffAuthController,
+} from './controller';
 import {
   ContactJwtAuthGuard,
+  EmployerGoogleAuthGuard,
+  EmployerJwtAuthGuard,
+  EmployerLinkedinAuthGuard,
   GoogleAuthGuard,
   LinkedinAuthGuard,
   StaffJwtAuthGuard,
@@ -21,6 +33,9 @@ import {
 import { AuthService } from './service';
 import {
   ContactJwtStrategy,
+  EmployerGoogleStrategy,
+  EmployerJwtStrategy,
+  EmployerLinkedinStrategy,
   GoogleStrategy,
   LinkedinStrategy,
   StaffJwtStrategy,
@@ -39,18 +54,31 @@ import {
     ContactsModule,
     SessionsModule,
     OauthAccountsModule,
+    VerificationTokensModule,
+    EmailModule,
+    SystemConfigsModule,
   ],
-  controllers: [StaffAuthController, ContactAuthController],
+  controllers: [
+    StaffAuthController,
+    ContactAuthController,
+    EmployerAuthController,
+  ],
   providers: [
     AuthService,
     StaffJwtStrategy,
     ContactJwtStrategy,
+    EmployerJwtStrategy,
     ...(IS_GOOGLE_OAUTH_ENABLED ? [GoogleStrategy] : []),
     ...(IS_LINKEDIN_OAUTH_ENABLED ? [LinkedinStrategy] : []),
+    ...(IS_EMPLOYER_GOOGLE_OAUTH_ENABLED ? [EmployerGoogleStrategy] : []),
+    ...(IS_EMPLOYER_LINKEDIN_OAUTH_ENABLED ? [EmployerLinkedinStrategy] : []),
     StaffJwtAuthGuard,
     ContactJwtAuthGuard,
+    EmployerJwtAuthGuard,
     GoogleAuthGuard,
     LinkedinAuthGuard,
+    EmployerGoogleAuthGuard,
+    EmployerLinkedinAuthGuard,
   ],
   exports: [AuthService],
 })

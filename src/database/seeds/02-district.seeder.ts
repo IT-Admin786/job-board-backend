@@ -6,8 +6,8 @@ import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 
 /**
- * Creates one district per curated US school district, linked to the
- * address seeded in AddressSeeder (matched by zip code).
+ * Creates one district per curated US school district, linked to its office
+ * address seeded in AddressSeeder (matched by street + zip code).
  * Re-runnable: skips districts that already exist by name.
  */
 export class DistrictSeeder implements Seeder {
@@ -26,7 +26,10 @@ export class DistrictSeeder implements Seeder {
       }
 
       const address = await addressRepository.findOne({
-        where: { zipCode: districtSeed.zipCode },
+        where: {
+          addressLine1: districtSeed.addressLine1,
+          zipCode: districtSeed.zipCode,
+        },
       });
 
       if (!address) {

@@ -1,7 +1,12 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
 
-import { BooleanField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  DateField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 import { VerificationTokenPurposeEnum } from '@/shared/types';
 
 export class CreateVerificationTokenDto {
@@ -28,4 +33,10 @@ export class CreateVerificationTokenDto {
     description: 'used',
   })
   used: boolean;
+
+  @DateField({
+    description: 'expires at',
+    example: '2026-01-01T00:00:00.000Z',
+  })
+  expiresAt: string;
 }

@@ -22,7 +22,7 @@ const LINKEDIN_ACCESS_TOKEN_URL =
 const LINKEDIN_OAUTH_URL = `/api/${env.API_VERSION}/auth/contact/linkedin`;
 
 // New way for linkedin oauth using passport-oauth2 - old one is deprecated using passport-oauth2-linkedin
-class LinkedinOidcStrategy extends OAuth2Strategy {
+export class LinkedinOidcStrategy extends OAuth2Strategy {
   userProfile(
     accessToken: string,
     done: (err?: unknown, profile?: LinkedinUserInfo) => void,
@@ -43,26 +43,52 @@ class LinkedinOidcStrategy extends OAuth2Strategy {
   }
 }
 
+// Shared with EmployerLinkedinStrategy, which only differs in its callback
+// URL and state cookie.
+export function linkedinStrategyOptions(
+  callbackURL: string,
+  stateCookie: COOKIES,
+  oauthUrl: string,
+) {
+  return {
+    authorizationURL: LINKEDIN_AUTHENTICATION_URL,
+    tokenURL: LINKEDIN_ACCESS_TOKEN_URL,
+    clientID: env.LINKEDIN_CLIENT_ID as string,
+    clientSecret: env.LINKEDIN_CLIENT_SECRET as string,
+    callbackURL,
+    scope: ['openid', 'profile', 'email'],
+    // LinkedIn expects space-separated scopes (passport-oauth2 defaults to a comma).
+    scopeSeparator: ' ',
+    store: new OauthStateStore(stateCookie, oauthUrl) as unknown as StateStore,
+  };
+}
+
+export function mapLinkedinProfile(profile: LinkedinUserInfo): OauthProfile {
+  const email = profile.email?.toLowerCase() ?? null;
+
+  return {
+    providerUserId: profile.sub,
+    email,
+    emailVerified: profile.email_verified === true,
+    firstName: profile.given_name || profile.name || 'User',
+    lastName: profile.family_name || null,
+    profileUrl: profile.picture ?? null,
+  };
+}
+
 @Injectable()
 export class LinkedinStrategy extends PassportStrategy(
   LinkedinOidcStrategy,
   STRATEGY.LINKEDIN_STRATEGY,
 ) {
   constructor() {
-    super({
-      authorizationURL: LINKEDIN_AUTHENTICATION_URL,
-      tokenURL: LINKEDIN_ACCESS_TOKEN_URL,
-      clientID: env.LINKEDIN_CLIENT_ID as string,
-      clientSecret: env.LINKEDIN_CLIENT_SECRET as string,
-      callbackURL: env.LINKEDIN_CALLBACK_URL as string,
-      scope: ['openid', 'profile', 'email'],
-      // LinkedIn expects space-separated scopes (passport-oauth2 defaults to a comma).
-      scopeSeparator: ' ',
-      store: new OauthStateStore(
+    super(
+      linkedinStrategyOptions(
+        env.LINKEDIN_CALLBACK_URL as string,
         COOKIES.LINKEDIN_OAUTH_STATE_COOKIE,
         LINKEDIN_OAUTH_URL,
-      ) as unknown as StateStore,
-    });
+      ),
+    );
   }
 
   validate(
@@ -70,15 +96,6 @@ export class LinkedinStrategy extends PassportStrategy(
     _refreshToken: string,
     profile: LinkedinUserInfo,
   ): OauthProfile {
-    const email = profile.email?.toLowerCase() ?? null;
-
-    return {
-      providerUserId: profile.sub,
-      email,
-      emailVerified: profile.email_verified === true,
-      firstName: profile.given_name || profile.name || 'User',
-      lastName: profile.family_name || null,
-      profileUrl: profile.picture ?? null,
-    };
+    return mapLinkedinProfile(profile);
   }
 }

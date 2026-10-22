@@ -3,4 +3,7 @@ export enum STRATEGY {
   CONTACT_JWT_STRATEGY = 'contact-jwt',
   GOOGLE_STRATEGY = 'google',
   LINKEDIN_STRATEGY = 'linkedin',
+  EMPLOYER_JWT_STRATEGY = 'employer-jwt',
+  EMPLOYER_GOOGLE_STRATEGY = 'employer-google',
+  EMPLOYER_LINKEDIN_STRATEGY = 'employer-linkedin',
 }

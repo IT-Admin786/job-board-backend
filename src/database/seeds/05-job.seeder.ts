@@ -14,8 +14,6 @@ import {
   JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
-import { AddressEntity } from '@/school/addresses/entity';
-import { DistrictEntity } from '@/school/districts/entity';
 import { SchoolEntity } from '@/school/schools/entity';
 
 type JobImportRow = {
@@ -51,18 +49,16 @@ const CONTRACT_TYPE_BY_JOB_TYPE: Record<string, JobContractTypeEnum> = {
 
 /**
  * Imports jobs from src/database/data/jobs.json (converted from the sample
- * jobs CSV export) and links each row to a school/address/district/category
- * seeded by the earlier seeders, matched by city + state code. Also
- * finds-or-creates a job profile per distinct role name (title minus the
- * " Job in <city>" suffix).
+ * jobs CSV export) and links each row to a school (and its address) seeded
+ * by the earlier seeders, matched by the school's city + state code, and a
+ * job category. Also finds-or-creates a job profile per distinct role name
+ * (title minus the " Job in <city>" suffix).
  * Re-runnable: skips rows whose title already exists as a job.
  */
 export class JobSeeder implements Seeder {
   async run(dataSource: DataSource) {
     const jobs = this.loadJobs();
 
-    const addressRepository = dataSource.getRepository(AddressEntity);
-    const districtRepository = dataSource.getRepository(DistrictEntity);
     const schoolRepository = dataSource.getRepository(SchoolEntity);
     const jobCategoryRepository = dataSource.getRepository(JobCategoryEntity);
     const jobProfileRepository = dataSource.getRepository(JobProfileEntity);
@@ -77,29 +73,17 @@ export class JobSeeder implements Seeder {
         continue;
       }
 
-      const address = await addressRepository.findOne({
-        where: { city: row.city, stateCode: row.stateCode },
-      });
-
-      if (!address) {
-        continue;
-      }
-
-      const district = await districtRepository.findOne({
-        where: { addressId: address.addressId },
-      });
-
-      if (!district) {
-        continue;
-      }
-
       const school = await schoolRepository.findOne({
-        where: { districtId: district.districtId },
+        where: { address: { city: row.city, stateCode: row.stateCode } },
+        relations: { address: true },
+        order: { name: 'ASC' },
       });
 
-      if (!school) {
+      if (!school?.address) {
         continue;
       }
+
+      const address = school.address;
 
       const category = await this.findOrCreateJobCategory(
         jobCategoryRepository,

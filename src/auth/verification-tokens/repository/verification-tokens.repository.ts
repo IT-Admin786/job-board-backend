@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
+import z from 'zod';
 
 import { FindVerificationTokenDto } from '@/auth/verification-tokens/dto';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
@@ -8,7 +9,8 @@ import {
   VerificationTokenCreate,
   VerificationTokenUpdate,
 } from '@/auth/verification-tokens/types';
-import { applyBooleanQueryFilter, paginate } from '@/shared/utils';
+import { VerificationTokenPurposeEnum } from '@/shared/types';
+import { applyBooleanQueryFilter, debugLog, paginate } from '@/shared/utils';
 
 @Injectable()
 export class VerificationTokenRepository {
@@ -43,6 +45,69 @@ export class VerificationTokenRepository {
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return await queryBuilder.getManyAndCount();
+  }
+
+  // Latest token for the contact/purpose. createdAt is select: false on
+  // BaseEntity, so it's added explicitly for the OTP resend cooldown.
+  async findLatest(dto: FindVerificationTokenDto) {
+    return this.repository
+      .createQueryBuilder('verificationTokens')
+      .addSelect('verificationTokens.createdAt')
+      .where('verificationTokens.contactId = :contactId', {
+        contactId: dto.contactId,
+      })
+      .andWhere('verificationTokens.purpose = :purpose', {
+        purpose: dto.purpose,
+      })
+      .orderBy('verificationTokens.createdAt', 'DESC')
+      .getOne();
+  }
+
+  // Increments in the database and returns the new count, so concurrent
+  // attempts can't all read the same stale value.
+  async incrementFailedAttempts(verificationToken: VerificationTokenEntity) {
+    const result = await this.repository
+      .createQueryBuilder()
+      .update()
+      .set({ failedAttempts: () => 'failed_attempts + 1' })
+      .where('verification_token_id = :verificationTokenId', {
+        verificationTokenId: verificationToken.verificationTokenId,
+      })
+      .returning('failed_attempts')
+      .execute();
+
+    const failedAttemptsSchema = z
+      .array(
+        z.object({
+          failed_attempts: z.number().optional(),
+        }),
+      )
+      .min(1);
+
+    const { data, success, error } = failedAttemptsSchema.safeParse(result.raw);
+
+    if (!success) {
+      debugLog.error(`Failed Attemps parse failed, ERROR: ${error}`);
+
+      throw new InternalServerErrorException();
+    }
+
+    const failedAttempts = data[0].failed_attempts;
+
+    if (!failedAttempts) {
+      debugLog.error('Failed attempts is not defined');
+
+      throw new InternalServerErrorException();
+    }
+
+    return failedAttempts;
+  }
+
+  async deleteAllForContact(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+  ) {
+    return this.repository.softDelete({ contactId, purpose });
   }
 
   async exists(tokenHash: string, ignoreId?: string) {

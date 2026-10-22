@@ -1,5 +1,5 @@
-export type UsSchoolDistrictSeed = {
-  name: string;
+export type UsAddressSeed = {
+  addressLine1: string;
   city: string;
   state: string;
   stateCode: string;
@@ -8,4 +8,19 @@ export type UsSchoolDistrictSeed = {
   countryCode: string;
   latitude: number;
   longitude: number;
+};
+
+export type UsSchoolLevel = 'elementary' | 'middle' | 'high';
+
+export type UsSchoolSeed = UsAddressSeed & {
+  name: string;
+  level: UsSchoolLevel;
+  lowestGrade: string;
+  highestGrade: string;
+  contactMobile: string | null;
+};
+
+export type UsSchoolDistrictSeed = UsAddressSeed & {
+  name: string;
+  schools: UsSchoolSeed[];
 };

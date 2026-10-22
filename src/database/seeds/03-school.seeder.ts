@@ -1,18 +1,21 @@
-import { faker } from '@faker-js/faker';
-import type { DataSource } from 'typeorm';
+import type { DataSource, Repository } from 'typeorm';
 import type { Seeder, SeederFactoryManager } from 'typeorm-extension';
 
 import { US_SCHOOL_DISTRICTS } from '@/database/data/us-school-districts.data';
+import { slugify } from '@/database/utils/slugify';
+import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 import { SchoolEntity } from '@/school/schools/entity';
 
 /**
- * Creates 2-4 schools for each district seeded in DistrictSeeder, sharing the
- * district's address.
- * Re-runnable: skips districts that already have seeded schools.
+ * Creates the real schools listed under each district seeded in
+ * DistrictSeeder, each linked to its own address seeded in AddressSeeder
+ * (matched by street + zip code).
+ * Re-runnable: skips schools that already exist by name within the district.
  */
 export class SchoolSeeder implements Seeder {
   async run(dataSource: DataSource, factoryManager: SeederFactoryManager) {
+    const addressRepository = dataSource.getRepository(AddressEntity);
     const districtRepository = dataSource.getRepository(DistrictEntity);
     const schoolRepository = dataSource.getRepository(SchoolEntity);
     const schoolFactory = factoryManager.get(SchoolEntity);
@@ -26,25 +29,55 @@ export class SchoolSeeder implements Seeder {
         continue;
       }
 
-      const existingSchoolsCount = await schoolRepository.count({
-        where: { districtId: district.districtId },
-      });
+      for (const schoolSeed of districtSeed.schools) {
+        const existingSchool = await schoolRepository.findOne({
+          where: { name: schoolSeed.name, districtId: district.districtId },
+        });
 
-      if (existingSchoolsCount > 0) {
-        continue;
-      }
+        if (existingSchool) {
+          continue;
+        }
 
-      const schoolsToCreate = faker.number.int({ min: 2, max: 4 });
+        const address = await addressRepository.findOne({
+          where: {
+            addressLine1: schoolSeed.addressLine1,
+            zipCode: schoolSeed.zipCode,
+          },
+        });
 
-      for (let i = 0; i < schoolsToCreate; i += 1) {
+        if (!address) {
+          continue;
+        }
+
         await schoolFactory
           .setMeta({
+            school: schoolSeed,
+            districtName: district.name,
             districtId: district.districtId,
-            addressId: district.addressId,
-            city: districtSeed.city,
+            addressId: address.addressId,
+            slug: await this.buildUniqueSlug(
+              schoolRepository,
+              `${schoolSeed.name} ${schoolSeed.city} ${schoolSeed.stateCode}`,
+            ),
           })
           .save();
       }
     }
+  }
+
+  private async buildUniqueSlug(
+    repository: Repository<SchoolEntity>,
+    value: string,
+  ) {
+    const baseSlug = slugify(value);
+    let slug = baseSlug;
+    let suffix = 1;
+
+    while (await repository.findOne({ where: { slug } })) {
+      suffix += 1;
+      slug = `${baseSlug}-${suffix}`;
+    }
+
+    return slug;
   }
 }

@@ -22,6 +22,7 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { SessionEntity } from '@/auth/sessions/entity';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
+import { SchoolEntity } from '@/school/schools/entity';
 import {
   DateColumn,
   GenderColumn,
@@ -58,6 +59,12 @@ export class ContactEntity extends BaseEntity {
   @TextColumn({ name: 'profile_url', nullable: true })
   profileUrl: string | null;
 
+  @UuidColumn({ name: 'school_id', nullable: true })
+  schoolId: string | null;
+
+  @StringColumn({ name: 'unverified_school_name', nullable: true })
+  unverifiedSchoolName: string | null;
+
   @TextColumn({ name: 'linkedin_url', nullable: true })
   linkedinUrl: string | null;
 
@@ -93,6 +100,13 @@ export class ContactEntity extends BaseEntity {
   @ManyToOne(() => RoleEntity, (role) => role.contacts)
   @JoinColumn({ name: 'role_id' })
   role: RoleEntity;
+
+  @ManyToOne(() => SchoolEntity, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'school_id' })
+  school: SchoolEntity | null;
 
   @OneToMany(
     () => ContactPermissionEntity,

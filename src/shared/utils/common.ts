@@ -8,6 +8,7 @@ import { IsOptional } from 'class-validator';
 import { format, isValid, parse, parseISO } from 'date-fns';
 import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
+import { env } from '@/env';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BaseAddressFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
@@ -257,3 +258,11 @@ export function createLocation(latitude?: number, longitude?: number) {
 
   return location;
 }
+
+export const isDev = () => env.NODE_ENV === 'development';
+
+export const debugLog = {
+  info: (...args: unknown[]) => isDev() && console.log('[INFO]', ...args),
+  warn: (...args: unknown[]) => isDev() && console.warn('[WARN]', ...args),
+  error: (...args: unknown[]) => isDev() && console.error('[ERROR]', ...args),
+};
