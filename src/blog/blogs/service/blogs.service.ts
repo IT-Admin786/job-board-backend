@@ -40,12 +40,12 @@ export class BlogsService {
   }
 
   // Public listings only ever show published blogs and active categories.
-  // The page of blogs and the per-job-category blog counts are fetched in parallel,
-  // and blogTags is flattened into a plain categories list.
+  // The page of blogs and the per-job-category blog counts are fetched in
+  // parallel, and blogTags is flattened into a plain categories list.
   async findAllPublic(dto: FindBlogPublicDto) {
     const filters = { ...dto, status: BlogFilterStatusEnum.PUBLISHED };
 
-    const [[blogs, total], categoryCounts] = await Promise.all([
+    const [[blogs, total], jobCategoryCounts] = await Promise.all([
       this.blogRepository.findAll(filters, true),
       this.blogRepository.countByJobCategory(filters),
     ]);
@@ -55,10 +55,7 @@ export class BlogsService {
       categories: this.toCategories(blogTags),
     }));
 
-    return {
-      data: { blogs: blogsWithCategories, categoryCounts },
-      total,
-    };
+    return { data: blogsWithCategories, total, jobCategoryCounts };
   }
 
   async findDetailById(blogId: string) {
