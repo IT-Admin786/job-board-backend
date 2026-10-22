@@ -1,6 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Not, Repository } from 'typeorm';
+import z from 'zod';
 
 import { FindVerificationTokenDto } from '@/auth/verification-tokens/dto';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
@@ -9,7 +10,7 @@ import {
   VerificationTokenUpdate,
 } from '@/auth/verification-tokens/types';
 import { VerificationTokenPurposeEnum } from '@/shared/types';
-import { applyBooleanQueryFilter, paginate } from '@/shared/utils';
+import { applyBooleanQueryFilter, debugLog, paginate } from '@/shared/utils';
 
 @Injectable()
 export class VerificationTokenRepository {
@@ -75,7 +76,31 @@ export class VerificationTokenRepository {
       .returning('failed_attempts')
       .execute();
 
-    return (result.raw as { failed_attempts: number }[])[0].failed_attempts;
+    const failedAttemptsSchema = z
+      .array(
+        z.object({
+          failed_attempts: z.number().optional(),
+        }),
+      )
+      .min(1);
+
+    const { data, success, error } = failedAttemptsSchema.safeParse(result.raw);
+
+    if (!success) {
+      debugLog.error(`Failed Attemps parse failed, ERROR: ${error}`);
+
+      throw new InternalServerErrorException();
+    }
+
+    const failedAttempts = data[0].failed_attempts;
+
+    if (!failedAttempts) {
+      debugLog.error('Failed attempts is not defined');
+
+      throw new InternalServerErrorException();
+    }
+
+    return failedAttempts;
   }
 
   async deleteAllForContact(

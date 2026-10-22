@@ -8,12 +8,11 @@ import { CreateRoleDto, UpdateRoleDto } from '@/auth/roles/dto';
 import { FindRoleDto } from '@/auth/roles/dto/find-role.dto';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RoleRepository } from '@/auth/roles/repository';
-import { EMPLOYER_ROLE } from '@/shared/constants';
+import { APPLICANT_ROLE_NAME, EMPLOYER_ROLE } from '@/shared/constants/role';
 
 // No migration seeds a role by this (or any) name in every environment —
 // only a dev-only demo seeder does — so callers must resolve it through
 // RolesService rather than ever hardcoding a role_id.
-const APPLICANT_ROLE_NAME = 'candidate';
 
 @Injectable()
 export class RolesService {
@@ -28,9 +27,9 @@ export class RolesService {
    * — to avoid ending up with two semantically-duplicate role rows differing
    * only in case.
    *
-   * Concurrent creation is handled with an atomic INSERT ... ON CONFLICT DO
-   * NOTHING (see RoleRepository.insertIgnoringNameConflict) rather than
-   * attempting an insert and re-fetching on a caught ConflictException.
+   * Concurrent creation is serialised by a lock on the role name (see
+   * RoleRepository.findOrCreateByNameForUpdate), so callers never race to
+   * insert the same role.
    */
   async findOrCreateApplicantRole(): Promise<RoleEntity> {
     return this.findOrCreateRoleByName(APPLICANT_ROLE_NAME);
@@ -119,20 +118,6 @@ export class RolesService {
       await this.roleRepository.findOneByNameCaseInsensitive(name);
     if (existing) return existing;
 
-    const insertedRoleId =
-      await this.roleRepository.insertIgnoringNameConflict(name);
-    if (insertedRoleId) {
-      return this.findOneById(insertedRoleId);
-    }
-
-    // Our insert was skipped because a concurrent request won the race and
-    // inserted this exact name first — its row is guaranteed to already be
-    // committed and visible here.
-    const role = await this.roleRepository.findOneByNameCaseInsensitive(name);
-    if (!role) {
-      throw new NotFoundException('Role not found');
-    }
-
-    return role;
+    return this.roleRepository.findOrCreateByNameForUpdate(name);
   }
 }

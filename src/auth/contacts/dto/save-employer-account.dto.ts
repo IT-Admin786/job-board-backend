@@ -55,7 +55,6 @@ export class SaveEmployerAccountDto {
   @StringField({
     description: 'School name, when the school is not in the system yet',
     example: 'Campbell Elementary School',
-    optional: true,
   })
-  unverifiedSchoolName?: string;
+  unverifiedSchoolName: string;
 }

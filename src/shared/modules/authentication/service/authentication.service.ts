@@ -41,11 +41,14 @@ import {
 } from '@/shared/types';
 
 const INVALID_CREDENTIALS = 'Invalid email or password';
+const ACCOUNT_DEACTIVATED = 'Account is Deactivated';
 const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
 const NOT_AN_EMPLOYER = 'This account is not an employer account';
 const OTP_RESEND_COOLDOWN_MINUTES = 1;
 const MAX_OTP_ATTEMPTS = 5;
 const INCORRECT_OTP = 'Incorrect email or otp';
+const FAILED_OTP_ATTEMPTS =
+  'Too many incorrect attempts, please request a new otp';
 
 // Subjects whose tokens are backed by a row in auth.sessions.
 type SessionSubject = AuthSubjectEnum.CONTACT | AuthSubjectEnum.EMPLOYER;
@@ -82,8 +85,12 @@ export class AuthService {
       dto.password,
     );
 
-    if (!isPasswordValid || staff.deactivatedAt !== null) {
+    if (!isPasswordValid) {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+
+    if (staff.deactivatedAt !== null) {
+      throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
     }
 
     return this.signTokens(
@@ -100,8 +107,12 @@ export class AuthService {
 
     const staff = await this.staffsService.findOneByIdForAuth(payload.sub);
 
-    if (!staff || staff.deactivatedAt !== null) {
+    if (!staff) {
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
+    }
+
+    if (staff.deactivatedAt !== null) {
+      throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
     }
 
     return this.signTokens(
@@ -184,11 +195,12 @@ export class AuthService {
       VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
     );
 
-    if (
-      !verificationToken ||
-      verificationToken.failedAttempts >= MAX_OTP_ATTEMPTS
-    ) {
+    if (!verificationToken) {
       throw new BadRequestException(INCORRECT_OTP);
+    }
+
+    if (verificationToken.failedAttempts >= MAX_OTP_ATTEMPTS) {
+      throw new BadRequestException(FAILED_OTP_ATTEMPTS);
     }
 
     if (new Date() > verificationToken.expiresAt) {
@@ -213,9 +225,7 @@ export class AuthService {
           contact.contactId,
           VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
         );
-        throw new BadRequestException(
-          'Too many incorrect attempts, please request a new otp',
-        );
+        throw new BadRequestException(FAILED_OTP_ATTEMPTS);
       }
 
       throw new BadRequestException(INCORRECT_OTP);
@@ -290,11 +300,15 @@ export class AuthService {
 
     const contact = await this.contactsService.findOneByIdForAuth(contactId);
 
-    if (!contact || contact.deactivatedAt !== null) {
+    if (!contact) {
       throw new UnauthorizedException('This account is not active');
     }
 
-    if (subject === AuthSubjectEnum.EMPLOYER) {
+    if (contact.deactivatedAt !== null) {
+      throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
+    }
+
+    if (!contact.roleId && subject === AuthSubjectEnum.EMPLOYER) {
       await this.contactsService.assignEmployerRole(contact);
     }
 
@@ -390,8 +404,11 @@ export class AuthService {
       dto.password,
     );
 
-    if (!isPasswordValid || contact.deactivatedAt !== null) {
+    if (!isPasswordValid) {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
+    }
+    if (contact.deactivatedAt !== null) {
+      throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
     }
 
     return contact;
@@ -418,12 +435,14 @@ export class AuthService {
 
     if (
       !contact ||
-      contact.deactivatedAt !== null ||
       (subject === AuthSubjectEnum.EMPLOYER &&
         !this.contactsService.isEmployer(contact))
     ) {
       await this.revokeSession(session);
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
+    }
+    if (contact.deactivatedAt !== null) {
+      throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
     }
 
     const tokenId = this.createTokenId();

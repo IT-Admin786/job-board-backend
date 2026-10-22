@@ -41,23 +41,25 @@ export class RoleRepository {
     });
   }
 
-  // Atomically inserts a role by name, relying on the UNIQUE constraint on
-  // `name` (see RoleEntity) — a concurrent insert of the exact same name is
-  // ignored rather than throwing, so callers can safely re-fetch instead of
-  // handling a unique-constraint violation. Returns undefined when the
-  // insert was skipped due to a conflict.
-  async insertIgnoringNameConflict(name: string): Promise<string | undefined> {
-    const result = await this.repository
-      .createQueryBuilder()
-      .insert()
-      .into(RoleEntity)
-      .values({ name })
-      .orIgnore()
-      .returning(['role_id'])
-      .execute();
+  // The role may not exist yet, so there is no row to lock with FOR UPDATE.
+  // A transaction-scoped advisory lock on the lowercased name serialises
+  // concurrent callers instead: the second one waits, then finds the row
+  // the first one committed. The lock is released on commit/rollback.
+  findOrCreateByNameForUpdate(name: string): Promise<RoleEntity> {
+    return this.repository.manager.transaction(async (manager) => {
+      await manager.query(
+        `SELECT pg_advisory_xact_lock(hashtext('roles'), hashtext(LOWER($1)))`,
+        [name],
+      );
 
-    const rows = result.raw as Array<{ role_id: string }>;
-    return rows[0]?.role_id;
+      const existing = await manager
+        .createQueryBuilder(RoleEntity, 'role')
+        .where('LOWER(role.name) = LOWER(:name)', { name })
+        .getOne();
+      if (existing) return existing;
+
+      return manager.save(manager.create(RoleEntity, { name }));
+    });
   }
 
   findAll(dto: FindRoleDto) {

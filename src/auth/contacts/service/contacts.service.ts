@@ -28,7 +28,7 @@ import {
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RolesService } from '@/auth/roles/service';
-import { EMPLOYER_ROLE } from '@/shared/constants';
+import { EMPLOYER_ROLE } from '@/shared/constants/role';
 
 @Injectable()
 export class ContactsService {
@@ -343,8 +343,8 @@ export class ContactsService {
       ),
     ) satisfies ContactUpdate;
 
-    const emailsAndMobiles = {
-      mobiles: contact.mobiles?.length ? undefined : [mobile],
+    const emailsAndMobiles: ContactEmailsAndMobiles = {
+      mobiles: [mobile],
     };
 
     await this.checkForConflicts(
