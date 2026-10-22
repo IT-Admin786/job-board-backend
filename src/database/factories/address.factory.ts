@@ -1,17 +1,14 @@
-import { faker } from '@faker-js/faker';
 import { setSeederFactory } from 'typeorm-extension';
 
-import { UsSchoolDistrictSeed } from '@/database/types/us-school-destrict';
+import { UsAddressSeed } from '@/database/types/us-school-destrict';
 import { AddressEntity } from '@/school/addresses/entity';
 
 setSeederFactory(AddressEntity, (meta) => {
-  const seed = meta as UsSchoolDistrictSeed;
+  const seed = meta as UsAddressSeed;
 
   const address = new AddressEntity();
-  address.addressLine1 = faker.location.streetAddress();
-  address.addressLine2 = faker.datatype.boolean(0.3)
-    ? faker.location.secondaryAddress()
-    : null;
+  address.addressLine1 = seed.addressLine1;
+  address.addressLine2 = null;
   address.city = seed.city;
   address.state = seed.state;
   address.stateCode = seed.stateCode;

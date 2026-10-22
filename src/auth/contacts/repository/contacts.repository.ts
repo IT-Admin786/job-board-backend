@@ -146,6 +146,7 @@ export class ContactRepository {
       relations: {
         emails: true,
         mobiles: true,
+        role: true,
       },
     });
   }
@@ -206,7 +207,8 @@ export class ContactRepository {
         ...rest
       } = contact;
 
-      await manager.save(ContactEntity, { ...rest, ...dto });
+      // The loaded role relation would win over a changed roleId on save.
+      await manager.save(ContactEntity, { ...rest, role: undefined, ...dto });
 
       const emails = emailsAndMobiles.emails || [];
       const mobiles = emailsAndMobiles.mobiles || [];

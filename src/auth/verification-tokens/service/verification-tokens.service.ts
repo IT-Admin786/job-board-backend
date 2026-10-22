@@ -9,7 +9,9 @@ import {
   FindVerificationTokenDto,
   UpdateVerificationTokenDto,
 } from '@/auth/verification-tokens/dto';
+import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { VerificationTokenRepository } from '@/auth/verification-tokens/repository';
+import { VerificationTokenPurposeEnum } from '@/shared/types';
 
 @Injectable()
 export class VerificationTokensService {
@@ -25,6 +27,30 @@ export class VerificationTokensService {
       data: verificationTokens,
       total,
     };
+  }
+
+  async findLatest(contactId: string, purpose: VerificationTokenPurposeEnum) {
+    return await this.verificationTokenRepository.findLatest({
+      contactId,
+      purpose,
+    });
+  }
+
+  // Returns the failed attempt count after this one.
+  async incrementFailedAttempts(verificationToken: VerificationTokenEntity) {
+    return await this.verificationTokenRepository.incrementFailedAttempts(
+      verificationToken,
+    );
+  }
+
+  async deleteAllForContact(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+  ) {
+    return await this.verificationTokenRepository.deleteAllForContact(
+      contactId,
+      purpose,
+    );
   }
 
   async findById(verificationTokenId: string) {

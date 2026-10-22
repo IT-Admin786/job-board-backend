@@ -1,4 +1,5 @@
 import {
+  Column,
   Entity,
   Index,
   JoinColumn,
@@ -37,6 +38,12 @@ export class VerificationTokenEntity extends BaseEntity {
 
   @DateColumn({ name: 'used_at', nullable: true })
   usedAt: Date | null;
+
+  @DateColumn({ name: 'expires_at' })
+  expiresAt: Date;
+
+  @Column({ name: 'failed_attempts', type: 'integer', default: 0 })
+  failedAttempts: number;
 
   // Relations
 

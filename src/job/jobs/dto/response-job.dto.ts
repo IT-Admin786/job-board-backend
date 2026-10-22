@@ -40,8 +40,11 @@ export class JobResponseDto extends BaseResponseDto {
   })
   staffManagerId: string | null;
 
-  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
-  schoolId: string;
+  @UuidField({
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    nullable: true,
+  })
+  schoolId: string | null;
 
   @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobCategoryId: string;
@@ -187,8 +190,9 @@ export class JobResponseDto extends BaseResponseDto {
   @ApiProperty({ type: AddressResponseDto, nullable: true })
   address: AddressResponseDto | null;
 
-  @ApiProperty({ type: SchoolResponseDto })
-  school: SchoolResponseDto;
+  @StringField({ enum: JobLocationTypeEnum, nullable: true })
+  @IsEnum(JobLocationTypeEnum)
+  school: SchoolResponseDto | null;
 
   @ApiProperty({ type: StaffResponseDto, nullable: true })
   staffManager: StaffResponseDto | null;

@@ -21,4 +21,5 @@ export enum VerificationTokenPurposeEnum {
   EMAIL_VERIFICATION = 'email_verification',
   MOBILE_VERIFICATION = 'mobile_verification',
   PASSWORD_RESET = 'password_reset',
+  EMPLOYER_LOGIN = 'employer_login',
 }

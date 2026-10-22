@@ -23,6 +23,7 @@ import {
 } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { SchoolEntity } from '@/school/schools/entity';
+import { UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'jobs' })
@@ -35,22 +36,22 @@ export class JobEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_id' })
   jobId: string;
 
-  @Column({ name: 'manager_id', type: 'uuid', nullable: true })
+  @UuidColumn({ name: 'manager_id', nullable: true })
   managerId: string | null;
 
-  @Column({ name: 'staff_manager_id', type: 'uuid', nullable: true })
+  @UuidColumn({ name: 'staff_manager_id', nullable: true })
   staffManagerId: string | null;
 
-  @Column({ name: 'school_id', type: 'uuid' })
-  schoolId: string;
+  @UuidColumn({ name: 'school_id', nullable: true })
+  schoolId: string | null;
 
-  @Column({ name: 'job_category_id', type: 'uuid' })
+  @UuidColumn({ name: 'job_category_id' })
   jobCategoryId: string;
 
-  @Column({ name: 'job_profile_id', type: 'uuid' })
+  @UuidColumn({ name: 'job_profile_id' })
   jobProfileId: string;
 
-  @Column({ name: 'address_id', type: 'uuid', nullable: true })
+  @UuidColumn({ name: 'address_id', nullable: true })
   addressId: string | null;
 
   @Column({ name: 'title', type: 'varchar', length: 255 })
@@ -189,11 +190,11 @@ export class JobEntity extends BaseEntity {
   address: AddressEntity;
 
   @ManyToOne(() => SchoolEntity, {
-    nullable: false,
+    nullable: true,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'school_id' })
-  school: SchoolEntity;
+  school: SchoolEntity | null;
 
   @OneToMany(() => JobLanguageEntity, (language) => language.job, {
     nullable: true,
