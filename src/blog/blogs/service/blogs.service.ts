@@ -55,7 +55,7 @@ export class BlogsService {
       categories: this.toCategories(blogTags),
     }));
 
-    return { data: blogsWithCategories, total, jobCategoryCounts };
+    return { blogs: blogsWithCategories, jobCategoryCounts, total };
   }
 
   async findDetailById(blogId: string) {

@@ -147,6 +147,24 @@ export class BlogListItemResponseDto extends BlogResponseDto {
   categories: BlogCategoryResponseDto[];
 }
 
+export class BlogListResponseDto {
+  @ApiProperty({ type: [BlogListItemResponseDto] })
+  blogs: BlogListItemResponseDto[];
+
+  @ApiProperty({
+    type: [JobCategoryCountResponseDto],
+    description:
+      'every active job category with its blog count, sorted by name',
+  })
+  jobCategoryCounts: JobCategoryCountResponseDto[];
+
+  @ApiProperty({
+    description: 'published blogs matching the filters, across all pages',
+    example: 10,
+  })
+  total: number;
+}
+
 // Single-blog responses also carry the blog's content media.
 export class BlogDetailResponseDto extends BlogResponseDto {
   @ApiProperty({ type: [BlogMediaResponseDto] })

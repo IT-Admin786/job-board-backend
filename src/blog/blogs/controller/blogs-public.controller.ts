@@ -2,21 +2,19 @@ import { Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
-  BlogListItemResponseDto,
+  BlogListResponseDto,
   BlogPublicDetailResponseDto,
   FindBlogPublicDto,
-  JobCategoryCountResponseDto,
 } from '@/blog/blogs/dto';
 import { BlogsService } from '@/blog/blogs/service';
 import { BlogListItem } from '@/blog/blogs/types';
 import {
-  ApiPaginationResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
   SlugParam,
   UuidParam,
 } from '@/shared/decorators';
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { ApiResponseDto } from '@/shared/dto';
 
 @Controller('blogs')
 @ApiTags('Blogs Public')
@@ -25,25 +23,16 @@ export class BlogsPublicController {
 
   @Get()
   @ApiOperation({ summary: 'Find published blogs based on filters' })
-  @ApiPaginationResponse(
-    BlogListItemResponseDto,
-    'Blogs fetched successfully',
-    { extraArrays: { jobCategoryCounts: JobCategoryCountResponseDto } },
-  )
-  async findAll(@Query() dto: FindBlogPublicDto): Promise<
-    ApiPaginationResponseDto<BlogListItemResponseDto> & {
-      jobCategoryCounts: JobCategoryCountResponseDto[];
-    }
-  > {
-    const { data, total, jobCategoryCounts } =
-      await this.blogsService.findAllPublic(dto);
+  @ApiSuccessResponse(BlogListResponseDto, 'Blogs fetched successfully')
+  async findAll(
+    @Query() dto: FindBlogPublicDto,
+  ): Promise<ApiResponseDto<BlogListResponseDto>> {
+    const data = await this.blogsService.findAllPublic(dto);
 
     return {
       success: true,
       message: 'Blogs fetched successfully',
       data,
-      total,
-      jobCategoryCounts,
     };
   }
 
