@@ -111,8 +111,8 @@ export class BlogsService {
   }
 
   // authorId always comes from the authenticated staff member, never from
-  // the request body. An uploaded featuredImage file is added to the media
-  // library and becomes the featured media.
+  // the request body. An uploaded featuredImage file is stored and its url
+  // saved on the blog.
   async create(
     authorId: string,
     dto: CreateBlogDto,
@@ -126,7 +126,6 @@ export class BlogsService {
 
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
-        null,
         { featuredMediaId, contentMediaIds },
         featuredImage,
       );
@@ -154,9 +153,9 @@ export class BlogsService {
     return this.findDetailById(blog.blogId);
   }
 
-  // The featured media is only replaced when a new file or featuredMediaId
+  // The featured image is only replaced when a new file or featuredMediaId
   // is sent, and content media only when contentMediaIds is sent; omitting
-  // them keeps the current media. Media taken off a blog stay in the media
+  // them keeps the current ones. Media taken off a blog stay in the media
   // library and in storage, since other blogs may use them.
   async update(
     blogId: string,
@@ -188,7 +187,6 @@ export class BlogsService {
 
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
-        blogId,
         { featuredMediaId, contentMediaIds, removeFeaturedMedia },
         featuredImage,
       );

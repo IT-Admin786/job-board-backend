@@ -40,8 +40,8 @@ export class BlogEntity extends BaseEntity {
   @Column({ name: 'excerpt', type: 'text', nullable: true })
   excerpt: string | null;
 
-  // Url of the featured media, kept in sync with the featured blog_media row
-  // so listings can show it without joining media.
+  // Url of the featured image, stored directly on the blog rather than as a
+  // blog_media row, so listings can show it without joining media.
   @Column({ name: 'featured_image', type: 'text', nullable: true })
   featuredImage: string | null;
 

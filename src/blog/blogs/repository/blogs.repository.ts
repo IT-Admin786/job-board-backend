@@ -295,13 +295,11 @@ export class BlogRepository {
       .leftJoinAndSelect('blog.author', 'author');
   }
 
-  // Single-blog detail also loads the blog's media, featured first (enum
-  // order) and then content in display order. Listings skip this join.
+  // Single-blog detail also loads the blog's content media. Listings skip
+  // this join.
   private createMediaDetailQueryBuilder(): SelectQueryBuilder<BlogEntity> {
     return this.createDetailQueryBuilder()
       .leftJoinAndSelect('blog.blogMedia', 'blogMedia')
-      .leftJoinAndSelect('blogMedia.media', 'media')
-      .orderBy('blogMedia.mediaRole', 'ASC')
-      .addOrderBy('blogMedia.displayOrder', 'ASC');
+      .leftJoinAndSelect('blogMedia.media', 'media');
   }
 }

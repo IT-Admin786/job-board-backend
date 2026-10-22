@@ -1,10 +1,6 @@
-import { BlogMediaRoleEnum } from '@/blog/types';
-
 export interface BlogMediaCreate {
   blogId: string;
   mediaId: string;
-  mediaRole: BlogMediaRoleEnum;
-  displayOrder: number;
 }
 
 // The media fields of a blog create/update request.
@@ -14,10 +10,9 @@ export interface BlogMediaInput {
   removeFeaturedMedia?: boolean;
 }
 
-// What changes on save. undefined leaves that part of the blog's media as
-// it is; a null featuredMediaId removes the featured media.
+// What changes on save. An undefined contentMediaIds leaves the blog's
+// content media as they are.
 export interface BlogMediaSync {
-  featuredMediaId?: string | null;
   contentMediaIds?: string[];
 }
 

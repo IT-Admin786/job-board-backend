@@ -89,7 +89,7 @@ export class CreateBlogDto {
 
   @StringArrayField({
     description:
-      'ids of existing media used in the blog content, in display order. ' +
+      'ids of existing media used in the blog content. ' +
       'On update this replaces the current content media; omit it to keep ' +
       'them, or send an empty list to remove them all',
     example: ['9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40'],

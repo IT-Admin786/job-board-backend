@@ -8,7 +8,8 @@ import {
   BlogMediaSync,
 } from '@/blog/blog-media/types';
 import { MediaService } from '@/blog/media/service';
-import { BlogMediaRoleEnum, MediaTypeEnum } from '@/blog/types';
+import { MediaTypeEnum } from '@/blog/types';
+import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 
 @Injectable()
@@ -16,14 +17,15 @@ export class BlogMediaService {
   constructor(
     private readonly blogMediaRepository: BlogMediaRepository,
     private readonly mediaService: MediaService,
+    private readonly fileUploadService: FileUploadService,
   ) {}
 
   // Validates the media fields of a blog create (no blogId) or update
-  // request against the blog's current media. An uploaded featuredImage
-  // file is added to the media library last, so a rejected request leaves
-  // no file behind.
+  // request. The featured image is stored as a url on the blog: an uploaded
+  // featuredImage file is stored directly (not added to the media library),
+  // and a featuredMediaId copies that image's url. The file is uploaded
+  // last, so a rejected request leaves no file behind.
   async resolveChanges(
-    blogId: string | null,
     dto: BlogMediaInput,
     featuredImage?: Express.Multer.File,
   ): Promise<BlogMediaChanges> {
@@ -38,34 +40,6 @@ export class BlogMediaService {
     if (featuredOptions.length > 1) {
       throw new BadRequestException(
         'Send only one of featuredImage, featuredMediaId or removeFeaturedMedia',
-      );
-    }
-
-    const currentBlogMedia = blogId
-      ? await this.blogMediaRepository.findAllForBlog(blogId)
-      : [];
-    let currentFeaturedId: string | undefined;
-    const existingContentIds: string[] = [];
-
-    for (const { mediaId, mediaRole } of currentBlogMedia) {
-      if (mediaRole === BlogMediaRoleEnum.FEATURED) {
-        currentFeaturedId ??= mediaId;
-      } else if (mediaRole === BlogMediaRoleEnum.CONTENT) {
-        existingContentIds.push(mediaId);
-      }
-    }
-
-    const finalContentIds = contentMediaIds ?? existingContentIds;
-
-    // An uploaded featuredImage is new, so it can't clash with content media.
-    const finalFeaturedId =
-      featuredImage || removeFeaturedMedia
-        ? undefined
-        : (featuredMediaId ?? currentFeaturedId);
-
-    if (finalFeaturedId && finalContentIds.includes(finalFeaturedId)) {
-      throw new BadRequestException(
-        'Featured media cannot also be content media of the blog',
       );
     }
 
@@ -87,80 +61,44 @@ export class BlogMediaService {
     const sync: BlogMediaSync = { contentMediaIds };
 
     if (featuredImage) {
-      const uploadedMedia = await this.mediaService.upload(
+      const { url } = await this.fileUploadService.upload(
         featuredImage,
-        {},
         FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
       );
 
-      sync.featuredMediaId = uploadedMedia.mediaId;
-
-      return { sync, featuredImageUrl: uploadedMedia.fileUrl };
+      return { sync, featuredImageUrl: url };
     }
 
-    if (featuredMedia && featuredMedia.mediaId !== currentFeaturedId) {
-      sync.featuredMediaId = featuredMedia.mediaId;
-
+    if (featuredMedia) {
       return { sync, featuredImageUrl: featuredMedia.fileUrl };
     }
 
     if (removeFeaturedMedia) {
-      sync.featuredMediaId = null;
-
       return { sync, featuredImageUrl: null };
     }
 
     return { sync };
   }
 
-  // Runs inside BlogRepository's transaction. The featured media is
-  // replaced before content media are, so media can swap between the two
-  // roles in one request.
+  // Runs inside BlogRepository's transaction.
   async sync(blogId: string, sync: BlogMediaSync, manager?: EntityManager) {
-    const { featuredMediaId, contentMediaIds } = sync;
+    const { contentMediaIds } = sync;
 
-    if (featuredMediaId !== undefined) {
-      await this.blogMediaRepository.deleteForBlog(
-        blogId,
-        BlogMediaRoleEnum.FEATURED,
-        [],
-        manager,
-      );
-
-      if (featuredMediaId) {
-        await this.blogMediaRepository.upsertMany(
-          [
-            {
-              blogId,
-              mediaId: featuredMediaId,
-              mediaRole: BlogMediaRoleEnum.FEATURED,
-              displayOrder: 0,
-            },
-          ],
-          manager,
-        );
-      }
+    if (!contentMediaIds) {
+      return;
     }
 
-    if (contentMediaIds) {
-      await this.blogMediaRepository.deleteForBlog(
-        blogId,
-        BlogMediaRoleEnum.CONTENT,
-        contentMediaIds,
+    await this.blogMediaRepository.deleteForBlog(
+      blogId,
+      contentMediaIds,
+      manager,
+    );
+
+    if (contentMediaIds.length) {
+      await this.blogMediaRepository.upsertMany(
+        contentMediaIds.map((mediaId) => ({ blogId, mediaId })),
         manager,
       );
-
-      if (contentMediaIds.length) {
-        await this.blogMediaRepository.upsertMany(
-          contentMediaIds.map((mediaId, displayOrder) => ({
-            blogId,
-            mediaId,
-            mediaRole: BlogMediaRoleEnum.CONTENT,
-            displayOrder,
-          })),
-          manager,
-        );
-      }
     }
   }
 }

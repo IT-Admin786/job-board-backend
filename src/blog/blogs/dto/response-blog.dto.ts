@@ -159,8 +159,7 @@ export class BlogListResponseDto {
   categoryCounts: JobCategoryCountResponseDto[];
 }
 
-// Single-blog responses also carry the blog's media: the featured media
-// first, then content media in display order.
+// Single-blog responses also carry the blog's content media.
 export class BlogDetailResponseDto extends BlogResponseDto {
   @ApiProperty({ type: [BlogMediaResponseDto] })
   blogMedia: BlogMediaResponseDto[];
