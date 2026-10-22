@@ -9,10 +9,10 @@ import {
 import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { ActiveStatusEnum } from '@/shared/types';
 
 @Entity({ schema: 'blog', name: 'tags' })
 @Index('IDX_TAGS_DELETED_AT', ['deletedAt'])
+@Index('IDX_TAGS_DEACTIVATED_AT', ['deactivatedAt'])
 @Index('UQ_TAGS_NAME', ['name'], {
   unique: true,
   where: `"deleted_at" IS NULL`,
@@ -25,12 +25,11 @@ export class TagEntity extends BaseEntity {
   name: string;
 
   @Column({
-    name: 'status',
-    type: 'enum',
-    enum: ActiveStatusEnum,
-    default: ActiveStatusEnum.ACTIVE,
+    name: 'deactivated_at',
+    type: 'timestamp',
+    nullable: true,
   })
-  status: ActiveStatusEnum;
+  deactivatedAt: Date | null;
 
   // Relations
 

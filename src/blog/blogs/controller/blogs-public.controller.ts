@@ -2,20 +2,19 @@ import { Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiNotFoundResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
-  BlogDetailResponseDto,
-  BlogResponseDto,
+  BlogListResponseDto,
+  BlogPublicDetailResponseDto,
   FindBlogPublicDto,
 } from '@/blog/blogs/dto';
-import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
+import { BlogListItem } from '@/blog/blogs/types';
 import {
-  ApiPaginationResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
   SlugParam,
   UuidParam,
 } from '@/shared/decorators';
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { ApiResponseDto } from '@/shared/dto';
 
 @Controller('blogs')
 @ApiTags('Blogs Public')
@@ -24,27 +23,26 @@ export class BlogsPublicController {
 
   @Get()
   @ApiOperation({ summary: 'Find published blogs based on filters' })
-  @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully')
+  @ApiSuccessResponse(BlogListResponseDto, 'Blogs fetched successfully')
   async findAll(
     @Query() dto: FindBlogPublicDto,
-  ): Promise<ApiPaginationResponseDto<BlogEntity>> {
-    const { data, total } = await this.blogsService.findAllPublic(dto);
+  ): Promise<ApiResponseDto<BlogListResponseDto>> {
+    const data = await this.blogsService.findAllPublic(dto);
 
     return {
       success: true,
       message: 'Blogs fetched successfully',
       data,
-      total,
     };
   }
 
   @Get(':slug')
   @ApiOperation({ summary: 'Find published blog based on blog slug' })
-  @ApiSuccessResponse(BlogDetailResponseDto, 'Blog found successfully')
+  @ApiSuccessResponse(BlogPublicDetailResponseDto, 'Blog found successfully')
   @ApiNotFoundResponse({ description: 'Blog not found' })
   async findBySlug(
     @SlugParam('slug') slug: string,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogListItem>> {
     const blog = await this.blogsService.findPublishedDetailBySlug(slug);
 
     return {

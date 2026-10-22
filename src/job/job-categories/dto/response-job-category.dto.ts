@@ -1,7 +1,11 @@
+import { IntersectionType } from '@nestjs/swagger';
+
 import { DateField, NameField, StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
-export class JobCategoryResponseDto extends BaseResponseDto {
+// The job category fields shown wherever a category is embedded in another
+// resource's response.
+export class PublicJobCategoryResponseDto {
   @StringField({})
   jobCategoryId: string;
 
@@ -9,7 +13,12 @@ export class JobCategoryResponseDto extends BaseResponseDto {
     example: 'Education',
   })
   name: string;
+}
 
+export class JobCategoryResponseDto extends IntersectionType(
+  BaseResponseDto,
+  PublicJobCategoryResponseDto,
+) {
   @DateField({
     example: '2025-02-02',
     nullable: true,

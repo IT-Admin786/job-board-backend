@@ -4,7 +4,6 @@ import { EntityManager, In, Not, Repository } from 'typeorm';
 
 import { BlogMediaEntity } from '@/blog/blog-media/entity';
 import { BlogMediaCreate } from '@/blog/blog-media/types';
-import { BlogMediaRoleEnum } from '@/blog/types';
 
 @Injectable()
 export class BlogMediaRepository {
@@ -21,11 +20,10 @@ export class BlogMediaRepository {
     });
   }
 
-  // Hard delete of the blog's media with this role, except keepMediaIds —
-  // only the assignment goes, never the media itself.
+  // Hard delete of the blog's media, except keepMediaIds — only the
+  // assignment goes, never the media itself.
   async deleteForBlog(
     blogId: string,
-    mediaRole: BlogMediaRoleEnum,
     keepMediaIds: string[] = [],
     manager?: EntityManager,
   ) {
@@ -33,13 +31,12 @@ export class BlogMediaRepository {
 
     return repository.delete({
       blogId,
-      mediaRole,
       ...(keepMediaIds.length && { mediaId: Not(In(keepMediaIds)) }),
     });
   }
 
-  // A single multi-row upsert, so media already assigned to the blog just
-  // get their new role/order.
+  // A single multi-row upsert, so media already assigned to the blog are
+  // left as they are.
   async upsertMany(dtos: BlogMediaCreate[], manager?: EntityManager) {
     const repository = this.getRepository(manager);
 

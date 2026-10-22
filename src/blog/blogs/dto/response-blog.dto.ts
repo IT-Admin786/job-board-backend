@@ -1,6 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-import { BlogMediaRoleEnum, BlogStatusEnum, MediaTypeEnum } from '@/blog/types';
+import { BlogMediaResponseDto } from '@/blog/blog-media/dto';
+import { BlogStatusEnum } from '@/blog/types';
+import { PublicJobCategoryResponseDto } from '@/job/job-categories/dto';
 import {
   DateField,
   StringField,
@@ -27,41 +29,22 @@ export class BlogAuthorResponseDto {
   profileUrl: string | null;
 }
 
-export class BlogMediaFileResponseDto {
-  @ApiProperty({ example: '9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40' })
-  mediaId: string;
+export class BlogCategoryResponseDto {
+  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
+  tagId: string;
 
-  @ApiProperty({
-    example: 'https://example.com/uploads/blogs/media/autism-classroom.jpg',
-  })
-  fileUrl: string;
-
-  @ApiProperty({ enum: MediaTypeEnum, example: MediaTypeEnum.IMAGE })
-  mediaType: MediaTypeEnum;
-
-  @ApiProperty({ type: String, example: 'image/jpeg', nullable: true })
-  mimeType: string | null;
-
-  @ApiProperty({
-    type: String,
-    example: 'Teacher reading with a student in a classroom',
-    nullable: true,
-  })
-  altText: string | null;
+  @ApiProperty({ example: 'Autism' })
+  name: string;
 }
 
-export class BlogMediaResponseDto {
-  @ApiProperty({ example: '5e8a1f2c-7b3d-4c9e-a6f1-2d4b8c7e9a01' })
-  blogMediaId: string;
-
-  @ApiProperty({ enum: BlogMediaRoleEnum, example: BlogMediaRoleEnum.CONTENT })
-  mediaRole: BlogMediaRoleEnum;
-
-  @ApiProperty({ example: 0 })
-  displayOrder: number;
-
-  @ApiProperty({ type: BlogMediaFileResponseDto })
-  media: BlogMediaFileResponseDto;
+export class JobCategoryCountResponseDto extends PublicJobCategoryResponseDto {
+  @ApiProperty({
+    description:
+      'blogs in this job category matching the search/status filters, ' +
+      'ignoring tagId, jobCategoryId and pagination',
+    example: 8,
+  })
+  blogCount: number;
 }
 
 export class BlogResponseDto extends BaseResponseDto {
@@ -135,6 +118,19 @@ export class BlogResponseDto extends BaseResponseDto {
   })
   publishedAt: Date | null;
 
+  @ApiProperty({
+    example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90',
+    nullable: true,
+  })
+  jobCategoryId: string | null;
+
+  @ApiPropertyOptional({
+    type: PublicJobCategoryResponseDto,
+    nullable: true,
+    description: 'included in listings; null when the blog has no job category',
+  })
+  jobCategory?: PublicJobCategoryResponseDto | null;
+
   @ApiProperty({ type: BlogAuthorResponseDto })
   author: BlogAuthorResponseDto;
 
@@ -145,9 +141,39 @@ export class BlogResponseDto extends BaseResponseDto {
   commentCount: number;
 }
 
-// Single-blog responses also carry the blog's media: the featured media
-// first, then content media in display order.
+// Listing items also carry the blog's categories (tags), sorted by name.
+export class BlogListItemResponseDto extends BlogResponseDto {
+  @ApiProperty({ type: [BlogCategoryResponseDto] })
+  categories: BlogCategoryResponseDto[];
+}
+
+export class BlogListResponseDto {
+  @ApiProperty({ type: [BlogListItemResponseDto] })
+  blogs: BlogListItemResponseDto[];
+
+  @ApiProperty({
+    type: [JobCategoryCountResponseDto],
+    description:
+      'every active job category with its blog count, sorted by name',
+  })
+  jobCategoryCounts: JobCategoryCountResponseDto[];
+
+  @ApiProperty({
+    description: 'published blogs matching the filters, across all pages',
+    example: 10,
+  })
+  total: number;
+}
+
+// Single-blog responses also carry the blog's content media.
 export class BlogDetailResponseDto extends BlogResponseDto {
   @ApiProperty({ type: [BlogMediaResponseDto] })
   blogMedia: BlogMediaResponseDto[];
+}
+
+// The public detail also carries the blog's active categories (tags),
+// sorted by name.
+export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {
+  @ApiProperty({ type: [BlogCategoryResponseDto] })
+  categories: BlogCategoryResponseDto[];
 }

@@ -78,9 +78,18 @@ export class CreateBlogDto {
   })
   featuredMediaId?: string;
 
+  @UuidField({
+    description:
+      'id of the job category the blog belongs to; a newly assigned one ' +
+      'must be active',
+    example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90',
+    optional: true,
+  })
+  jobCategoryId?: string;
+
   @StringArrayField({
     description:
-      'ids of existing media used in the blog content, in display order. ' +
+      'ids of existing media used in the blog content. ' +
       'On update this replaces the current content media; omit it to keep ' +
       'them, or send an empty list to remove them all',
     example: ['9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40'],
@@ -89,4 +98,16 @@ export class CreateBlogDto {
   @IsUUID(undefined, { each: true })
   @ArrayMaxSize(100)
   contentMediaIds?: string[];
+
+  @StringArrayField({
+    description:
+      'ids of active categories (tags) for the blog. On update this ' +
+      'replaces the current categories; omit it to keep them, or send an ' +
+      'empty list to remove them all',
+    example: ['3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90'],
+    optional: true,
+  })
+  @IsUUID(undefined, { each: true })
+  @ArrayMaxSize(100)
+  tagIds?: string[];
 }

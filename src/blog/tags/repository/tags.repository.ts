@@ -2,14 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
-import { FindTagDto } from '@/blog/tags/dto';
+import { CreateTagDto, FindTagDto } from '@/blog/tags/dto';
 import { TagEntity } from '@/blog/tags/entity';
-import {
-  TagCreate,
-  TagFindOne,
-  TagSortByEnum,
-  TagUpdate,
-} from '@/blog/tags/types';
+import { TagFindOne, TagSortByEnum, TagUpdate } from '@/blog/tags/types';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -29,8 +24,10 @@ export class TagRepository {
       });
     }
 
-    if (dto.status) {
-      queryBuilder.andWhere('tag.status = :status', { status: dto.status });
+    if (dto.status === ActiveStatusEnum.ACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NULL');
+    } else if (dto.status === ActiveStatusEnum.INACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NOT NULL');
     }
 
     switch (dto.sortBy) {
@@ -61,8 +58,10 @@ export class TagRepository {
       { blogId },
     );
 
-    if (status) {
-      queryBuilder.andWhere('tag.status = :status', { status });
+    if (status === ActiveStatusEnum.ACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NULL');
+    } else if (status === ActiveStatusEnum.INACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NOT NULL');
     }
 
     return queryBuilder.orderBy('tag.name', 'ASC').getMany();
@@ -116,7 +115,7 @@ export class TagRepository {
       .getExists();
   }
 
-  async create(dto: TagCreate) {
+  async create(dto: CreateTagDto) {
     const newTag = this.repository.create(dto);
     return this.repository.save(newTag);
   }
@@ -126,8 +125,13 @@ export class TagRepository {
     return this.repository.save(tag);
   }
 
-  async updateStatus(tag: TagEntity, status: ActiveStatusEnum) {
-    tag.status = status;
+  async deactivate(tag: TagEntity) {
+    tag.deactivatedAt = new Date();
+    return this.repository.save(tag);
+  }
+
+  async activate(tag: TagEntity) {
+    tag.deactivatedAt = null;
     return this.repository.save(tag);
   }
 

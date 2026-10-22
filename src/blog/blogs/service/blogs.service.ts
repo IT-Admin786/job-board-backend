@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 
 import { BlogMediaService } from '@/blog/blog-media/service';
+import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import {
   CreateBlogDto,
   FindBlogDto,
@@ -13,30 +14,48 @@ import {
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
 import { BlogRepository } from '@/blog/blogs/repository';
-import { BlogFindOne } from '@/blog/blogs/types';
+import { BlogFindOne, BlogListItem } from '@/blog/blogs/types';
+import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
+import { JobCategoriesService } from '@/job/job-categories/service';
+import { BlogRevalidationService } from './blog-revalidation.service';
 
 @Injectable()
 export class BlogsService {
   constructor(
     private readonly blogRepository: BlogRepository,
     private readonly blogMediaService: BlogMediaService,
+    private readonly blogRevalidationService: BlogRevalidationService,
+    private readonly tagsService: TagsService,
+    private readonly jobCategoriesService: JobCategoriesService,
   ) {}
 
   async findAll(dto: FindBlogDto) {
-    const [blogs, total] = await this.blogRepository.findAll(dto);
+    const [[blogs, total], jobCategoryCounts] = await Promise.all([
+      this.blogRepository.findAll(dto),
+      this.blogRepository.countByJobCategory(dto),
+    ]);
 
-    return { data: blogs, total };
+    return { data: blogs, total, jobCategoryCounts };
   }
 
-  // Public listings only ever show published blogs.
+  // Public listings only ever show published blogs and active categories.
+  // The page of blogs and the per-job-category blog counts are fetched in
+  // parallel, and blogTags is flattened into a plain categories list.
   async findAllPublic(dto: FindBlogPublicDto) {
-    const [blogs, total] = await this.blogRepository.findAll({
-      ...dto,
-      status: BlogFilterStatusEnum.PUBLISHED,
-    });
+    const filters = { ...dto, status: BlogFilterStatusEnum.PUBLISHED };
 
-    return { data: blogs, total };
+    const [[blogs, total], jobCategoryCounts] = await Promise.all([
+      this.blogRepository.findAll(filters, true),
+      this.blogRepository.countByJobCategory(filters),
+    ]);
+
+    const blogsWithCategories = blogs.map(({ blogTags, ...blog }) => ({
+      ...blog,
+      categories: this.toCategories(blogTags),
+    }));
+
+    return { blogs: blogsWithCategories, jobCategoryCounts, total };
   }
 
   async findDetailById(blogId: string) {
@@ -50,18 +69,22 @@ export class BlogsService {
   }
 
   // Draft and archived blogs are reported as not found rather than
-  // forbidden, so their existence isn't revealed publicly.
-  async findPublishedDetailBySlug(slug: string) {
+  // forbidden, so their existence isn't revealed publicly. Only active
+  // categories are attached, flattened like the public listing.
+  async findPublishedDetailBySlug(slug: string): Promise<BlogListItem> {
     const blog = await this.blogRepository.findDetailBySlug(
       slug,
       BlogStatusEnum.PUBLISHED,
+      true,
     );
 
     if (!blog) {
       throw new NotFoundException('Blog not found');
     }
 
-    return blog;
+    const { blogTags, ...blogDetail } = blog;
+
+    return { ...blogDetail, categories: this.toCategories(blogTags) };
   }
 
   async findById(blogId: string) {
@@ -85,20 +108,21 @@ export class BlogsService {
   }
 
   // authorId always comes from the authenticated staff member, never from
-  // the request body. An uploaded featuredImage file is added to the media
-  // library and becomes the featured media.
+  // the request body. An uploaded featuredImage file is stored and its url
+  // saved on the blog.
   async create(
     authorId: string,
     dto: CreateBlogDto,
     featuredImage?: Express.Multer.File,
   ) {
-    const { featuredMediaId, contentMediaIds, ...blogDto } = dto;
+    const { featuredMediaId, contentMediaIds, tagIds, ...blogDto } = dto;
 
     await this.checkExistingBlog({ slug: dto.slug });
+    await this.checkAssignableTags(null, tagIds);
+    await this.checkAssignableJobCategory(null, dto.jobCategoryId);
 
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
-        null,
         { featuredMediaId, contentMediaIds },
         featuredImage,
       );
@@ -112,15 +136,23 @@ export class BlogsService {
           publishedAt: new Date(),
         }),
       },
-      (manager, blogId) => this.blogMediaService.sync(blogId, sync, manager),
+      async (manager, blogId) => {
+        await this.blogMediaService.sync(blogId, sync, manager);
+
+        if (tagIds) {
+          await this.blogRepository.replaceTags(manager, blogId, tagIds);
+        }
+      },
     );
+
+    this.blogRevalidationService.revalidate(blog.slug);
 
     return this.findDetailById(blog.blogId);
   }
 
-  // The featured media is only replaced when a new file or featuredMediaId
+  // The featured image is only replaced when a new file or featuredMediaId
   // is sent, and content media only when contentMediaIds is sent; omitting
-  // them keeps the current media. Media taken off a blog stay in the media
+  // them keeps the current ones. Media taken off a blog stay in the media
   // library and in storage, since other blogs may use them.
   async update(
     blogId: string,
@@ -131,18 +163,27 @@ export class BlogsService {
       featuredMediaId,
       contentMediaIds,
       removeFeaturedMedia,
+      tagIds,
       ...blogDto
     } = dto;
 
     const blog = await this.findById(blogId);
+    // The update merges into this entity, so keep the slug the portal may
+    // still have cached.
+    const previousSlug = blog.slug;
 
     if (dto.slug) {
       await this.checkExistingBlog({ slug: dto.slug }, blogId);
     }
 
+    await this.checkAssignableTags(blogId, tagIds);
+    await this.checkAssignableJobCategory(
+      blog.jobCategoryId,
+      dto.jobCategoryId,
+    );
+
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
-        blogId,
         { featuredMediaId, contentMediaIds, removeFeaturedMedia },
         featuredImage,
       );
@@ -162,8 +203,16 @@ export class BlogsService {
         }),
         ...(isBeingPublished && { publishedAt: new Date() }),
       },
-      (manager) => this.blogMediaService.sync(blogId, sync, manager),
+      async (manager) => {
+        await this.blogMediaService.sync(blogId, sync, manager);
+
+        if (tagIds) {
+          await this.blogRepository.replaceTags(manager, blogId, tagIds);
+        }
+      },
     );
+
+    this.blogRevalidationService.revalidate(previousSlug, blog.slug);
 
     return this.findDetailById(blogId);
   }
@@ -176,6 +225,7 @@ export class BlogsService {
     }
 
     await this.blogRepository.publish(blog);
+    this.blogRevalidationService.revalidate(blog.slug);
 
     return this.findDetailById(blogId);
   }
@@ -188,6 +238,7 @@ export class BlogsService {
     }
 
     await this.blogRepository.archive(blog);
+    this.blogRevalidationService.revalidate(blog.slug);
 
     return this.findDetailById(blogId);
   }
@@ -202,14 +253,18 @@ export class BlogsService {
     }
 
     await this.blogRepository.unarchive(blog);
+    this.blogRevalidationService.revalidate(blog.slug);
 
     return this.findDetailById(blogId);
   }
 
   async delete(blogId: string) {
-    await this.findById(blogId);
+    const blog = await this.findById(blogId);
 
-    return this.blogRepository.delete(blogId);
+    const result = await this.blogRepository.delete(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
+
+    return result;
   }
 
   async restore(blogId: string) {
@@ -223,24 +278,73 @@ export class BlogsService {
     // have taken it while this one was deleted.
     await this.checkExistingBlog({ slug: blog.slug }, blogId);
 
-    return this.blogRepository.restore(blogId);
+    const result = await this.blogRepository.restore(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
+
+    return result;
   }
 
   // Likes are a plain counter: individual likes aren't stored, so there is
   // no per-user "already liked" check.
   async like(blogId: string) {
-    await this.findPublishedById(blogId);
+    const blog = await this.findPublishedById(blogId);
 
     await this.blogRepository.incrementLikeCount(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
   }
 
   async unlike(blogId: string) {
-    await this.findById(blogId);
+    const blog = await this.findById(blogId);
 
     await this.blogRepository.decrementLikeCount(blogId);
+    this.blogRevalidationService.revalidate(blog.slug);
   }
 
   // ====== Helper functions ======
+
+  // Tags filtered out by the join's status condition come back as null.
+  private toCategories(blogTags: BlogTagEntity[]) {
+    return blogTags
+      .filter((blogTag) => blogTag.tag)
+      .map(({ tag }) => ({ tagId: tag.tagId, name: tag.name }))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  // Newly added categories must exist and be active. Ones the blog already
+  // has may stay even if they were deactivated since.
+  async checkAssignableTags(blogId: string | null, tagIds?: string[]) {
+    if (!tagIds?.length) {
+      return;
+    }
+
+    const currentTagIds = blogId
+      ? new Set(await this.blogRepository.findTagIds(blogId))
+      : new Set<string>();
+    const newTagIds = tagIds.filter((tagId) => !currentTagIds.has(tagId));
+
+    if (newTagIds.length) {
+      await this.tagsService.findActiveByIds(newTagIds);
+    }
+  }
+
+  // A newly assigned job category must exist and be active. The blog's
+  // current one may stay even if it was deactivated since.
+  async checkAssignableJobCategory(
+    currentJobCategoryId: string | null,
+    jobCategoryId?: string,
+  ) {
+    if (!jobCategoryId || jobCategoryId === currentJobCategoryId) {
+      return;
+    }
+
+    const jobCategory = await this.jobCategoriesService.findById(jobCategoryId);
+
+    if (jobCategory.deactivatedAt) {
+      throw new BadRequestException(
+        `Job category is not active: ${jobCategory.name}`,
+      );
+    }
+  }
 
   async checkExistingBlog(dto: BlogFindOne, ignoreId?: string) {
     const existingBlog = await this.blogRepository.findOne(dto, ignoreId);

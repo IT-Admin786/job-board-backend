@@ -22,9 +22,9 @@ import {
   BlogResponseDto,
   CreateBlogDto,
   FindBlogDto,
+  JobCategoryCountResponseDto,
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
-import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
 import {
   ApiCreatedSuccessResponse,
@@ -51,17 +51,23 @@ export class BlogsAdminController {
 
   @Get()
   @ApiOperation({ summary: 'Find blogs of any status based on filters' })
-  @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully')
-  async findAll(
-    @Query() dto: FindBlogDto,
-  ): Promise<ApiPaginationResponseDto<BlogEntity>> {
-    const { data, total } = await this.blogsService.findAll(dto);
+  @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully', {
+    extraArrays: { jobCategoryCounts: JobCategoryCountResponseDto },
+  })
+  async findAll(@Query() dto: FindBlogDto): Promise<
+    ApiPaginationResponseDto<BlogResponseDto> & {
+      jobCategoryCounts: JobCategoryCountResponseDto[];
+    }
+  > {
+    const { data, total, jobCategoryCounts } =
+      await this.blogsService.findAll(dto);
 
     return {
       success: true,
       message: 'Blogs fetched successfully',
       data,
       total,
+      jobCategoryCounts,
     };
   }
 
@@ -71,7 +77,7 @@ export class BlogsAdminController {
   @ApiNotFoundResponse({ description: 'Blog not found' })
   async findById(
     @UuidParam('blogId') blogId: string,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
     const blog = await this.blogsService.findDetailById(blogId);
 
     return {
@@ -90,7 +96,7 @@ export class BlogsAdminController {
   @ApiBadRequestResponse({
     description: 'Media not found or not usable in the requested role',
   })
-  @UploadFile('featuredImage', { bodyDto: CreateBlogDto })
+  @UploadFile('featuredImage', { bodyDto: BlogDetailResponseDto })
   async create(
     @CurrentStaff() admin: StaffEntity,
     @Body() dto: CreateBlogDto,
@@ -99,7 +105,7 @@ export class BlogsAdminController {
       fileIsRequired: false,
     })
     featuredImage?: Express.Multer.File,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
     const blog = await this.blogsService.create(
       admin.staffId,
       dto,
@@ -130,7 +136,7 @@ export class BlogsAdminController {
       fileIsRequired: false,
     })
     featuredImage?: Express.Multer.File,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
     const blog = await this.blogsService.update(blogId, dto, featuredImage);
 
     return {
@@ -147,7 +153,7 @@ export class BlogsAdminController {
   @ApiConflictResponse({ description: 'Blog is already published' })
   async publish(
     @UuidParam('blogId') blogId: string,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
     const blog = await this.blogsService.publish(blogId);
 
     return {
@@ -164,7 +170,7 @@ export class BlogsAdminController {
   @ApiConflictResponse({ description: 'Blog is already archived' })
   async archive(
     @UuidParam('blogId') blogId: string,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
     const blog = await this.blogsService.archive(blogId);
 
     return {
@@ -181,7 +187,7 @@ export class BlogsAdminController {
   @ApiBadRequestResponse({ description: 'Blog is not archived' })
   async unarchive(
     @UuidParam('blogId') blogId: string,
-  ): Promise<ApiResponseDto<BlogEntity>> {
+  ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
     const blog = await this.blogsService.unarchive(blogId);
 
     return {

@@ -31,13 +31,6 @@ export enum MediaTypeEnum {
   TEXT = 'text',
 }
 
-// A blog has at most one featured media; content media are ordered by
-// display_order.
-export enum BlogMediaRoleEnum {
-  FEATURED = 'featured',
-  CONTENT = 'content',
-}
-
 // Sort orders for blog listings; popular ranks by like count.
 export enum BlogSortByEnum {
   NEWEST = 'newest',

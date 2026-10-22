@@ -112,12 +112,33 @@ export function ApiSuccessArrayResponse<TModel extends Type<object>>(
   );
 }
 
+export interface ApiPaginationResponseOptions {
+  isArray?: boolean;
+  // Extra top-level arrays sent next to data and total, keyed by field name.
+  extraArrays?: Record<string, Type<object>>;
+}
+
+// data is a page of model items by default. With isArray: false, data is a
+// single model object that holds the page itself (e.g. alongside extra
+// aggregates) and total still counts the paginated items.
 export function ApiPaginationResponse<TModel extends Type<object>>(
   model: TModel,
   description: string,
+  { isArray = true, extraArrays = {} }: ApiPaginationResponseOptions = {},
 ) {
+  const extraProperties = Object.fromEntries(
+    Object.entries(extraArrays).map(([field, extraModel]) => [
+      field,
+      { type: 'array', items: { $ref: getSchemaPath(extraModel) } },
+    ]),
+  );
+
   return applyDecorators(
-    ApiExtraModels(ApiPaginationResponseDto, model),
+    ApiExtraModels(
+      ApiPaginationResponseDto,
+      model,
+      ...Object.values(extraArrays),
+    ),
 
     ApiOkResponse({
       description,
@@ -128,12 +149,10 @@ export function ApiPaginationResponse<TModel extends Type<object>>(
           },
           {
             properties: {
-              data: {
-                type: 'array',
-                items: {
-                  $ref: getSchemaPath(model),
-                },
-              },
+              data: isArray
+                ? { type: 'array', items: { $ref: getSchemaPath(model) } }
+                : { $ref: getSchemaPath(model) },
+              ...extraProperties,
             },
           },
         ],
