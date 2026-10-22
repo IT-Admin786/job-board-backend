@@ -68,7 +68,7 @@ export class TagsService {
     for (const tag of tags) {
       foundIds.add(tag.tagId);
 
-      if (tag.status !== ActiveStatusEnum.ACTIVE) {
+      if (tag.deactivatedAt) {
         inactiveNames.push(tag.name);
       }
     }
@@ -91,10 +91,7 @@ export class TagsService {
   async create(dto: CreateTagDto) {
     await this.checkExistingTag({ name: dto.name });
 
-    const tag = await this.tagRepository.create({
-      ...dto,
-      status: ActiveStatusEnum.ACTIVE,
-    });
+    const tag = await this.tagRepository.create(dto);
 
     return this.findDetailById(tag.tagId);
   }
@@ -112,23 +109,27 @@ export class TagsService {
   }
 
   async activate(tagId: string) {
-    return this.updateStatus(tagId, ActiveStatusEnum.ACTIVE);
-  }
+    const tag = await this.findById(tagId);
 
-  async deactivate(tagId: string) {
-    return this.updateStatus(tagId, ActiveStatusEnum.INACTIVE);
+    if (!tag.deactivatedAt) {
+      throw new ConflictException('Tag is already active');
+    }
+
+    await this.tagRepository.activate(tag);
+
+    return this.findDetailById(tagId);
   }
 
   // Deactivating keeps the tag on the blogs it is already assigned to; it
   // just can't be assigned to more.
-  async updateStatus(tagId: string, status: ActiveStatusEnum) {
+  async deactivate(tagId: string) {
     const tag = await this.findById(tagId);
 
-    if (tag.status === status) {
-      throw new ConflictException(`Tag is already ${status}`);
+    if (tag.deactivatedAt) {
+      throw new ConflictException('Tag is already inactive');
     }
 
-    await this.tagRepository.updateStatus(tag, status);
+    await this.tagRepository.deactivate(tag);
 
     return this.findDetailById(tagId);
   }

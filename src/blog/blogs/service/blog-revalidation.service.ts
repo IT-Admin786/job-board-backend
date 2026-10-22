@@ -15,13 +15,13 @@ export class BlogRevalidationService {
 
   constructor() {
     this.endpoint =
-      env.WEB_PORTAL_URL && env.WEB_PORTAL_REVALIDATE_SECRET
-        ? new URL(REVALIDATE_PATH, env.WEB_PORTAL_URL).toString()
+      env.API_BASE_URL && env.API_ACCESS_KEY
+        ? new URL(REVALIDATE_PATH, env.API_BASE_URL).toString()
         : null;
 
     if (!this.endpoint) {
       this.logger.warn(
-        'WEB_PORTAL_URL or WEB_PORTAL_REVALIDATE_SECRET is not set; ' +
+        'API_BASE_URL or API_ACCESS_KEY is not set; ' +
           'blog revalidation is disabled',
       );
     }
@@ -53,7 +53,7 @@ export class BlogRevalidationService {
 
   // ====== Helper functions ======
 
-  // Never rejects; failures are only logged. The secret is never logged.
+  // Never rejects; failures are only logged. The access key is never logged.
   private async send(endpoint: string, slug?: string) {
     const target = slug ?? '(list only)';
 
@@ -62,7 +62,7 @@ export class BlogRevalidationService {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-revalidate-secret': env.WEB_PORTAL_REVALIDATE_SECRET!,
+          'x-revalidate-secret': env.API_ACCESS_KEY!,
         },
         body: JSON.stringify(slug ? { slug } : {}),
         signal: AbortSignal.timeout(REVALIDATE_TIMEOUT_MS),

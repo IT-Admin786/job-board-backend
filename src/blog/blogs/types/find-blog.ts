@@ -20,8 +20,6 @@ export type BlogListItem = Omit<BlogEntity, 'blogTags'> & {
   categories: BlogCategory[];
 };
 
-export type BlogDetail = BlogListItem;
-
 // The page of blogs sits in data next to the category counts, so data is an
 // object rather than the usual array; total still counts blogs.
 // The admin listing keeps data as the plain page of blogs and sends the job

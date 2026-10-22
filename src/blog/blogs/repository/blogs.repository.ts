@@ -23,7 +23,6 @@ import {
   BlogStatusEnum,
 } from '@/blog/types';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
-import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -33,19 +32,15 @@ export class BlogRepository {
     private readonly repository: Repository<BlogEntity>,
   ) {}
 
-  // With categoryStatus, each blog also comes with its categories (tags) of
-  // that status; it limits the attached tags, not the blogs returned.
-  async findAll(dto: FindBlogDto, categoryStatus?: ActiveStatusEnum) {
+  // With withActiveCategories, each blog also comes with its active
+  // categories (tags); it limits the attached tags, not the blogs returned.
+  async findAll(dto: FindBlogDto, withActiveCategories = false) {
     const queryBuilder = this.createDetailQueryBuilder()
       .leftJoin('blog.jobCategory', 'jobCategory')
       .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name']);
 
-    if (categoryStatus) {
-      queryBuilder
-        .leftJoinAndSelect('blog.blogTags', 'blogTag')
-        .leftJoinAndSelect('blogTag.tag', 'tag', 'tag.status = :tagStatus', {
-          tagStatus: categoryStatus,
-        });
+    if (withActiveCategories) {
+      this.joinActiveCategories(queryBuilder);
     }
 
     if (dto.search) {
@@ -93,29 +88,33 @@ export class BlogRepository {
 
   // Blog count per active job category, honouring the search and status
   // filters but not tagId, jobCategoryId or pagination, so every category
-  // keeps its full count. The count is a correlated subquery, so job
-  // categories without blogs get a count of 0.
+  // keeps its full count. The filters sit in the join condition, so job
+  // categories without matching blogs still come back with a count of 0.
   async countByJobCategory(dto: FindBlogDto): Promise<JobCategoryCount[]> {
-    const countQueryBuilder = this.repository
-      .createQueryBuilder('blog')
-      .select('COUNT(*)::int')
-      .where('blog.jobCategoryId = "jobCategory".job_category_id');
+    const blogConditions = [
+      'blog.jobCategoryId = jobCategory.jobCategoryId',
+      'blog.deletedAt IS NULL',
+    ];
 
     if (dto.search) {
-      countQueryBuilder.andWhere(this.searchCondition());
+      blogConditions.push(this.searchCondition());
     }
 
     if (dto.status && dto.status !== BlogFilterStatusEnum.ALL) {
-      countQueryBuilder.andWhere('blog.status = :status');
+      blogConditions.push('blog.status = :status');
     }
 
     return this.repository.manager
       .createQueryBuilder(JobCategoryEntity, 'jobCategory')
       .select('jobCategory.jobCategoryId', 'jobCategoryId')
       .addSelect('jobCategory.name', 'name')
-      .addSelect(`(${countQueryBuilder.getQuery()})`, 'blogCount')
+      .addSelect('COUNT(DISTINCT blog.blogId)::int', 'blogCount')
+      .leftJoin(BlogEntity, 'blog', blogConditions.join(' AND '), {
+        search: `%${dto.search}%`,
+        status: dto.status,
+      })
       .where('jobCategory.deactivatedAt IS NULL')
-      .setParameters({ search: `%${dto.search}%`, status: dto.status })
+      .groupBy('jobCategory.jobCategoryId')
       .orderBy('jobCategory.name', 'ASC')
       .getRawMany<JobCategoryCount>();
   }
@@ -138,24 +137,20 @@ export class BlogRepository {
     return blog;
   }
 
-  // With categoryStatus, the blog also comes with its categories (tags) of
-  // that status, as in findAll.
+  // With withActiveCategories, the blog also comes with its active
+  // categories (tags), as in findAll.
   async findDetailBySlug(
     slug: string,
     status?: BlogStatusEnum,
-    categoryStatus?: ActiveStatusEnum,
+    withActiveCategories = false,
   ): Promise<BlogEntity | null> {
     const queryBuilder = this.createMediaDetailQueryBuilder().where(
       'blog.slug = :slug',
       { slug },
     );
 
-    if (categoryStatus) {
-      queryBuilder
-        .leftJoinAndSelect('blog.blogTags', 'blogTag')
-        .leftJoinAndSelect('blogTag.tag', 'tag', 'tag.status = :tagStatus', {
-          tagStatus: categoryStatus,
-        });
+    if (withActiveCategories) {
+      this.joinActiveCategories(queryBuilder);
     }
 
     if (status) {
@@ -219,6 +214,7 @@ export class BlogRepository {
 
   async findTagIds(blogId: string) {
     const blogTags = await this.repository.manager.find(BlogTagEntity, {
+      select: { tagId: true },
       where: { blogId },
     });
 
@@ -282,6 +278,13 @@ export class BlogRepository {
   // and the OR would otherwise escape the other filters.
   private searchCondition() {
     return '(blog.title ILIKE :search OR blog.excerpt ILIKE :search)';
+  }
+
+  // Deactivated tags are left off the join, so they come back as null.
+  private joinActiveCategories(queryBuilder: SelectQueryBuilder<BlogEntity>) {
+    queryBuilder
+      .leftJoinAndSelect('blog.blogTags', 'blogTag')
+      .leftJoinAndSelect('blogTag.tag', 'tag', 'tag.deactivatedAt IS NULL');
   }
 
   // Blog + author. likeCount is a column on the blog itself and commentCount

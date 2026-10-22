@@ -29,8 +29,10 @@ export class TagRepository {
       });
     }
 
-    if (dto.status) {
-      queryBuilder.andWhere('tag.status = :status', { status: dto.status });
+    if (dto.status === ActiveStatusEnum.ACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NULL');
+    } else if (dto.status === ActiveStatusEnum.INACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NOT NULL');
     }
 
     switch (dto.sortBy) {
@@ -61,8 +63,10 @@ export class TagRepository {
       { blogId },
     );
 
-    if (status) {
-      queryBuilder.andWhere('tag.status = :status', { status });
+    if (status === ActiveStatusEnum.ACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NULL');
+    } else if (status === ActiveStatusEnum.INACTIVE) {
+      queryBuilder.andWhere('tag.deactivatedAt IS NOT NULL');
     }
 
     return queryBuilder.orderBy('tag.name', 'ASC').getMany();
@@ -126,8 +130,13 @@ export class TagRepository {
     return this.repository.save(tag);
   }
 
-  async updateStatus(tag: TagEntity, status: ActiveStatusEnum) {
-    tag.status = status;
+  async deactivate(tag: TagEntity) {
+    tag.deactivatedAt = new Date();
+    return this.repository.save(tag);
+  }
+
+  async activate(tag: TagEntity) {
+    tag.deactivatedAt = null;
     return this.repository.save(tag);
   }
 

@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
-import { BlogMediaRoleEnum, BlogStatusEnum, MediaTypeEnum } from '@/blog/types';
+import { BlogMediaResponseDto } from '@/blog/blog-media/dto';
+import { BlogStatusEnum } from '@/blog/types';
+import { PublicJobCategoryResponseDto } from '@/job/job-categories/dto';
 import {
   DateField,
   StringField,
@@ -27,43 +29,6 @@ export class BlogAuthorResponseDto {
   profileUrl: string | null;
 }
 
-export class BlogMediaFileResponseDto {
-  @ApiProperty({ example: '9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40' })
-  mediaId: string;
-
-  @ApiProperty({
-    example: 'https://example.com/uploads/blogs/media/autism-classroom.jpg',
-  })
-  fileUrl: string;
-
-  @ApiProperty({ enum: MediaTypeEnum, example: MediaTypeEnum.IMAGE })
-  mediaType: MediaTypeEnum;
-
-  @ApiProperty({ type: String, example: 'image/jpeg', nullable: true })
-  mimeType: string | null;
-
-  @ApiProperty({
-    type: String,
-    example: 'Teacher reading with a student in a classroom',
-    nullable: true,
-  })
-  altText: string | null;
-}
-
-export class BlogMediaResponseDto {
-  @ApiProperty({ example: '5e8a1f2c-7b3d-4c9e-a6f1-2d4b8c7e9a01' })
-  blogMediaId: string;
-
-  @ApiProperty({ enum: BlogMediaRoleEnum, example: BlogMediaRoleEnum.CONTENT })
-  mediaRole: BlogMediaRoleEnum;
-
-  @ApiProperty({ example: 0 })
-  displayOrder: number;
-
-  @ApiProperty({ type: BlogMediaFileResponseDto })
-  media: BlogMediaFileResponseDto;
-}
-
 export class BlogCategoryResponseDto {
   @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
   tagId: string;
@@ -72,13 +37,7 @@ export class BlogCategoryResponseDto {
   name: string;
 }
 
-export class JobCategoryCountResponseDto {
-  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
-  jobCategoryId: string;
-
-  @ApiProperty({ example: 'Special Education' })
-  name: string;
-
+export class JobCategoryCountResponseDto extends PublicJobCategoryResponseDto {
   @ApiProperty({
     description:
       'blogs in this job category matching the search/status filters, ' +
@@ -86,14 +45,6 @@ export class JobCategoryCountResponseDto {
     example: 8,
   })
   blogCount: number;
-}
-
-export class BlogJobCategoryResponseDto {
-  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
-  jobCategoryId: string;
-
-  @ApiProperty({ example: 'Special Education' })
-  name: string;
 }
 
 export class BlogResponseDto extends BaseResponseDto {
@@ -174,11 +125,11 @@ export class BlogResponseDto extends BaseResponseDto {
   jobCategoryId: string | null;
 
   @ApiPropertyOptional({
-    type: BlogJobCategoryResponseDto,
+    type: PublicJobCategoryResponseDto,
     nullable: true,
     description: 'included in listings; null when the blog has no job category',
   })
-  jobCategory?: BlogJobCategoryResponseDto | null;
+  jobCategory?: PublicJobCategoryResponseDto | null;
 
   @ApiProperty({ type: BlogAuthorResponseDto })
   author: BlogAuthorResponseDto;

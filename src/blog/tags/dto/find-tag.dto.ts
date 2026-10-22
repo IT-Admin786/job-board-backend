@@ -17,7 +17,7 @@ export class FindTagPublicDto extends BaseFilterRequestDto {
 
 export class FindTagDto extends FindTagPublicDto {
   @ApiPropertyOptional({
-    description: 'tag status',
+    description: 'tag status; defaults to all',
     enum: ActiveStatusEnum,
   })
   @IsOptional()

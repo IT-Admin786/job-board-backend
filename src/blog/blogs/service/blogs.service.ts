@@ -14,11 +14,10 @@ import {
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
 import { BlogRepository } from '@/blog/blogs/repository';
-import { BlogDetail, BlogFindOne } from '@/blog/blogs/types';
+import { BlogFindOne, BlogListItem } from '@/blog/blogs/types';
 import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { JobCategoriesService } from '@/job/job-categories/service';
-import { ActiveStatusEnum } from '@/shared/types';
 import { BlogRevalidationService } from './blog-revalidation.service';
 
 @Injectable()
@@ -47,7 +46,7 @@ export class BlogsService {
     const filters = { ...dto, status: BlogFilterStatusEnum.PUBLISHED };
 
     const [[blogs, total], categoryCounts] = await Promise.all([
-      this.blogRepository.findAll(filters, ActiveStatusEnum.ACTIVE),
+      this.blogRepository.findAll(filters, true),
       this.blogRepository.countByJobCategory(filters),
     ]);
 
@@ -75,11 +74,11 @@ export class BlogsService {
   // Draft and archived blogs are reported as not found rather than
   // forbidden, so their existence isn't revealed publicly. Only active
   // categories are attached, flattened like the public listing.
-  async findPublishedDetailBySlug(slug: string): Promise<BlogDetail> {
+  async findPublishedDetailBySlug(slug: string): Promise<BlogListItem> {
     const blog = await this.blogRepository.findDetailBySlug(
       slug,
       BlogStatusEnum.PUBLISHED,
-      ActiveStatusEnum.ACTIVE,
+      true,
     );
 
     if (!blog) {

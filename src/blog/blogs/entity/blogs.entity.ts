@@ -19,8 +19,6 @@ import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'blog', name: 'blogs' })
 @Index('IDX_BLOGS_DELETED_AT', ['deletedAt'])
-@Index('IDX_BLOGS_STATUS', ['status'])
-@Index('IDX_BLOGS_AUTHOR_ID', ['authorId'])
 @Index('IDX_BLOGS_JOB_CATEGORY_ID', ['jobCategoryId'])
 @Index('UQ_BLOGS_SLUG', ['slug'], {
   unique: true,
