@@ -22,10 +22,12 @@ import {
   BlogResponseDto,
   CreateBlogDto,
   FindBlogDto,
+  JobCategoryCountResponseDto,
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
+import { BlogAdminListResponse } from '@/blog/blogs/types';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -35,7 +37,7 @@ import {
   UploadFile,
   UuidParam,
 } from '@/shared/decorators';
-import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { ApiResponseDto } from '@/shared/dto';
 import {
   CurrentStaff,
   StaffAuth,
@@ -51,17 +53,19 @@ export class BlogsAdminController {
 
   @Get()
   @ApiOperation({ summary: 'Find blogs of any status based on filters' })
-  @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully')
-  async findAll(
-    @Query() dto: FindBlogDto,
-  ): Promise<ApiPaginationResponseDto<BlogEntity>> {
-    const { data, total } = await this.blogsService.findAll(dto);
+  @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully', {
+    extraArrays: { jobCategoryCounts: JobCategoryCountResponseDto },
+  })
+  async findAll(@Query() dto: FindBlogDto): Promise<BlogAdminListResponse> {
+    const { data, total, jobCategoryCounts } =
+      await this.blogsService.findAll(dto);
 
     return {
       success: true,
       message: 'Blogs fetched successfully',
       data,
       total,
+      jobCategoryCounts,
     };
   }
 

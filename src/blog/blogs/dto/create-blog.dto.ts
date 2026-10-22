@@ -78,6 +78,15 @@ export class CreateBlogDto {
   })
   featuredMediaId?: string;
 
+  @UuidField({
+    description:
+      'id of the job category the blog belongs to; a newly assigned one ' +
+      'must be active',
+    example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90',
+    optional: true,
+  })
+  jobCategoryId?: string;
+
   @StringArrayField({
     description:
       'ids of existing media used in the blog content, in display order. ' +

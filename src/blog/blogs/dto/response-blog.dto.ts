@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { BlogMediaRoleEnum, BlogStatusEnum, MediaTypeEnum } from '@/blog/types';
 import {
@@ -72,14 +72,28 @@ export class BlogCategoryResponseDto {
   name: string;
 }
 
-export class BlogCategoryCountResponseDto extends BlogCategoryResponseDto {
+export class JobCategoryCountResponseDto {
+  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
+  jobCategoryId: string;
+
+  @ApiProperty({ example: 'Special Education' })
+  name: string;
+
   @ApiProperty({
     description:
-      'blogs in this category matching the search/status filters, ' +
-      'ignoring tagId and pagination',
+      'blogs in this job category matching the search/status filters, ' +
+      'ignoring tagId, jobCategoryId and pagination',
     example: 8,
   })
   blogCount: number;
+}
+
+export class BlogJobCategoryResponseDto {
+  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
+  jobCategoryId: string;
+
+  @ApiProperty({ example: 'Special Education' })
+  name: string;
 }
 
 export class BlogResponseDto extends BaseResponseDto {
@@ -153,6 +167,19 @@ export class BlogResponseDto extends BaseResponseDto {
   })
   publishedAt: Date | null;
 
+  @ApiProperty({
+    example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90',
+    nullable: true,
+  })
+  jobCategoryId: string | null;
+
+  @ApiPropertyOptional({
+    type: BlogJobCategoryResponseDto,
+    nullable: true,
+    description: 'included in listings; null when the blog has no job category',
+  })
+  jobCategory?: BlogJobCategoryResponseDto | null;
+
   @ApiProperty({ type: BlogAuthorResponseDto })
   author: BlogAuthorResponseDto;
 
@@ -174,10 +201,11 @@ export class BlogListResponseDto {
   blogs: BlogListItemResponseDto[];
 
   @ApiProperty({
-    type: [BlogCategoryCountResponseDto],
-    description: 'every active category with its blog count, sorted by name',
+    type: [JobCategoryCountResponseDto],
+    description:
+      'every active job category with its blog count, sorted by name',
   })
-  categoryCounts: BlogCategoryCountResponseDto[];
+  categoryCounts: JobCategoryCountResponseDto[];
 }
 
 // Single-blog responses also carry the blog's media: the featured media

@@ -11,18 +11,18 @@ import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import { FindBlogDto } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import {
-  BlogCategoryCount,
   BlogCreate,
   BlogFindOne,
   BlogUpdate,
+  JobCategoryCount,
   SaveBlogMediaCallback,
 } from '@/blog/blogs/types';
-import { TagEntity } from '@/blog/tags/entity';
 import {
   BlogFilterStatusEnum,
   BlogSortByEnum,
   BlogStatusEnum,
 } from '@/blog/types';
+import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -36,7 +36,9 @@ export class BlogRepository {
   // With categoryStatus, each blog also comes with its categories (tags) of
   // that status; it limits the attached tags, not the blogs returned.
   async findAll(dto: FindBlogDto, categoryStatus?: ActiveStatusEnum) {
-    const queryBuilder = this.createDetailQueryBuilder();
+    const queryBuilder = this.createDetailQueryBuilder()
+      .leftJoin('blog.jobCategory', 'jobCategory')
+      .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name']);
 
     if (categoryStatus) {
       queryBuilder
@@ -63,6 +65,12 @@ export class BlogRepository {
       );
     }
 
+    if (dto.jobCategoryId) {
+      queryBuilder.andWhere('blog.jobCategoryId = :jobCategoryId', {
+        jobCategoryId: dto.jobCategoryId,
+      });
+    }
+
     queryBuilder.addSelect('blog.createdAt');
 
     switch (dto.sortBy) {
@@ -83,16 +91,15 @@ export class BlogRepository {
     return queryBuilder.getManyAndCount();
   }
 
-  // Blog count per active category, honouring the search and status filters
-  // but not tagId or pagination, so every category keeps its full count.
-  // The count is a correlated subquery, so filters narrow the counted blogs
-  // without dropping categories that have none (they get a count of 0).
-  async countByCategory(dto: FindBlogDto): Promise<BlogCategoryCount[]> {
+  // Blog count per active job category, honouring the search and status
+  // filters but not tagId, jobCategoryId or pagination, so every category
+  // keeps its full count. The count is a correlated subquery, so job
+  // categories without blogs get a count of 0.
+  async countByJobCategory(dto: FindBlogDto): Promise<JobCategoryCount[]> {
     const countQueryBuilder = this.repository
       .createQueryBuilder('blog')
       .select('COUNT(*)::int')
-      .innerJoin('blog.blogTags', 'blogTag')
-      .where('blogTag.tagId = tag.tagId');
+      .where('blog.jobCategoryId = "jobCategory".job_category_id');
 
     if (dto.search) {
       countQueryBuilder.andWhere(this.searchCondition());
@@ -103,14 +110,14 @@ export class BlogRepository {
     }
 
     return this.repository.manager
-      .createQueryBuilder(TagEntity, 'tag')
-      .select('tag.tagId', 'tagId')
-      .addSelect('tag.name', 'name')
+      .createQueryBuilder(JobCategoryEntity, 'jobCategory')
+      .select('jobCategory.jobCategoryId', 'jobCategoryId')
+      .addSelect('jobCategory.name', 'name')
       .addSelect(`(${countQueryBuilder.getQuery()})`, 'blogCount')
-      .where('tag.status = :tagStatus', { tagStatus: ActiveStatusEnum.ACTIVE })
+      .where('jobCategory.deactivatedAt IS NULL')
       .setParameters({ search: `%${dto.search}%`, status: dto.status })
-      .orderBy('tag.name', 'ASC')
-      .getRawMany<BlogCategoryCount>();
+      .orderBy('jobCategory.name', 'ASC')
+      .getRawMany<JobCategoryCount>();
   }
 
   async findDetailById(

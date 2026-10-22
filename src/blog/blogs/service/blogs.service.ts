@@ -17,6 +17,7 @@ import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogDetail, BlogFindOne } from '@/blog/blogs/types';
 import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
+import { JobCategoriesService } from '@/job/job-categories/service';
 import { ActiveStatusEnum } from '@/shared/types';
 import { BlogRevalidationService } from './blog-revalidation.service';
 
@@ -27,23 +28,27 @@ export class BlogsService {
     private readonly blogMediaService: BlogMediaService,
     private readonly blogRevalidationService: BlogRevalidationService,
     private readonly tagsService: TagsService,
+    private readonly jobCategoriesService: JobCategoriesService,
   ) {}
 
   async findAll(dto: FindBlogDto) {
-    const [blogs, total] = await this.blogRepository.findAll(dto);
+    const [[blogs, total], jobCategoryCounts] = await Promise.all([
+      this.blogRepository.findAll(dto),
+      this.blogRepository.countByJobCategory(dto),
+    ]);
 
-    return { data: blogs, total };
+    return { data: blogs, total, jobCategoryCounts };
   }
 
   // Public listings only ever show published blogs and active categories.
-  // The page of blogs and the per-category counts are fetched in parallel,
+  // The page of blogs and the per-job-category blog counts are fetched in parallel,
   // and blogTags is flattened into a plain categories list.
   async findAllPublic(dto: FindBlogPublicDto) {
     const filters = { ...dto, status: BlogFilterStatusEnum.PUBLISHED };
 
     const [[blogs, total], categoryCounts] = await Promise.all([
       this.blogRepository.findAll(filters, ActiveStatusEnum.ACTIVE),
-      this.blogRepository.countByCategory(filters),
+      this.blogRepository.countByJobCategory(filters),
     ]);
 
     const blogsWithCategories = blogs.map(({ blogTags, ...blog }) => ({
@@ -118,6 +123,7 @@ export class BlogsService {
 
     await this.checkExistingBlog({ slug: dto.slug });
     await this.checkAssignableTags(null, tagIds);
+    await this.checkAssignableJobCategory(null, dto.jobCategoryId);
 
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
@@ -176,6 +182,10 @@ export class BlogsService {
     }
 
     await this.checkAssignableTags(blogId, tagIds);
+    await this.checkAssignableJobCategory(
+      blog.jobCategoryId,
+      dto.jobCategoryId,
+    );
 
     const { sync, featuredImageUrl } =
       await this.blogMediaService.resolveChanges(
@@ -320,6 +330,25 @@ export class BlogsService {
 
     if (newTagIds.length) {
       await this.tagsService.findActiveByIds(newTagIds);
+    }
+  }
+
+  // A newly assigned job category must exist and be active. The blog's
+  // current one may stay even if it was deactivated since.
+  async checkAssignableJobCategory(
+    currentJobCategoryId: string | null,
+    jobCategoryId?: string,
+  ) {
+    if (!jobCategoryId || jobCategoryId === currentJobCategoryId) {
+      return;
+    }
+
+    const jobCategory = await this.jobCategoriesService.findById(jobCategoryId);
+
+    if (jobCategory.deactivatedAt) {
+      throw new BadRequestException(
+        `Job category is not active: ${jobCategory.name}`,
+      );
     }
   }
 

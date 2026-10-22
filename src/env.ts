@@ -76,7 +76,7 @@ export const serverSchema = {
   // Web portal blog cache revalidation. Optional — revalidation is skipped
   // (with a startup warning) unless both are set. The secret must match the
   // portal's REVALIDATE_SECRET.
-  WEB_PORTAL_URL: stringSchema.pipe(z.url()).optional(),
+  WEB_PORTAL_URL: z.url().optional(),
   WEB_PORTAL_REVALIDATE_SECRET: stringSchema.min(32).optional(),
 
   // Staff + contact auth (JWT)

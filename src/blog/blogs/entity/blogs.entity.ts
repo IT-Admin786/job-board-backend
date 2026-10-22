@@ -13,6 +13,7 @@ import { StaffEntity } from '@/auth/staffs/entity';
 import { BlogMediaEntity } from '@/blog/blog-media/entity';
 import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import { BlogCommentStatusEnum, BlogStatusEnum } from '@/blog/types';
+import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { StringColumn, TextColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -20,6 +21,7 @@ import { BaseEntity } from '@/shared/entity';
 @Index('IDX_BLOGS_DELETED_AT', ['deletedAt'])
 @Index('IDX_BLOGS_STATUS', ['status'])
 @Index('IDX_BLOGS_AUTHOR_ID', ['authorId'])
+@Index('IDX_BLOGS_JOB_CATEGORY_ID', ['jobCategoryId'])
 @Index('UQ_BLOGS_SLUG', ['slug'], {
   unique: true,
   where: `"deleted_at" IS NULL`,
@@ -57,6 +59,9 @@ export class BlogEntity extends BaseEntity {
   @UuidColumn({ name: 'author_id' })
   authorId: string;
 
+  @UuidColumn({ name: 'job_category_id', nullable: true })
+  jobCategoryId: string | null;
+
   @Column({ name: 'like_count', type: 'integer', default: 0 })
   likeCount: number;
 
@@ -86,6 +91,13 @@ export class BlogEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'author_id' })
   author: StaffEntity;
+
+  @ManyToOne(() => JobCategoryEntity, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'job_category_id' })
+  jobCategory: JobCategoryEntity | null;
 
   @OneToMany(() => BlogTagEntity, (blogTag) => blogTag.blog)
   blogTags: BlogTagEntity[];

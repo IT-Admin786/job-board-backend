@@ -34,4 +34,11 @@ export class FindBlogDto extends FindBlogPublicDto {
   @IsOptional()
   @IsEnum(BlogFilterStatusEnum)
   status?: BlogFilterStatusEnum;
+
+  @UuidField({
+    description:
+      'job category id; only blogs in this job category are returned',
+    optional: true,
+  })
+  jobCategoryId?: string;
 }
