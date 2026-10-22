@@ -15,67 +15,52 @@ export class BlogRevalidationService {
 
   constructor() {
     this.endpoint =
-      env.API_BASE_URL && env.API_ACCESS_KEY
-        ? new URL(REVALIDATE_PATH, env.API_BASE_URL).toString()
+      env.WEB_PORTAL_API_BASE_URL && env.WEB_PORTAL_API_ACCESS_KEY
+        ? new URL(REVALIDATE_PATH, env.WEB_PORTAL_API_BASE_URL).toString()
         : null;
 
     if (!this.endpoint) {
       this.logger.warn(
-        'API_BASE_URL or API_ACCESS_KEY is not set; ' +
+        'WEB_PORTAL_API_BASE_URL or WEB_PORTAL_API_ACCESS_KEY is not set; ' +
           'blog revalidation is disabled',
       );
     }
   }
 
-  // One request per unique slug. The portal always refreshes the list, so
-  // with no usable slug a single list-only request (no slug) is sent.
+  // One request with all the slugs; the portal decides what to refresh.
   revalidate(...slugs: string[]): void {
     if (!this.endpoint) {
       return;
     }
 
-    const uniqueSlugs = new Set(
-      slugs
-        .filter((slug) => typeof slug === 'string')
-        .map((slug) => slug.trim())
-        .filter(Boolean),
-    );
-
-    if (uniqueSlugs.size === 0) {
-      void this.send(this.endpoint);
-      return;
-    }
-
-    for (const slug of uniqueSlugs) {
-      void this.send(this.endpoint, slug);
-    }
+    void this.send(this.endpoint, slugs);
   }
 
   // ====== Helper functions ======
 
   // Never rejects; failures are only logged. The access key is never logged.
-  private async send(endpoint: string, slug?: string) {
-    const target = slug ?? '(list only)';
+  private async send(endpoint: string, slugs: string[]) {
+    const target = slugs.join(',');
 
     try {
       const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'x-revalidate-secret': env.API_ACCESS_KEY!,
+          'x-revalidate-secret': env.WEB_PORTAL_API_ACCESS_KEY!,
         },
-        body: JSON.stringify(slug ? { slug } : {}),
+        body: JSON.stringify({ slugs }),
         signal: AbortSignal.timeout(REVALIDATE_TIMEOUT_MS),
       });
 
       if (!response.ok) {
         this.logger.warn(
-          `Blog revalidation failed: POST ${endpoint} slug=${target} status=${response.status}`,
+          `Blog revalidation failed: POST ${endpoint} slugs=${target} status=${response.status}`,
         );
       }
     } catch (error) {
       this.logger.warn(
-        `Blog revalidation failed: POST ${endpoint} slug=${target} error=${(error as Error).message}`,
+        `Blog revalidation failed: POST ${endpoint} slugs=${target} error=${(error as Error).message}`,
       );
     }
   }

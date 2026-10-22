@@ -76,8 +76,8 @@ export const serverSchema = {
   // Web portal blog cache revalidation. Optional — revalidation is skipped
   // (with a startup warning) unless both are set. The access key must match
   // the portal's REVALIDATE_SECRET.
-  API_BASE_URL: z.url().optional(),
-  API_ACCESS_KEY: stringSchema.min(32).optional(),
+  WEB_PORTAL_API_BASE_URL: z.url().optional(),
+  WEB_PORTAL_API_ACCESS_KEY: stringSchema.min(32).optional(),
 
   // Staff + contact auth (JWT)
   JWT_ACCESS_SECRET: z

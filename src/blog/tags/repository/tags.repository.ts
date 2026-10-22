@@ -2,14 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
-import { FindTagDto } from '@/blog/tags/dto';
+import { CreateTagDto, FindTagDto } from '@/blog/tags/dto';
 import { TagEntity } from '@/blog/tags/entity';
-import {
-  TagCreate,
-  TagFindOne,
-  TagSortByEnum,
-  TagUpdate,
-} from '@/blog/tags/types';
+import { TagFindOne, TagSortByEnum, TagUpdate } from '@/blog/tags/types';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -120,7 +115,7 @@ export class TagRepository {
       .getExists();
   }
 
-  async create(dto: TagCreate) {
+  async create(dto: CreateTagDto) {
     const newTag = this.repository.create(dto);
     return this.repository.save(newTag);
   }

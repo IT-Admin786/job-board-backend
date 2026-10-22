@@ -7,7 +7,7 @@ import {
   FindBlogPublicDto,
 } from '@/blog/blogs/dto';
 import { BlogsService } from '@/blog/blogs/service';
-import { BlogListItem, BlogListResponse } from '@/blog/blogs/types';
+import { BlogListItem } from '@/blog/blogs/types';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
@@ -27,7 +27,9 @@ export class BlogsPublicController {
   @ApiPaginationResponse(BlogListResponseDto, 'Blogs fetched successfully', {
     isArray: false,
   })
-  async findAll(@Query() dto: FindBlogPublicDto): Promise<BlogListResponse> {
+  async findAll(
+    @Query() dto: FindBlogPublicDto,
+  ): Promise<ApiResponseDto<BlogListResponseDto> & { total: number }> {
     const { data, total } = await this.blogsService.findAllPublic(dto);
 
     return {

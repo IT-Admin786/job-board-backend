@@ -27,7 +27,6 @@ import {
 } from '@/blog/blogs/dto';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogsService } from '@/blog/blogs/service';
-import { BlogAdminListResponse } from '@/blog/blogs/types';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -37,7 +36,7 @@ import {
   UploadFile,
   UuidParam,
 } from '@/shared/decorators';
-import { ApiResponseDto } from '@/shared/dto';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import {
   CurrentStaff,
   StaffAuth,
@@ -56,7 +55,11 @@ export class BlogsAdminController {
   @ApiPaginationResponse(BlogResponseDto, 'Blogs fetched successfully', {
     extraArrays: { jobCategoryCounts: JobCategoryCountResponseDto },
   })
-  async findAll(@Query() dto: FindBlogDto): Promise<BlogAdminListResponse> {
+  async findAll(@Query() dto: FindBlogDto): Promise<
+    ApiPaginationResponseDto<BlogEntity> & {
+      jobCategoryCounts: JobCategoryCountResponseDto[];
+    }
+  > {
     const { data, total, jobCategoryCounts } =
       await this.blogsService.findAll(dto);
 
