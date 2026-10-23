@@ -11,9 +11,8 @@ import {
   FindTagPublicDto,
   UpdateTagDto,
 } from '@/blog/tags/dto';
-import { TagEntity } from '@/blog/tags/entity';
 import { TagRepository } from '@/blog/tags/repository';
-import { TagFindOne, TagWithStatus } from '@/blog/tags/types';
+import { TagFindOne } from '@/blog/tags/types';
 import { ActiveStatusEnum } from '@/shared/types';
 
 @Injectable()
@@ -23,7 +22,7 @@ export class TagsService {
   async findAll(dto: FindTagDto) {
     const [tags, total] = await this.tagRepository.findAll(dto);
 
-    return { data: tags.map((tag) => this.withStatus(tag)), total };
+    return { data: tags, total };
   }
 
   // Public listings only ever show active tags.
@@ -40,14 +39,14 @@ export class TagsService {
     return this.tagRepository.findAllForBlog(blogId, status);
   }
 
-  async findDetailById(tagId: string): Promise<TagWithStatus> {
+  async findDetailById(tagId: string) {
     const tag = await this.tagRepository.findDetailById(tagId);
 
     if (!tag) {
       throw new NotFoundException('Tag not found');
     }
 
-    return this.withStatus(tag);
+    return tag;
   }
 
   async findById(tagId: string) {
@@ -167,14 +166,5 @@ export class TagsService {
     if (existingTag !== null) {
       throw new ConflictException('Tag with same name already exists');
     }
-  }
-
-  private withStatus(tag: TagEntity): TagWithStatus {
-    return {
-      ...tag,
-      status: tag.deactivatedAt
-        ? ActiveStatusEnum.INACTIVE
-        : ActiveStatusEnum.ACTIVE,
-    };
   }
 }
