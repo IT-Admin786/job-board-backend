@@ -18,7 +18,3 @@ export interface JobCategoryCount {
 export type BlogListItem = Omit<BlogEntity, 'blogTags'> & {
   categories: BlogCategory[];
 };
-
-export type BlogDetail = Omit<BlogEntity, 'blogTags'> & {
-  tags: BlogCategory[];
-};

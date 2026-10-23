@@ -14,7 +14,7 @@ import {
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
 import { BlogRepository } from '@/blog/blogs/repository';
-import { BlogDetail, BlogFindOne } from '@/blog/blogs/types';
+import { BlogFindOne } from '@/blog/blogs/types';
 import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { JobCategoriesService } from '@/job/job-categories/service';
@@ -58,23 +58,20 @@ export class BlogsService {
     return { blogs: blogsWithCategories, jobCategoryCounts, total };
   }
 
-  // blogTags is flattened into a plain tags list, like the public detail.
-  async findDetailById(blogId: string): Promise<BlogDetail> {
+  async findDetailById(blogId: string) {
     const blog = await this.blogRepository.findDetailById(blogId);
 
     if (!blog) {
       throw new NotFoundException('Blog not found');
     }
 
-    const { blogTags, ...blogDetail } = blog;
-
-    return { ...blogDetail, tags: this.toTags(blogTags) };
+    return blog;
   }
 
   // Draft and archived blogs are reported as not found rather than
   // forbidden, so their existence isn't revealed publicly. Only active
-  // tags are attached, flattened into a plain tags list.
-  async findPublishedDetailBySlug(slug: string): Promise<BlogDetail> {
+  // tags are attached.
+  async findPublishedDetailBySlug(slug: string) {
     const blog = await this.blogRepository.findDetailBySlug(
       slug,
       BlogStatusEnum.PUBLISHED,
@@ -85,9 +82,7 @@ export class BlogsService {
       throw new NotFoundException('Blog not found');
     }
 
-    const { blogTags, ...blogDetail } = blog;
-
-    return { ...blogDetail, tags: this.toTags(blogTags) };
+    return blog;
   }
 
   async findById(blogId: string) {

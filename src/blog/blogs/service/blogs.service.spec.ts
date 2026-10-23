@@ -28,15 +28,6 @@ describe('BlogsService', () => {
 });
 
 describe('BlogsService detail tags', () => {
-  const blogTags = [
-    { tag: { tagId: 'tag-b', name: 'Behaviour' } },
-    { tag: { tagId: 'tag-a', name: 'Autism' } },
-  ];
-  const expectedTags = [
-    { tagId: 'tag-a', name: 'Autism' },
-    { tagId: 'tag-b', name: 'Behaviour' },
-  ];
-
   const blogRepository = {
     findDetailById: jest.fn(),
     findDetailBySlug: jest.fn(),
@@ -49,42 +40,33 @@ describe('BlogsService detail tags', () => {
     {} as never,
     {} as never,
   );
+  const blog = {
+    blogId: 'blog-1',
+    blogTags: [
+      {
+        blogTagId: 'blog-tag-1',
+        blogId: 'blog-1',
+        tagId: 'tag-1',
+        tag: { tagId: 'tag-1', name: 'Autism' },
+      },
+    ],
+  };
 
-  it('returns blog tags as tags, not categories, in the admin detail', async () => {
-    blogRepository.findDetailById.mockResolvedValue({
-      blogId: 'blog-1',
-      jobCategoryId: 'job-category-1',
-      blogTags,
-    });
+  it('returns the admin detail blog as is, with its blogTags', async () => {
+    blogRepository.findDetailById.mockResolvedValue(blog);
 
-    const blog = await service.findDetailById('blog-1');
+    const result = await service.findDetailById('blog-1');
 
-    expect(blog.tags).toEqual(expectedTags);
-    expect(blog).not.toHaveProperty('categories');
-    expect(blog).not.toHaveProperty('blogTags');
-    expect(blog.jobCategoryId).toBe('job-category-1');
+    expect(result).toBe(blog);
+    expect(result).not.toHaveProperty('tags');
+    expect(result).not.toHaveProperty('categories');
   });
 
-  it('returns blog tags as tags, not categories, in the public detail', async () => {
-    blogRepository.findDetailBySlug.mockResolvedValue({
-      blogId: 'blog-1',
-      blogTags,
-    });
+  it('returns the public detail blog as is, with its blogTags', async () => {
+    blogRepository.findDetailBySlug.mockResolvedValue(blog);
 
-    const blog = await service.findPublishedDetailBySlug('blog-1');
+    const result = await service.findPublishedDetailBySlug('blog-1');
 
-    expect(blog.tags).toEqual(expectedTags);
-    expect(blog).not.toHaveProperty('categories');
-  });
-
-  it('returns an empty tags list when the blog has no tags', async () => {
-    blogRepository.findDetailById.mockResolvedValue({
-      blogId: 'blog-1',
-      blogTags: [],
-    });
-
-    const blog = await service.findDetailById('blog-1');
-
-    expect(blog.tags).toEqual([]);
+    expect(result).toBe(blog);
   });
 });

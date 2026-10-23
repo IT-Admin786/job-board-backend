@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { BlogMediaResponseDto } from '@/blog/blog-media/dto';
+import { TagResponseDto } from '@/blog/tags/dto';
 import { BlogStatusEnum } from '@/blog/types';
 import { PublicJobCategoryResponseDto } from '@/job/job-categories/dto';
 import {
@@ -30,11 +31,21 @@ export class BlogAuthorResponseDto {
 }
 
 export class BlogTagResponseDto {
+  @ApiProperty({ example: '7a1d3c5e-2b4f-4e6a-8c9d-0f1e2a3b4c5d' })
+  blogTagId: string;
+
+  @ApiProperty({ example: '0776f4c2-b2c7-4aee-9347-330d697d4d00' })
+  blogId: string;
+
   @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
   tagId: string;
 
-  @ApiProperty({ example: 'Autism' })
-  name: string;
+  @ApiProperty({
+    type: TagResponseDto,
+    nullable: true,
+    description: 'null in the public detail when the tag is deactivated',
+  })
+  tag: TagResponseDto | null;
 }
 
 export class BlogCategoryResponseDto {
@@ -173,13 +184,11 @@ export class BlogListResponseDto {
   total: number;
 }
 
-// Single-blog responses also carry the blog's content media and tags, sorted
-// by name. The admin detail lists every assigned tag, deactivated ones
-// included; the public detail only active ones.
+// Single-blog responses also carry the blog's content media and tags.
 export class BlogDetailResponseDto extends BlogResponseDto {
   @ApiProperty({ type: [BlogMediaResponseDto] })
   blogMedia: BlogMediaResponseDto[];
 
   @ApiProperty({ type: [BlogTagResponseDto] })
-  tags: BlogTagResponseDto[];
+  blogTags: BlogTagResponseDto[];
 }

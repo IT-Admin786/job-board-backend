@@ -21,7 +21,6 @@ import {
   TagResponseDto,
   UpdateTagDto,
 } from '@/blog/tags/dto';
-import { TagEntity } from '@/blog/tags/entity';
 import { TagsService } from '@/blog/tags/service';
 import {
   ApiCreatedSuccessResponse,
@@ -44,7 +43,7 @@ export class TagsAdminController {
   @ApiPaginationResponse(TagResponseDto, 'Tags fetched successfully')
   async findAll(
     @Query() dto: FindTagDto,
-  ): Promise<ApiPaginationResponseDto<TagEntity>> {
+  ): Promise<ApiPaginationResponseDto<TagResponseDto>> {
     const { data, total } = await this.tagsService.findAll(dto);
 
     return {
@@ -61,7 +60,7 @@ export class TagsAdminController {
   @ApiNotFoundResponse({ description: 'Tag not found' })
   async findById(
     @UuidParam('tagId') tagId: string,
-  ): Promise<ApiResponseDto<TagEntity>> {
+  ): Promise<ApiResponseDto<TagResponseDto>> {
     const tag = await this.tagsService.findDetailById(tagId);
 
     return {
@@ -75,7 +74,9 @@ export class TagsAdminController {
   @ApiOperation({ summary: 'Create new active tag' })
   @ApiCreatedSuccessResponse(TagResponseDto, 'Tag created successfully')
   @ApiConflictResponse({ description: 'Tag with same name already exists' })
-  async create(@Body() dto: CreateTagDto): Promise<ApiResponseDto<TagEntity>> {
+  async create(
+    @Body() dto: CreateTagDto,
+  ): Promise<ApiResponseDto<TagResponseDto>> {
     const tag = await this.tagsService.create(dto);
 
     return {
@@ -93,7 +94,7 @@ export class TagsAdminController {
   async update(
     @UuidParam('tagId') tagId: string,
     @Body() dto: UpdateTagDto,
-  ): Promise<ApiResponseDto<TagEntity>> {
+  ): Promise<ApiResponseDto<TagResponseDto>> {
     const tag = await this.tagsService.update(tagId, dto);
 
     return {
@@ -112,7 +113,7 @@ export class TagsAdminController {
   @ApiConflictResponse({ description: 'Tag is already active' })
   async activate(
     @UuidParam('tagId') tagId: string,
-  ): Promise<ApiResponseDto<TagEntity>> {
+  ): Promise<ApiResponseDto<TagResponseDto>> {
     const tag = await this.tagsService.activate(tagId);
 
     return {
@@ -132,7 +133,7 @@ export class TagsAdminController {
   @ApiConflictResponse({ description: 'Tag is already inactive' })
   async deactivate(
     @UuidParam('tagId') tagId: string,
-  ): Promise<ApiResponseDto<TagEntity>> {
+  ): Promise<ApiResponseDto<TagResponseDto>> {
     const tag = await this.tagsService.deactivate(tagId);
 
     return {
