@@ -21,7 +21,7 @@ import {
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
-  ContactAuth,
+  ContactOrEmployerAuth,
   CurrentContact,
 } from '@/shared/modules/authentication/decorator';
 import {
@@ -111,9 +111,10 @@ export class ContactAuthController {
     };
   }
 
+  // Shared by contacts and employers; accepts either token.
   @Get('me')
-  @ContactAuth()
-  @ApiOperation({ summary: 'Get the authenticated contact' })
+  @ContactOrEmployerAuth()
+  @ApiOperation({ summary: 'Get the authenticated contact or employer' })
   @ApiSuccessResponse(ContactResponseDto, 'Contact verified successfully')
   me(@CurrentContact() contact: ContactEntity): ApiResponseDto<ContactEntity> {
     return {

@@ -11,8 +11,6 @@ import {
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
-import { ContactResponseDto } from '@/auth/contacts/dto';
-import { ContactEntity } from '@/auth/contacts/entity';
 import { env } from '@/env';
 import { COOKIES } from '@/shared/constants';
 import {
@@ -20,10 +18,6 @@ import {
   ApiSuccessResponseNoData,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
-import {
-  CurrentContact,
-  EmployerAuth,
-} from '@/shared/modules/authentication/decorator';
 import {
   AuthTokensResponseDto,
   EmailLoginDto,
@@ -160,18 +154,6 @@ export class EmployerAuthController {
     return {
       success: true,
       message: 'Logged out successfully',
-    };
-  }
-
-  @Get('me')
-  @EmployerAuth()
-  @ApiOperation({ summary: 'Get the authenticated employer' })
-  @ApiSuccessResponse(ContactResponseDto, 'Employer verified successfully')
-  me(@CurrentContact() employer: ContactEntity): ApiResponseDto<ContactEntity> {
-    return {
-      success: true,
-      message: 'Employer verified successfully',
-      data: employer,
     };
   }
 
