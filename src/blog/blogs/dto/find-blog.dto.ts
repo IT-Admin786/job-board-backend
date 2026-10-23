@@ -13,6 +13,13 @@ export class FindBlogPublicDto extends BaseFilterRequestDto {
   })
   tagId?: string;
 
+  @UuidField({
+    description:
+      'job category id; only blogs in this job category are returned',
+    optional: true,
+  })
+  jobCategoryId?: string;
+
   @StringField({
     description: 'sort order; defaults to newest',
     optional: true,
@@ -34,11 +41,4 @@ export class FindBlogDto extends FindBlogPublicDto {
   @IsOptional()
   @IsEnum(BlogFilterStatusEnum)
   status?: BlogFilterStatusEnum;
-
-  @UuidField({
-    description:
-      'job category id; only blogs in this job category are returned',
-    optional: true,
-  })
-  jobCategoryId?: string;
 }

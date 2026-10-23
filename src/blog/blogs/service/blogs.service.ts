@@ -58,14 +58,18 @@ export class BlogsService {
     return { blogs: blogsWithCategories, jobCategoryCounts, total };
   }
 
-  async findDetailById(blogId: string) {
+  // blogTags is flattened into a plain categories list, like the public
+  // detail.
+  async findDetailById(blogId: string): Promise<BlogListItem> {
     const blog = await this.blogRepository.findDetailById(blogId);
 
     if (!blog) {
       throw new NotFoundException('Blog not found');
     }
 
-    return blog;
+    const { blogTags, ...blogDetail } = blog;
+
+    return { ...blogDetail, categories: this.toCategories(blogTags) };
   }
 
   // Draft and archived blogs are reported as not found rather than
@@ -161,11 +165,21 @@ export class BlogsService {
   ) {
     const {
       featuredMediaId,
-      contentMediaIds,
       removeFeaturedMedia,
-      tagIds,
+      clearTags,
+      clearContentMedia,
+      tagIds: requestedTagIds,
+      contentMediaIds: requestedContentMediaIds,
       ...blogDto
     } = dto;
+    // multipart/form-data can't carry an empty list, so the clear flags
+    // stand in for one.
+    const tagIds = this.resolveClearFlag('tagIds', requestedTagIds, clearTags);
+    const contentMediaIds = this.resolveClearFlag(
+      'contentMediaIds',
+      requestedContentMediaIds,
+      clearContentMedia,
+    );
 
     const blog = await this.findById(blogId);
     // The update merges into this entity, so keep the slug the portal may
@@ -308,6 +322,22 @@ export class BlogsService {
       .filter((blogTag) => blogTag.tag)
       .map(({ tag }) => ({ tagId: tag.tagId, name: tag.name }))
       .sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  // A clear flag turns the list into an empty one; sending it together with
+  // a non-empty list is ambiguous and rejected.
+  private resolveClearFlag(field: string, ids?: string[], clear?: boolean) {
+    if (!clear) {
+      return ids;
+    }
+
+    if (ids?.length) {
+      throw new BadRequestException(
+        `Send either ${field} or its clear flag, not both`,
+      );
+    }
+
+    return [];
   }
 
   // Newly added categories must exist and be active. Ones the blog already

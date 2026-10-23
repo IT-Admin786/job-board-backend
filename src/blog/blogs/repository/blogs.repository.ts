@@ -119,14 +119,16 @@ export class BlogRepository {
       .getRawMany<JobCategoryCount>();
   }
 
+  // Also loads every category (tag) assigned to the blog, deactivated ones
+  // included, since the admin edit form shows what the blog currently has.
   async findDetailById(
     blogId: string,
     status?: BlogStatusEnum,
   ): Promise<BlogEntity | null> {
-    const queryBuilder = this.createMediaDetailQueryBuilder().where(
-      'blog.blogId = :blogId',
-      { blogId },
-    );
+    const queryBuilder = this.createMediaDetailQueryBuilder()
+      .leftJoinAndSelect('blog.blogTags', 'blogTag')
+      .leftJoinAndSelect('blogTag.tag', 'tag')
+      .where('blog.blogId = :blogId', { blogId });
 
     if (status) {
       queryBuilder.andWhere('blog.status = :status', { status });
