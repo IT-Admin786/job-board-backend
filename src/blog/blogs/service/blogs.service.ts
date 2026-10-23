@@ -14,7 +14,7 @@ import {
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
 import { BlogRepository } from '@/blog/blogs/repository';
-import { BlogFindOne, BlogListItem } from '@/blog/blogs/types';
+import { BlogDetail, BlogFindOne } from '@/blog/blogs/types';
 import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { JobCategoriesService } from '@/job/job-categories/service';
@@ -52,15 +52,14 @@ export class BlogsService {
 
     const blogsWithCategories = blogs.map(({ blogTags, ...blog }) => ({
       ...blog,
-      categories: this.toCategories(blogTags),
+      categories: this.toTags(blogTags),
     }));
 
     return { blogs: blogsWithCategories, jobCategoryCounts, total };
   }
 
-  // blogTags is flattened into a plain categories list, like the public
-  // detail.
-  async findDetailById(blogId: string): Promise<BlogListItem> {
+  // blogTags is flattened into a plain tags list, like the public detail.
+  async findDetailById(blogId: string): Promise<BlogDetail> {
     const blog = await this.blogRepository.findDetailById(blogId);
 
     if (!blog) {
@@ -69,13 +68,13 @@ export class BlogsService {
 
     const { blogTags, ...blogDetail } = blog;
 
-    return { ...blogDetail, categories: this.toCategories(blogTags) };
+    return { ...blogDetail, tags: this.toTags(blogTags) };
   }
 
   // Draft and archived blogs are reported as not found rather than
   // forbidden, so their existence isn't revealed publicly. Only active
-  // categories are attached, flattened like the public listing.
-  async findPublishedDetailBySlug(slug: string): Promise<BlogListItem> {
+  // tags are attached, flattened into a plain tags list.
+  async findPublishedDetailBySlug(slug: string): Promise<BlogDetail> {
     const blog = await this.blogRepository.findDetailBySlug(
       slug,
       BlogStatusEnum.PUBLISHED,
@@ -88,7 +87,7 @@ export class BlogsService {
 
     const { blogTags, ...blogDetail } = blog;
 
-    return { ...blogDetail, categories: this.toCategories(blogTags) };
+    return { ...blogDetail, tags: this.toTags(blogTags) };
   }
 
   async findById(blogId: string) {
@@ -317,7 +316,7 @@ export class BlogsService {
   // ====== Helper functions ======
 
   // Tags filtered out by the join's status condition come back as null.
-  private toCategories(blogTags: BlogTagEntity[]) {
+  private toTags(blogTags: BlogTagEntity[]) {
     return blogTags
       .filter((blogTag) => blogTag.tag)
       .map(({ tag }) => ({ tagId: tag.tagId, name: tag.name }))

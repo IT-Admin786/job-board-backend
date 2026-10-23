@@ -16,13 +16,13 @@ import {
 } from '@nestjs/swagger';
 
 import {
-  AdminTagResponseDto,
   CreateTagDto,
   FindTagDto,
+  TagResponseDto,
   UpdateTagDto,
 } from '@/blog/tags/dto';
+import { TagEntity } from '@/blog/tags/entity';
 import { TagsService } from '@/blog/tags/service';
-import { TagWithStatus } from '@/blog/tags/types';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -41,10 +41,10 @@ export class TagsAdminController {
 
   @Get()
   @ApiOperation({ summary: 'Find tags of any status based on filters' })
-  @ApiPaginationResponse(AdminTagResponseDto, 'Tags fetched successfully')
+  @ApiPaginationResponse(TagResponseDto, 'Tags fetched successfully')
   async findAll(
     @Query() dto: FindTagDto,
-  ): Promise<ApiPaginationResponseDto<TagWithStatus>> {
+  ): Promise<ApiPaginationResponseDto<TagEntity>> {
     const { data, total } = await this.tagsService.findAll(dto);
 
     return {
@@ -57,11 +57,11 @@ export class TagsAdminController {
 
   @Get(':tagId')
   @ApiOperation({ summary: 'Find tag of any status based on tag id' })
-  @ApiSuccessResponse(AdminTagResponseDto, 'Tag found successfully')
+  @ApiSuccessResponse(TagResponseDto, 'Tag found successfully')
   @ApiNotFoundResponse({ description: 'Tag not found' })
   async findById(
     @UuidParam('tagId') tagId: string,
-  ): Promise<ApiResponseDto<TagWithStatus>> {
+  ): Promise<ApiResponseDto<TagEntity>> {
     const tag = await this.tagsService.findDetailById(tagId);
 
     return {
@@ -73,11 +73,9 @@ export class TagsAdminController {
 
   @Post()
   @ApiOperation({ summary: 'Create new active tag' })
-  @ApiCreatedSuccessResponse(AdminTagResponseDto, 'Tag created successfully')
+  @ApiCreatedSuccessResponse(TagResponseDto, 'Tag created successfully')
   @ApiConflictResponse({ description: 'Tag with same name already exists' })
-  async create(
-    @Body() dto: CreateTagDto,
-  ): Promise<ApiResponseDto<TagWithStatus>> {
+  async create(@Body() dto: CreateTagDto): Promise<ApiResponseDto<TagEntity>> {
     const tag = await this.tagsService.create(dto);
 
     return {
@@ -89,13 +87,13 @@ export class TagsAdminController {
 
   @Put(':tagId')
   @ApiOperation({ summary: 'Update tag data' })
-  @ApiSuccessResponse(AdminTagResponseDto, 'Tag updated successfully')
+  @ApiSuccessResponse(TagResponseDto, 'Tag updated successfully')
   @ApiNotFoundResponse({ description: 'Tag not found' })
   @ApiConflictResponse({ description: 'Tag with same name already exists' })
   async update(
     @UuidParam('tagId') tagId: string,
     @Body() dto: UpdateTagDto,
-  ): Promise<ApiResponseDto<TagWithStatus>> {
+  ): Promise<ApiResponseDto<TagEntity>> {
     const tag = await this.tagsService.update(tagId, dto);
 
     return {
@@ -109,12 +107,12 @@ export class TagsAdminController {
   @ApiOperation({
     summary: 'Activate the tag. Active tags can be assigned to blogs again.',
   })
-  @ApiSuccessResponse(AdminTagResponseDto, 'Tag activated successfully')
+  @ApiSuccessResponse(TagResponseDto, 'Tag activated successfully')
   @ApiNotFoundResponse({ description: 'Tag not found' })
   @ApiConflictResponse({ description: 'Tag is already active' })
   async activate(
     @UuidParam('tagId') tagId: string,
-  ): Promise<ApiResponseDto<TagWithStatus>> {
+  ): Promise<ApiResponseDto<TagEntity>> {
     const tag = await this.tagsService.activate(tagId);
 
     return {
@@ -129,12 +127,12 @@ export class TagsAdminController {
     summary:
       'Deactivate the tag. Deactivated tags stay on the blogs they are assigned to but cannot be assigned to more.',
   })
-  @ApiSuccessResponse(AdminTagResponseDto, 'Tag deactivated successfully')
+  @ApiSuccessResponse(TagResponseDto, 'Tag deactivated successfully')
   @ApiNotFoundResponse({ description: 'Tag not found' })
   @ApiConflictResponse({ description: 'Tag is already inactive' })
   async deactivate(
     @UuidParam('tagId') tagId: string,
-  ): Promise<ApiResponseDto<TagWithStatus>> {
+  ): Promise<ApiResponseDto<TagEntity>> {
     const tag = await this.tagsService.deactivate(tagId);
 
     return {

@@ -29,6 +29,14 @@ export class BlogAuthorResponseDto {
   profileUrl: string | null;
 }
 
+export class BlogTagResponseDto {
+  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
+  tagId: string;
+
+  @ApiProperty({ example: 'Autism' })
+  name: string;
+}
+
 export class BlogCategoryResponseDto {
   @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
   tagId: string;
@@ -165,16 +173,13 @@ export class BlogListResponseDto {
   total: number;
 }
 
-// Single-blog responses also carry the blog's content media and categories
-// (tags), sorted by name. The admin detail lists every assigned category,
-// deactivated ones included.
+// Single-blog responses also carry the blog's content media and tags, sorted
+// by name. The admin detail lists every assigned tag, deactivated ones
+// included; the public detail only active ones.
 export class BlogDetailResponseDto extends BlogResponseDto {
   @ApiProperty({ type: [BlogMediaResponseDto] })
   blogMedia: BlogMediaResponseDto[];
 
-  @ApiProperty({ type: [BlogCategoryResponseDto] })
-  categories: BlogCategoryResponseDto[];
+  @ApiProperty({ type: [BlogTagResponseDto] })
+  tags: BlogTagResponseDto[];
 }
-
-// Same shape as the admin detail, but with active categories only.
-export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {}
