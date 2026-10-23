@@ -7,7 +7,6 @@ import {
   FindBlogPublicDto,
 } from '@/blog/blogs/dto';
 import { BlogsService } from '@/blog/blogs/service';
-import { BlogDetail } from '@/blog/blogs/types';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
@@ -42,7 +41,7 @@ export class BlogsPublicController {
   @ApiNotFoundResponse({ description: 'Blog not found' })
   async findBySlug(
     @SlugParam('slug') slug: string,
-  ): Promise<ApiResponseDto<BlogDetail>> {
+  ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
     const blog = await this.blogsService.findPublishedDetailBySlug(slug);
 
     return {
