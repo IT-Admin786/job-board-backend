@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { mkdir, unlink, writeFile } from 'fs/promises';
-import { extname, join } from 'path';
+import { extname, join, posix } from 'path';
 import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
@@ -26,7 +26,12 @@ export class LocalStorageProvider implements FileStorageProvider {
   ): Promise<UploadResult> {
     await mkdir(join(this.basePath, folder), { recursive: true });
 
-    const key = join(folder, `${randomUUID()}${extname(file.originalname)}`);
+    // Keys end up in URLs, so they always use "/" whatever the OS; join()
+    // below still accepts them for filesystem paths on Windows.
+    const key = posix.join(
+      folder,
+      `${randomUUID()}${extname(file.originalname)}`,
+    );
 
     await writeFile(join(this.basePath, key), file.buffer);
 
@@ -62,7 +67,8 @@ export class LocalStorageProvider implements FileStorageProvider {
   }
 
   async getUrl(key: string): Promise<string> {
-    return Promise.resolve(`${this.urlPrefix}${key}`);
+    // Keys stored before keys were built with "/" may hold "\\".
+    return Promise.resolve(`${this.urlPrefix}${key.replace(/\\/g, '/')}`);
   }
 
   keyFromUrl(url: string): string {

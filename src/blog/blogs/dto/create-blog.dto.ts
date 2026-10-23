@@ -91,7 +91,7 @@ export class CreateBlogDto {
     description:
       'ids of existing media used in the blog content. ' +
       'On update this replaces the current content media; omit it to keep ' +
-      'them, or send an empty list to remove them all',
+      'them, or send clearContentMedia=true to remove them all',
     example: ['9b2f6c1e-4d3a-4f7b-8e2c-5a1d7c9e3b40'],
     optional: true,
   })
@@ -102,8 +102,8 @@ export class CreateBlogDto {
   @StringArrayField({
     description:
       'ids of active categories (tags) for the blog. On update this ' +
-      'replaces the current categories; omit it to keep them, or send an ' +
-      'empty list to remove them all',
+      'replaces the current categories; omit it to keep them, or send ' +
+      'clearTags=true to remove them all',
     example: ['3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90'],
     optional: true,
   })

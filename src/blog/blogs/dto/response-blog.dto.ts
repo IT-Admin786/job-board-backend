@@ -165,15 +165,16 @@ export class BlogListResponseDto {
   total: number;
 }
 
-// Single-blog responses also carry the blog's content media.
+// Single-blog responses also carry the blog's content media and categories
+// (tags), sorted by name. The admin detail lists every assigned category,
+// deactivated ones included.
 export class BlogDetailResponseDto extends BlogResponseDto {
   @ApiProperty({ type: [BlogMediaResponseDto] })
   blogMedia: BlogMediaResponseDto[];
-}
 
-// The public detail also carries the blog's active categories (tags),
-// sorted by name.
-export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {
   @ApiProperty({ type: [BlogCategoryResponseDto] })
   categories: BlogCategoryResponseDto[];
 }
+
+// Same shape as the admin detail, but with active categories only.
+export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {}
