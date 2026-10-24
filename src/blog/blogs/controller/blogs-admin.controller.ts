@@ -78,7 +78,7 @@ export class BlogsAdminController {
   async findById(
     @UuidParam('blogId') blogId: string,
   ): Promise<ApiResponseDto<BlogDetailResponseDto>> {
-    const blog = await this.blogsService.findDetailById(blogId);
+    const blog = await this.blogsService.findDetailById(blogId, true);
 
     return {
       success: true,

@@ -32,13 +32,15 @@ describe('BlogsService detail tags', () => {
     findDetailById: jest.fn(),
     findDetailBySlug: jest.fn(),
   };
-  // Only the repository is used by the detail methods.
+  const jobsService = { findLatestByJobCategory: jest.fn() };
+  // Only the repository and jobs service are used by the detail methods.
   const service = new BlogsService(
     blogRepository as never,
     {} as never,
     {} as never,
     {} as never,
     {} as never,
+    jobsService as never,
   );
   const blog = {
     blogId: 'blog-1',
@@ -58,6 +60,11 @@ describe('BlogsService detail tags', () => {
     const result = await service.findDetailById('blog-1');
 
     expect(result).toBe(blog);
+    expect(blogRepository.findDetailById).toHaveBeenCalledWith(
+      'blog-1',
+      undefined,
+      false,
+    );
     expect(result).not.toHaveProperty('tags');
     expect(result).not.toHaveProperty('categories');
   });
@@ -67,6 +74,7 @@ describe('BlogsService detail tags', () => {
 
     const result = await service.findPublishedDetailBySlug('blog-1');
 
-    expect(result).toBe(blog);
+    expect(result).toEqual({ ...blog, latestJobs: [] });
+    expect(jobsService.findLatestByJobCategory).not.toHaveBeenCalled();
   });
 });

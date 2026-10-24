@@ -327,6 +327,19 @@ export class JobRepository {
     return queryBuilder.getMany();
   }
 
+  // Newest jobs first, for showing the latest jobs of a category.
+  async findLatestByJobCategory(jobCategoryId: string, limit: number = 10) {
+    return this.repository
+      .createQueryBuilder('job')
+      .leftJoinAndSelect('job.address', 'address')
+      .leftJoinAndSelect('job.school', 'school')
+      .addSelect('job.createdAt')
+      .where('job.jobCategoryId = :jobCategoryId', { jobCategoryId })
+      .orderBy('job.createdAt', 'DESC')
+      .take(limit)
+      .getMany();
+  }
+
   async create(dto: CreateJobDto): Promise<JobEntity> {
     const newJobEntity = this.repository.create(dto);
     const newJob = await this.repository.save(newJobEntity);
