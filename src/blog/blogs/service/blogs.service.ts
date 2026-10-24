@@ -84,9 +84,9 @@ export class BlogsService {
       throw new NotFoundException('Blog not found');
     }
 
-    const latestJobs = blog.jobCategoryId
-      ? await this.jobsService.findLatestByJobCategory(blog.jobCategoryId)
-      : [];
+    const latestJobs = await this.jobsService.findLatestByJobCategory(
+      blog.jobCategoryId,
+    );
 
     return { ...blog, latestJobs };
   }
