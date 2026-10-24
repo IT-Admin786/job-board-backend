@@ -1,8 +1,39 @@
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+
+import { BlogMediaService } from '@/blog/blog-media/service';
+import { BlogRepository } from '@/blog/blogs/repository';
+import { TagsService } from '@/blog/tags/service';
+import { JobCategoriesService } from '@/job/job-categories/service';
+import { BlogRevalidationService } from './blog-revalidation.service';
 import { BlogsService } from './blogs.service';
 
 describe('BlogsService', () => {
+  let service: BlogsService;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BlogsService,
+        { provide: BlogRepository, useValue: createMock<BlogRepository>() },
+        { provide: BlogMediaService, useValue: createMock<BlogMediaService>() },
+        {
+          provide: BlogRevalidationService,
+          useValue: createMock<BlogRevalidationService>(),
+        },
+        { provide: TagsService, useValue: createMock<TagsService>() },
+        {
+          provide: JobCategoriesService,
+          useValue: createMock<JobCategoriesService>(),
+        },
+      ],
+    }).compile();
+
+    service = module.get<BlogsService>(BlogsService);
+  });
+
   it('should be defined', () => {
-    expect(BlogsService).toBeDefined();
+    expect(service).toBeDefined();
   });
 });
 
