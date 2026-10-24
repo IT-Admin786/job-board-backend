@@ -52,11 +52,16 @@ export class BlogSeeder implements Seeder {
         continue;
       }
 
-      const jobCategory = seed.jobCategory
-        ? await dataSource
-            .getRepository(JobCategoryEntity)
-            .findOne({ where: { name: seed.jobCategory } })
-        : null;
+      const jobCategory = await dataSource
+        .getRepository(JobCategoryEntity)
+        .findOne({ where: { name: seed.jobCategory } });
+
+      if (!jobCategory) {
+        console.log(
+          `[WARN] Job category "${seed.jobCategory}" not found, skipping blog "${seed.title}"`,
+        );
+        continue;
+      }
 
       // A blog and everything attached to it is saved together.
       await dataSource.transaction(async (manager) => {
@@ -65,7 +70,7 @@ export class BlogSeeder implements Seeder {
           seed,
           slug,
           author.staffId,
-          jobCategory?.jobCategoryId ?? null,
+          jobCategory.jobCategoryId,
           tagIdByName,
         );
       });
@@ -92,7 +97,7 @@ export class BlogSeeder implements Seeder {
     seed: BlogSeed,
     slug: string,
     authorId: string,
-    jobCategoryId: string | null,
+    jobCategoryId: string,
     tagIdByName: Map<string, string>,
   ) {
     const isDraft = seed.status === BlogStatusEnum.DRAFT;

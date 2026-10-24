@@ -121,23 +121,17 @@ export class BlogRepository {
 
   // Also loads every category (tag) assigned to the blog, deactivated ones
   // included, since the admin edit form shows what the blog currently has.
-  // With withJobCategory, the job category is joined the same way as in
-  // findAll.
+  // The job category is joined the same way as in findAll.
   async findDetailById(
     blogId: string,
     status?: BlogStatusEnum,
-    withJobCategory = false,
   ): Promise<BlogEntity | null> {
     const queryBuilder = this.createMediaDetailQueryBuilder()
+      .leftJoin('blog.jobCategory', 'jobCategory')
+      .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name'])
       .leftJoinAndSelect('blog.blogTags', 'blogTag')
       .leftJoinAndSelect('blogTag.tag', 'tag')
       .where('blog.blogId = :blogId', { blogId });
-
-    if (withJobCategory) {
-      queryBuilder
-        .leftJoin('blog.jobCategory', 'jobCategory')
-        .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name']);
-    }
 
     if (status) {
       queryBuilder.andWhere('blog.status = :status', { status });

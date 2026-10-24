@@ -60,21 +60,49 @@ describe('BlogsService detail tags', () => {
     const result = await service.findDetailById('blog-1');
 
     expect(result).toBe(blog);
-    expect(blogRepository.findDetailById).toHaveBeenCalledWith(
-      'blog-1',
-      undefined,
-      false,
-    );
+    expect(blogRepository.findDetailById).toHaveBeenCalledWith('blog-1');
     expect(result).not.toHaveProperty('tags');
     expect(result).not.toHaveProperty('categories');
   });
 
-  it('returns the public detail blog as is, with its blogTags', async () => {
-    blogRepository.findDetailBySlug.mockResolvedValue(blog);
+  it('returns the public detail blog with its latest jobs', async () => {
+    const latestJobs = [{ jobId: 'job-1' }];
+    blogRepository.findDetailBySlug.mockResolvedValue({
+      ...blog,
+      jobCategoryId: 'job-category-1',
+    });
+    jobsService.findLatestByJobCategory.mockResolvedValue(latestJobs);
 
     const result = await service.findPublishedDetailBySlug('blog-1');
 
-    expect(result).toEqual({ ...blog, latestJobs: [] });
+    expect(result).toEqual({
+      ...blog,
+      jobCategoryId: 'job-category-1',
+      latestJobs,
+    });
+    expect(jobsService.findLatestByJobCategory).toHaveBeenCalledWith(
+      'job-category-1',
+    );
+  });
+
+  it('returns the public detail blog without a job category', async () => {
+    jobsService.findLatestByJobCategory.mockClear();
+    blogRepository.findDetailBySlug.mockResolvedValue({
+      ...blog,
+      jobCategoryId: null,
+    });
+
+    const result = await service.findPublishedDetailBySlug('blog-1');
+
+    expect(result).toEqual({ ...blog, jobCategoryId: null, latestJobs: [] });
     expect(jobsService.findLatestByJobCategory).not.toHaveBeenCalled();
+  });
+
+  it('rejects a missing public detail blog', async () => {
+    blogRepository.findDetailBySlug.mockResolvedValue(null);
+
+    await expect(service.findPublishedDetailBySlug('missing')).rejects.toThrow(
+      'Blog not found',
+    );
   });
 });

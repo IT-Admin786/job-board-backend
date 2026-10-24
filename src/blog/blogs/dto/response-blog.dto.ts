@@ -198,10 +198,15 @@ export class BlogDetailResponseDto extends BlogResponseDto {
 // The public blog detail also carries the latest jobs of the blog's job
 // category.
 export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {
+  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
+  declare jobCategoryId: string;
+
+  @ApiProperty({ type: PublicJobCategoryResponseDto })
+  declare jobCategory: PublicJobCategoryResponseDto;
+
   @ApiProperty({
     type: [JobResponseOmitDto],
-    description:
-      "up to 10 newest jobs in the blog's job category; empty when the blog has no job category",
+    description: "up to 10 newest jobs in the blog's job category",
   })
   latestJobs: JobResponseOmitDto[];
 }

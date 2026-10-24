@@ -22,7 +22,7 @@ export type BlogSeed = {
   // Paragraphs and sections rendered into the HTML content; a contentImage,
   // if any, is placed after the first section.
   sections: { heading?: string; paragraphs: string[]; list?: string[] }[];
-  jobCategory: string | null;
+  jobCategory: string;
   tags: string[];
   metaKeywords: string;
   status: BlogStatusEnum;
@@ -474,7 +474,7 @@ export const BLOGS: BlogSeed[] = [
     title: 'Preventing Burnout: Self-Care Habits for Special Education Staff',
     excerpt:
       'Special education is rewarding and demanding in equal measure. These sustainable habits help teachers, aides and therapists stay in the profession they love.',
-    jobCategory: null,
+    jobCategory: 'Paraprofessional / Aide',
     tags: ['Self-Care', 'Mental Health', 'Professional Development'],
     metaKeywords:
       'teacher burnout, special education self care, educator wellbeing, teacher retention',

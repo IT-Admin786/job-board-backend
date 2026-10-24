@@ -60,12 +60,8 @@ export class BlogsService {
     return { blogs: blogsWithCategories, jobCategoryCounts, total };
   }
 
-  async findDetailById(blogId: string, withJobCategory = false) {
-    const blog = await this.blogRepository.findDetailById(
-      blogId,
-      undefined,
-      withJobCategory,
-    );
+  async findDetailById(blogId: string) {
+    const blog = await this.blogRepository.findDetailById(blogId);
 
     if (!blog) {
       throw new NotFoundException('Blog not found');
@@ -75,8 +71,8 @@ export class BlogsService {
   }
 
   // Draft and archived blogs are reported as not found rather than
-  // forbidden, so their existence isn't revealed publicly. Only active
-  // tags are attached, along with the latest jobs of the blog's job category.
+  // forbidden, so their existence isn't revealed publicly. Only active tags
+  // are attached, along with the latest jobs of the blog's job category.
   async findPublishedDetailBySlug(slug: string) {
     const blog = await this.blogRepository.findDetailBySlug(
       slug,
