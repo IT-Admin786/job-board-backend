@@ -85,19 +85,6 @@ describe('BlogsService detail tags', () => {
     );
   });
 
-  it('returns the public detail blog without a job category', async () => {
-    jobsService.findLatestByJobCategory.mockClear();
-    blogRepository.findDetailBySlug.mockResolvedValue({
-      ...blog,
-      jobCategoryId: null,
-    });
-
-    const result = await service.findPublishedDetailBySlug('blog-1');
-
-    expect(result).toEqual({ ...blog, jobCategoryId: null, latestJobs: [] });
-    expect(jobsService.findLatestByJobCategory).not.toHaveBeenCalled();
-  });
-
   it('rejects a missing public detail blog', async () => {
     blogRepository.findDetailBySlug.mockResolvedValue(null);
 

@@ -151,8 +151,7 @@ export class BlogRepository {
     withActiveCategories = false,
   ): Promise<BlogEntity | null> {
     const queryBuilder = this.createMediaDetailQueryBuilder()
-      .leftJoin('blog.jobCategory', 'jobCategory')
-      .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name'])
+      .leftJoinAndSelect('blog.jobCategory', 'jobCategory')
       .where('blog.slug = :slug', { slug });
 
     if (withActiveCategories) {
