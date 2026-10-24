@@ -23,6 +23,7 @@ import {
 } from './controller';
 import {
   ContactJwtAuthGuard,
+  ContactOrEmployerJwtAuthGuard,
   EmployerGoogleAuthGuard,
   EmployerJwtAuthGuard,
   EmployerLinkedinAuthGuard,
@@ -74,6 +75,7 @@ import {
     ...(IS_EMPLOYER_LINKEDIN_OAUTH_ENABLED ? [EmployerLinkedinStrategy] : []),
     StaffJwtAuthGuard,
     ContactJwtAuthGuard,
+    ContactOrEmployerJwtAuthGuard,
     EmployerJwtAuthGuard,
     GoogleAuthGuard,
     LinkedinAuthGuard,
