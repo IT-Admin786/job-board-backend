@@ -18,6 +18,7 @@ import { BlogFindOne } from '@/blog/blogs/types';
 import { TagsService } from '@/blog/tags/service';
 import { BlogFilterStatusEnum, BlogStatusEnum } from '@/blog/types';
 import { JobCategoriesService } from '@/job/job-categories/service';
+import { JobsService } from '@/job/jobs/service';
 import { BlogRevalidationService } from './blog-revalidation.service';
 
 @Injectable()
@@ -28,6 +29,7 @@ export class BlogsService {
     private readonly blogRevalidationService: BlogRevalidationService,
     private readonly tagsService: TagsService,
     private readonly jobCategoriesService: JobCategoriesService,
+    private readonly jobsService: JobsService,
   ) {}
 
   async findAll(dto: FindBlogDto) {
@@ -69,8 +71,8 @@ export class BlogsService {
   }
 
   // Draft and archived blogs are reported as not found rather than
-  // forbidden, so their existence isn't revealed publicly. Only active
-  // tags are attached.
+  // forbidden, so their existence isn't revealed publicly. Only active tags
+  // are attached, along with the latest jobs of the blog's job category.
   async findPublishedDetailBySlug(slug: string) {
     const blog = await this.blogRepository.findDetailBySlug(
       slug,
@@ -82,7 +84,11 @@ export class BlogsService {
       throw new NotFoundException('Blog not found');
     }
 
-    return blog;
+    const latestJobs = await this.jobsService.findLatestByJobCategory(
+      blog.jobCategoryId,
+    );
+
+    return { ...blog, latestJobs };
   }
 
   async findById(blogId: string) {

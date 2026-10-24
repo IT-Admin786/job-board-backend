@@ -57,8 +57,8 @@ export class BlogEntity extends BaseEntity {
   @UuidColumn({ name: 'author_id' })
   authorId: string;
 
-  @UuidColumn({ name: 'job_category_id', nullable: true })
-  jobCategoryId: string | null;
+  @UuidColumn({ name: 'job_category_id' })
+  jobCategoryId: string;
 
   @Column({ name: 'like_count', type: 'integer', default: 0 })
   likeCount: number;
@@ -91,11 +91,10 @@ export class BlogEntity extends BaseEntity {
   author: StaffEntity;
 
   @ManyToOne(() => JobCategoryEntity, {
-    nullable: true,
     onDelete: 'RESTRICT',
   })
   @JoinColumn({ name: 'job_category_id' })
-  jobCategory: JobCategoryEntity | null;
+  jobCategory: JobCategoryEntity;
 
   @OneToMany(() => BlogTagEntity, (blogTag) => blogTag.blog)
   blogTags: BlogTagEntity[];
