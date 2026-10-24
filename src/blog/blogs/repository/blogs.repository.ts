@@ -121,11 +121,14 @@ export class BlogRepository {
 
   // Also loads every category (tag) assigned to the blog, deactivated ones
   // included, since the admin edit form shows what the blog currently has.
+  // The job category is joined the same way as in findAll.
   async findDetailById(
     blogId: string,
     status?: BlogStatusEnum,
   ): Promise<BlogEntity | null> {
     const queryBuilder = this.createMediaDetailQueryBuilder()
+      .leftJoin('blog.jobCategory', 'jobCategory')
+      .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name'])
       .leftJoinAndSelect('blog.blogTags', 'blogTag')
       .leftJoinAndSelect('blogTag.tag', 'tag')
       .where('blog.blogId = :blogId', { blogId });
@@ -140,16 +143,16 @@ export class BlogRepository {
   }
 
   // With withActiveCategories, the blog also comes with its active
-  // categories (tags), as in findAll.
+  // categories (tags), as in findAll. The job category is joined the same
+  // way as in findAll.
   async findDetailBySlug(
     slug: string,
     status?: BlogStatusEnum,
     withActiveCategories = false,
   ): Promise<BlogEntity | null> {
-    const queryBuilder = this.createMediaDetailQueryBuilder().where(
-      'blog.slug = :slug',
-      { slug },
-    );
+    const queryBuilder = this.createMediaDetailQueryBuilder()
+      .leftJoinAndSelect('blog.jobCategory', 'jobCategory')
+      .where('blog.slug = :slug', { slug });
 
     if (withActiveCategories) {
       this.joinActiveCategories(queryBuilder);

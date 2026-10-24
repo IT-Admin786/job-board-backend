@@ -6,7 +6,7 @@ import { StringField, UuidField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 
 // Filters shared by the public and admin blog listings.
-// Both listings are always scoped to one job category.
+// Both listings can be scoped to one job category; without it every category is returned.
 export class FindBlogPublicDto extends BaseFilterRequestDto {
   @UuidField({
     description: 'category (tag) id; only blogs with this tag are returned',
@@ -17,8 +17,9 @@ export class FindBlogPublicDto extends BaseFilterRequestDto {
   @UuidField({
     description:
       'job category id; only blogs in this job category are returned',
+    optional: true,
   })
-  jobCategoryId: string;
+  jobCategoryId?: string;
 
   @StringField({
     description: 'sort order; defaults to newest',

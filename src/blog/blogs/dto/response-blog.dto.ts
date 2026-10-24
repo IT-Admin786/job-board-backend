@@ -4,6 +4,7 @@ import { BlogMediaResponseDto } from '@/blog/blog-media/dto';
 import { TagResponseDto } from '@/blog/tags/dto';
 import { BlogStatusEnum } from '@/blog/types';
 import { PublicJobCategoryResponseDto } from '@/job/job-categories/dto';
+import { JobResponseOmitDto } from '@/job/jobs/dto';
 import {
   DateField,
   StringField,
@@ -146,7 +147,8 @@ export class BlogResponseDto extends BaseResponseDto {
   @ApiPropertyOptional({
     type: PublicJobCategoryResponseDto,
     nullable: true,
-    description: 'included in listings; null when the blog has no job category',
+    description:
+      'included in listings and the blog details; null when the blog has no job category',
   })
   jobCategory?: PublicJobCategoryResponseDto | null;
 
@@ -191,4 +193,20 @@ export class BlogDetailResponseDto extends BlogResponseDto {
 
   @ApiProperty({ type: [BlogTagResponseDto] })
   blogTags: BlogTagResponseDto[];
+}
+
+// The public blog detail also carries the latest jobs of the blog's job
+// category.
+export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {
+  @ApiProperty({ example: '3f1c2a8e-5b7d-4e2f-9a6c-1d8e4b7a2c90' })
+  declare jobCategoryId: string;
+
+  @ApiProperty({ type: PublicJobCategoryResponseDto })
+  declare jobCategory: PublicJobCategoryResponseDto;
+
+  @ApiProperty({
+    type: [JobResponseOmitDto],
+    description: "up to 10 newest jobs in the blog's job category",
+  })
+  latestJobs: JobResponseOmitDto[];
 }
