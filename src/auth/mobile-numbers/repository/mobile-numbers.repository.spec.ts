@@ -1,29 +1,29 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
-import { createTestingModule } from '@/shared/modules';
 import { MobileNumberRepository } from './mobile-numbers.repository';
 
 describe('MobileNumberRepository', () => {
-  let service: MobileNumberRepository;
-  let dataSource: DataSource;
+  let repository: MobileNumberRepository;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [MobileNumberEntity],
-      providers: [MobileNumberRepository],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MobileNumberRepository,
+        {
+          provide: getRepositoryToken(MobileNumberEntity, 'postgres'),
+          useValue: createMock<Repository<MobileNumberEntity>>(),
+        },
+      ],
+    }).compile();
 
-    service = module.get(MobileNumberRepository);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    repository = module.get<MobileNumberRepository>(MobileNumberRepository);
   });
 
   it('should be defined', () => {
-    expect(service).toBeDefined();
+    expect(repository).toBeDefined();
   });
 });

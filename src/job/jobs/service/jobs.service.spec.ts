@@ -1,43 +1,39 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { ContactsModule } from '@/auth/contacts/contacts.module';
-import { StaffsModule } from '@/auth/staffs/staffs.module';
-import { JobApplicationsModule } from '@/job/job-application/job-applications.module';
-import { JobCategoriesModule } from '@/job/job-categories/job-categories.module';
-import { JobProfilesModule } from '@/job/job-profiles/job-profiles.module';
-import { JobEntity } from '@/job/jobs/entity';
+import { ContactsService } from '@/auth/contacts/service';
+import { StaffsService } from '@/auth/staffs/service';
+import { JobCategoriesService } from '@/job/job-categories/service';
+import { JobProfilesService } from '@/job/job-profiles/service';
 import { JobRepository } from '@/job/jobs/repository';
-import { AddressesModule } from '@/school/addresses/addresses.module';
-import { SchoolsModule } from '@/school/schools/schools.module';
-import { createTestingModule } from '@/shared/modules';
+import { AddressesService } from '@/school/addresses/service';
+import { SchoolsService } from '@/school/schools/service';
 import { JobsService } from './jobs.service';
 
 describe('JobsService', () => {
   let service: JobsService;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [
-        AddressesModule,
-        ContactsModule,
-        SchoolsModule,
-        StaffsModule,
-        JobApplicationsModule,
-        JobCategoriesModule,
-        JobProfilesModule,
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        JobsService,
+        { provide: JobRepository, useValue: createMock<JobRepository>() },
+        { provide: AddressesService, useValue: createMock<AddressesService>() },
+        { provide: ContactsService, useValue: createMock<ContactsService>() },
+        { provide: SchoolsService, useValue: createMock<SchoolsService>() },
+        { provide: StaffsService, useValue: createMock<StaffsService>() },
+        {
+          provide: JobCategoriesService,
+          useValue: createMock<JobCategoriesService>(),
+        },
+        {
+          provide: JobProfilesService,
+          useValue: createMock<JobProfilesService>(),
+        },
       ],
-      entities: [JobEntity],
-      providers: [JobRepository, JobsService],
-    });
+    }).compile();
 
-    service = module.get(JobsService);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    service = module.get<JobsService>(JobsService);
   });
 
   it('should be defined', () => {

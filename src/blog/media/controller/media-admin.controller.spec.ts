@@ -1,28 +1,24 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { MediaModule } from '@/blog/media/media.module';
-import { createTestingModule } from '@/shared/modules';
+import { MediaService } from '@/blog/media/service';
 import { MediaAdminController } from './media-admin.controller';
 
 describe('MediaAdminController', () => {
-  let instance: MediaAdminController;
-  let dataSource: DataSource;
+  let controller: MediaAdminController;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [MediaModule],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [MediaAdminController],
+      providers: [
+        { provide: MediaService, useValue: createMock<MediaService>() },
+      ],
+    }).compile();
 
-    instance = module.get(MediaAdminController);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    controller = module.get<MediaAdminController>(MediaAdminController);
   });
 
   it('should be defined', () => {
-    expect(instance).toBeDefined();
+    expect(controller).toBeDefined();
   });
 });

@@ -1,29 +1,29 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 import { SystemConfigEntity } from '@/common/system-configs/entity';
 import { SystemConfigRepository } from '@/common/system-configs/repository';
-import { createTestingModule } from '@/shared/modules';
 
 describe('RepositoryService', () => {
-  let service: SystemConfigRepository;
-  let dataSource: DataSource;
+  let repository: SystemConfigRepository;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [SystemConfigEntity],
-      providers: [SystemConfigRepository],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        SystemConfigRepository,
+        {
+          provide: getRepositoryToken(SystemConfigEntity, 'postgres'),
+          useValue: createMock<Repository<SystemConfigEntity>>(),
+        },
+      ],
+    }).compile();
 
-    service = module.get(SystemConfigRepository);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    repository = module.get<SystemConfigRepository>(SystemConfigRepository);
   });
 
   it('should be defined', () => {
-    expect(service).toBeDefined();
+    expect(repository).toBeDefined();
   });
 });

@@ -1,29 +1,24 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { OauthAccountEntity } from '@/auth/oauth-accounts/entity';
-import { OauthAccountRepository } from '@/auth/oauth-accounts/repository';
 import { OauthAccountsService } from '@/auth/oauth-accounts/service';
-import { createTestingModule } from '@/shared/modules';
 import { OauthAccountsController } from './oauth-accounts.controller';
 
 describe('OauthAccountsController', () => {
   let controller: OauthAccountsController;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [OauthAccountEntity],
-      providers: [OauthAccountsService, OauthAccountRepository],
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
       controllers: [OauthAccountsController],
-    });
+      providers: [
+        {
+          provide: OauthAccountsService,
+          useValue: createMock<OauthAccountsService>(),
+        },
+      ],
+    }).compile();
 
-    controller = module.get(OauthAccountsController);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    controller = module.get<OauthAccountsController>(OauthAccountsController);
   });
 
   it('should be defined', () => {

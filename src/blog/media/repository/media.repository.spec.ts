@@ -1,28 +1,29 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
-import { MediaModule } from '@/blog/media/media.module';
-import { createTestingModule } from '@/shared/modules';
+import { MediaEntity } from '@/blog/media/entity';
 import { MediaRepository } from './media.repository';
 
 describe('MediaRepository', () => {
-  let instance: MediaRepository;
-  let dataSource: DataSource;
+  let repository: MediaRepository;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [MediaModule],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        MediaRepository,
+        {
+          provide: getRepositoryToken(MediaEntity, 'postgres'),
+          useValue: createMock<Repository<MediaEntity>>(),
+        },
+      ],
+    }).compile();
 
-    instance = module.get(MediaRepository);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    repository = module.get<MediaRepository>(MediaRepository);
   });
 
   it('should be defined', () => {
-    expect(instance).toBeDefined();
+    expect(repository).toBeDefined();
   });
 });

@@ -1,30 +1,21 @@
-import { TestingModule } from '@nestjs/testing';
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { RoleEntity } from '@/auth/roles/entity';
-import { RoleRepository } from '@/auth/roles/repository';
 import { RolesService } from '@/auth/roles/service';
-import { createTestingModule } from '@/shared/modules';
 import { RolesController } from './roles.controller';
 
 describe('RolesController', () => {
   let controller: RolesController;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module: TestingModule = await createTestingModule({
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
       controllers: [RolesController],
-      entities: [RoleEntity],
-      providers: [RoleRepository, RolesService],
-    });
+      providers: [
+        { provide: RolesService, useValue: createMock<RolesService>() },
+      ],
+    }).compile();
 
     controller = module.get<RolesController>(RolesController);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
   });
 
   it('should be defined', () => {

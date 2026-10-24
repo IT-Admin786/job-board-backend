@@ -1,33 +1,26 @@
-import { TestingModule } from '@nestjs/testing';
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
-import { createTestingModule } from '@/shared/modules';
 import { ContactEmploymentHistoriesService } from './contact-employment-histories.service';
 
 describe('ContactEmploymentHistoriesService', () => {
   let service: ContactEmploymentHistoriesService;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module: TestingModule = await createTestingModule({
-      entities: [ContactEmploymentHistoryEntity],
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
       providers: [
-        ContactEmploymentHistoryRepository,
         ContactEmploymentHistoriesService,
+        {
+          provide: ContactEmploymentHistoryRepository,
+          useValue: createMock<ContactEmploymentHistoryRepository>(),
+        },
       ],
-    });
+    }).compile();
 
     service = module.get<ContactEmploymentHistoriesService>(
       ContactEmploymentHistoriesService,
     );
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
   });
 
   it('should be defined', () => {

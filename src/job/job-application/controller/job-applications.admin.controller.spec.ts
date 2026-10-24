@@ -1,33 +1,26 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { JobApplicationEntity } from '@/job/job-application/entity';
-import { JobApplicationRepository } from '@/job/job-application/repository';
 import { JobApplicationsService } from '@/job/job-application/service';
-import { JobAttachmentsModule } from '@/job/job-attachments/job-attachments.module';
-import { JobEntity } from '@/job/jobs/entity';
-import { JobsModule } from '@/job/jobs/jobs.module';
-import { createTestingModule, FileUploadModule } from '@/shared/modules';
 import { JobApplicationsAdminController } from './job-applications.admin.controller';
 
 describe('JobApplicationsAdminController', () => {
   let controller: JobApplicationsAdminController;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [JobsModule, FileUploadModule, JobAttachmentsModule],
-      entities: [JobApplicationEntity, JobEntity],
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
       controllers: [JobApplicationsAdminController],
-      providers: [JobApplicationRepository, JobApplicationsService],
-    });
+      providers: [
+        {
+          provide: JobApplicationsService,
+          useValue: createMock<JobApplicationsService>(),
+        },
+      ],
+    }).compile();
 
-    controller = module.get(JobApplicationsAdminController);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    controller = module.get<JobApplicationsAdminController>(
+      JobApplicationsAdminController,
+    );
   });
 
   it('should be defined', () => {

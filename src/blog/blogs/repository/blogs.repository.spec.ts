@@ -1,32 +1,33 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
-import { DataSource } from 'typeorm';
+import { Repository } from 'typeorm';
 
-import { BlogsModule } from '@/blog/blogs/blogs.module';
 import { FindBlogDto } from '@/blog/blogs/dto';
-import { createTestingModule } from '@/shared/modules';
+import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogRepository } from './blogs.repository';
 
 describe('BlogRepository', () => {
-  let instance: BlogRepository;
-  let dataSource: DataSource;
+  let repository: BlogRepository;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [BlogsModule],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BlogRepository,
+        {
+          provide: getRepositoryToken(BlogEntity, 'postgres'),
+          useValue: createMock<Repository<BlogEntity>>(),
+        },
+      ],
+    }).compile();
 
-    instance = module.get(BlogRepository);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    repository = module.get<BlogRepository>(BlogRepository);
   });
 
   it('should be defined', () => {
-    expect(instance).toBeDefined();
+    expect(repository).toBeDefined();
   });
 
   it('should allow archived as a valid status filter for admin blogs', async () => {

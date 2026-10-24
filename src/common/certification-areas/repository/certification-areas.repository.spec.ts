@@ -1,29 +1,31 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 import { CertificationAreaEntity } from '@/common/certification-areas/entity';
-import { createTestingModule } from '@/shared/modules';
 import { CertificationAreaRepository } from './certification-areas.repository';
 
 describe('CertificationAreaRepository Integration Test', () => {
-  let service: CertificationAreaRepository;
-  let dataSource: DataSource;
+  let repository: CertificationAreaRepository;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [CertificationAreaEntity],
-      providers: [CertificationAreaRepository],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        CertificationAreaRepository,
+        {
+          provide: getRepositoryToken(CertificationAreaEntity, 'postgres'),
+          useValue: createMock<Repository<CertificationAreaEntity>>(),
+        },
+      ],
+    }).compile();
 
-    service = module.get(CertificationAreaRepository);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    repository = module.get<CertificationAreaRepository>(
+      CertificationAreaRepository,
+    );
   });
 
   it('should be defined', () => {
-    expect(service).toBeDefined();
+    expect(repository).toBeDefined();
   });
 });

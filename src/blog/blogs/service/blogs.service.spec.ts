@@ -1,29 +1,39 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { BlogsModule } from '@/blog/blogs/blogs.module';
-import { createTestingModule } from '@/shared/modules';
+import { BlogMediaService } from '@/blog/blog-media/service';
+import { BlogRepository } from '@/blog/blogs/repository';
+import { TagsService } from '@/blog/tags/service';
+import { JobCategoriesService } from '@/job/job-categories/service';
+import { BlogRevalidationService } from './blog-revalidation.service';
 import { BlogsService } from './blogs.service';
 
 describe('BlogsService', () => {
-  let instance: BlogsService;
-  let dataSource: DataSource;
+  let service: BlogsService;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [BlogsModule],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BlogsService,
+        { provide: BlogRepository, useValue: createMock<BlogRepository>() },
+        { provide: BlogMediaService, useValue: createMock<BlogMediaService>() },
+        {
+          provide: BlogRevalidationService,
+          useValue: createMock<BlogRevalidationService>(),
+        },
+        { provide: TagsService, useValue: createMock<TagsService>() },
+        {
+          provide: JobCategoriesService,
+          useValue: createMock<JobCategoriesService>(),
+        },
+      ],
+    }).compile();
 
-    instance = module.get(BlogsService);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    service = module.get<BlogsService>(BlogsService);
   });
 
   it('should be defined', () => {
-    expect(instance).toBeDefined();
+    expect(service).toBeDefined();
   });
 });
 
