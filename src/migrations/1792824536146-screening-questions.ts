@@ -65,9 +65,6 @@ export class ScreeningQuestions1792824536146 implements MigrationInterface {
       `ALTER TABLE "job"."job_screening_questions" ADD CONSTRAINT "FK_d27a8b392580d7bb99af94b10ce" FOREIGN KEY ("job_screening_question_type_id") REFERENCES "job"."job_screening_question_types"("job_screening_question_type_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
-      `ALTER TABLE "auth"."contacts" ADD CONSTRAINT "FK_81435fbda5f6ad8418761f14e33" FOREIGN KEY ("school_id") REFERENCES "school"."schools"("school_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
-    );
-    await queryRunner.query(
       `ALTER TABLE "blog"."blogs" ADD CONSTRAINT "FK_f99eed451e2fddbdc6db805159c" FOREIGN KEY ("job_category_id") REFERENCES "job"."job-categories"("job_category_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
   }
