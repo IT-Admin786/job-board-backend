@@ -12,9 +12,11 @@ import { ApiTags } from '@nestjs/swagger';
 
 import {
   CreateEmailDto,
+  DeleteManyEmailsDto,
   EmailResponseDto,
   FindEmailDto,
   UpdateEmailDto,
+  UpsertManyEmailsDto,
 } from '@/auth/emails/dto';
 import { EmailsService } from '@/auth/emails/service';
 import {
@@ -71,6 +73,32 @@ export class EmailsAdminController {
       success: true,
       message: 'Email created successfully',
       data: email,
+    };
+  }
+
+  @Put('bulk')
+  @ApiPaginationResponse(EmailResponseDto, 'Emails saved successfully')
+  async upsertMany(
+    @Body() dto: UpsertManyEmailsDto,
+  ): Promise<ApiPaginationResponseDto<EmailResponseDto>> {
+    const emails = await this.emailsService.upsertMany(dto);
+
+    return {
+      success: true,
+      message: 'Emails saved successfully',
+      data: emails,
+      total: emails.length,
+    };
+  }
+
+  @Delete('bulk')
+  @ApiSuccessResponseNoData('Emails deleted successfully')
+  async deleteMany(@Body() dto: DeleteManyEmailsDto): Promise<ApiResponseDto> {
+    await this.emailsService.deleteManyForContact(dto);
+
+    return {
+      success: true,
+      message: 'Emails deleted successfully',
     };
   }
 

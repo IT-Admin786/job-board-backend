@@ -8,9 +8,12 @@ import { EntityManager } from 'typeorm';
 import {
   CreateEmailDto,
   CreateManyEmailsDto,
+  DeleteManyEmailsDto,
   FindEmailDto,
   UpdateEmailDto,
+  UpsertManyEmailsDto,
 } from '@/auth/emails/dto';
+import { EmailEntity } from '@/auth/emails/entity';
 import { EmailRepository } from '@/auth/emails/repository';
 
 @Injectable()
@@ -92,6 +95,62 @@ export class EmailsService {
     return this.emailRepository.deleteMany(emailIds, manager);
   }
 
+  // Creates rows without an emailId and updates rows with one, all in one
+  // transaction. Changing an address clears its verification.
+  async upsertMany({ contactId, emails }: UpsertManyEmailsDto) {
+    await this.checkContactExists(contactId);
+
+    const emailIds: string[] = [];
+    const emailsArray: string[] = [];
+
+    for (const email of emails) {
+      if (email.emailId) emailIds.push(email.emailId);
+      emailsArray.push(email.email);
+    }
+
+    const existingEmails = await this.findEmailsForContact(contactId, emailIds);
+
+    await this.checkExistingEmailsExcept(emailsArray, emailIds);
+
+    const existingEmailsById = new Map(
+      existingEmails.map((email) => [email.emailId, email]),
+    );
+
+    const entities = emails.map(({ emailId, email, emailType, verified }) => {
+      let existingEmail: EmailEntity | undefined;
+      if (emailId) existingEmail = existingEmailsById.get(emailId);
+
+      const verifiedAt = verified
+        ? existingEmail?.verifiedAt || new Date()
+        : null;
+
+      if (!existingEmail) {
+        return this.emailRepository.build({
+          contactId,
+          email,
+          emailType,
+          verifiedAt,
+        });
+      }
+
+      existingEmail.email = email;
+      existingEmail.emailType = emailType ?? existingEmail.emailType;
+      existingEmail.verifiedAt = verifiedAt;
+
+      return existingEmail;
+    });
+
+    await this.emailRepository.saveMany(entities);
+
+    return this.emailRepository.findAllForContact(contactId);
+  }
+
+  async deleteManyForContact({ contactId, emailIds }: DeleteManyEmailsDto) {
+    await this.findEmailsForContact(contactId, emailIds);
+
+    return this.emailRepository.deleteMany(emailIds);
+  }
+
   async restore(emailId: string) {
     const email = await this.emailRepository.findById(emailId, true);
 
@@ -103,6 +162,44 @@ export class EmailsService {
   }
 
   // Helpers
+
+  async checkContactExists(contactId: string) {
+    const contactExists = await this.emailRepository.contactExists(contactId);
+
+    if (!contactExists) {
+      throw new NotFoundException('Contact not found');
+    }
+  }
+
+  async findEmailsForContact(contactId: string, emailIds: string[]) {
+    if (emailIds.length === 0) return [];
+
+    const emails = await this.emailRepository.findManyForContact(
+      contactId,
+      emailIds,
+    );
+
+    if (emails.length !== emailIds.length) {
+      throw new NotFoundException(
+        'Some emails were not found for this contact',
+      );
+    }
+
+    return emails;
+  }
+
+  async checkExistingEmailsExcept(emails: string[], ignoreIds: string[]) {
+    const existingEmails = await this.emailRepository.findActiveByEmails(
+      emails,
+      ignoreIds,
+    );
+
+    if (existingEmails.length) {
+      throw new ConflictException(
+        `Existing emails: ${existingEmails.map(({ email }) => email).join(', ')}`,
+      );
+    }
+  }
 
   async checkExistingEmail(email: string, ignoreId?: string) {
     const existingEmail = await this.emailRepository.exists(email, ignoreId);
