@@ -28,6 +28,7 @@ import {
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RolesService } from '@/auth/roles/service';
+import { SchoolsService } from '@/school/schools/service';
 import { EMPLOYER_ROLE } from '@/shared/constants/role';
 
 @Injectable()
@@ -35,6 +36,7 @@ export class ContactsService {
   constructor(
     private readonly contactRepository: ContactRepository,
     private readonly rolesService: RolesService,
+    private readonly schoolsService: SchoolsService,
     private readonly emailsService: EmailsService,
     private readonly mobileNumbersService: MobileNumbersService,
   ) {}
@@ -145,13 +147,19 @@ export class ContactsService {
       mobiles,
     };
 
+    if (rest.schoolId) {
+      await this.schoolsService.findById(rest.schoolId);
+    }
     await this.rolesService.findOneById(createContactDto.roleId);
     await this.checkForConflicts({
       ...emailsAndMobiles,
       linkedinUrl: rest.linkedinUrl,
     });
 
-    const passwordHash = await argon2.hash(password);
+    let passwordHash: string | null = null;
+    if (password) {
+      passwordHash = await argon2.hash(password);
+    }
     const deactivatedAt = deactivated ? new Date() : null;
 
     return this.contactRepository.create(
@@ -224,11 +232,7 @@ export class ContactsService {
       await this.rolesService.findOneById(updateContactDto.roleId);
     }
 
-    const { deactivated, emails, mobiles, ...updateDto } = updateContactDto;
-    const emailsAndMobiles = {
-      emails,
-      mobiles,
-    };
+    const { deactivated, ...updateDto } = updateContactDto;
 
     let deactivatedAt = contact.deactivatedAt;
 
@@ -239,32 +243,14 @@ export class ContactsService {
     }
 
     await this.checkForConflicts(
-      { ...emailsAndMobiles, linkedinUrl: updateDto.linkedinUrl },
+      { linkedinUrl: updateDto.linkedinUrl },
       contact.contactId,
     );
 
-    return this.contactRepository.update(
-      contact,
-      {
-        ...updateDto,
-        deactivatedAt,
-      },
-      emailsAndMobiles,
-      {
-        onCreateEmailsAndMobiles: (
-          manager,
-          updatedContact,
-          newEmailsAndMobiles,
-        ) =>
-          this.createEmailsAndMobiles(
-            manager,
-            updatedContact,
-            newEmailsAndMobiles,
-          ),
-        onRemoveEmailsAndMobiles: (manager, removedIds) =>
-          this.removeEmailsAndMobiles(manager, removedIds),
-      },
-    );
+    return this.contactRepository.update(contact, {
+      ...updateDto,
+      deactivatedAt,
+    });
   }
 
   async deactivate(id: string): Promise<ContactEntity> {

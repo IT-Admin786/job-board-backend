@@ -13,6 +13,7 @@ import {
   ContactUpdateOptions,
 } from '@/auth/contacts/type';
 import { ActiveStatusEnum } from '@/shared/types';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class ContactRepository {
@@ -102,6 +103,8 @@ export class ContactRepository {
       });
     }
 
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
     switch (dto.status) {
       case ActiveStatusEnum.ALL:
         break;
@@ -131,6 +134,7 @@ export class ContactRepository {
         emails: true,
         mobiles: true,
         role: true,
+        school: true,
       },
       withDeleted,
     });
@@ -147,6 +151,7 @@ export class ContactRepository {
         emails: true,
         mobiles: true,
         role: true,
+        school: true,
       },
     });
   }
@@ -204,11 +209,13 @@ export class ContactRepository {
       const {
         emails: contactEmails,
         mobiles: contactMobiles,
+        school: _,
+        role: __,
         ...rest
       } = contact;
 
       // The loaded role relation would win over a changed roleId on save.
-      await manager.save(ContactEntity, { ...rest, role: undefined, ...dto });
+      await manager.save(ContactEntity, { ...rest, ...dto });
 
       const emails = emailsAndMobiles.emails || [];
       const mobiles = emailsAndMobiles.mobiles || [];

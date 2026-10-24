@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { EmailsModule } from '@/auth/emails/emails.module';
 import { MobileNumbersModule } from '@/auth/mobile-numbers/mobile-numbers.module';
 import { RolesModule } from '@/auth/roles/roles.module';
+import { SchoolsModule } from '@/school/schools/schools.module';
 import { EmployersPublicController } from './controller';
 import { ContactsController } from './controller/contacts.controller';
 import { ContactEntity } from './entity/contacts.entity';
@@ -16,6 +17,7 @@ import { ContactsService } from './service/contacts.service';
     RolesModule,
     EmailsModule,
     MobileNumbersModule,
+    SchoolsModule,
   ],
   controllers: [ContactsController, EmployersPublicController],
   providers: [ContactsService, ContactRepository],
