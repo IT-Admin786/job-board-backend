@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 
 import { ContactsModule } from '@/auth/contacts/contacts.module';
+import { EmailsModule } from '@/auth/emails/emails.module';
 import { OauthAccountsModule } from '@/auth/oauth-accounts/oauth-accounts.module';
 import { SessionsModule } from '@/auth/sessions/sessions.module';
 import { StaffsModule } from '@/auth/staffs/staffs.module';
@@ -56,6 +57,7 @@ import {
     SessionsModule,
     OauthAccountsModule,
     VerificationTokensModule,
+    EmailsModule,
     EmailModule,
     SystemConfigsModule,
   ],
