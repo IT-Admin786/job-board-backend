@@ -14,6 +14,7 @@ import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
+import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
@@ -205,4 +206,10 @@ export class JobEntity extends BaseEntity {
     nullable: true,
   })
   applications: JobApplicationEntity[] | null;
+
+  @OneToMany(
+    () => JobScreeningQuestionEntity,
+    (screeningQuestion) => screeningQuestion.job,
+  )
+  screeningQuestions: JobScreeningQuestionEntity[];
 }

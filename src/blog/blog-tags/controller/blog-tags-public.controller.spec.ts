@@ -1,28 +1,24 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { BlogTagsModule } from '@/blog/blog-tags/blog-tags.module';
-import { createTestingModule } from '@/shared/modules';
+import { BlogTagsService } from '@/blog/blog-tags/service';
 import { BlogTagsPublicController } from './blog-tags-public.controller';
 
 describe('BlogTagsPublicController', () => {
-  let instance: BlogTagsPublicController;
-  let dataSource: DataSource;
+  let controller: BlogTagsPublicController;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [BlogTagsModule],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      controllers: [BlogTagsPublicController],
+      providers: [
+        { provide: BlogTagsService, useValue: createMock<BlogTagsService>() },
+      ],
+    }).compile();
 
-    instance = module.get(BlogTagsPublicController);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    controller = module.get<BlogTagsPublicController>(BlogTagsPublicController);
   });
 
   it('should be defined', () => {
-    expect(instance).toBeDefined();
+    expect(controller).toBeDefined();
   });
 });

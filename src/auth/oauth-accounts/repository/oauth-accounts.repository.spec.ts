@@ -1,29 +1,29 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 import { OauthAccountEntity } from '@/auth/oauth-accounts/entity';
-import { createTestingModule } from '@/shared/modules';
 import { OauthAccountRepository } from './oauth-accounts.repository';
 
 describe('OauthAccountRepository', () => {
-  let service: OauthAccountRepository;
-  let dataSource: DataSource;
+  let repository: OauthAccountRepository;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [OauthAccountEntity],
-      providers: [OauthAccountRepository],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        OauthAccountRepository,
+        {
+          provide: getRepositoryToken(OauthAccountEntity, 'postgres'),
+          useValue: createMock<Repository<OauthAccountEntity>>(),
+        },
+      ],
+    }).compile();
 
-    service = module.get(OauthAccountRepository);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    repository = module.get<OauthAccountRepository>(OauthAccountRepository);
   });
 
   it('should be defined', () => {
-    expect(service).toBeDefined();
+    expect(repository).toBeDefined();
   });
 });

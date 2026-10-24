@@ -1,30 +1,26 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
 import { CertificationAreaTypeRepository } from '@/common/certification-area-types/repository';
-import { createTestingModule } from '@/shared/modules';
 import { CertificationAreaTypesService } from './certification-area-types.service';
 
 describe('CertificationAreaTypesService', () => {
   let service: CertificationAreaTypesService;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [CertificationAreaTypeEntity],
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
       providers: [
         CertificationAreaTypesService,
-        CertificationAreaTypeRepository,
+        {
+          provide: CertificationAreaTypeRepository,
+          useValue: createMock<CertificationAreaTypeRepository>(),
+        },
       ],
-    });
+    }).compile();
 
-    service = module.get(CertificationAreaTypesService);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    service = module.get<CertificationAreaTypesService>(
+      CertificationAreaTypesService,
+    );
   });
 
   it('should be defined', () => {

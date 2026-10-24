@@ -15,6 +15,7 @@ import { addMinutes } from 'date-fns';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
+import { EmailsService } from '@/auth/emails/service';
 import { OauthAccountsService } from '@/auth/oauth-accounts/service';
 import { SessionEntity } from '@/auth/sessions/entity';
 import { SessionsService } from '@/auth/sessions/service';
@@ -71,6 +72,7 @@ export class AuthService {
     private readonly verificationTokensService: VerificationTokensService,
     private readonly emailSendingService: EmailService,
     private readonly systemConfigService: SystemConfigsService,
+    private readonly emailService: EmailsService,
   ) {}
 
   async staffLogin(dto: LoginDto): Promise<AuthTokens> {
@@ -230,6 +232,9 @@ export class AuthService {
 
       throw new BadRequestException(INCORRECT_OTP);
     }
+
+    const email = await this.emailService.findOneByEmail(dto.email);
+    await this.emailService.update(email.emailId, { verified: true });
 
     await this.verificationTokensService.deleteAllForContact(
       contact.contactId,

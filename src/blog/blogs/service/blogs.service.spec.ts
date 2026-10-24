@@ -1,29 +1,39 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { BlogsModule } from '@/blog/blogs/blogs.module';
-import { createTestingModule } from '@/shared/modules';
+import { BlogMediaService } from '@/blog/blog-media/service';
+import { BlogRepository } from '@/blog/blogs/repository';
+import { TagsService } from '@/blog/tags/service';
+import { JobCategoriesService } from '@/job/job-categories/service';
+import { BlogRevalidationService } from './blog-revalidation.service';
 import { BlogsService } from './blogs.service';
 
 describe('BlogsService', () => {
-  let instance: BlogsService;
-  let dataSource: DataSource;
+  let service: BlogsService;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [BlogsModule],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BlogsService,
+        { provide: BlogRepository, useValue: createMock<BlogRepository>() },
+        { provide: BlogMediaService, useValue: createMock<BlogMediaService>() },
+        {
+          provide: BlogRevalidationService,
+          useValue: createMock<BlogRevalidationService>(),
+        },
+        { provide: TagsService, useValue: createMock<TagsService>() },
+        {
+          provide: JobCategoriesService,
+          useValue: createMock<JobCategoriesService>(),
+        },
+      ],
+    }).compile();
 
-    instance = module.get(BlogsService);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    service = module.get<BlogsService>(BlogsService);
   });
 
   it('should be defined', () => {
-    expect(instance).toBeDefined();
+    expect(service).toBeDefined();
   });
 });
 
@@ -32,13 +42,15 @@ describe('BlogsService detail tags', () => {
     findDetailById: jest.fn(),
     findDetailBySlug: jest.fn(),
   };
-  // Only the repository is used by the detail methods.
+  const jobsService = { findLatestByJobCategory: jest.fn() };
+  // Only the repository and jobs service are used by the detail methods.
   const service = new BlogsService(
     blogRepository as never,
     {} as never,
     {} as never,
     {} as never,
     {} as never,
+    jobsService as never,
   );
   const blog = {
     blogId: 'blog-1',
@@ -58,15 +70,36 @@ describe('BlogsService detail tags', () => {
     const result = await service.findDetailById('blog-1');
 
     expect(result).toBe(blog);
+    expect(blogRepository.findDetailById).toHaveBeenCalledWith('blog-1');
     expect(result).not.toHaveProperty('tags');
     expect(result).not.toHaveProperty('categories');
   });
 
-  it('returns the public detail blog as is, with its blogTags', async () => {
-    blogRepository.findDetailBySlug.mockResolvedValue(blog);
+  it('returns the public detail blog with its latest jobs', async () => {
+    const latestJobs = [{ jobId: 'job-1' }];
+    blogRepository.findDetailBySlug.mockResolvedValue({
+      ...blog,
+      jobCategoryId: 'job-category-1',
+    });
+    jobsService.findLatestByJobCategory.mockResolvedValue(latestJobs);
 
     const result = await service.findPublishedDetailBySlug('blog-1');
 
-    expect(result).toBe(blog);
+    expect(result).toEqual({
+      ...blog,
+      jobCategoryId: 'job-category-1',
+      latestJobs,
+    });
+    expect(jobsService.findLatestByJobCategory).toHaveBeenCalledWith(
+      'job-category-1',
+    );
+  });
+
+  it('rejects a missing public detail blog', async () => {
+    blogRepository.findDetailBySlug.mockResolvedValue(null);
+
+    await expect(service.findPublishedDetailBySlug('missing')).rejects.toThrow(
+      'Blog not found',
+    );
   });
 });

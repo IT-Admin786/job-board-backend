@@ -1,29 +1,29 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
+import { Repository } from 'typeorm';
 
 import { JobProfileEntity } from '@/job/job-profiles/entity';
-import { createTestingModule } from '@/shared/modules';
 import { JobProfileRepository } from './job-profiles.repository';
 
 describe('JobProfileRepository Integration Test', () => {
-  let service: JobProfileRepository;
-  let dataSource: DataSource;
+  let repository: JobProfileRepository;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [JobProfileEntity],
-      providers: [JobProfileRepository],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        JobProfileRepository,
+        {
+          provide: getRepositoryToken(JobProfileEntity, 'postgres'),
+          useValue: createMock<Repository<JobProfileEntity>>(),
+        },
+      ],
+    }).compile();
 
-    service = module.get(JobProfileRepository);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    repository = module.get<JobProfileRepository>(JobProfileRepository);
   });
 
   it('should be defined', () => {
-    expect(service).toBeDefined();
+    expect(repository).toBeDefined();
   });
 });

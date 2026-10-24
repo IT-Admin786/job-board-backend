@@ -1,37 +1,26 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { JobProfileTemplateEntity } from '@/job/job-profile-templates/entity';
-import { JobProfileTemplateRepository } from '@/job/job-profile-templates/repository';
 import { JobProfileTemplatesService } from '@/job/job-profile-templates/service';
-import { JobProfileEntity } from '@/job/job-profiles/entity';
-import { JobProfileRepository } from '@/job/job-profiles/repository';
-import { JobProfilesService } from '@/job/job-profiles/service';
-import { createTestingModule } from '@/shared/modules';
 import { JobProfileTemplatesController } from './job-profile-templates-admin.controller';
 
 describe('JobProfileTemplatesController', () => {
   let controller: JobProfileTemplatesController;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [JobProfileTemplateEntity, JobProfileEntity],
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
       controllers: [JobProfileTemplatesController],
       providers: [
-        JobProfileTemplatesService,
-        JobProfileTemplateRepository,
-        JobProfileRepository,
-        JobProfilesService,
+        {
+          provide: JobProfileTemplatesService,
+          useValue: createMock<JobProfileTemplatesService>(),
+        },
       ],
-    });
+    }).compile();
 
-    controller = module.get(JobProfileTemplatesController);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    controller = module.get<JobProfileTemplatesController>(
+      JobProfileTemplatesController,
+    );
   });
 
   it('should be defined', () => {

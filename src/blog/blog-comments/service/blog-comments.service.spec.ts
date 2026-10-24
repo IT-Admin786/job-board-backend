@@ -1,28 +1,29 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { BlogCommentsModule } from '@/blog/blog-comments/blog-comments.module';
-import { createTestingModule } from '@/shared/modules';
+import { BlogCommentRepository } from '@/blog/blog-comments/repository';
+import { BlogsService } from '@/blog/blogs/service';
 import { BlogCommentsService } from './blog-comments.service';
 
 describe('BlogCommentsService', () => {
-  let instance: BlogCommentsService;
-  let dataSource: DataSource;
+  let service: BlogCommentsService;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [BlogCommentsModule],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        BlogCommentsService,
+        {
+          provide: BlogCommentRepository,
+          useValue: createMock<BlogCommentRepository>(),
+        },
+        { provide: BlogsService, useValue: createMock<BlogsService>() },
+      ],
+    }).compile();
 
-    instance = module.get(BlogCommentsService);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    service = module.get<BlogCommentsService>(BlogCommentsService);
   });
 
   it('should be defined', () => {
-    expect(instance).toBeDefined();
+    expect(service).toBeDefined();
   });
 });

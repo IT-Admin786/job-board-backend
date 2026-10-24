@@ -161,6 +161,16 @@ export class EmailsService {
     return await this.emailRepository.restore(email);
   }
 
+  async findOneByEmail(email: string) {
+    const contactEmail = await this.emailRepository.findOneByEmail(email);
+
+    if (!contactEmail) {
+      throw new NotFoundException('Email not found');
+    }
+
+    return contactEmail;
+  }
+
   // Helpers
 
   async checkContactExists(contactId: string) {

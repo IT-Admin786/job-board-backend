@@ -1,28 +1,28 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { SystemConfigsModule } from '@/common/system-configs/system-configs.module';
-import { JobsModule } from '@/job/jobs/jobs.module';
-import { SchoolsModule } from '@/school/schools/schools.module';
-import { createTestingModule } from '@/shared/modules';
+import { SystemConfigsService } from '@/common/system-configs/service';
+import { JobsService } from '@/job/jobs/service';
+import { SchoolsService } from '@/school/schools/service';
 import { GlobalService } from './global.service';
 
 describe('GlobalService', () => {
   let service: GlobalService;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      imports: [JobsModule, SchoolsModule, SystemConfigsModule],
-      providers: [GlobalService],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        GlobalService,
+        { provide: JobsService, useValue: createMock<JobsService>() },
+        { provide: SchoolsService, useValue: createMock<SchoolsService>() },
+        {
+          provide: SystemConfigsService,
+          useValue: createMock<SystemConfigsService>(),
+        },
+      ],
+    }).compile();
 
-    service = module.get(GlobalService);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    service = module.get<GlobalService>(GlobalService);
   });
 
   it('should be defined', () => {

@@ -79,6 +79,10 @@ export class JobsService {
     return { data: similarJobs, total: similarJobs.length };
   }
 
+  async findLatestByJobCategory(jobCategoryId: string, limit?: number) {
+    return this.jobRepository.findLatestByJobCategory(jobCategoryId, limit);
+  }
+
   async create(dto: CreateJobDto) {
     await handleForeignKeyNotFound(
       async () => await this.addressService.findById(dto.addressId),

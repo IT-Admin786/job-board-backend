@@ -1,30 +1,26 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { EmailTemplateVariableEntity } from '@/common/email-template-variables/entity';
-import { EmailTemplateEntity } from '@/common/email-templates/entity';
-import { EmailTemplateRepository } from '@/common/email-templates/repository';
 import { EmailTemplatesService } from '@/common/email-templates/service';
-import { createTestingModule } from '@/shared/modules';
 import { EmailTemplatesAdminController } from './email-templates-admin.controller';
 
 describe('EmailTemplatesAdminController', () => {
   let controller: EmailTemplatesAdminController;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [EmailTemplateEntity, EmailTemplateVariableEntity],
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
       controllers: [EmailTemplatesAdminController],
-      providers: [EmailTemplatesService, EmailTemplateRepository],
-    });
+      providers: [
+        {
+          provide: EmailTemplatesService,
+          useValue: createMock<EmailTemplatesService>(),
+        },
+      ],
+    }).compile();
 
-    controller = module.get(EmailTemplatesAdminController);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    controller = module.get<EmailTemplatesAdminController>(
+      EmailTemplatesAdminController,
+    );
   });
 
   it('should be defined', () => {

@@ -1,27 +1,21 @@
-import { getDataSourceToken } from '@nestjs/typeorm';
-import { DataSource } from 'typeorm';
+import { createMock } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
 
-import { EmailEntity } from '@/auth/emails/entity';
 import { EmailRepository } from '@/auth/emails/repository';
-import { createTestingModule } from '@/shared/modules';
 import { EmailsService } from './emails.service';
 
 describe('EmailsService', () => {
   let service: EmailsService;
-  let dataSource: DataSource;
 
-  beforeAll(async () => {
-    const module = await createTestingModule({
-      entities: [EmailEntity],
-      providers: [EmailsService, EmailRepository],
-    });
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        EmailsService,
+        { provide: EmailRepository, useValue: createMock<EmailRepository>() },
+      ],
+    }).compile();
 
-    service = module.get(EmailsService);
-    dataSource = module.get(getDataSourceToken('postgres'));
-  });
-
-  afterAll(async () => {
-    await dataSource?.destroy();
+    service = module.get<EmailsService>(EmailsService);
   });
 
   it('should be defined', () => {
