@@ -7,6 +7,7 @@ import { ContactRepository } from '@/auth/contacts/repository';
 import { EmailsModule } from '@/auth/emails/emails.module';
 import { MobileNumbersModule } from '@/auth/mobile-numbers/mobile-numbers.module';
 import { RolesModule } from '@/auth/roles/roles.module';
+import { SchoolsModule } from '@/school/schools/schools.module';
 import { createTestingModule } from '@/shared/modules';
 import { ContactsService } from './contacts.service';
 
@@ -16,7 +17,7 @@ describe('ContactsService', () => {
 
   beforeAll(async () => {
     const module: TestingModule = await createTestingModule({
-      imports: [RolesModule, EmailsModule, MobileNumbersModule],
+      imports: [RolesModule, SchoolsModule, EmailsModule, MobileNumbersModule],
       entities: [ContactEntity],
       providers: [ContactRepository, ContactsService],
     });

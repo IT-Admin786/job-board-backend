@@ -8,9 +8,12 @@ import { EntityManager } from 'typeorm';
 import {
   CreateManyMobileNumberDto,
   CreateMobileNumberDto,
+  DeleteManyMobileNumbersDto,
   FindMobileNumberDto,
   UpdateMobileNumberDto,
+  UpsertManyMobileNumbersDto,
 } from '@/auth/mobile-numbers/dto';
+import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { MobileNumberRepository } from '@/auth/mobile-numbers/repository';
 
 @Injectable()
@@ -96,6 +99,69 @@ export class MobileNumbersService {
     return this.mobileNumberRepository.deleteMany(mobileIds, manager);
   }
 
+  // Creates rows without a mobileId and updates rows with one, all in one
+  // transaction. Changing a number clears its verification.
+  async upsertMany({ contactId, mobiles }: UpsertManyMobileNumbersDto) {
+    await this.checkContactExists(contactId);
+
+    const mobileIds: string[] = [];
+    const mobilesArray: string[] = [];
+
+    for (const mobile of mobiles) {
+      if (mobile.mobileId) mobileIds.push(mobile.mobileId);
+      mobilesArray.push(mobile.mobile);
+    }
+
+    const existingMobiles = await this.findMobilesForContact(
+      contactId,
+      mobileIds,
+    );
+
+    await this.checkExistingMobilesExcept(mobilesArray, mobileIds);
+
+    const existingMobilesById = new Map(
+      existingMobiles.map((mobile) => [mobile.mobileId, mobile]),
+    );
+
+    const entities = mobiles.map(
+      ({ mobileId, mobile, mobileType, verified }) => {
+        let existingMobile: MobileNumberEntity | undefined;
+        if (mobileId) existingMobile = existingMobilesById.get(mobileId);
+        const verifiedAt = verified
+          ? existingMobile?.verifiedAt || new Date()
+          : null;
+
+        if (!existingMobile) {
+          return this.mobileNumberRepository.build({
+            contactId,
+            mobile,
+            mobileType,
+            verifiedAt,
+          });
+        }
+
+        existingMobile.mobile = mobile;
+        existingMobile.mobileType = mobileType ?? existingMobile.mobileType;
+        existingMobile.verifiedAt = verifiedAt;
+
+        return existingMobile;
+      },
+    );
+
+    await this.mobileNumberRepository.saveMany(entities);
+
+    return this.mobileNumberRepository.findAllForContact(contactId);
+  }
+
+  async deleteManyForContact({
+    contactId,
+    mobileIds,
+  }: DeleteManyMobileNumbersDto) {
+    await this.findMobilesForContact(contactId, mobileIds);
+
+    return this.mobileNumberRepository.deleteMany(mobileIds);
+  }
+
   async restore(mobileNumberId: string) {
     const mobileNumber = await this.mobileNumberRepository.findById(
       mobileNumberId,
@@ -133,6 +199,43 @@ export class MobileNumbersService {
 
       throw new ConflictException(
         `Existing mobile-numbers: ${mobiles.join(',')}`,
+      );
+    }
+  }
+
+  async checkContactExists(contactId: string) {
+    const contactExists =
+      await this.mobileNumberRepository.contactExists(contactId);
+
+    if (!contactExists) {
+      throw new NotFoundException('Contact not found');
+    }
+  }
+
+  async findMobilesForContact(contactId: string, mobileIds: string[]) {
+    if (mobileIds.length === 0) return [];
+
+    const mobiles = await this.mobileNumberRepository.findManyForContact(
+      contactId,
+      mobileIds,
+    );
+
+    if (mobiles.length !== new Set(mobileIds).size) {
+      throw new NotFoundException(
+        'Some mobile-numbers were not found for this contact',
+      );
+    }
+
+    return mobiles;
+  }
+
+  async checkExistingMobilesExcept(mobiles: string[], ignoreIds: string[]) {
+    const existingMobiles =
+      await this.mobileNumberRepository.findActiveByMobiles(mobiles, ignoreIds);
+
+    if (existingMobiles.length) {
+      throw new ConflictException(
+        `Existing mobile-numbers: ${existingMobiles.map(({ mobile }) => mobile).join(', ')}`,
       );
     }
   }

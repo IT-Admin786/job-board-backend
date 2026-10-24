@@ -8,6 +8,7 @@ import { ContactsService } from '@/auth/contacts/service';
 import { EmailsModule } from '@/auth/emails/emails.module';
 import { MobileNumbersModule } from '@/auth/mobile-numbers/mobile-numbers.module';
 import { RolesModule } from '@/auth/roles/roles.module';
+import { SchoolsModule } from '@/school/schools/schools.module';
 import { createTestingModule } from '@/shared/modules';
 import { ContactsController } from './contacts.controller';
 
@@ -17,7 +18,7 @@ describe('ContactsController', () => {
 
   beforeAll(async () => {
     const module: TestingModule = await createTestingModule({
-      imports: [EmailsModule, MobileNumbersModule, RolesModule],
+      imports: [EmailsModule, SchoolsModule, MobileNumbersModule, RolesModule],
       controllers: [ContactsController],
       entities: [ContactEntity],
       providers: [ContactRepository, ContactsService],
