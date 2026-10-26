@@ -375,13 +375,21 @@ export class JobRepository {
     schoolId: string,
     expiringSoonDays: number,
   ): Promise<EmployerDashboardSummary> {
-    const activeCondition = `job.status = :openStatus AND (job.expiresAt IS NULL OR job.expiresAt >= CURRENT_DATE)`;
-
     const jobCounts = await this.repository
       .createQueryBuilder('job')
-      .select(`COUNT(*) FILTER (WHERE ${activeCondition})`, 'activeJobs')
+      .select(
+        `COUNT(*) FILTER (
+          WHERE job.status = :openStatus
+          AND (job.expiresAt IS NULL OR job.expiresAt >= CURRENT_DATE)
+        )`,
+        'activeJobs',
+      )
       .addSelect(
-        `COUNT(*) FILTER (WHERE ${activeCondition} AND job.expiresAt <= CURRENT_DATE + CAST(:expiringSoonDays AS int))`,
+        `COUNT(*) FILTER (
+          WHERE job.status = :openStatus
+          AND job.expiresAt >= CURRENT_DATE
+          AND job.expiresAt <= CURRENT_DATE + CAST(:expiringSoonDays AS int)
+        )`,
         'expiringSoon',
       )
       .where('job.schoolId = :schoolId', { schoolId })
