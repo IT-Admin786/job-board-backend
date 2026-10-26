@@ -108,8 +108,8 @@ export class ContactCertificationsService {
     const certificationAreaIds: Set<string> = new Set();
 
     for (const certification of certifications) {
-      if (certification.certificateId)
-        certificationIds.push(certification.certificateId);
+      if (certification.contactCertificationId)
+        certificationIds.push(certification.contactCertificationId);
       if (certification.certificationAreaId)
         certificationAreaIds.add(certification.certificationAreaId);
     }
