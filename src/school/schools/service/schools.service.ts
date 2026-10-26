@@ -36,6 +36,18 @@ export class SchoolsService {
     return school;
   }
 
+  async findByIds(schoolIds: string[]) {
+    if (schoolIds.length === 0) return [];
+
+    const schools = await this.schoolRepository.findByIds(schoolIds);
+
+    if (schools.length !== schoolIds.length) {
+      throw new NotFoundException('Some schools were not found');
+    }
+
+    return schools;
+  }
+
   async create(dto: CreateSchoolDto) {
     await this.checkExistingSchool({ name: dto.name });
 

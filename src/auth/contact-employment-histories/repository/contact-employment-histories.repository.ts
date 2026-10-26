@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
+import { FindContactEmploymentHistoryDto } from '@/auth/contact-employment-histories/dto';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import {
+  ContactEmploymentHistoryCreate,
+  ContactEmploymentHistoryUpdate,
+} from '@/auth/contact-employment-histories/types';
+import { paginate } from '@/shared/utils';
 
 @Injectable()
 export class ContactEmploymentHistoryRepository {
@@ -11,13 +17,89 @@ export class ContactEmploymentHistoryRepository {
     private readonly repository: Repository<ContactEmploymentHistoryEntity>,
   ) {}
 
+  async findAll(dto: FindContactEmploymentHistoryDto) {
+    const queryBuilder = this.repository.createQueryBuilder(
+      'contactEmploymentHistory',
+    );
+
+    if (dto.contactId) {
+      queryBuilder.andWhere('contactEmploymentHistory.contactId = :contactId', {
+        contactId: dto.contactId,
+      });
+    }
+
+    queryBuilder
+      .addSelect('contactEmploymentHistory.createdAt')
+      .orderBy('contactEmploymentHistory.fromDate', 'DESC');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
+  findById(contactEmploymentHistoryId: string) {
+    return this.repository.findOne({ where: { contactEmploymentHistoryId } });
+  }
+
   findAllForContact(contactId: string) {
     return this.repository.find({ where: { contactId } });
   }
 
-  create(data: Partial<ContactEmploymentHistoryEntity>) {
-    const entity = this.repository.create(data);
-    return this.repository.save(entity);
+  // Ordered copy of findAllForContact for the bulk endpoints, so
+  // ResumeService's existing query stays unchanged.
+  findAllForContactOrdered(contactId: string) {
+    return this.repository.find({
+      where: { contactId },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  findManyForContact(contactId: string, contactEmploymentHistoryIds: string[]) {
+    return this.repository.find({
+      where: {
+        contactId,
+        contactEmploymentHistoryId: In(contactEmploymentHistoryIds),
+      },
+    });
+  }
+
+  build(dto: ContactEmploymentHistoryCreate) {
+    return this.repository.create(dto);
+  }
+
+  assign(
+    employmentHistory: ContactEmploymentHistoryEntity,
+    dto: ContactEmploymentHistoryUpdate,
+  ) {
+    return this.repository.merge(employmentHistory, dto);
+  }
+
+  // A single save() of the whole array runs in one transaction.
+  saveMany(employmentHistories: ContactEmploymentHistoryEntity[]) {
+    return this.repository.save(employmentHistories);
+  }
+
+  deleteMany(contactEmploymentHistoryIds: string[]) {
+    return this.repository.softDelete({
+      contactEmploymentHistoryId: In(contactEmploymentHistoryIds),
+    });
+  }
+
+  async create(dto: ContactEmploymentHistoryCreate) {
+    const newEmploymentHistory = this.repository.create(dto);
+    return this.repository.save(newEmploymentHistory);
+  }
+
+  async update(
+    employmentHistory: ContactEmploymentHistoryEntity,
+    dto: ContactEmploymentHistoryUpdate,
+  ) {
+    this.repository.merge(employmentHistory, dto);
+    return this.repository.save(employmentHistory);
+  }
+
+  async delete(contactEmploymentHistoryId: string) {
+    return this.repository.softDelete({ contactEmploymentHistoryId });
   }
 
   // Single multi-row INSERT for every new employment-history row at once
