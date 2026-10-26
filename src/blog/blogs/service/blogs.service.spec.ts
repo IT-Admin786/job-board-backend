@@ -5,6 +5,7 @@ import { BlogMediaService } from '@/blog/blog-media/service';
 import { BlogRepository } from '@/blog/blogs/repository';
 import { TagsService } from '@/blog/tags/service';
 import { JobCategoriesService } from '@/job/job-categories/service';
+import { JobsService } from '@/job/jobs/service';
 import { BlogRevalidationService } from './blog-revalidation.service';
 import { BlogsService } from './blogs.service';
 
@@ -22,10 +23,12 @@ describe('BlogsService', () => {
           useValue: createMock<BlogRevalidationService>(),
         },
         { provide: TagsService, useValue: createMock<TagsService>() },
+        { provide: JobsService, useValue: createMock<JobsService>() },
         {
           provide: JobCategoriesService,
           useValue: createMock<JobCategoriesService>(),
         },
+        { provide: JobsService, useValue: createMock<JobsService>() },
       ],
     }).compile();
 

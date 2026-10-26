@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Not, Repository } from 'typeorm';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import { FindEmailDto } from '@/auth/emails/dto';
 import { EmailEntity } from '@/auth/emails/entity';
 import { EmailCreate, EmailUpdate } from '@/auth/emails/types';
@@ -79,6 +80,44 @@ export class EmailRepository {
         }),
       },
     });
+  }
+
+  contactExists(contactId: string) {
+    return this.repository.manager.exists(ContactEntity, {
+      where: { contactId },
+    });
+  }
+
+  findAllForContact(contactId: string) {
+    return this.repository.find({
+      where: { contactId },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  findManyForContact(contactId: string, emailIds: string[]) {
+    return this.repository.find({
+      where: { contactId, emailId: In(emailIds) },
+    });
+  }
+
+  findActiveByEmails(emails: string[], ignoreIds: string[] = []) {
+    return this.repository.find({
+      where: {
+        email: In(emails),
+        ...(ignoreIds.length > 0 && { emailId: Not(In(ignoreIds)) }),
+      },
+    });
+  }
+
+  // A single save() of the whole array runs in one transaction, so either
+  // every row is written or none are.
+  saveMany(emails: EmailEntity[]) {
+    return this.repository.save(emails);
+  }
+
+  build(dto: EmailCreate) {
+    return this.repository.create(dto);
   }
 
   async create(dto: EmailCreate) {

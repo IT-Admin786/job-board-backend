@@ -12,9 +12,11 @@ import { ApiTags } from '@nestjs/swagger';
 
 import {
   CreateMobileNumberDto,
+  DeleteManyMobileNumbersDto,
   FindMobileNumberDto,
   MobileNumberResponseDto,
   UpdateMobileNumberDto,
+  UpsertManyMobileNumbersDto,
 } from '@/auth/mobile-numbers/dto';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import {
@@ -81,6 +83,38 @@ export class MobileNumbersController {
       success: true,
       message: 'Mobile-number created successfully',
       data: mobileNumber,
+    };
+  }
+
+  // Declared before the :mobileNumberId routes so "bulk" isn't matched as an id.
+  @Put('bulk')
+  @ApiPaginationResponse(
+    MobileNumberResponseDto,
+    'Mobile-numbers saved successfully',
+  )
+  async upsertMany(
+    @Body() dto: UpsertManyMobileNumbersDto,
+  ): Promise<ApiPaginationResponseDto<MobileNumberResponseDto>> {
+    const mobiles = await this.mobileNumbersService.upsertMany(dto);
+
+    return {
+      success: true,
+      message: 'Mobile-numbers saved successfully',
+      data: mobiles,
+      total: mobiles.length,
+    };
+  }
+
+  @Delete('bulk')
+  @ApiSuccessResponseNoData('Mobile-numbers deleted successfully')
+  async deleteMany(
+    @Body() dto: DeleteManyMobileNumbersDto,
+  ): Promise<ApiResponseDto> {
+    await this.mobileNumbersService.deleteManyForContact(dto);
+
+    return {
+      success: true,
+      message: 'Mobile-numbers deleted successfully',
     };
   }
 
