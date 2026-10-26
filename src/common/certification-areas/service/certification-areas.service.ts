@@ -36,6 +36,19 @@ export class CertificationAreasService {
     return certificationArea;
   }
 
+  async findByIds(certificationAreaIds: string[]) {
+    if (certificationAreaIds.length === 0) return [];
+
+    const certificationAreas =
+      await this.certificationAreaRepository.findByIds(certificationAreaIds);
+
+    if (certificationAreas.length !== certificationAreaIds.length) {
+      throw new NotFoundException('Some certification areas were not found');
+    }
+
+    return certificationAreas;
+  }
+
   async create(dto: CreateCertificationAreaDto) {
     await this.checkExistingCertificationArea({
       name: dto.name,
