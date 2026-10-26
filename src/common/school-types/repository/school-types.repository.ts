@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import {
   CreateSchoolTypeDto,
@@ -55,6 +55,15 @@ export class SchoolTypeRepository {
     return this.repository.findOne({
       where: {
         schoolTypeId,
+      },
+      withDeleted,
+    });
+  }
+
+  async findManyByIds(schoolTypeIds: string[], withDeleted: boolean = false) {
+    return this.repository.find({
+      where: {
+        schoolTypeId: In(schoolTypeIds),
       },
       withDeleted,
     });
