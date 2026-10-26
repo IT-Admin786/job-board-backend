@@ -3,8 +3,8 @@ import {
   Controller,
   Delete,
   Get,
-  Patch,
   Post,
+  Put,
   Query,
 } from '@nestjs/common';
 import {
@@ -17,8 +17,10 @@ import {
 import {
   ContactAddressResponseDto,
   CreateContactAddressDto,
+  DeleteManyContactAddressesDto,
   FindContactAddressDto,
   UpdateContactAddressDto,
+  UpsertManyContactAddressesDto,
 } from '@/auth/contact-addresses/dto';
 import { ContactAddressesService } from '@/auth/contact-addresses/service';
 import {
@@ -100,7 +102,47 @@ export class ContactAddressesController {
     };
   }
 
-  @Patch(':contactAddressId')
+  // Declared before the :contactAddressId routes so "bulk" isn't matched as
+  // an id.
+  @Put('bulk')
+  @ApiOperation({ summary: 'Create and replace contact addresses in bulk' })
+  @ApiPaginationResponse(
+    ContactAddressResponseDto,
+    'Contact addresses saved successfully',
+  )
+  @ApiNotFoundResponse({ description: 'Contact or address not found' })
+  @ApiConflictResponse({
+    description: 'Address with same label already exists for this contact',
+  })
+  async upsertMany(
+    @Body() dto: UpsertManyContactAddressesDto,
+  ): Promise<ApiPaginationResponseDto<ContactAddressResponseDto>> {
+    const addresses = await this.contactAddressesService.upsertMany(dto);
+
+    return {
+      success: true,
+      message: 'Contact addresses saved successfully',
+      data: addresses,
+      total: addresses.length,
+    };
+  }
+
+  @Delete('bulk')
+  @ApiOperation({ summary: 'Delete contact addresses in bulk' })
+  @ApiSuccessResponseNoData('Contact addresses deleted successfully')
+  @ApiNotFoundResponse({ description: 'Address not found for this contact' })
+  async deleteMany(
+    @Body() dto: DeleteManyContactAddressesDto,
+  ): Promise<ApiResponseDto> {
+    await this.contactAddressesService.deleteManyForContact(dto);
+
+    return {
+      success: true,
+      message: 'Contact addresses deleted successfully',
+    };
+  }
+
+  @Put(':contactAddressId')
   @ApiOperation({ summary: 'Update contact address data' })
   @ApiSuccessResponse(
     ContactAddressResponseDto,
