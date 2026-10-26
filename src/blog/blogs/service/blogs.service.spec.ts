@@ -23,6 +23,7 @@ describe('BlogsService', () => {
           useValue: createMock<BlogRevalidationService>(),
         },
         { provide: TagsService, useValue: createMock<TagsService>() },
+        { provide: JobsService, useValue: createMock<JobsService>() },
         {
           provide: JobCategoriesService,
           useValue: createMock<JobCategoriesService>(),

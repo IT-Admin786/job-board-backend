@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { EntityManager, In, Not, Repository } from 'typeorm';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import { FindMobileNumberDto } from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import {
@@ -82,6 +83,44 @@ export class MobileNumberRepository {
         }),
       },
     });
+  }
+
+  contactExists(contactId: string) {
+    return this.repository.manager.exists(ContactEntity, {
+      where: { contactId },
+    });
+  }
+
+  findAllForContact(contactId: string) {
+    return this.repository.find({
+      where: { contactId },
+      order: { createdAt: 'ASC' },
+    });
+  }
+
+  findManyForContact(contactId: string, mobileIds: string[]) {
+    return this.repository.find({
+      where: { contactId, mobileId: In(mobileIds) },
+    });
+  }
+
+  findActiveByMobiles(mobiles: string[], ignoreIds: string[] = []) {
+    return this.repository.find({
+      where: {
+        mobile: In(mobiles),
+        ...(ignoreIds.length > 0 && { mobileId: Not(In(ignoreIds)) }),
+      },
+    });
+  }
+
+  // A single save() of the whole array runs in one transaction, so either
+  // every row is written or none are.
+  saveMany(mobiles: MobileNumberEntity[]) {
+    return this.repository.save(mobiles);
+  }
+
+  build(dto: MobileNumberCreate) {
+    return this.repository.create(dto);
   }
 
   async create(dto: MobileNumberCreate) {
