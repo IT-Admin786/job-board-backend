@@ -7,8 +7,9 @@ import {
 } from 'typeorm';
 
 import { JobScreeningQuestionTypeOptionEntity } from '@/job/job-screening-question-type-options/entity';
+import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
-import { NameColumn, StringColumn } from '@/shared/decorators';
+import { EnumColumn, NameColumn, StringColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_screening_question_types' })
@@ -24,8 +25,8 @@ export class JobScreeningQuestionTypeEntity extends BaseEntity {
   @StringColumn({ name: 'question_template' })
   questionTemplate: string;
 
-  @StringColumn({ name: 'input_type' })
-  inputType: string;
+  @EnumColumn({ name: 'input_type', enum: JobScreeningQuestionInputType })
+  inputType: JobScreeningQuestionInputType;
 
   @Column({
     name: 'deactivated_at',

@@ -1,3 +1,6 @@
+import { IsEnum } from 'class-validator';
+
+import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { BooleanField, NameField, StringField } from '@/shared/decorators';
 
 export class CreateJobScreeningQuestionTypeDto {
@@ -16,8 +19,10 @@ export class CreateJobScreeningQuestionTypeDto {
   @StringField({
     description: 'Input type of the answer',
     example: 'number',
+    enum: JobScreeningQuestionInputType,
   })
-  inputType: string;
+  @IsEnum(JobScreeningQuestionInputType)
+  inputType: JobScreeningQuestionInputType;
 
   @BooleanField({
     description: 'Deactivated status of the job screening question type',

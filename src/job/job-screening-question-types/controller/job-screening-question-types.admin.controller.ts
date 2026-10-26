@@ -26,9 +26,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/job-screening-question-types')
 @ApiTags('Job Screening Question Types Admin')
+@StaffAuth()
 export class JobScreeningQuestionTypesAdminController {
   constructor(
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
