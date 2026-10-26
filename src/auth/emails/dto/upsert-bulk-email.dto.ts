@@ -1,17 +1,12 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  ArrayMinSize,
-  IsArray,
-  IsEnum,
-  IsOptional,
-  ValidateNested,
-} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { ArrayMinSize, IsArray, IsEnum, ValidateNested } from 'class-validator';
 
 import { IsUniqueEmails } from '@/auth/emails/decorators';
 import {
   BooleanField,
   EmailField,
   JsonNested,
+  StringField,
   UuidField,
 } from '@/shared/decorators';
 import { EmailTypeEnum } from '@/shared/types';
@@ -29,13 +24,13 @@ export class UpsertEmailItemDto {
   })
   email: string;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'email type',
     enum: EmailTypeEnum,
     example: EmailTypeEnum.PERSONAL,
+    optional: true,
   })
   @IsEnum(EmailTypeEnum)
-  @IsOptional()
   emailType?: EmailTypeEnum;
 
   @BooleanField({

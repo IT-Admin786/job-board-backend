@@ -1,10 +1,10 @@
-import { IsEmail, Length, Matches, MinLength } from 'class-validator';
+import { IsEmail, MinLength } from 'class-validator';
 
-import { onlyNumeric } from '@/shared/constants/regex';
 import {
   BooleanField,
   DateField,
   GenderField,
+  MobileArrayField,
   NameField,
   StringArrayField,
   StringField,
@@ -95,12 +95,10 @@ export class CreateContactDto {
   emails?: string[];
 
   // Same per-item rules as MobileField.
-  @StringArrayField({
+  @MobileArrayField({
     description: 'Mobile numbers of the contact',
     example: ['5551234567'],
     optional: true,
   })
-  @Length(6, 20, { each: true })
-  @Matches(onlyNumeric, { each: true })
   mobiles?: string[];
 }

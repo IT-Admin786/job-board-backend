@@ -162,6 +162,21 @@ export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
   );
 }
 
+export function MobileArrayField<T extends string[]>(options: FieldOptions<T>) {
+  return applyDecorators(
+    StringArrayField(options),
+    Length(6, 20, { each: true }),
+    Matches(onlyNumeric, { each: true }),
+  );
+}
+
+export function UuidArrayField<T extends string[]>(options: FieldOptions<T>) {
+  return applyDecorators(
+    StringArrayField(options),
+    IsUUID('all', { each: true }),
+  );
+}
+
 export function UuidField(options: FieldOptions) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example || 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
