@@ -3,7 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  Patch,
   Post,
   Put,
   Query,
@@ -156,7 +155,7 @@ export class ContactCertificationsController {
     };
   }
 
-  @Patch(':contactCertificationId')
+  @Put(':contactCertificationId')
   @ApiOperation({ summary: 'Update contact certification data' })
   @ApiSuccessResponse(
     ContactCertificationResponseDto,
