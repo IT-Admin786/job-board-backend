@@ -27,6 +27,14 @@ export class CreateSystemConfigDto {
   inputType: InputTypesEnum;
 
   @ApiPropertyOptional({
+    description: 'what the config controls',
+    example: 'Enables debug logging',
+  })
+  @IsOptional()
+  @IsString()
+  description?: string;
+
+  @ApiPropertyOptional({
     description: 'is the config key system defined',
     example: true,
   })

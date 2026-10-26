@@ -22,6 +22,9 @@ export class SystemConfigEntity extends BaseEntity {
   })
   inputType: InputTypesEnum;
 
+  @Column({ name: 'description', type: 'text', nullable: true })
+  description: string | null;
+
   @Column({ name: 'is_system_defined', type: 'boolean', default: false })
   isSystemDefined: boolean;
 

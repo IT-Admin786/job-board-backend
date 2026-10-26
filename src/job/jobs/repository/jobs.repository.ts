@@ -10,8 +10,13 @@ import {
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
+import { EmployerDashboardSummary } from '@/job/jobs/types';
 import { JobSortByEnum } from '@/job/jobs/types/job-public';
-import { JobApplicationStatusEnum, JobShowPayByEnum } from '@/job/types';
+import {
+  JobApplicationStatusEnum,
+  JobShowPayByEnum,
+  JobStatusEnum,
+} from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
@@ -363,6 +368,41 @@ export class JobRepository {
   }
 
   // ====== Helper functions ======
+
+  // Active = open and not past expires_at; expiring soon = active and expiring
+  // within expiringSoonDays (inclusive). Soft-deleted jobs/applications are excluded.
+  async getEmployerDashboardSummary(
+    schoolId: string,
+    expiringSoonDays: number,
+  ): Promise<EmployerDashboardSummary> {
+    const activeCondition = `job.status = :openStatus AND (job.expiresAt IS NULL OR job.expiresAt >= CURRENT_DATE)`;
+
+    const jobCounts = await this.repository
+      .createQueryBuilder('job')
+      .select(`COUNT(*) FILTER (WHERE ${activeCondition})`, 'activeJobs')
+      .addSelect(
+        `COUNT(*) FILTER (WHERE ${activeCondition} AND job.expiresAt <= CURRENT_DATE + CAST(:expiringSoonDays AS int))`,
+        'expiringSoon',
+      )
+      .where('job.schoolId = :schoolId', { schoolId })
+      .setParameters({ openStatus: JobStatusEnum.OPEN, expiringSoonDays })
+      .getRawOne<{ activeJobs: string; expiringSoon: string }>();
+
+    const totalApplicants = await this.repository.manager
+      .createQueryBuilder(JobApplicationEntity, 'jobApplication')
+      .innerJoin('jobApplication.job', 'job')
+      .where('job.schoolId = :schoolId', { schoolId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      })
+      .getCount();
+
+    return {
+      activeJobs: Number(jobCounts?.activeJobs ?? 0),
+      totalApplicants,
+      expiringSoon: Number(jobCounts?.expiringSoon ?? 0),
+    };
+  }
 
   private applyCommonJobFilters(
     queryBuilder: SelectQueryBuilder<JobEntity>,

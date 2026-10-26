@@ -4,8 +4,10 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
+import { SystemConfigsService } from '@/common/system-configs/service';
 import { JobCategoriesService } from '@/job/job-categories/service';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import {
@@ -17,7 +19,7 @@ import {
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
-import { JobDetail } from '@/job/jobs/types';
+import { EmployerDashboardSummary, JobDetail } from '@/job/jobs/types';
 import { JobStatusEnum } from '@/job/types';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
@@ -33,10 +35,28 @@ export class JobsService {
     private readonly staffService: StaffsService,
     private readonly jobCategoryService: JobCategoriesService,
     private readonly jobProfileService: JobProfilesService,
+    private readonly systemConfigsService: SystemConfigsService,
   ) {}
 
   async count(dto: FindJobDto) {
     return await this.jobRepository.count(dto);
+  }
+
+  // Jobs belong to an employer through the employer's school; an employer
+  // without a school has no jobs yet.
+  async getEmployerDashboardSummary(
+    employer: ContactEntity,
+  ): Promise<EmployerDashboardSummary> {
+    if (!employer.schoolId) {
+      return { activeJobs: 0, totalApplicants: 0, expiringSoon: 0 };
+    }
+
+    const expiringSoonDays = await this.getExpiringSoonDays();
+
+    return await this.jobRepository.getEmployerDashboardSummary(
+      employer.schoolId,
+      expiringSoonDays,
+    );
   }
 
   async findAll(dto: FindJobDto) {
@@ -199,5 +219,18 @@ export class JobsService {
         'Job cannot be set to paused from pending status',
       );
     }
+  }
+
+  async getExpiringSoonDays(): Promise<number> {
+    const configValue = await this.systemConfigsService.findActiveValueByKey(
+      'JOB_EXPIRING_SOON_DAYS',
+    );
+    const expiringSoonDays = Number(configValue);
+
+    return configValue?.trim() &&
+      Number.isSafeInteger(expiringSoonDays) &&
+      expiringSoonDays >= 0
+      ? expiringSoonDays
+      : 7;
   }
 }

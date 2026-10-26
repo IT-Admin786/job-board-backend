@@ -16,6 +16,9 @@ export class SystemConfigResponseDto extends BaseResponseDto {
   @ApiProperty({ example: InputTypesEnum.STRING })
   inputType: string;
 
+  @ApiProperty({ example: 'Enables debug logging', nullable: true })
+  description: string | null;
+
   @ApiProperty({ example: true })
   isSystemDefined: boolean;
 
