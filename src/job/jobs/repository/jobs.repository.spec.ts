@@ -4,10 +4,13 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { JobEntity } from '@/job/jobs/entity';
+import { JobPerformanceSortByEnum } from '@/job/jobs/types';
+import { JobStatusEnum } from '@/job/types';
 import { JobRepository } from './jobs.repository';
 
 describe('JobRepository Integration Test', () => {
   let repository: JobRepository;
+  let ormRepository: Repository<JobEntity>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -21,9 +24,154 @@ describe('JobRepository Integration Test', () => {
     }).compile();
 
     repository = module.get<JobRepository>(JobRepository);
+    ormRepository = module.get(getRepositoryToken(JobEntity, 'postgres'));
   });
 
   it('should be defined', () => {
     expect(repository).toBeDefined();
+  });
+
+  describe('findEmployerJobPerformance', () => {
+    const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
+
+    // Chainable query builder stub that records every call.
+    const mockQueryBuilder = (
+      rows: Record<string, unknown>[],
+      total: number,
+    ) => {
+      const queryBuilder: Record<string, jest.Mock> = {};
+      for (const method of [
+        'where',
+        'andWhere',
+        'select',
+        'addSelect',
+        'leftJoin',
+        'groupBy',
+        'orderBy',
+        'addOrderBy',
+        'offset',
+        'limit',
+      ]) {
+        queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+      }
+      queryBuilder.getCount = jest.fn().mockResolvedValue(total);
+      queryBuilder.getRawMany = jest.fn().mockResolvedValue(rows);
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(queryBuilder as never);
+      return queryBuilder;
+    };
+
+    it('scopes jobs to the school and converts applicant counts', async () => {
+      const queryBuilder = mockQueryBuilder(
+        [
+          {
+            jobId: 'job-1',
+            title: 'Teacher',
+            status: JobStatusEnum.OPEN,
+            postedOn: '2026-01-01',
+            expiresAt: null,
+            totalApplicants: '3',
+          },
+        ],
+        1,
+      );
+
+      const [data, total] = await repository.findEmployerJobPerformance(
+        schoolId,
+        {},
+      );
+
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'job.schoolId = :schoolId',
+        { schoolId },
+      );
+      expect(total).toBe(1);
+      expect(data).toEqual([
+        expect.objectContaining({ jobId: 'job-1', totalApplicants: 3 }),
+      ]);
+    });
+
+    it('counts non-draft applicants through a grouped left join', async () => {
+      const queryBuilder = mockQueryBuilder(
+        [
+          { jobId: 'job-1', totalApplicants: '2' },
+          { jobId: 'job-2', totalApplicants: '0' },
+        ],
+        2,
+      );
+
+      const [data] = await repository.findEmployerJobPerformance(schoolId, {});
+
+      expect(queryBuilder.leftJoin).toHaveBeenCalledWith(
+        'job.applications',
+        'jobApplication',
+        'jobApplication.status != :draftStatus',
+        { draftStatus: 'draft' },
+      );
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+        'COUNT(jobApplication.jobApplicationId)',
+        'totalApplicants',
+      );
+      expect(queryBuilder.groupBy).toHaveBeenCalledWith('job.jobId');
+      // Jobs without applicants are kept with a count of 0.
+      expect(data.map((job) => job.totalApplicants)).toEqual([2, 0]);
+    });
+
+    it('defaults to the first page with the default limit', async () => {
+      const queryBuilder = mockQueryBuilder([], 0);
+
+      await repository.findEmployerJobPerformance(schoolId, {});
+
+      expect(queryBuilder.offset).toHaveBeenCalledWith(0);
+      expect(queryBuilder.limit).toHaveBeenCalledWith(10);
+    });
+
+    it('returns an empty page when the school has no jobs', async () => {
+      mockQueryBuilder([], 0);
+
+      await expect(
+        repository.findEmployerJobPerformance(schoolId, {}),
+      ).resolves.toEqual([[], 0]);
+    });
+
+    it('applies search, status and pagination', async () => {
+      const queryBuilder = mockQueryBuilder([], 0);
+
+      await repository.findEmployerJobPerformance(schoolId, {
+        search: 'teach',
+        status: JobStatusEnum.PAUSED,
+        page: 3,
+        limit: 5,
+      });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'job.title ILIKE :title',
+        { title: '%teach%' },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'job.status = :status',
+        { status: JobStatusEnum.PAUSED },
+      );
+      expect(queryBuilder.offset).toHaveBeenCalledWith(10);
+      expect(queryBuilder.limit).toHaveBeenCalledWith(5);
+    });
+
+    it('sorts by applicant count when requested', async () => {
+      const queryBuilder = mockQueryBuilder([], 0);
+
+      await repository.findEmployerJobPerformance(schoolId, {
+        sortBy: JobPerformanceSortByEnum.MOST_APPLICANTS,
+      });
+
+      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+        '"totalApplicants"',
+        'DESC',
+      );
+      expect(queryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'job.createdAt',
+        'DESC',
+      );
+    });
   });
 });

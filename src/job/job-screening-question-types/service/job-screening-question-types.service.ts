@@ -32,7 +32,7 @@ export class JobScreeningQuestionTypesService {
       );
 
     if (!jobScreeningQuestionType) {
-      throw new NotFoundException('Job-screening-question-type not found');
+      throw new NotFoundException('Screening question type not found');
     }
 
     return jobScreeningQuestionType;
@@ -110,7 +110,7 @@ export class JobScreeningQuestionTypesService {
       );
 
     if (!jobScreeningQuestionType) {
-      throw new NotFoundException('Job-screening-question-type not found');
+      throw new NotFoundException('Screening question type not found');
     }
 
     return this.jobScreeningQuestionTypeRepository.restore(
@@ -129,7 +129,7 @@ export class JobScreeningQuestionTypesService {
 
     if (existingJobScreeningQuestionType !== null) {
       throw new ConflictException(
-        'Job-screening-question-type with same name already exists',
+        'A screening question type with this name already exists',
       );
     }
   }

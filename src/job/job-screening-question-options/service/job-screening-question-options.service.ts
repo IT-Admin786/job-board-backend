@@ -32,7 +32,7 @@ export class JobScreeningQuestionOptionsService {
       );
 
     if (!jobScreeningQuestionOption) {
-      throw new NotFoundException('Job-screening-question-option not found');
+      throw new NotFoundException('Screening question option not found');
     }
 
     return jobScreeningQuestionOption;
@@ -110,7 +110,7 @@ export class JobScreeningQuestionOptionsService {
       );
 
     if (!jobScreeningQuestionOption) {
-      throw new NotFoundException('Job-screening-question-option not found');
+      throw new NotFoundException('Screening question option not found');
     }
 
     return this.jobScreeningQuestionOptionRepository.restore(
@@ -129,7 +129,7 @@ export class JobScreeningQuestionOptionsService {
 
     if (existingJobScreeningQuestionOption !== null) {
       throw new ConflictException(
-        'Job-screening-question-option with same value already exists',
+        'A screening question option with this value already exists',
       );
     }
   }
