@@ -1,10 +1,10 @@
 import { IntersectionType } from '@nestjs/swagger';
 
-import { DateField, StringField } from '@/shared/decorators';
+import { DateField, StringField, UuidField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class PublicJobScreeningQuestionOptionResponseDto {
-  @StringField({})
+  @UuidField({})
   jobScreeningQuestionOptionId: string;
 
   @StringField({

@@ -5,7 +5,6 @@ import {
   FindJobScreeningQuestionOptionPublicDto,
   JobScreeningQuestionOptionResponseDto,
 } from '@/job/job-screening-question-options/dto';
-import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
 import { JobScreeningQuestionOptionsService } from '@/job/job-screening-question-options/service';
 import {
   ApiPaginationResponse,
@@ -33,7 +32,7 @@ export class JobScreeningQuestionOptionsPublicController {
   )
   async findAll(
     @Query() dto: FindJobScreeningQuestionOptionPublicDto,
-  ): Promise<ApiPaginationResponseDto<JobScreeningQuestionOptionEntity>> {
+  ): Promise<ApiPaginationResponseDto<JobScreeningQuestionOptionResponseDto>> {
     const { data, total } =
       await this.jobScreeningQuestionOptionsService.findAll(dto);
 
@@ -57,7 +56,7 @@ export class JobScreeningQuestionOptionsPublicController {
   async findOneById(
     @UuidParam('jobScreeningQuestionOptionId')
     jobScreeningQuestionOptionId: string,
-  ): Promise<ApiResponseDto<JobScreeningQuestionOptionEntity>> {
+  ): Promise<ApiResponseDto<JobScreeningQuestionOptionResponseDto>> {
     const jobScreeningQuestionOption =
       await this.jobScreeningQuestionOptionsService.findById(
         jobScreeningQuestionOptionId,
