@@ -3,6 +3,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
+import { SystemConfigsService } from '@/common/system-configs/service';
 import { JobCategoriesService } from '@/job/job-categories/service';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import { JobRepository } from '@/job/jobs/repository';
@@ -29,6 +30,10 @@ describe('JobsService', () => {
         {
           provide: JobProfilesService,
           useValue: createMock<JobProfilesService>(),
+        },
+        {
+          provide: SystemConfigsService,
+          useValue: createMock<SystemConfigsService>(),
         },
       ],
     }).compile();

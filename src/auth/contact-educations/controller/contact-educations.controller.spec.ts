@@ -1,6 +1,7 @@
+import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 
-import { ContactEducationsService } from '@/auth/contact-educations/service/contact-educations.service';
+import { ContactEducationsService } from '@/auth/contact-educations/service';
 import { ContactEducationsController } from './contact-educations.controller';
 
 describe('ContactEducationsController', () => {
@@ -9,7 +10,12 @@ describe('ContactEducationsController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ContactEducationsController],
-      providers: [ContactEducationsService],
+      providers: [
+        {
+          provide: ContactEducationsService,
+          useValue: createMock<ContactEducationsService>(),
+        },
+      ],
     }).compile();
 
     controller = module.get<ContactEducationsController>(

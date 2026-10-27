@@ -2,7 +2,9 @@ import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactLanguageRepository } from '@/auth/contact-languages/repository';
-import { ContactLanguagesService } from '@/auth/contact-languages/service';
+import { ContactsService } from '@/auth/contacts/service';
+import { LanguagesService } from '@/common/languages/service';
+import { ContactLanguagesService } from './contact-languages.service';
 
 describe('ContactLanguagesService', () => {
   let service: ContactLanguagesService;
@@ -14,6 +16,14 @@ describe('ContactLanguagesService', () => {
         {
           provide: ContactLanguageRepository,
           useValue: createMock<ContactLanguageRepository>(),
+        },
+        {
+          provide: ContactsService,
+          useValue: createMock<ContactsService>(),
+        },
+        {
+          provide: LanguagesService,
+          useValue: createMock<LanguagesService>(),
         },
       ],
     }).compile();

@@ -1,1 +1,62 @@
-export class CreateContactCertificationDto {}
+import {
+  BooleanField,
+  DateField,
+  NameField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
+
+export class CreateContactCertificationDto {
+  @UuidField({ description: 'contact the certification belongs to' })
+  contactId: string;
+
+  @UuidField({
+    description:
+      'certification area, its name is stored as the certification area',
+    optional: true,
+  })
+  certificationAreaId?: string;
+
+  @NameField({
+    description:
+      'certification area name, required when certificationAreaId is not sent',
+    example: 'Special Education',
+    optional: true,
+  })
+  certificationArea?: string;
+
+  @StringField({
+    description: 'id printed on the certificate',
+    example: 'CERT-12345',
+    optional: true,
+  })
+  certificateId?: string | null;
+
+  @DateField({
+    description: 'issue date',
+    example: '2020-05-30',
+    optional: true,
+  })
+  issueDate?: string | null;
+
+  @DateField({
+    description: 'expiration date',
+    example: '2025-05-30',
+    optional: true,
+  })
+  expirationDate?: string | null;
+
+  @BooleanField({
+    description: 'whether the certification never expires',
+    example: false,
+    optional: true,
+  })
+  doesNotExpire?: boolean | null;
+
+  @StringField({
+    description: 'address of the issuing authority',
+    example: 'New York, USA',
+    optional: true,
+  })
+  address?: string | null;
+}

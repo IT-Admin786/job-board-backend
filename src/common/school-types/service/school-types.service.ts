@@ -32,6 +32,17 @@ export class SchoolTypesService {
     return schoolType;
   }
 
+  async findManyByIds(schoolTypeIds: string[]) {
+    const schoolTypes =
+      await this.schoolTypeRepository.findManyByIds(schoolTypeIds);
+
+    if (schoolTypes.length !== schoolTypeIds.length) {
+      throw new NotFoundException('All school types not found');
+    }
+
+    return schoolTypes;
+  }
+
   async create(dto: CreateSchoolTypeDto) {
     await this.checkExistingSchoolType({ name: dto.name });
 

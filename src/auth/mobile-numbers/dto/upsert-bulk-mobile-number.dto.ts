@@ -1,17 +1,12 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  ArrayMinSize,
-  IsArray,
-  IsEnum,
-  IsOptional,
-  ValidateNested,
-} from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { ArrayMinSize, IsArray, IsEnum, ValidateNested } from 'class-validator';
 
 import { IsUniqueMobiles } from '@/auth/mobile-numbers/decorators';
 import {
   BooleanField,
   JsonNested,
   MobileField,
+  StringField,
   UuidField,
 } from '@/shared/decorators';
 import { MobileTypeEnum } from '@/shared/types';
@@ -30,13 +25,13 @@ export class UpsertMobileNumberItemDto {
   })
   mobile: string;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'mobile type',
     enum: MobileTypeEnum,
     example: MobileTypeEnum.PERSONAL,
+    optional: true,
   })
   @IsEnum(MobileTypeEnum)
-  @IsOptional()
   mobileType?: MobileTypeEnum;
 
   @BooleanField({

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import {
   CreateCertificationAreaDto,
@@ -62,6 +62,12 @@ export class CertificationAreaRepository {
         certificationAreaId,
       },
       withDeleted,
+    });
+  }
+
+  async findByIds(certificationAreaIds: string[]) {
+    return this.repository.find({
+      where: { certificationAreaId: In(certificationAreaIds) },
     });
   }
 
