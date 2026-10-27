@@ -1,27 +1,26 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional, IsString } from 'class-validator';
+import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
 
 import { StringField } from '@/shared/decorators';
 import { InputTypesEnum } from '@/shared/types';
 
 export class CreateSystemConfigDto {
-  @ApiProperty({
+  @StringField({
     description: 'name of config key',
     example: 'ENABLE_DEBUGGING',
   })
-  @IsString()
   configKey: string;
 
-  @ApiProperty({
+  @StringField({
     description: 'name of config value',
     example: 'TRUE',
   })
-  @IsString()
   configValue: string;
 
-  @ApiProperty({
+  @StringField({
     description: 'type of config value',
+    enum: InputTypesEnum,
     example: InputTypesEnum.BOOLEAN,
   })
   @IsEnum(InputTypesEnum)
