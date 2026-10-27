@@ -1,24 +1,31 @@
-import { ApiProperty } from '@nestjs/swagger';
-
+import {
+  BooleanField,
+  DateField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 import { InputTypesEnum } from '@/shared/types';
 
 export class SystemConfigResponseDto extends BaseResponseDto {
-  @ApiProperty({ example: '' })
+  @UuidField({})
   systemConfigId: string;
 
-  @ApiProperty({ example: 'PATH_KEYS' })
+  @StringField({ example: 'PATH_KEYS' })
   configKey: string;
 
-  @ApiProperty({ example: 'key_value' })
+  @StringField({ example: 'key_value' })
   configValue: string;
 
-  @ApiProperty({ example: InputTypesEnum.STRING })
+  @StringField({ example: InputTypesEnum.STRING })
   inputType: string;
 
-  @ApiProperty({ example: true })
+  @StringField({ example: 'Enables debug logging', nullable: true })
+  description: string | null;
+
+  @BooleanField({ example: true })
   isSystemDefined: boolean;
 
-  @ApiProperty({ example: null })
+  @DateField({ example: '2025-02-02', nullable: true })
   deactivatedAt: Date | null;
 }
