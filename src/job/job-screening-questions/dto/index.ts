@@ -1,2 +1,4 @@
 export * from './create-job-screening-question.dto';
 export * from './update-job-screening-question.dto';
+export * from './find-job-screening-question.dto';
+export * from './response-job-screening-question.dto';

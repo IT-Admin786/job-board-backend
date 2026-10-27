@@ -1,4 +1,5 @@
 import {
+  Column,
   Entity,
   Index,
   JoinColumn,
@@ -12,6 +13,9 @@ import { UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_screening_question_type_options' })
+@Index('IDX_JOB_SCREENING_QUESTION_TYPE_OPTIONS_DEACTIVATED_AT', [
+  'deactivatedAt',
+])
 @Index('IDX_JOB_SCREENING_QUESTION_TYPE_OPTIONS_DELETED_AT', ['deletedAt'])
 @Index(
   'UQ_JOB_SCREENING_QUESTION_TYPE_OPTIONS',
@@ -31,6 +35,13 @@ export class JobScreeningQuestionTypeOptionEntity extends BaseEntity {
 
   @UuidColumn({ name: 'job_screening_question_option_id' })
   jobScreeningQuestionOptionId: string;
+
+  @Column({
+    name: 'deactivated_at',
+    type: 'timestamp',
+    nullable: true,
+  })
+  deactivatedAt: Date | null;
 
   // Relations
 
