@@ -1,3 +1,4 @@
+import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactReferencesService } from '@/auth/contact-references/service';
@@ -9,7 +10,12 @@ describe('ContactReferencesController', () => {
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [ContactReferencesController],
-      providers: [ContactReferencesService],
+      providers: [
+        {
+          provide: ContactReferencesService,
+          useValue: createMock<ContactReferencesService>(),
+        },
+      ],
     }).compile();
 
     controller = module.get<ContactReferencesController>(

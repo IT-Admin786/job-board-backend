@@ -1,14 +1,18 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { ContactEmploymentHistoriesController } from '@/auth/contact-employment-histories/controller';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
-import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
+import { ContactsModule } from '@/auth/contacts/contacts.module';
+import { SchoolsModule } from '@/school/schools/schools.module';
+import { ContactEmploymentHistoriesController } from './controller';
+import { ContactEmploymentHistoriesService } from './service';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([ContactEmploymentHistoryEntity], 'postgres'),
+    ContactsModule,
+    SchoolsModule,
   ],
   controllers: [ContactEmploymentHistoriesController],
   providers: [
