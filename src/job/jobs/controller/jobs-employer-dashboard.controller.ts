@@ -1,12 +1,16 @@
-import { Controller, Get } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
-import { EmployerDashboardSummaryResponseDto } from '@/job/jobs/dto';
+import {
+  EmployerDashboardSummaryResponseDto,
+  FindJobPerformanceDto,
+  JobPerformanceResponseDto,
+} from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
-import { EmployerDashboardSummary } from '@/job/jobs/types';
-import { ApiSuccessResponse } from '@/shared/decorators';
-import { ApiResponseDto } from '@/shared/dto';
+import { EmployerDashboardSummary, JobPerformance } from '@/job/jobs/types';
+import { ApiPaginationResponse, ApiSuccessResponse } from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import {
   CurrentContact,
   EmployerAuth,
@@ -36,6 +40,31 @@ export class JobsEmployerController {
       success: true,
       message: 'Dashboard summary fetched successfully',
       data: summary,
+    };
+  }
+
+  @Get('performance')
+  @ApiOperation({
+    summary: "Get the performance of the logged in employer's jobs",
+  })
+  @ApiPaginationResponse(
+    JobPerformanceResponseDto,
+    'Job performance fetched successfully',
+  )
+  async findJobPerformance(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Query() dto: FindJobPerformanceDto,
+  ): Promise<ApiPaginationResponseDto<JobPerformance>> {
+    const { data, total } = await this.jobsService.findEmployerJobPerformance(
+      currentEmployer,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Job performance fetched successfully',
+      data,
+      total,
     };
   }
 }

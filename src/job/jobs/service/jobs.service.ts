@@ -13,13 +13,18 @@ import { JobProfilesService } from '@/job/job-profiles/service';
 import {
   CreateJobDto,
   FindJobDto,
+  FindJobPerformanceDto,
   FindJobPublicDto,
   FindSimilarJobsDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
-import { EmployerDashboardSummary, JobDetail } from '@/job/jobs/types';
+import {
+  EmployerDashboardSummary,
+  JobDetail,
+  JobPerformance,
+} from '@/job/jobs/types';
 import { JobStatusEnum } from '@/job/types';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
@@ -57,6 +62,23 @@ export class JobsService {
       employer.schoolId,
       expiringSoonDays,
     );
+  }
+
+  // Scoped to the employer's school, same as the dashboard summary.
+  async findEmployerJobPerformance(
+    employer: ContactEntity,
+    dto: FindJobPerformanceDto,
+  ): Promise<{ data: JobPerformance[]; total: number }> {
+    if (!employer.schoolId) {
+      return { data: [], total: 0 };
+    }
+
+    const [data, total] = await this.jobRepository.findEmployerJobPerformance(
+      employer.schoolId,
+      dto,
+    );
+
+    return { data, total };
   }
 
   async findAll(dto: FindJobDto) {

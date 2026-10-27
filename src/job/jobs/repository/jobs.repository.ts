@@ -6,11 +6,16 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   CreateJobDto,
   FindJobDto,
+  FindJobPerformanceDto,
   FindJobPublicDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
-import { EmployerDashboardSummary } from '@/job/jobs/types';
+import {
+  EmployerDashboardSummary,
+  JobPerformance,
+  JobPerformanceSortByEnum,
+} from '@/job/jobs/types';
 import { JobSortByEnum } from '@/job/jobs/types/job-public';
 import {
   JobApplicationStatusEnum,
@@ -18,6 +23,7 @@ import {
   JobStatusEnum,
 } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
   getDistanceSelect,
@@ -410,6 +416,79 @@ export class JobRepository {
       totalApplicants,
       expiringSoon: Number(jobCounts?.expiringSoon ?? 0),
     };
+  }
+
+  // Applicants come from a LEFT JOIN grouped by job, so each job comes back
+  // exactly once and jobs without applicants count 0. The draft condition
+  // sits in the join so it doesn't drop those jobs. Draft applications are
+  // not applicants.
+  async findEmployerJobPerformance(
+    schoolId: string,
+    dto: FindJobPerformanceDto,
+  ): Promise<[JobPerformance[], number]> {
+    const queryBuilder = this.repository
+      .createQueryBuilder('job')
+      .where('job.schoolId = :schoolId', { schoolId });
+
+    if (dto.search) {
+      queryBuilder.andWhere('job.title ILIKE :title', {
+        title: `%${dto.search}%`,
+      });
+    }
+
+    if (dto.status) {
+      queryBuilder.andWhere('job.status = :status', { status: dto.status });
+    }
+
+    const total = await queryBuilder.getCount();
+
+    queryBuilder
+      .leftJoin(
+        'job.applications',
+        'jobApplication',
+        'jobApplication.status != :draftStatus',
+        { draftStatus: JobApplicationStatusEnum.DRAFT },
+      )
+      .select('job.jobId', 'jobId')
+      .addSelect('job.title', 'title')
+      .addSelect('job.status', 'status')
+      .addSelect('job.postedOn', 'postedOn')
+      .addSelect('job.expiresAt', 'expiresAt')
+      .addSelect('COUNT(jobApplication.jobApplicationId)', 'totalApplicants')
+      .groupBy('job.jobId');
+
+    switch (dto.sortBy) {
+      case JobPerformanceSortByEnum.MOST_APPLICANTS:
+        queryBuilder.orderBy('"totalApplicants"', 'DESC');
+        break;
+      case JobPerformanceSortByEnum.EXPIRING_SOON:
+        queryBuilder.orderBy('job.expiresAt', 'ASC', 'NULLS LAST');
+        break;
+    }
+
+    // Newest first, also the tie-breaker so pages stay stable.
+    queryBuilder.addOrderBy('job.createdAt', 'DESC').addOrderBy('job.jobId');
+
+    // paginate() sets skip/take, which getRawMany ignores once the query has
+    // a join, so the same page maths goes through offset/limit instead.
+    const limit = Math.min(
+      Math.max(dto.limit || DEFAULT_PAGE_LIMIT, 0),
+      MAX_PAGE_LIMIT,
+    );
+    const page = Math.max(dto.page || 0, 1);
+    queryBuilder.offset((page - 1) * limit).limit(limit);
+
+    const rows = await queryBuilder.getRawMany<
+      Omit<JobPerformance, 'totalApplicants'> & { totalApplicants: string }
+    >();
+
+    return [
+      rows.map((row) => ({
+        ...row,
+        totalApplicants: Number(row.totalApplicants),
+      })),
+      total,
+    ];
   }
 
   private applyCommonJobFilters(
