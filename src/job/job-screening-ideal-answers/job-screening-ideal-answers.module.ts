@@ -1,22 +1,28 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { JobScreeningQuestionsModule } from '@/job/job-screening-questions/job-screening-questions.module';
 import {
   JobScreeningIdealAnswersAdminController,
   JobScreeningIdealAnswersPublicController,
 } from './controller';
 import { JobScreeningIdealAnswerEntity } from './entity';
+import { JobScreeningIdealAnswerRepository } from './repository';
 import { JobScreeningIdealAnswersService } from './service';
 
 @Module({
   imports: [
     TypeOrmModule.forFeature([JobScreeningIdealAnswerEntity], 'postgres'),
+    JobScreeningQuestionsModule,
   ],
   controllers: [
     JobScreeningIdealAnswersAdminController,
     JobScreeningIdealAnswersPublicController,
   ],
-  providers: [JobScreeningIdealAnswersService],
+  providers: [
+    JobScreeningIdealAnswersService,
+    JobScreeningIdealAnswerRepository,
+  ],
   exports: [JobScreeningIdealAnswersService],
 })
 export class JobScreeningIdealAnswersModule {}
