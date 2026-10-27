@@ -6,11 +6,16 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   CreateJobDto,
   FindJobDto,
+  FindJobPerformanceDto,
   FindJobPublicDto,
   UpdateJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
-import { EmployerDashboardSummary } from '@/job/jobs/types';
+import {
+  EmployerDashboardSummary,
+  JobPerformance,
+  JobPerformanceSortByEnum,
+} from '@/job/jobs/types';
 import { JobSortByEnum } from '@/job/jobs/types/job-public';
 import {
   JobApplicationStatusEnum,
@@ -410,6 +415,71 @@ export class JobRepository {
       totalApplicants,
       expiringSoon: Number(jobCounts?.expiringSoon ?? 0),
     };
+  }
+
+  // Applicants are counted with a correlated subquery rather than a join, so
+  // each job comes back exactly once. Draft applications are not applicants.
+  async findEmployerJobPerformance(
+    schoolId: string,
+    dto: FindJobPerformanceDto,
+  ): Promise<[JobPerformance[], number]> {
+    const queryBuilder = this.repository
+      .createQueryBuilder('job')
+      .where('job.schoolId = :schoolId', { schoolId });
+
+    if (dto.search) {
+      queryBuilder.andWhere('job.title ILIKE :title', {
+        title: `%${dto.search}%`,
+      });
+    }
+
+    if (dto.status) {
+      queryBuilder.andWhere('job.status = :status', { status: dto.status });
+    }
+
+    const total = await queryBuilder.getCount();
+
+    queryBuilder
+      .select('job.jobId', 'jobId')
+      .addSelect('job.title', 'title')
+      .addSelect('job.status', 'status')
+      .addSelect('job.postedOn', 'postedOn')
+      .addSelect('job.expiresAt', 'expiresAt')
+      .addSelect((subQuery) => {
+        return subQuery
+          .select('COUNT(*)', 'count')
+          .from(JobApplicationEntity, 'jobApplication')
+          .where('jobApplication.jobId = job.jobId')
+          .andWhere('jobApplication.status != :draftStatus', {
+            draftStatus: JobApplicationStatusEnum.DRAFT,
+          });
+      }, 'totalApplicants');
+
+    switch (dto.sortBy) {
+      case JobPerformanceSortByEnum.MOST_APPLICANTS:
+        queryBuilder.orderBy('"totalApplicants"', 'DESC');
+        break;
+      case JobPerformanceSortByEnum.EXPIRING_SOON:
+        queryBuilder.orderBy('job.expiresAt', 'ASC', 'NULLS LAST');
+        break;
+    }
+
+    // Newest first, also the tie-breaker so pages stay stable.
+    queryBuilder.addOrderBy('job.createdAt', 'DESC').addOrderBy('job.jobId');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    const rows = await queryBuilder.getRawMany<
+      Omit<JobPerformance, 'totalApplicants'> & { totalApplicants: string }
+    >();
+
+    return [
+      rows.map((row) => ({
+        ...row,
+        totalApplicants: Number(row.totalApplicants),
+      })),
+      total,
+    ];
   }
 
   private applyCommonJobFilters(

@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsNumber, IsOptional, Max, Min } from 'class-validator';
 
+import { JobPerformanceSortByEnum } from '@/job/jobs/types/job-performance';
 import { JobSortByEnum } from '@/job/jobs/types/job-public';
 import {
   JobContractTypeEnum,
@@ -138,4 +139,26 @@ export class FindJobDto extends CommonFindJobPublicDto {
   @IsOptional()
   @IsEnum(JobStatusEnum)
   status?: JobStatusEnum;
+}
+
+// No schoolId on purpose: the employer's school always comes from the
+// authenticated contact, never from the request.
+export class FindJobPerformanceDto extends BaseFilterRequestDto {
+  @ApiPropertyOptional({
+    description: 'job status',
+    enum: JobStatusEnum,
+  })
+  @IsOptional()
+  @IsEnum(JobStatusEnum)
+  status?: JobStatusEnum;
+
+  @StringField({
+    description: 'sort order; defaults to most recent',
+    optional: true,
+    example: JobPerformanceSortByEnum.MOST_RECENT,
+    enum: JobPerformanceSortByEnum,
+    default: JobPerformanceSortByEnum.MOST_RECENT,
+  })
+  @IsEnum(JobPerformanceSortByEnum)
+  sortBy?: JobPerformanceSortByEnum;
 }
