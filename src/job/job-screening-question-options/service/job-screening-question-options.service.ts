@@ -1,34 +1,136 @@
-import { Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 
 import {
   CreateJobScreeningQuestionOptionDto,
+  FindJobScreeningQuestionOptionDto,
   UpdateJobScreeningQuestionOptionDto,
 } from '@/job/job-screening-question-options/dto';
+import { JobScreeningQuestionOptionRepository } from '@/job/job-screening-question-options/repository';
+import { JobScreeningQuestionOptionFindOne } from '@/job/job-screening-question-options/types';
 
 @Injectable()
 export class JobScreeningQuestionOptionsService {
-  create(
-    _createJobScreeningQuestionOptionDto: CreateJobScreeningQuestionOptionDto,
+  constructor(
+    private readonly jobScreeningQuestionOptionRepository: JobScreeningQuestionOptionRepository,
+  ) {}
+
+  async findAll(dto: FindJobScreeningQuestionOptionDto) {
+    const [jobScreeningQuestionOptions, total] =
+      await this.jobScreeningQuestionOptionRepository.findAll(dto);
+
+    return { data: jobScreeningQuestionOptions, total };
+  }
+
+  async findById(jobScreeningQuestionOptionId: string) {
+    const jobScreeningQuestionOption =
+      await this.jobScreeningQuestionOptionRepository.findById(
+        jobScreeningQuestionOptionId,
+      );
+
+    if (!jobScreeningQuestionOption) {
+      throw new NotFoundException('Job-screening-question-option not found');
+    }
+
+    return jobScreeningQuestionOption;
+  }
+
+  async create(dto: CreateJobScreeningQuestionOptionDto) {
+    await this.checkExistingJobScreeningQuestionOption({ value: dto.value });
+
+    const { deactivated, ...data } = dto;
+
+    return this.jobScreeningQuestionOptionRepository.create({
+      ...data,
+      deactivatedAt: deactivated ? new Date() : null,
+    });
+  }
+
+  async update(
+    jobScreeningQuestionOptionId: string,
+    dto: UpdateJobScreeningQuestionOptionDto,
   ) {
-    return 'This action adds a new jobScreeningQuestionOption';
+    const jobScreeningQuestionOption = await this.findById(
+      jobScreeningQuestionOptionId,
+    );
+
+    if (dto.value) {
+      await this.checkExistingJobScreeningQuestionOption(
+        { value: dto.value },
+        jobScreeningQuestionOptionId,
+      );
+    }
+
+    const { deactivated, ...data } = dto;
+
+    return this.jobScreeningQuestionOptionRepository.update(
+      jobScreeningQuestionOption,
+      {
+        ...data,
+        ...(deactivated !== undefined && {
+          deactivatedAt: deactivated ? new Date() : null,
+        }),
+      },
+    );
   }
 
-  findAll() {
-    return `This action returns all jobScreeningQuestionOptions`;
+  async activate(jobScreeningQuestionOptionId: string) {
+    const jobScreeningQuestionOption = await this.findById(
+      jobScreeningQuestionOptionId,
+    );
+    return this.jobScreeningQuestionOptionRepository.activate(
+      jobScreeningQuestionOption,
+    );
   }
 
-  findOne(id: string) {
-    return `This action returns a #${id} jobScreeningQuestionOption`;
+  async deactivate(jobScreeningQuestionOptionId: string) {
+    const jobScreeningQuestionOption = await this.findById(
+      jobScreeningQuestionOptionId,
+    );
+    return this.jobScreeningQuestionOptionRepository.deactivate(
+      jobScreeningQuestionOption,
+    );
   }
 
-  update(
-    id: string,
-    _updateJobScreeningQuestionOptionDto: UpdateJobScreeningQuestionOptionDto,
+  async delete(jobScreeningQuestionOptionId: string) {
+    await this.findById(jobScreeningQuestionOptionId);
+    return this.jobScreeningQuestionOptionRepository.delete(
+      jobScreeningQuestionOptionId,
+    );
+  }
+
+  async restore(jobScreeningQuestionOptionId: string) {
+    const jobScreeningQuestionOption =
+      await this.jobScreeningQuestionOptionRepository.findById(
+        jobScreeningQuestionOptionId,
+        true,
+      );
+
+    if (!jobScreeningQuestionOption) {
+      throw new NotFoundException('Job-screening-question-option not found');
+    }
+
+    return this.jobScreeningQuestionOptionRepository.restore(
+      jobScreeningQuestionOptionId,
+    );
+  }
+
+  // ====== Helper functions ======
+
+  async checkExistingJobScreeningQuestionOption(
+    dto: JobScreeningQuestionOptionFindOne,
+    ignoreId?: string,
   ) {
-    return `This action updates a #${id} jobScreeningQuestionOption`;
-  }
+    const existingJobScreeningQuestionOption =
+      await this.jobScreeningQuestionOptionRepository.findOne(dto, ignoreId);
 
-  remove(id: string) {
-    return `This action removes a #${id} jobScreeningQuestionOption`;
+    if (existingJobScreeningQuestionOption !== null) {
+      throw new ConflictException(
+        'Job-screening-question-option with same value already exists',
+      );
+    }
   }
 }

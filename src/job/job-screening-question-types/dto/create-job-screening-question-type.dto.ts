@@ -12,13 +12,13 @@ export class CreateJobScreeningQuestionTypeDto {
 
   @StringField({
     description: 'Question template of job screening question type',
-    example: 'How many years of {skill} experience do you have?',
+    example: 'How many years of experience do you have?',
   })
   questionTemplate: string;
 
   @StringField({
     description: 'Input type of the answer',
-    example: 'number',
+    example: JobScreeningQuestionInputType.NUMERIC,
     enum: JobScreeningQuestionInputType,
   })
   @IsEnum(JobScreeningQuestionInputType)
