@@ -1,0 +1,165 @@
+import { Injectable } from '@nestjs/common';
+import { InjectRepository } from '@nestjs/typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
+
+import { FindJobScreeningQuestionDto } from '@/job/job-screening-questions/dto';
+import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
+import {
+  JobScreeningQuestionCreate,
+  JobScreeningQuestionFindOne,
+  JobScreeningQuestionUpdate,
+} from '@/job/job-screening-questions/types';
+import { paginate } from '@/shared/utils';
+
+@Injectable()
+export class JobScreeningQuestionRepository {
+  constructor(
+    @InjectRepository(JobScreeningQuestionEntity, 'postgres')
+    private readonly repository: Repository<JobScreeningQuestionEntity>,
+  ) {}
+
+  async findAll(dto: FindJobScreeningQuestionDto, schoolId?: string | null) {
+    const queryBuilder = this.repository.createQueryBuilder(
+      'jobScreeningQuestion',
+    );
+
+    this.scopeToSchool(queryBuilder, schoolId);
+
+    if (dto.jobId) {
+      queryBuilder.andWhere('jobScreeningQuestion.jobId = :jobId', {
+        jobId: dto.jobId,
+      });
+    }
+
+    if (dto.jobScreeningQuestionTypeId) {
+      queryBuilder.andWhere(
+        'jobScreeningQuestion.jobScreeningQuestionTypeId = :jobScreeningQuestionTypeId',
+        { jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId },
+      );
+    }
+
+    if (dto.search) {
+      queryBuilder.andWhere(
+        'jobScreeningQuestion.customQuestion ILIKE :search',
+        { search: `%${dto.search}%` },
+      );
+    }
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
+  async findOne(dto: JobScreeningQuestionFindOne, ignoreId?: string) {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .andWhere('jobScreeningQuestion.jobId = :jobId', { jobId: dto.jobId });
+
+    if (dto.jobScreeningQuestionTypeId) {
+      queryBuilder.andWhere(
+        'jobScreeningQuestion.jobScreeningQuestionTypeId = :jobScreeningQuestionTypeId',
+        { jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId },
+      );
+    }
+
+    if (dto.customQuestion) {
+      queryBuilder.andWhere(
+        'jobScreeningQuestion.customQuestion = :customQuestion',
+        { customQuestion: dto.customQuestion },
+      );
+    }
+
+    if (ignoreId) {
+      queryBuilder.andWhere(
+        'jobScreeningQuestion.jobScreeningQuestionId <> :jobScreeningQuestionId',
+        { jobScreeningQuestionId: ignoreId },
+      );
+    }
+
+    return queryBuilder.getOne();
+  }
+
+  // Used by the find-one endpoints only. update saves the entity it loads,
+  // and a loaded type relation would override a changed type id.
+  async findOneById(jobScreeningQuestionId: string, schoolId?: string | null) {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .andWhere(
+        'jobScreeningQuestion.jobScreeningQuestionId = :jobScreeningQuestionId',
+        { jobScreeningQuestionId },
+      );
+
+    this.scopeToSchool(queryBuilder, schoolId);
+
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          jobScreeningQuestionType: {
+            typeOptions: {
+              jobScreeningQuestionOption: true,
+            },
+          },
+        },
+      })
+      .getOne();
+  }
+
+  async findById(
+    jobScreeningQuestionId: string,
+    schoolId?: string | null,
+    withDeleted: boolean = false,
+  ) {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .andWhere(
+        'jobScreeningQuestion.jobScreeningQuestionId = :jobScreeningQuestionId',
+        { jobScreeningQuestionId },
+      );
+
+    this.scopeToSchool(queryBuilder, schoolId);
+
+    if (withDeleted) {
+      queryBuilder.withDeleted();
+    }
+
+    return queryBuilder.getOne();
+  }
+
+  async create(dto: JobScreeningQuestionCreate) {
+    const newJobScreeningQuestion = this.repository.create(dto);
+    return this.repository.save(newJobScreeningQuestion);
+  }
+
+  async update(
+    jobScreeningQuestion: JobScreeningQuestionEntity,
+    dto: JobScreeningQuestionUpdate,
+  ) {
+    this.repository.merge(jobScreeningQuestion, dto);
+    return this.repository.save(jobScreeningQuestion);
+  }
+
+  async delete(jobScreeningQuestionId: string) {
+    return this.repository.softDelete({ jobScreeningQuestionId });
+  }
+
+  async restore(jobScreeningQuestionId: string) {
+    return this.repository.restore({ jobScreeningQuestionId });
+  }
+
+  // ====== Helper functions ======
+
+  // undefined means no scoping (admin). null is an employer without a school,
+  // which matches no jobs.
+  private scopeToSchool(
+    queryBuilder: SelectQueryBuilder<JobScreeningQuestionEntity>,
+    schoolId?: string | null,
+  ) {
+    if (schoolId === undefined) {
+      return;
+    }
+
+    queryBuilder
+      .innerJoin('jobScreeningQuestion.job', 'job')
+      .andWhere('job.schoolId = :schoolId', { schoolId });
+  }
+}
