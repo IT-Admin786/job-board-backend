@@ -1,8 +1,8 @@
 import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 
-import { ContactLanguagesController } from '@/auth/contact-languages/controller';
 import { ContactLanguagesService } from '@/auth/contact-languages/service';
+import { ContactLanguagesController } from './contact-languages.controller';
 
 describe('ContactLanguagesController', () => {
   let controller: ContactLanguagesController;

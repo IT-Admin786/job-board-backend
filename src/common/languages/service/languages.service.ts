@@ -33,6 +33,18 @@ export class LanguagesService {
     return language;
   }
 
+  async findByIds(languageIds: string[]) {
+    if (languageIds.length === 0) return [];
+
+    const languages = await this.languageRepository.findByIds(languageIds);
+
+    if (languages.length !== languageIds.length) {
+      throw new NotFoundException('Some languages were not found');
+    }
+
+    return languages;
+  }
+
   async create(dto: CreateLanguageDto) {
     await this.checkExistingLanguage({
       name: dto.name,

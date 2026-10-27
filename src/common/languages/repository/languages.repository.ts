@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import {
   CreateLanguageDto,
@@ -55,6 +55,12 @@ export class LanguageRepository {
         languageId,
       },
       withDeleted,
+    });
+  }
+
+  async findByIds(languageIds: string[]) {
+    return this.repository.find({
+      where: { languageId: In(languageIds) },
     });
   }
 

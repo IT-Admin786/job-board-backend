@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -6,10 +7,13 @@ import {
 
 import {
   CreateContactAddressDto,
+  DeleteManyContactAddressesDto,
   FindContactAddressDto,
   ResumeAddressFieldsDto,
   UpdateContactAddressDto,
+  UpsertManyContactAddressesDto,
 } from '@/auth/contact-addresses/dto';
+import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactAddressRepository } from '@/auth/contact-addresses/repository';
 import { ContactAddressFindOne } from '@/auth/contact-addresses/types';
 import { ContactsService } from '@/auth/contacts/service';
@@ -113,6 +117,100 @@ export class ContactAddressesService {
     });
   }
 
+  // Creates rows without an id and replaces rows with one, all in one
+  // transaction, then returns the contact's full list. A new address whose
+  // label belongs to a soft-deleted row restores that row instead, since the
+  // (contact_id, label) unique index still counts deleted rows.
+  async upsertMany({ contactId, addresses }: UpsertManyContactAddressesDto) {
+    await this.contactsService.findOneById(contactId);
+
+    const addressIds: string[] = [];
+    const labels: string[] = [];
+
+    for (const address of addresses) {
+      if (address.contactAddressId) addressIds.push(address.contactAddressId);
+      labels.push(address.label);
+    }
+
+    this.checkDuplicateLabels(labels);
+
+    const existingAddresses = await this.findAddressesForContact(
+      contactId,
+      addressIds,
+    );
+    const existingAddressesById = new Map(
+      existingAddresses.map((address) => [address.contactAddressId, address]),
+    );
+
+    const labelHolders =
+      await this.contactAddressRepository.findByLabelsForContact(
+        contactId,
+        labels,
+      );
+    const labelHoldersByLabel = new Map(
+      labelHolders.map((address) => [address.label, address]),
+    );
+
+    const restoreIds: string[] = [];
+
+    const entities = addresses.map(
+      ({ contactAddressId, latitude, longitude, ...address }) => {
+        const location = createLocation(latitude, longitude);
+        const labelHolder = labelHoldersByLabel.get(address.label);
+        const isLabelTakenByOtherRow =
+          labelHolder && labelHolder.contactAddressId !== contactAddressId;
+
+        if (contactAddressId) {
+          if (isLabelTakenByOtherRow) {
+            throw new ConflictException(
+              `Address label "${address.label}" is already used by another address of this contact`,
+            );
+          }
+
+          return this.contactAddressRepository.assign(
+            existingAddressesById.get(contactAddressId) as ContactAddressEntity,
+            { ...address, ...(location && { location }) },
+          );
+        }
+
+        if (!labelHolder) {
+          return this.contactAddressRepository.build({
+            ...address,
+            contactId,
+            location,
+          });
+        }
+
+        if (!labelHolder.deletedAt) {
+          throw new ConflictException(
+            `Address label "${address.label}" is already used by another address of this contact`,
+          );
+        }
+
+        restoreIds.push(labelHolder.contactAddressId);
+        labelHolder.deletedAt = null;
+
+        return this.contactAddressRepository.assign(labelHolder, {
+          ...address,
+          ...(location && { location }),
+        });
+      },
+    );
+
+    await this.contactAddressRepository.saveMany(entities, restoreIds);
+
+    return this.contactAddressRepository.findAllForContact(contactId);
+  }
+
+  async deleteManyForContact({
+    contactId,
+    contactAddressIds,
+  }: DeleteManyContactAddressesDto) {
+    await this.findAddressesForContact(contactId, contactAddressIds);
+
+    return this.contactAddressRepository.deleteMany(contactAddressIds);
+  }
+
   async delete(contactAddressId: string) {
     await this.findById(contactAddressId);
 
@@ -120,6 +218,35 @@ export class ContactAddressesService {
   }
 
   // ====== Helper functions ======
+
+  checkDuplicateLabels(labels: string[]) {
+    const duplicates = labels.filter(
+      (label, index) => labels.indexOf(label) !== index,
+    );
+
+    if (duplicates.length) {
+      throw new BadRequestException(
+        `Duplicate address labels in request: ${[...new Set(duplicates)].join(', ')}`,
+      );
+    }
+  }
+
+  async findAddressesForContact(contactId: string, addressIds: string[]) {
+    if (addressIds.length === 0) return [];
+
+    const addresses = await this.contactAddressRepository.findManyForContact(
+      contactId,
+      addressIds,
+    );
+
+    if (addresses.length !== new Set(addressIds).size) {
+      throw new NotFoundException(
+        'Some addresses were not found for this contact',
+      );
+    }
+
+    return addresses;
+  }
 
   async checkExistingAddress(dto: ContactAddressFindOne, ignoreId?: string) {
     const address = await this.contactAddressRepository.findOne(dto, ignoreId);
