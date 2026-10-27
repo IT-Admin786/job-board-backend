@@ -13,6 +13,13 @@ import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_screening_question_type_options' })
 @Index('IDX_JOB_SCREENING_QUESTION_TYPE_OPTIONS_DELETED_AT', ['deletedAt'])
+@Index(
+  'UQ_JOB_SCREENING_QUESTION_TYPE_OPTIONS',
+  ['jobScreeningQuestionTypeId', 'jobScreeningQuestionOptionId'],
+  {
+    where: 'deleted_at IS NULL',
+  },
+)
 export class JobScreeningQuestionTypeOptionEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', {
     name: 'job_screening_question_type_option_id',
