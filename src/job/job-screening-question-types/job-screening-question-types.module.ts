@@ -6,6 +6,7 @@ import {
   JobScreeningQuestionTypesPublicController,
 } from './controller';
 import { JobScreeningQuestionTypeEntity } from './entity';
+import { JobScreeningQuestionTypeRepository } from './repository';
 import { JobScreeningQuestionTypesService } from './service';
 
 @Module({
@@ -16,7 +17,10 @@ import { JobScreeningQuestionTypesService } from './service';
     JobScreeningQuestionTypesAdminController,
     JobScreeningQuestionTypesPublicController,
   ],
-  providers: [JobScreeningQuestionTypesService],
+  providers: [
+    JobScreeningQuestionTypesService,
+    JobScreeningQuestionTypeRepository,
+  ],
   exports: [JobScreeningQuestionTypesService],
 })
 export class JobScreeningQuestionTypesModule {}
