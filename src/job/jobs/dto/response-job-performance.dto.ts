@@ -1,11 +1,10 @@
-import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
 
 import { JobStatusEnum } from '@/job/types';
 import { DateField, NumberField, StringField } from '@/shared/decorators';
 
 export class JobPerformanceResponseDto {
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @StringField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobId: string;
 
   @StringField({ example: 'Special Education Teacher' })

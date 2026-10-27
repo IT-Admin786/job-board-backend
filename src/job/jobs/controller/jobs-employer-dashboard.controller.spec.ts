@@ -1,8 +1,15 @@
 import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import {
+  FindJobPerformanceDto,
+  JobPerformanceResponseDto,
+} from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
+import { JobStatusEnum } from '@/job/types';
 import { JobsEmployerController } from './jobs-employer-dashboard.controller';
 
 describe('JobsController', () => {
@@ -51,5 +58,40 @@ describe('JobsController', () => {
       },
     );
     expect(findSpy).toHaveBeenCalledWith(employer, dto);
+  });
+
+  describe('performance query validation', () => {
+    const validateQuery = (query: Record<string, unknown>) =>
+      validate(plainToInstance(FindJobPerformanceDto, query));
+
+    it('accepts a request without a status', async () => {
+      await expect(validateQuery({})).resolves.toHaveLength(0);
+    });
+
+    it('accepts a known job status', async () => {
+      await expect(
+        validateQuery({ status: JobStatusEnum.OPEN }),
+      ).resolves.toHaveLength(0);
+    });
+
+    it('rejects an unknown job status', async () => {
+      const errors = await validateQuery({ status: 'archived' });
+
+      expect(errors).toHaveLength(1);
+      expect(errors[0].property).toBe('status');
+      expect(errors[0].constraints).toHaveProperty('isEnum');
+    });
+  });
+
+  it('documents jobId as a required string in the response', () => {
+    const properties = Reflect.getMetadata(
+      'swagger/apiModelProperties',
+      JobPerformanceResponseDto.prototype,
+      'jobId',
+    ) as { required?: boolean; example?: string };
+
+    // Swagger treats a property as required unless required is false.
+    expect(properties.required).not.toBe(false);
+    expect(properties.example).toBe('40d625c5-3af1-46ee-8ab9-4414825fb7c6');
   });
 });

@@ -144,11 +144,12 @@ export class FindJobDto extends CommonFindJobPublicDto {
 // No schoolId on purpose: the employer's school always comes from the
 // authenticated contact, never from the request.
 export class FindJobPerformanceDto extends BaseFilterRequestDto {
-  @ApiPropertyOptional({
+  @StringField({
     description: 'job status',
+    optional: true,
+    example: JobStatusEnum.OPEN,
     enum: JobStatusEnum,
   })
-  @IsOptional()
   @IsEnum(JobStatusEnum)
   status?: JobStatusEnum;
 

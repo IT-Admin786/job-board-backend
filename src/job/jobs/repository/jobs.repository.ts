@@ -23,6 +23,7 @@ import {
   JobStatusEnum,
 } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
   getDistanceSelect,
@@ -417,8 +418,10 @@ export class JobRepository {
     };
   }
 
-  // Applicants are counted with a correlated subquery rather than a join, so
-  // each job comes back exactly once. Draft applications are not applicants.
+  // Applicants come from a LEFT JOIN grouped by job, so each job comes back
+  // exactly once and jobs without applicants count 0. The draft condition
+  // sits in the join so it doesn't drop those jobs. Draft applications are
+  // not applicants.
   async findEmployerJobPerformance(
     schoolId: string,
     dto: FindJobPerformanceDto,
@@ -440,20 +443,19 @@ export class JobRepository {
     const total = await queryBuilder.getCount();
 
     queryBuilder
+      .leftJoin(
+        'job.applications',
+        'jobApplication',
+        'jobApplication.status != :draftStatus',
+        { draftStatus: JobApplicationStatusEnum.DRAFT },
+      )
       .select('job.jobId', 'jobId')
       .addSelect('job.title', 'title')
       .addSelect('job.status', 'status')
       .addSelect('job.postedOn', 'postedOn')
       .addSelect('job.expiresAt', 'expiresAt')
-      .addSelect((subQuery) => {
-        return subQuery
-          .select('COUNT(*)', 'count')
-          .from(JobApplicationEntity, 'jobApplication')
-          .where('jobApplication.jobId = job.jobId')
-          .andWhere('jobApplication.status != :draftStatus', {
-            draftStatus: JobApplicationStatusEnum.DRAFT,
-          });
-      }, 'totalApplicants');
+      .addSelect('COUNT(jobApplication.jobApplicationId)', 'totalApplicants')
+      .groupBy('job.jobId');
 
     switch (dto.sortBy) {
       case JobPerformanceSortByEnum.MOST_APPLICANTS:
@@ -467,7 +469,14 @@ export class JobRepository {
     // Newest first, also the tie-breaker so pages stay stable.
     queryBuilder.addOrderBy('job.createdAt', 'DESC').addOrderBy('job.jobId');
 
-    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+    // paginate() sets skip/take, which getRawMany ignores once the query has
+    // a join, so the same page maths goes through offset/limit instead.
+    const limit = Math.min(
+      Math.max(dto.limit || DEFAULT_PAGE_LIMIT, 0),
+      MAX_PAGE_LIMIT,
+    );
+    const page = Math.max(dto.page || 0, 1);
+    queryBuilder.offset((page - 1) * limit).limit(limit);
 
     const rows = await queryBuilder.getRawMany<
       Omit<JobPerformance, 'totalApplicants'> & { totalApplicants: string }

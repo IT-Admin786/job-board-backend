@@ -45,10 +45,12 @@ describe('JobRepository Integration Test', () => {
         'andWhere',
         'select',
         'addSelect',
+        'leftJoin',
+        'groupBy',
         'orderBy',
         'addOrderBy',
-        'skip',
-        'take',
+        'offset',
+        'limit',
       ]) {
         queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
       }
@@ -90,6 +92,41 @@ describe('JobRepository Integration Test', () => {
       ]);
     });
 
+    it('counts non-draft applicants through a grouped left join', async () => {
+      const queryBuilder = mockQueryBuilder(
+        [
+          { jobId: 'job-1', totalApplicants: '2' },
+          { jobId: 'job-2', totalApplicants: '0' },
+        ],
+        2,
+      );
+
+      const [data] = await repository.findEmployerJobPerformance(schoolId, {});
+
+      expect(queryBuilder.leftJoin).toHaveBeenCalledWith(
+        'job.applications',
+        'jobApplication',
+        'jobApplication.status != :draftStatus',
+        { draftStatus: 'draft' },
+      );
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+        'COUNT(jobApplication.jobApplicationId)',
+        'totalApplicants',
+      );
+      expect(queryBuilder.groupBy).toHaveBeenCalledWith('job.jobId');
+      // Jobs without applicants are kept with a count of 0.
+      expect(data.map((job) => job.totalApplicants)).toEqual([2, 0]);
+    });
+
+    it('defaults to the first page with the default limit', async () => {
+      const queryBuilder = mockQueryBuilder([], 0);
+
+      await repository.findEmployerJobPerformance(schoolId, {});
+
+      expect(queryBuilder.offset).toHaveBeenCalledWith(0);
+      expect(queryBuilder.limit).toHaveBeenCalledWith(10);
+    });
+
     it('returns an empty page when the school has no jobs', async () => {
       mockQueryBuilder([], 0);
 
@@ -116,8 +153,8 @@ describe('JobRepository Integration Test', () => {
         'job.status = :status',
         { status: JobStatusEnum.PAUSED },
       );
-      expect(queryBuilder.skip).toHaveBeenCalledWith(10);
-      expect(queryBuilder.take).toHaveBeenCalledWith(5);
+      expect(queryBuilder.offset).toHaveBeenCalledWith(10);
+      expect(queryBuilder.limit).toHaveBeenCalledWith(5);
     });
 
     it('sorts by applicant count when requested', async () => {
