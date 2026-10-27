@@ -2,6 +2,7 @@ import { createMock } from '@golevelup/ts-jest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateJobApplicationDto,
   UpdateJobApplicationDto,
@@ -455,6 +456,49 @@ describe('JobApplicationsService', () => {
       expect(jobAttachmentsService.create).not.toHaveBeenCalled();
       expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
       expect(result.resumeId).toBe('old-resume');
+    });
+  });
+
+  describe('findRecentApplicants', () => {
+    const recentApplicant = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      candidateName: 'Irshad Kurawale',
+      jobId: JOB_ID,
+      jobTitle: 'Special Education Teacher',
+      applicationDate: new Date('2026-10-01T10:30:00.000Z'),
+      currentStage: JobApplicationStatusEnum.APPLIED,
+      assignedTeamMemberId: null,
+      assignedTeamMember: null,
+    };
+
+    it("queries only the employer's own school and returns data with total", async () => {
+      const dto = { page: 2, limit: 1 };
+      jobApplicationRepository.findRecentApplicants.mockResolvedValue([
+        [recentApplicant],
+        3,
+      ]);
+
+      const result = await service.findRecentApplicants(
+        { schoolId: 'school-1' } as ContactEntity,
+        dto,
+      );
+
+      expect(
+        jobApplicationRepository.findRecentApplicants,
+      ).toHaveBeenCalledWith('school-1', dto);
+      expect(result).toEqual({ data: [recentApplicant], total: 3 });
+    });
+
+    it('returns an empty page without querying when the employer has no school', async () => {
+      const result = await service.findRecentApplicants(
+        { schoolId: null } as ContactEntity,
+        {},
+      );
+
+      expect(result).toEqual({ data: [], total: 0 });
+      expect(
+        jobApplicationRepository.findRecentApplicants,
+      ).not.toHaveBeenCalled();
     });
   });
 });

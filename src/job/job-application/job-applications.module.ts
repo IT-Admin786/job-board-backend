@@ -17,6 +17,7 @@ import { JobsModule } from '@/job/jobs/jobs.module';
 import { FileUploadModule } from '@/shared/modules';
 import {
   JobApplicationsAdminController,
+  JobApplicationsEmployerController,
   JobApplicationsPublicController,
 } from './controller';
 import { JobApplicationsService } from './service';
@@ -36,6 +37,7 @@ import { JobApplicationsService } from './service';
   controllers: [
     JobApplicationsAdminController,
     JobApplicationsPublicController,
+    JobApplicationsEmployerController,
   ],
   providers: [
     JobApplicationsService,

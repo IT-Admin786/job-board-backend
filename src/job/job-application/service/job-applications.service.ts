@@ -5,9 +5,11 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateJobApplicationDto,
   FindJobApplicationDto,
+  FindRecentApplicantsDto,
   UpdateJobApplicationDto,
   UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
@@ -15,6 +17,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   JobApplicationConflictInput,
+  RecentApplicant,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
@@ -107,6 +110,25 @@ export class JobApplicationsService {
 
   async findAll(dto: FindJobApplicationDto) {
     const [data, total] = await this.jobApplicationRepository.findAll(dto);
+
+    return { data, total };
+  }
+
+  // Jobs belong to an employer through the employer's school; an employer
+  // without a school has no applicants yet.
+  async findRecentApplicants(
+    employer: ContactEntity,
+    dto: FindRecentApplicantsDto,
+  ): Promise<{ data: RecentApplicant[]; total: number }> {
+    if (!employer.schoolId) {
+      return { data: [], total: 0 };
+    }
+
+    const [data, total] =
+      await this.jobApplicationRepository.findRecentApplicants(
+        employer.schoolId,
+        dto,
+      );
 
     return { data, total };
   }

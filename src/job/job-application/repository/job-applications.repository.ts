@@ -6,6 +6,7 @@ import { JobApplicationAddressEntity } from '@/job/job-application-addresses/ent
 import {
   CreateJobApplicationDto,
   FindJobApplicationDto,
+  FindRecentApplicantsDto,
   UpdateJobApplicationDto,
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
@@ -15,10 +16,14 @@ import {
   FindOneJobApplication,
   JobApplicationConflictInput,
   JobApplicationStatusUpdate,
+  RecentApplicant,
+  RecentApplicantSortByEnum,
+  SortOrderEnum,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
+import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { createLocation, paginate } from '@/shared/utils';
 
 @Injectable()
@@ -104,6 +109,91 @@ export class JobApplicationRepository {
     );
 
     return queryBuilder.getOne();
+  }
+
+  // Submitted applications for one school's jobs. Every join is many-to-one
+  // (application -> job -> manager), so rows can't multiply and no grouping
+  // is needed. The manager is optional, hence the left join.
+  async findRecentApplicants(
+    schoolId: string,
+    dto: FindRecentApplicantsDto,
+  ): Promise<[RecentApplicant[], number]> {
+    const candidateName = `NULLIF(CONCAT_WS(' ', jobApplication.firstName, jobApplication.middleName, jobApplication.lastName), '')`;
+
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobApplication')
+      .innerJoin('jobApplication.job', 'job')
+      .leftJoin('job.manager', 'manager')
+      .where('job.schoolId = :schoolId', { schoolId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      });
+
+    if (dto.search) {
+      queryBuilder.andWhere(`${candidateName} ILIKE :search`, {
+        search: `%${dto.search}%`,
+      });
+    }
+
+    if (dto.jobId) {
+      queryBuilder.andWhere('jobApplication.jobId = :jobId', {
+        jobId: dto.jobId,
+      });
+    }
+
+    if (dto.status) {
+      queryBuilder.andWhere('jobApplication.status = :status', {
+        status: dto.status,
+      });
+    }
+
+    const total = await queryBuilder.getCount();
+
+    queryBuilder
+      .select('jobApplication.jobApplicationId', 'jobApplicationId')
+      .addSelect(candidateName, 'candidateName')
+      .addSelect('job.jobId', 'jobId')
+      .addSelect('job.title', 'jobTitle')
+      .addSelect('jobApplication.appliedAt', 'applicationDate')
+      .addSelect('jobApplication.status', 'currentStage')
+      .addSelect('manager.contactId', 'assignedTeamMemberId')
+      .addSelect(
+        `NULLIF(CONCAT_WS(' ', manager.firstName, manager.lastName), '')`,
+        'assignedTeamMember',
+      );
+
+    // Allowlisted sort columns; client input never reaches the SQL.
+    const sortColumns: Record<RecentApplicantSortByEnum, string> = {
+      [RecentApplicantSortByEnum.APPLICATION_DATE]: 'jobApplication.appliedAt',
+      [RecentApplicantSortByEnum.CANDIDATE_NAME]: '"candidateName"',
+      [RecentApplicantSortByEnum.JOB_TITLE]: 'job.title',
+      // Enum order, which follows the application workflow.
+      [RecentApplicantSortByEnum.CURRENT_STAGE]: 'jobApplication.status',
+    };
+    const sortBy = dto.sortBy ?? RecentApplicantSortByEnum.APPLICATION_DATE;
+
+    queryBuilder.orderBy(
+      sortColumns[sortBy],
+      dto.sortOrder ?? SortOrderEnum.DESC,
+      'NULLS LAST',
+    );
+
+    // Most recent first within ties, then the id so pages stay stable.
+    if (sortBy !== RecentApplicantSortByEnum.APPLICATION_DATE) {
+      queryBuilder.addOrderBy('jobApplication.appliedAt', 'DESC', 'NULLS LAST');
+    }
+    queryBuilder.addOrderBy('jobApplication.jobApplicationId', 'ASC');
+
+    // paginate() sets skip/take, which getRawMany ignores once the query has
+    // a join, so the same page maths goes through offset/limit instead.
+    const limit = Math.min(
+      Math.max(dto.limit || DEFAULT_PAGE_LIMIT, 0),
+      MAX_PAGE_LIMIT,
+    );
+    const page = Math.max(dto.page || 0, 1);
+    queryBuilder.offset((page - 1) * limit).limit(limit);
+
+    return [await queryBuilder.getRawMany<RecentApplicant>(), total];
   }
 
   async findAll(dto: FindJobApplicationDto) {
