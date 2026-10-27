@@ -1,8 +1,6 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsBoolean, IsEnum, IsOptional } from 'class-validator';
+import { IsEnum } from 'class-validator';
 
-import { StringField } from '@/shared/decorators';
+import { BooleanField, StringField } from '@/shared/decorators';
 import { InputTypesEnum } from '@/shared/types';
 
 export class CreateSystemConfigDto {
@@ -33,12 +31,10 @@ export class CreateSystemConfigDto {
   })
   description?: string;
 
-  @ApiPropertyOptional({
+  @BooleanField({
     description: 'is the config key system defined',
     example: true,
+    optional: true,
   })
-  @Type(() => Boolean)
-  @IsOptional()
-  @IsBoolean()
   isSystemDefined?: boolean;
 }
