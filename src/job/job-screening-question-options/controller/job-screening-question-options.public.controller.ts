@@ -28,7 +28,7 @@ export class JobScreeningQuestionOptionsPublicController {
   })
   @ApiPaginationResponse(
     JobScreeningQuestionOptionResponseDto,
-    'Job-screening-question-options fetched successfully',
+    'Screening question options retrieved',
   )
   async findAll(
     @Query() dto: FindJobScreeningQuestionOptionPublicDto,
@@ -38,7 +38,7 @@ export class JobScreeningQuestionOptionsPublicController {
 
     return {
       success: true,
-      message: 'Job-screening-question-options fetched successfully',
+      message: 'Screening question options retrieved',
       data,
       total,
     };
@@ -51,7 +51,7 @@ export class JobScreeningQuestionOptionsPublicController {
   })
   @ApiSuccessResponse(
     JobScreeningQuestionOptionResponseDto,
-    'Job-screening-question-option found successfully',
+    'Screening question option retrieved',
   )
   async findOneById(
     @UuidParam('jobScreeningQuestionOptionId')
@@ -64,7 +64,7 @@ export class JobScreeningQuestionOptionsPublicController {
 
     return {
       success: true,
-      message: 'Job-screening-question-option found successfully',
+      message: 'Screening question option retrieved',
       data: jobScreeningQuestionOption,
     };
   }
