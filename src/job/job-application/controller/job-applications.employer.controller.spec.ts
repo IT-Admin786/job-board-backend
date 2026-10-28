@@ -6,6 +6,7 @@ import { validate } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { FindRecentApplicantsDto } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
 import {
   RecentApplicantSortByEnum,
@@ -58,15 +59,16 @@ describe('JobApplicationsEmployerController', () => {
     const data = [
       {
         jobApplicationId: 'application-1',
-        candidateName: 'Jane Doe',
         jobId: 'job-1',
+        firstName: 'Jane',
+        lastName: 'Doe',
+        appliedAt: new Date('2026-10-01T10:30:00.000Z'),
+        status: JobApplicationStatusEnum.APPLIED,
         job: {
           jobId: 'job-1',
           title: 'Special Education Teacher',
         } as JobEntity,
-        applicationDate: new Date('2026-10-01T10:30:00.000Z'),
-        currentStage: JobApplicationStatusEnum.APPLIED,
-      },
+      } as JobApplicationEntity,
     ];
     const findSpy = jest
       .spyOn(jobApplicationsService, 'findRecentApplicants')
@@ -103,12 +105,29 @@ describe('JobApplicationsEmployerController', () => {
       }
     });
 
+    it('inherits page and limit from BaseFilterRequestDto', () => {
+      expect(
+        plainToInstance(
+          FindRecentApplicantsDto,
+          { page: '3', limit: '25' },
+          { enableImplicitConversion: true },
+        ),
+      ).toMatchObject({ page: 3, limit: 25 });
+    });
+
+    // Out-of-range values are clamped by paginate(), as on other list APIs.
+    it.each([{ page: '0' }, { page: '-1' }, { limit: '0' }, { limit: '101' }])(
+      'leaves out-of-range pagination to paginate() (%o)',
+      async (query) => {
+        await expect(validateQuery(query)).resolves.toHaveLength(0);
+      },
+    );
+
     it.each([
-      ['page', { page: '0' }],
-      ['page', { page: '-1' }],
       ['page', { page: '1.5' }],
-      ['limit', { limit: '0' }],
-      ['limit', { limit: '101' }],
+      ['page', { page: 'first' }],
+      ['limit', { limit: '2.5' }],
+      ['limit', { limit: 'all' }],
       ['sortBy', { sortBy: 'email' }],
       ['sortBy', { sortBy: 'applied_at; DROP TABLE x' }],
       ['sortOrder', { sortOrder: 'sideways' }],

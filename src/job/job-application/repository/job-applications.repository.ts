@@ -114,17 +114,7 @@ export class JobApplicationRepository {
   async findRecentApplicants(schoolId: string, dto: FindRecentApplicantsDto) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobApplication')
-      .select([
-        'jobApplication.jobApplicationId',
-        'jobApplication.jobId',
-        'jobApplication.firstName',
-        'jobApplication.middleName',
-        'jobApplication.lastName',
-        'jobApplication.appliedAt',
-        'jobApplication.status',
-      ])
-      .innerJoin('jobApplication.job', 'job')
-      .addSelect('job')
+      .innerJoinAndSelect('jobApplication.job', 'job')
       .where('job.schoolId = :schoolId', { schoolId })
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,

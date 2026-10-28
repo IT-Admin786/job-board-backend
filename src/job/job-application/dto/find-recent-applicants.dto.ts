@@ -1,42 +1,15 @@
-import { OmitType } from '@nestjs/swagger';
-import { IsEnum, IsInt, Max, Min, NotEquals } from 'class-validator';
+import { IsEnum, NotEquals } from 'class-validator';
 
 import {
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { MAX_PAGE_LIMIT } from '@/shared/constants';
-import { NumberField, StringField, UuidField } from '@/shared/decorators';
+import { StringField, UuidField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 
-// search (inherited) matches the candidate's name. page and limit are
-// redeclared to reject out-of-range values instead of silently clamping them.
-export class FindRecentApplicantsDto extends OmitType(BaseFilterRequestDto, [
-  'page',
-  'limit',
-] as const) {
-  @NumberField({
-    description: 'page of the data',
-    example: 1,
-    default: 1,
-    optional: true,
-  })
-  @IsInt()
-  @Min(1)
-  page?: number;
-
-  @NumberField({
-    description: `limit of data per page (max ${MAX_PAGE_LIMIT})`,
-    example: 10,
-    default: 10,
-    optional: true,
-  })
-  @IsInt()
-  @Min(1)
-  @Max(MAX_PAGE_LIMIT)
-  limit?: number;
-
+// search (inherited) matches the candidate's name.
+export class FindRecentApplicantsDto extends BaseFilterRequestDto {
   @UuidField({
     description: 'job id',
     optional: true,

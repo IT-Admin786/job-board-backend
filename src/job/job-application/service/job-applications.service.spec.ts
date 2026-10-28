@@ -474,7 +474,7 @@ describe('JobApplicationsService', () => {
       },
     } as unknown as JobApplicationEntity;
 
-    it("queries only the employer's own school and maps entities to the response", async () => {
+    it("returns the employer's school applications as the repository loads them", async () => {
       const dto = { page: 2, limit: 1 };
       jobApplicationRepository.findRecentApplicants.mockResolvedValue([
         [jobApplication],
@@ -489,45 +489,7 @@ describe('JobApplicationsService', () => {
       expect(
         jobApplicationRepository.findRecentApplicants,
       ).toHaveBeenCalledWith('school-1', dto);
-      expect(result).toEqual({
-        data: [
-          {
-            jobApplicationId: JOB_APPLICATION_ID,
-            candidateName: 'Irshad Kurawale',
-            jobId: JOB_ID,
-            job: jobApplication.job,
-            applicationDate: new Date('2026-10-01T10:30:00.000Z'),
-            currentStage: JobApplicationStatusEnum.APPLIED,
-          },
-        ],
-        total: 3,
-      });
-      expect(result.data[0]).not.toHaveProperty('assignedTeamMemberId');
-      expect(result.data[0]).not.toHaveProperty('assignedTeamMember');
-    });
-
-    it('returns null fields for a nameless candidate without an application date', async () => {
-      jobApplicationRepository.findRecentApplicants.mockResolvedValue([
-        [
-          {
-            ...jobApplication,
-            firstName: null,
-            lastName: null,
-            appliedAt: null,
-          },
-        ],
-        1,
-      ]);
-
-      const result = await service.findRecentApplicants(
-        { schoolId: 'school-1' } as ContactEntity,
-        {},
-      );
-
-      expect(result.data[0]).toMatchObject({
-        candidateName: null,
-        applicationDate: null,
-      });
+      expect(result).toEqual({ data: [jobApplication], total: 3 });
     });
 
     it('returns an empty page without querying when the employer has no school', async () => {

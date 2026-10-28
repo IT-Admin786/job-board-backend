@@ -6,8 +6,8 @@ import {
   FindRecentApplicantsDto,
   RecentApplicantResponseDto,
 } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
-import { RecentApplicant } from '@/job/job-application/types';
 import { ApiPaginationResponse } from '@/shared/decorators';
 import { ApiPaginationResponseDto } from '@/shared/dto';
 import {
@@ -34,7 +34,7 @@ export class JobApplicationsEmployerController {
   async findRecent(
     @CurrentContact() currentEmployer: ContactEntity,
     @Query() dto: FindRecentApplicantsDto,
-  ): Promise<ApiPaginationResponseDto<RecentApplicant>> {
+  ): Promise<ApiPaginationResponseDto<JobApplicationEntity>> {
     const { data, total } =
       await this.jobApplicationsService.findRecentApplicants(
         currentEmployer,

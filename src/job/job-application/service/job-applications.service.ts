@@ -17,10 +17,8 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   JobApplicationConflictInput,
-  RecentApplicant,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
-import { toRecentApplicant } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
@@ -120,18 +118,18 @@ export class JobApplicationsService {
   async findRecentApplicants(
     employer: ContactEntity,
     dto: FindRecentApplicantsDto,
-  ): Promise<{ data: RecentApplicant[]; total: number }> {
+  ) {
     if (!employer.schoolId) {
       return { data: [], total: 0 };
     }
 
-    const [jobApplications, total] =
+    const [data, total] =
       await this.jobApplicationRepository.findRecentApplicants(
         employer.schoolId,
         dto,
       );
 
-    return { data: jobApplications.map(toRecentApplicant), total };
+    return { data, total };
   }
 
   async findById(jobApplicationId: string) {

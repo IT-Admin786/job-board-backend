@@ -63,6 +63,7 @@ describe('JobApplicationRepository', () => {
         'select',
         'addSelect',
         'innerJoin',
+        'innerJoinAndSelect',
         'leftJoin',
         'where',
         'andWhere',
@@ -119,34 +120,19 @@ describe('JobApplicationRepository', () => {
       );
     });
 
-    it('selects only the fields the response needs', async () => {
+    it('loads the full application with its job, like other repositories', async () => {
       const queryBuilder = mockQueryBuilder();
 
       await repository.findRecentApplicants(schoolId, {});
 
-      expect(queryBuilder.select).toHaveBeenCalledWith([
-        'jobApplication.jobApplicationId',
-        'jobApplication.jobId',
-        'jobApplication.firstName',
-        'jobApplication.middleName',
-        'jobApplication.lastName',
-        'jobApplication.appliedAt',
-        'jobApplication.status',
-      ]);
-      // Every job column, for the nested job.
-      expect(queryBuilder.addSelect).toHaveBeenCalledWith('job');
-    });
-
-    it('inner joins only the job', async () => {
-      const queryBuilder = mockQueryBuilder();
-
-      await repository.findRecentApplicants(schoolId, {});
-
-      expect(queryBuilder.innerJoin).toHaveBeenCalledTimes(1);
-      expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledTimes(1);
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
         'jobApplication.job',
         'job',
       );
+      expect(queryBuilder.select).not.toHaveBeenCalled();
+      expect(queryBuilder.addSelect).not.toHaveBeenCalled();
+      expect(queryBuilder.innerJoin).not.toHaveBeenCalled();
       expect(queryBuilder.leftJoin).not.toHaveBeenCalled();
     });
 
@@ -207,6 +193,18 @@ describe('JobApplicationRepository', () => {
 
       expect(queryBuilder.skip).toHaveBeenCalledWith(0);
       expect(queryBuilder.take).toHaveBeenCalledWith(10);
+    });
+
+    it.each([
+      [{ page: 0, limit: 0 }, 0, 10],
+      [{ page: -1, limit: 101 }, 0, 100],
+    ])('clamps out-of-range pagination %o', async (query, skip, take) => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, query);
+
+      expect(queryBuilder.skip).toHaveBeenCalledWith(skip);
+      expect(queryBuilder.take).toHaveBeenCalledWith(take);
     });
 
     it('caps the limit at the maximum page size', async () => {
