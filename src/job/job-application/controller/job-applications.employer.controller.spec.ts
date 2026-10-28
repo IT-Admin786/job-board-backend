@@ -11,6 +11,7 @@ import {
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
+import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { EmployerJwtAuthGuard } from '@/shared/modules/authentication/guard';
 import { JobApplicationsEmployerController } from './job-applications.employer.controller';
@@ -59,11 +60,12 @@ describe('JobApplicationsEmployerController', () => {
         jobApplicationId: 'application-1',
         candidateName: 'Jane Doe',
         jobId: 'job-1',
-        jobTitle: 'Special Education Teacher',
+        job: {
+          jobId: 'job-1',
+          title: 'Special Education Teacher',
+        } as JobEntity,
         applicationDate: new Date('2026-10-01T10:30:00.000Z'),
         currentStage: JobApplicationStatusEnum.APPLIED,
-        assignedTeamMemberId: null,
-        assignedTeamMember: null,
       },
     ];
     const findSpy = jest

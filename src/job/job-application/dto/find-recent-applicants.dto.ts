@@ -1,10 +1,9 @@
 import { OmitType } from '@nestjs/swagger';
-import { IsEnum, IsIn, IsInt, Max, Min } from 'class-validator';
+import { IsEnum, IsInt, Max, Min, NotEquals } from 'class-validator';
 
 import {
   RecentApplicantSortByEnum,
   SortOrderEnum,
-  SUBMITTED_APPLICATION_STATUSES,
 } from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { MAX_PAGE_LIMIT } from '@/shared/constants';
@@ -45,16 +44,18 @@ export class FindRecentApplicantsDto extends OmitType(BaseFilterRequestDto, [
   jobId?: string;
 
   @StringField({
-    description: 'current application stage',
+    description: 'current application stage; draft is not accepted',
     optional: true,
     example: JobApplicationStatusEnum.APPLIED,
-    enum: SUBMITTED_APPLICATION_STATUSES,
+    enum: JobApplicationStatusEnum,
   })
-  @IsIn(SUBMITTED_APPLICATION_STATUSES)
+  @IsEnum(JobApplicationStatusEnum)
+  @NotEquals(JobApplicationStatusEnum.DRAFT)
   status?: JobApplicationStatusEnum;
 
   @StringField({
-    description: 'sort field; defaults to application date',
+    description:
+      'sort field; defaults to application date. candidate_name sorts by first, middle, then last name; current_stage follows the workflow order (applied, shortlisted, hired, rejected)',
     optional: true,
     example: RecentApplicantSortByEnum.APPLICATION_DATE,
     enum: RecentApplicantSortByEnum,

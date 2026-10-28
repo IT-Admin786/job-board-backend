@@ -25,18 +25,4 @@ export class RecentApplicantResponseDto {
   })
   @IsEnum(JobApplicationStatusEnum)
   currentStage: JobApplicationStatusEnum;
-
-  @UuidField({
-    description: "the job's manager",
-    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    nullable: true,
-  })
-  assignedTeamMemberId: string | null;
-
-  @StringField({
-    description: "the job's manager; null when the job has none",
-    example: 'John Smith',
-    nullable: true,
-  })
-  assignedTeamMember: string | null;
 }

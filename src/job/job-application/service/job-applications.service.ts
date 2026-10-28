@@ -20,6 +20,7 @@ import {
   RecentApplicant,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
+import { toRecentApplicant } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
@@ -124,13 +125,13 @@ export class JobApplicationsService {
       return { data: [], total: 0 };
     }
 
-    const [data, total] =
+    const [jobApplications, total] =
       await this.jobApplicationRepository.findRecentApplicants(
         employer.schoolId,
         dto,
       );
 
-    return { data, total };
+    return { data: jobApplications.map(toRecentApplicant), total };
   }
 
   async findById(jobApplicationId: string) {

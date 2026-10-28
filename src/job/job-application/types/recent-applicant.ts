@@ -1,4 +1,6 @@
-import { JobApplicationStatusEnum } from '@/job/types';
+import type { CreateJobApplicationDto } from '@/job/job-application/dto';
+import type { JobApplicationEntity } from '@/job/job-application/entity';
+import type { JobEntity } from '@/job/jobs/entity';
 
 export enum RecentApplicantSortByEnum {
   APPLICATION_DATE = 'application_date',
@@ -12,18 +14,12 @@ export enum SortOrderEnum {
   DESC = 'DESC',
 }
 
-// Drafts are unsubmitted, so they are never applicants.
-export const SUBMITTED_APPLICATION_STATUSES = Object.values(
-  JobApplicationStatusEnum,
-).filter((status) => status !== JobApplicationStatusEnum.DRAFT);
-
-export type RecentApplicant = {
-  jobApplicationId: string;
-  candidateName: string | null;
-  jobId: string;
-  jobTitle: string;
-  applicationDate: Date | null;
-  currentStage: JobApplicationStatusEnum;
-  assignedTeamMemberId: string | null;
-  assignedTeamMember: string | null;
-};
+// Response shape: entity fields renamed for the dashboard, plus names
+// built from the candidate's name parts.
+export type RecentApplicant = Pick<JobApplicationEntity, 'jobApplicationId'> &
+  Pick<CreateJobApplicationDto, 'jobId'> & {
+    candidateName: string | null;
+    job: JobEntity;
+    applicationDate: JobApplicationEntity['appliedAt'];
+    currentStage: JobApplicationEntity['status'];
+  };
