@@ -100,32 +100,6 @@ export class JobScreeningIdealAnswersService {
     );
   }
 
-  async restore(jobScreeningIdealAnswerId: string) {
-    const jobScreeningIdealAnswer =
-      await this.jobScreeningIdealAnswerRepository.findById(
-        jobScreeningIdealAnswerId,
-        undefined,
-        true,
-      );
-
-    if (!jobScreeningIdealAnswer) {
-      throw new NotFoundException('Ideal answer not found');
-    }
-
-    // The same answer may have been added again since this one was deleted.
-    await this.checkExistingJobScreeningIdealAnswer(
-      {
-        jobScreeningQuestionId: jobScreeningIdealAnswer.jobScreeningQuestionId,
-        idealAnswer: jobScreeningIdealAnswer.idealAnswer,
-      },
-      jobScreeningIdealAnswerId,
-    );
-
-    return this.jobScreeningIdealAnswerRepository.restore(
-      jobScreeningIdealAnswerId,
-    );
-  }
-
   // ====== Helper functions ======
 
   async checkExistingJobScreeningIdealAnswer(

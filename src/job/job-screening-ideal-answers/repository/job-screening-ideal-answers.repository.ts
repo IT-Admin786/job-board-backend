@@ -105,10 +105,6 @@ export class JobScreeningIdealAnswerRepository {
     return this.repository.softDelete({ jobScreeningIdealAnswerId });
   }
 
-  async restore(jobScreeningIdealAnswerId: string) {
-    return this.repository.restore({ jobScreeningIdealAnswerId });
-  }
-
   // ====== Helper functions ======
 
   // undefined means no scoping (admin). null is an employer without a school,

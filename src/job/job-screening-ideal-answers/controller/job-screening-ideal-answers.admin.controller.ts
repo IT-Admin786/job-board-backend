@@ -3,7 +3,6 @@ import {
   Controller,
   Delete,
   Get,
-  Patch,
   Post,
   Put,
   Query,
@@ -131,22 +130,6 @@ export class JobScreeningIdealAnswersAdminController {
     return {
       success: true,
       message: 'Ideal answer deleted',
-    };
-  }
-
-  @Patch(':jobScreeningIdealAnswerId/restore')
-  @ApiOperation({ summary: 'Restore ideal answer' })
-  @ApiSuccessResponseNoData('Ideal answer restored')
-  async restore(
-    @UuidParam('jobScreeningIdealAnswerId') jobScreeningIdealAnswerId: string,
-  ): Promise<ApiResponseDto> {
-    await this.jobScreeningIdealAnswersService.restore(
-      jobScreeningIdealAnswerId,
-    );
-
-    return {
-      success: true,
-      message: 'Ideal answer restored',
     };
   }
 }
