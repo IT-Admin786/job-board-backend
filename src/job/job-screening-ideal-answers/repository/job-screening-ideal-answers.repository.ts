@@ -2,13 +2,13 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
-import { FindJobScreeningIdealAnswerDto } from '@/job/job-screening-ideal-answers/dto';
-import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import {
-  JobScreeningIdealAnswerCreate,
-  JobScreeningIdealAnswerFindOne,
-  JobScreeningIdealAnswerUpdate,
-} from '@/job/job-screening-ideal-answers/types';
+  CreateJobScreeningIdealAnswerDto,
+  FindJobScreeningIdealAnswerDto,
+  UpdateJobScreeningIdealAnswerDto,
+} from '@/job/job-screening-ideal-answers/dto';
+import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
+import { JobScreeningIdealAnswerFindOne } from '@/job/job-screening-ideal-answers/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -88,14 +88,14 @@ export class JobScreeningIdealAnswerRepository {
     return queryBuilder.getOne();
   }
 
-  async create(dto: JobScreeningIdealAnswerCreate) {
+  async create(dto: CreateJobScreeningIdealAnswerDto) {
     const newJobScreeningIdealAnswer = this.repository.create(dto);
     return this.repository.save(newJobScreeningIdealAnswer);
   }
 
   async update(
     jobScreeningIdealAnswer: JobScreeningIdealAnswerEntity,
-    dto: JobScreeningIdealAnswerUpdate,
+    dto: UpdateJobScreeningIdealAnswerDto,
   ) {
     this.repository.merge(jobScreeningIdealAnswer, dto);
     return this.repository.save(jobScreeningIdealAnswer);
