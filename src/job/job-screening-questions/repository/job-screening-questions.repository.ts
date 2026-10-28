@@ -99,6 +99,7 @@ export class JobScreeningQuestionRepository {
               jobScreeningQuestionOption: true,
             },
           },
+          idealAnswers: true,
         },
       })
       .getOne();
