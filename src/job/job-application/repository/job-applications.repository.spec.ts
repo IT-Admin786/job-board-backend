@@ -4,10 +4,16 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { JobApplicationEntity } from '@/job/job-application/entity';
+import {
+  RecentApplicantSortByEnum,
+  SortOrderEnum,
+} from '@/job/job-application/types';
+import { JobApplicationStatusEnum } from '@/job/types';
 import { JobApplicationRepository } from './job-applications.repository';
 
 describe('JobApplicationRepository', () => {
   let repository: JobApplicationRepository;
+  let ormRepository: Repository<JobApplicationEntity>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -21,9 +27,244 @@ describe('JobApplicationRepository', () => {
     }).compile();
 
     repository = module.get<JobApplicationRepository>(JobApplicationRepository);
+    ormRepository = module.get(
+      getRepositoryToken(JobApplicationEntity, 'postgres'),
+    );
   });
 
   it('should be defined', () => {
     expect(repository).toBeDefined();
+  });
+
+  describe('findRecentApplicants', () => {
+    const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
+
+    const jobApplication = {
+      jobApplicationId: 'application-1',
+      jobId: 'job-1',
+      firstName: 'Jane',
+      middleName: null,
+      lastName: 'Doe',
+      appliedAt: new Date('2026-10-02T09:00:00.000Z'),
+      status: JobApplicationStatusEnum.SHORTLISTED,
+      job: {
+        jobId: 'job-1',
+        title: 'Special Education Teacher',
+      },
+    } as unknown as JobApplicationEntity;
+
+    // Chainable query builder stub that records every call.
+    const mockQueryBuilder = (
+      entities: JobApplicationEntity[] = [],
+      total = 0,
+    ) => {
+      const queryBuilder: Record<string, jest.Mock> = {};
+      for (const method of [
+        'select',
+        'addSelect',
+        'innerJoin',
+        'innerJoinAndSelect',
+        'leftJoin',
+        'where',
+        'andWhere',
+        'orderBy',
+        'addOrderBy',
+        'skip',
+        'take',
+        'offset',
+        'limit',
+      ]) {
+        queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+      }
+      queryBuilder.getManyAndCount = jest
+        .fn()
+        .mockResolvedValue([entities, total]);
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(queryBuilder as never);
+      return queryBuilder;
+    };
+
+    const orderByCalls = (queryBuilder: Record<string, jest.Mock>): unknown[] =>
+      queryBuilder.addOrderBy.mock.calls;
+
+    it('returns entities with the total count from getManyAndCount', async () => {
+      const queryBuilder = mockQueryBuilder([jobApplication], 7);
+
+      await expect(
+        repository.findRecentApplicants(schoolId, {}),
+      ).resolves.toEqual([[jobApplication], 7]);
+      expect(queryBuilder.getManyAndCount).toHaveBeenCalledTimes(1);
+    });
+
+    it('returns an empty page when there are no applicants', async () => {
+      mockQueryBuilder();
+
+      await expect(
+        repository.findRecentApplicants(schoolId, {}),
+      ).resolves.toEqual([[], 0]);
+    });
+
+    it('scopes to the school and excludes draft applications', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, {});
+
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'job.schoolId = :schoolId',
+        { schoolId },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.status != :draftStatus',
+        { draftStatus: JobApplicationStatusEnum.DRAFT },
+      );
+    });
+
+    it('loads the full application with its job, like other repositories', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, {});
+
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledTimes(1);
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
+        'jobApplication.job',
+        'job',
+      );
+      expect(queryBuilder.select).not.toHaveBeenCalled();
+      expect(queryBuilder.addSelect).not.toHaveBeenCalled();
+      expect(queryBuilder.innerJoin).not.toHaveBeenCalled();
+      expect(queryBuilder.leftJoin).not.toHaveBeenCalled();
+    });
+
+    it('applies search, job and stage filters', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, {
+        search: 'jane',
+        jobId: 'job-1',
+        status: JobApplicationStatusEnum.HIRED,
+      });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        expect.stringContaining('ILIKE :search'),
+        { search: '%jane%' },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.jobId = :jobId',
+        { jobId: 'job-1' },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.status = :status',
+        { status: JobApplicationStatusEnum.HIRED },
+      );
+    });
+
+    it('adds no optional filters when none are requested', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, {});
+
+      // Only the draft exclusion.
+      expect(queryBuilder.andWhere).toHaveBeenCalledTimes(1);
+    });
+
+    it.each([
+      [1, 10, 0],
+      [2, 10, 10],
+      [3, 25, 50],
+    ])(
+      'paginates page %i with limit %i through paginate() (skip %i)',
+      async (page, limit, skip) => {
+        const queryBuilder = mockQueryBuilder();
+
+        await repository.findRecentApplicants(schoolId, { page, limit });
+
+        expect(queryBuilder.skip).toHaveBeenCalledWith(skip);
+        expect(queryBuilder.take).toHaveBeenCalledWith(limit);
+        expect(queryBuilder.offset).not.toHaveBeenCalled();
+        expect(queryBuilder.limit).not.toHaveBeenCalled();
+      },
+    );
+
+    it('defaults to the first page with the default limit', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, {});
+
+      expect(queryBuilder.skip).toHaveBeenCalledWith(0);
+      expect(queryBuilder.take).toHaveBeenCalledWith(10);
+    });
+
+    it.each([
+      [{ page: 0, limit: 0 }, 0, 10],
+      [{ page: -1, limit: 101 }, 0, 100],
+    ])('clamps out-of-range pagination %o', async (query, skip, take) => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, query);
+
+      expect(queryBuilder.skip).toHaveBeenCalledWith(skip);
+      expect(queryBuilder.take).toHaveBeenCalledWith(take);
+    });
+
+    it('caps the limit at the maximum page size', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, { limit: 500 });
+
+      expect(queryBuilder.take).toHaveBeenCalledWith(100);
+    });
+
+    it('sorts by application date, newest first, by default', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, {});
+
+      expect(orderByCalls(queryBuilder)).toEqual([
+        ['jobApplication.appliedAt', 'DESC', 'NULLS LAST'],
+        ['jobApplication.jobApplicationId', 'ASC'],
+      ]);
+    });
+
+    it.each([
+      [
+        RecentApplicantSortByEnum.APPLICATION_DATE,
+        ['jobApplication.appliedAt'],
+      ],
+      [
+        RecentApplicantSortByEnum.CANDIDATE_NAME,
+        [
+          'jobApplication.firstName',
+          'jobApplication.middleName',
+          'jobApplication.lastName',
+        ],
+      ],
+      [RecentApplicantSortByEnum.JOB_TITLE, ['job.title']],
+      [RecentApplicantSortByEnum.CURRENT_STAGE, ['jobApplication.status']],
+    ])('sorts by %s on %j', async (sortBy, columns) => {
+      for (const sortOrder of Object.values(SortOrderEnum)) {
+        const queryBuilder = mockQueryBuilder();
+
+        await repository.findRecentApplicants(schoolId, { sortBy, sortOrder });
+
+        // Requested direction applies to every sort column, nulls always
+        // last, then the unique id breaks ties between equal values.
+        expect(orderByCalls(queryBuilder)).toEqual([
+          ...columns.map((column) => [column, sortOrder, 'NULLS LAST']),
+          ['jobApplication.jobApplicationId', 'ASC'],
+        ]);
+      }
+    });
+
+    it('sets the order before paginating', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findRecentApplicants(schoolId, {});
+
+      expect(
+        Math.max(...queryBuilder.addOrderBy.mock.invocationCallOrder),
+      ).toBeLessThan(queryBuilder.skip.mock.invocationCallOrder[0]);
+      expect(queryBuilder.orderBy).not.toHaveBeenCalled();
+    });
   });
 });

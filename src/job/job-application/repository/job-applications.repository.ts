@@ -6,6 +6,7 @@ import { JobApplicationAddressEntity } from '@/job/job-application-addresses/ent
 import {
   CreateJobApplicationDto,
   FindJobApplicationDto,
+  FindRecentApplicantsDto,
   UpdateJobApplicationDto,
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
@@ -15,6 +16,8 @@ import {
   FindOneJobApplication,
   JobApplicationConflictInput,
   JobApplicationStatusUpdate,
+  RecentApplicantSortByEnum,
+  SortOrderEnum,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
@@ -104,6 +107,69 @@ export class JobApplicationRepository {
     );
 
     return queryBuilder.getOne();
+  }
+
+  // Submitted applications for one school's jobs. The job join is
+  // many-to-one, so rows can't multiply.
+  async findRecentApplicants(schoolId: string, dto: FindRecentApplicantsDto) {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobApplication')
+      .innerJoinAndSelect('jobApplication.job', 'job')
+      .where('job.schoolId = :schoolId', { schoolId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      });
+
+    if (dto.search) {
+      queryBuilder.andWhere(
+        `CONCAT_WS(' ', jobApplication.firstName, jobApplication.middleName, jobApplication.lastName) ILIKE :search`,
+        { search: `%${dto.search}%` },
+      );
+    }
+
+    if (dto.jobId) {
+      queryBuilder.andWhere('jobApplication.jobId = :jobId', {
+        jobId: dto.jobId,
+      });
+    }
+
+    if (dto.status) {
+      queryBuilder.andWhere('jobApplication.status = :status', {
+        status: dto.status,
+      });
+    }
+
+    // Allowlisted sort columns; client input never reaches the SQL. The
+    // candidate name sorts by its parts (first, then middle, then last), not
+    // the joined display name: with joins, skip/take pagination can only
+    // order by real columns, not expressions.
+    const sortColumns: Record<RecentApplicantSortByEnum, string[]> = {
+      [RecentApplicantSortByEnum.APPLICATION_DATE]: [
+        'jobApplication.appliedAt',
+      ],
+      [RecentApplicantSortByEnum.CANDIDATE_NAME]: [
+        'jobApplication.firstName',
+        'jobApplication.middleName',
+        'jobApplication.lastName',
+      ],
+      [RecentApplicantSortByEnum.JOB_TITLE]: ['job.title'],
+      // A Postgres enum sorts in declaration order (draft, applied,
+      // shortlisted, hired, rejected), which is the workflow order.
+      [RecentApplicantSortByEnum.CURRENT_STAGE]: ['jobApplication.status'],
+    };
+    const sortOrder = dto.sortOrder ?? SortOrderEnum.DESC;
+
+    for (const column of sortColumns[
+      dto.sortBy ?? RecentApplicantSortByEnum.APPLICATION_DATE
+    ]) {
+      queryBuilder.addOrderBy(column, sortOrder, 'NULLS LAST');
+    }
+    // Unique tie-breaker so pages stay stable.
+    queryBuilder.addOrderBy('jobApplication.jobApplicationId', 'ASC');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
   }
 
   async findAll(dto: FindJobApplicationDto) {

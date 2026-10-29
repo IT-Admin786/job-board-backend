@@ -6,3 +6,5 @@ export * from './upload-resume.dto';
 export * from './create-job-application.dto';
 export * from './update-job-application.dto';
 export * from './create-public-job-certification.dto';
+export * from './find-recent-applicants.dto';
+export * from './response-recent-applicant.dto';

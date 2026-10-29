@@ -2,6 +2,7 @@ import { createMock } from '@golevelup/ts-jest';
 import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateJobApplicationDto,
   UpdateJobApplicationDto,
@@ -455,6 +456,52 @@ describe('JobApplicationsService', () => {
       expect(jobAttachmentsService.create).not.toHaveBeenCalled();
       expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
       expect(result.resumeId).toBe('old-resume');
+    });
+  });
+
+  describe('findRecentApplicants', () => {
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      jobId: JOB_ID,
+      firstName: 'Irshad',
+      middleName: null,
+      lastName: 'Kurawale',
+      appliedAt: new Date('2026-10-01T10:30:00.000Z'),
+      status: JobApplicationStatusEnum.APPLIED,
+      job: {
+        jobId: JOB_ID,
+        title: 'Special Education Teacher',
+      },
+    } as unknown as JobApplicationEntity;
+
+    it("returns the employer's school applications as the repository loads them", async () => {
+      const dto = { page: 2, limit: 1 };
+      jobApplicationRepository.findRecentApplicants.mockResolvedValue([
+        [jobApplication],
+        3,
+      ]);
+
+      const result = await service.findRecentApplicants(
+        { schoolId: 'school-1' } as ContactEntity,
+        dto,
+      );
+
+      expect(
+        jobApplicationRepository.findRecentApplicants,
+      ).toHaveBeenCalledWith('school-1', dto);
+      expect(result).toEqual({ data: [jobApplication], total: 3 });
+    });
+
+    it('returns an empty page without querying when the employer has no school', async () => {
+      const result = await service.findRecentApplicants(
+        { schoolId: null } as ContactEntity,
+        {},
+      );
+
+      expect(result).toEqual({ data: [], total: 0 });
+      expect(
+        jobApplicationRepository.findRecentApplicants,
+      ).not.toHaveBeenCalled();
     });
   });
 });
