@@ -38,6 +38,10 @@ export class JobScreeningQuestionOptionsService {
     return jobScreeningQuestionOption;
   }
 
+  async findByValue(value: string) {
+    return this.jobScreeningQuestionOptionRepository.findOne({ value });
+  }
+
   async create(dto: CreateJobScreeningQuestionOptionDto) {
     await this.checkExistingJobScreeningQuestionOption({ value: dto.value });
 

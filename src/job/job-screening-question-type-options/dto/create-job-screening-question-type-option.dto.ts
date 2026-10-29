@@ -1,4 +1,4 @@
-import { BooleanField, UuidField } from '@/shared/decorators';
+import { BooleanField, StringField, UuidField } from '@/shared/decorators';
 
 export class CreateJobScreeningQuestionTypeOptionDto {
   @UuidField({
@@ -7,11 +7,17 @@ export class CreateJobScreeningQuestionTypeOptionDto {
   })
   jobScreeningQuestionTypeId: string;
 
-  @UuidField({
-    description: 'Id of the job screening question option',
-    example: '123e4567-e89b-12d3-a456-426614174000',
+  @StringField({
+    description: 'Value of job screening question option',
+    example: 'yes',
   })
-  jobScreeningQuestionOptionId: string;
+  value: string;
+
+  @StringField({
+    description: 'Label of job screening question option',
+    example: 'Yes',
+  })
+  label: string;
 
   @BooleanField({
     description: 'Deactivated status of the job screening question type option',

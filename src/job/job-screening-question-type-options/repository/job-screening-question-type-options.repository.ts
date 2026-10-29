@@ -50,7 +50,14 @@ export class JobScreeningQuestionTypeOptionRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          jobScreeningQuestionOption: true,
+          jobScreeningQuestionType: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async findOne(dto: JobScreeningQuestionTypeOptionFindOne, ignoreId?: string) {

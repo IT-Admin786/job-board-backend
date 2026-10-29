@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -12,7 +13,9 @@ import {
 } from '@/job/job-screening-question-type-options/dto';
 import { JobScreeningQuestionTypeOptionRepository } from '@/job/job-screening-question-type-options/repository';
 import { JobScreeningQuestionTypeOptionFindOne } from '@/job/job-screening-question-type-options/types';
+import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
+import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 @Injectable()
@@ -44,16 +47,25 @@ export class JobScreeningQuestionTypeOptionsService {
   }
 
   async create(dto: CreateJobScreeningQuestionTypeOptionDto) {
-    await this.checkReferences(dto);
+    const { jobScreeningQuestionTypeId, value, label, deactivated } = dto;
+
+    await this.checkReferences({ jobScreeningQuestionTypeId });
+
+    // Options are shared between types, so reuse the one with the same value.
+    const jobScreeningQuestionOption =
+      (await this.jobScreeningQuestionOptionsService.findByValue(value)) ??
+      (await this.jobScreeningQuestionOptionsService.create({ value, label }));
+
     await this.checkExistingJobScreeningQuestionTypeOption({
-      jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId,
-      jobScreeningQuestionOptionId: dto.jobScreeningQuestionOptionId,
+      jobScreeningQuestionTypeId,
+      jobScreeningQuestionOptionId:
+        jobScreeningQuestionOption.jobScreeningQuestionOptionId,
     });
 
-    const { deactivated, ...data } = dto;
-
     return this.jobScreeningQuestionTypeOptionRepository.create({
-      ...data,
+      jobScreeningQuestionTypeId,
+      jobScreeningQuestionOptionId:
+        jobScreeningQuestionOption.jobScreeningQuestionOptionId,
       deactivatedAt: deactivated ? new Date() : null,
     });
   }
@@ -66,28 +78,64 @@ export class JobScreeningQuestionTypeOptionsService {
       jobScreeningQuestionTypeOptionId,
     );
 
-    await this.checkReferences(dto);
+    const { jobScreeningQuestionTypeId, value, label, deactivated } = dto;
 
-    if (dto.jobScreeningQuestionTypeId || dto.jobScreeningQuestionOptionId) {
+    await this.checkReferences({ jobScreeningQuestionTypeId });
+
+    let { jobScreeningQuestionOptionId } = jobScreeningQuestionTypeOption;
+    let labelToUpdate: string | undefined;
+
+    if (value !== undefined || label !== undefined) {
+      const currentOption =
+        await this.jobScreeningQuestionOptionsService.findById(
+          jobScreeningQuestionOptionId,
+        );
+
+      if (value !== undefined && value !== currentOption.value) {
+        // Options are shared between types, so a new value links this type to
+        // the option with that value instead of renaming the shared option.
+        const jobScreeningQuestionOption =
+          (await this.jobScreeningQuestionOptionsService.findByValue(value)) ??
+          (await this.jobScreeningQuestionOptionsService.create({
+            value,
+            label: label ?? currentOption.label,
+          }));
+
+        jobScreeningQuestionOptionId =
+          jobScreeningQuestionOption.jobScreeningQuestionOptionId;
+      } else if (label !== undefined && label !== currentOption.label) {
+        labelToUpdate = label;
+      }
+    }
+
+    if (
+      jobScreeningQuestionTypeId ||
+      jobScreeningQuestionOptionId !==
+        jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId
+    ) {
       await this.checkExistingJobScreeningQuestionTypeOption(
         {
           jobScreeningQuestionTypeId:
-            dto.jobScreeningQuestionTypeId ??
+            jobScreeningQuestionTypeId ??
             jobScreeningQuestionTypeOption.jobScreeningQuestionTypeId,
-          jobScreeningQuestionOptionId:
-            dto.jobScreeningQuestionOptionId ??
-            jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId,
+          jobScreeningQuestionOptionId,
         },
         jobScreeningQuestionTypeOptionId,
       );
     }
 
-    const { deactivated, ...data } = dto;
+    if (labelToUpdate !== undefined) {
+      await this.jobScreeningQuestionOptionsService.update(
+        jobScreeningQuestionOptionId,
+        { label: labelToUpdate },
+      );
+    }
 
     return this.jobScreeningQuestionTypeOptionRepository.update(
       jobScreeningQuestionTypeOption,
       {
-        ...data,
+        ...(jobScreeningQuestionTypeId && { jobScreeningQuestionTypeId }),
+        jobScreeningQuestionOptionId,
         ...(deactivated !== undefined && {
           deactivatedAt: deactivated ? new Date() : null,
         }),
@@ -151,26 +199,26 @@ export class JobScreeningQuestionTypeOptionsService {
   // ====== Helper functions ======
 
   async checkReferences(dto: UpdateJobScreeningQuestionTypeOptionDto) {
-    const { jobScreeningQuestionTypeId, jobScreeningQuestionOptionId } = dto;
+    const { jobScreeningQuestionTypeId } = dto;
 
     if (jobScreeningQuestionTypeId) {
-      await handleForeignKeyNotFound(
-        async () =>
+      let jobScreeningQuestionType: JobScreeningQuestionTypeEntity | undefined;
+
+      await handleForeignKeyNotFound(async () => {
+        jobScreeningQuestionType =
           await this.jobScreeningQuestionTypesService.findById(
             jobScreeningQuestionTypeId,
-          ),
-        'Screening question type not found',
-      );
-    }
+          );
+      }, 'Screening question type not found');
 
-    if (jobScreeningQuestionOptionId) {
-      await handleForeignKeyNotFound(
-        async () =>
-          await this.jobScreeningQuestionOptionsService.findById(
-            jobScreeningQuestionOptionId,
-          ),
-        'Screening question option not found',
-      );
+      if (
+        jobScreeningQuestionType &&
+        !OPTION_INPUT_TYPES.includes(jobScreeningQuestionType.inputType)
+      ) {
+        throw new BadRequestException(
+          'Options can only be added to radio or checkbox question types',
+        );
+      }
     }
   }
 
