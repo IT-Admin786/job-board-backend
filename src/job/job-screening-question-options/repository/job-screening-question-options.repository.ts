@@ -2,10 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
-import { FindJobScreeningQuestionOptionDto } from '@/job/job-screening-question-options/dto';
+import {
+  CreateJobScreeningQuestionOptionDto,
+  FindJobScreeningQuestionOptionDto,
+} from '@/job/job-screening-question-options/dto';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
 import {
-  JobScreeningQuestionOptionCreate,
   JobScreeningQuestionOptionFindOne,
   JobScreeningQuestionOptionUpdate,
 } from '@/job/job-screening-question-options/types';
@@ -89,7 +91,7 @@ export class JobScreeningQuestionOptionRepository {
     return queryBuilder.getOne();
   }
 
-  async create(dto: JobScreeningQuestionOptionCreate) {
+  async create(dto: CreateJobScreeningQuestionOptionDto) {
     const newJobScreeningQuestionOption = this.repository.create(dto);
     return this.repository.save(newJobScreeningQuestionOption);
   }
