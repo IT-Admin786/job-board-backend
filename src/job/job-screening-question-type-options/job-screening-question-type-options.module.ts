@@ -1,7 +1,6 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
-import { JobScreeningQuestionOptionsModule } from '@/job/job-screening-question-options/job-screening-question-options.module';
 import { JobScreeningQuestionTypesModule } from '@/job/job-screening-question-types/job-screening-question-types.module';
 import {
   JobScreeningQuestionTypeOptionsAdminController,
@@ -18,7 +17,6 @@ import { JobScreeningQuestionTypeOptionsService } from './service';
       'postgres',
     ),
     JobScreeningQuestionTypesModule,
-    JobScreeningQuestionOptionsModule,
   ],
   controllers: [
     JobScreeningQuestionTypeOptionsAdminController,

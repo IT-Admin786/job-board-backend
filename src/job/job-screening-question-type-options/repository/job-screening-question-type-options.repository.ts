@@ -31,10 +31,10 @@ export class JobScreeningQuestionTypeOptionRepository {
       );
     }
 
-    if (dto.jobScreeningQuestionOptionId) {
+    if (dto.search) {
       queryBuilder.andWhere(
-        'jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId = :jobScreeningQuestionOptionId',
-        { jobScreeningQuestionOptionId: dto.jobScreeningQuestionOptionId },
+        '(jobScreeningQuestionTypeOption.label ILIKE :search OR jobScreeningQuestionTypeOption.value ILIKE :search)',
+        { search: `%${dto.search}%` },
       );
     }
 
@@ -53,7 +53,6 @@ export class JobScreeningQuestionTypeOptionRepository {
     return queryBuilder
       .setFindOptions({
         relations: {
-          jobScreeningQuestionOption: true,
           jobScreeningQuestionType: true,
         },
       })
@@ -67,10 +66,9 @@ export class JobScreeningQuestionTypeOptionRepository {
         'jobScreeningQuestionTypeOption.jobScreeningQuestionTypeId = :jobScreeningQuestionTypeId',
         { jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId },
       )
-      .andWhere(
-        'jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId = :jobScreeningQuestionOptionId',
-        { jobScreeningQuestionOptionId: dto.jobScreeningQuestionOptionId },
-      );
+      .andWhere('jobScreeningQuestionTypeOption.value = :value', {
+        value: dto.value,
+      });
 
     if (ignoreId) {
       queryBuilder.andWhere(

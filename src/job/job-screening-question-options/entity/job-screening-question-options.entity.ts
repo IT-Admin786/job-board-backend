@@ -1,47 +1,37 @@
 import {
-  Column,
   Entity,
   Index,
-  OneToMany,
+  JoinColumn,
+  ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { JobScreeningQuestionCustomOptionEntity } from '@/job/job-screening-question-custom-options/entity';
-import { JobScreeningQuestionTypeOptionEntity } from '@/job/job-screening-question-type-options/entity';
-import { StringColumn } from '@/shared/decorators';
-import { BaseEntity } from '@/shared/entity';
+import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
+import { UuidColumn } from '@/shared/decorators';
+import { BaseOptionEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_screening_question_options' })
-@Index('IDX_JOB_SCREENING_QUESTION_OPTIONS_DEACTIVATED_AT', ['deactivatedAt'])
 @Index('IDX_JOB_SCREENING_QUESTION_OPTIONS_DELETED_AT', ['deletedAt'])
-export class JobScreeningQuestionOptionEntity extends BaseEntity {
+@Index(
+  'UQ_JOB_SCREENING_QUESTION_OPTIONS',
+  ['jobScreeningQuestionId', 'value'],
+  {
+    where: 'deleted_at IS NULL',
+  },
+)
+export class JobScreeningQuestionOptionEntity extends BaseOptionEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_screening_question_option_id' })
   jobScreeningQuestionOptionId: string;
 
-  @StringColumn({ name: 'value' })
-  value: string;
-
-  @StringColumn({ name: 'label' })
-  label: string;
-
-  @Column({
-    name: 'deactivated_at',
-    type: 'timestamp',
-    nullable: true,
-  })
-  deactivatedAt: Date | null;
+  @UuidColumn({ name: 'job_screening_question_id' })
+  jobScreeningQuestionId: string;
 
   // Relations
 
-  @OneToMany(
-    () => JobScreeningQuestionTypeOptionEntity,
-    (typeOption) => typeOption.jobScreeningQuestionOption,
-  )
-  typeOptions: JobScreeningQuestionTypeOptionEntity[];
-
-  @OneToMany(
-    () => JobScreeningQuestionCustomOptionEntity,
-    (customOption) => customOption.jobScreeningQuestionOption,
-  )
-  customOptions: JobScreeningQuestionCustomOptionEntity[];
+  @ManyToOne(() => JobScreeningQuestionEntity, (question) => question.options, {
+    nullable: false,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'job_screening_question_id' })
+  jobScreeningQuestion: JobScreeningQuestionEntity;
 }

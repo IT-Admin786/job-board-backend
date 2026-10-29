@@ -8,12 +8,6 @@ export class FindJobScreeningQuestionTypeOptionPublicDto extends BaseFilterReque
     optional: true,
   })
   jobScreeningQuestionTypeId?: string;
-
-  @UuidField({
-    description: 'Filter by job screening question option id',
-    optional: true,
-  })
-  jobScreeningQuestionOptionId?: string;
 }
 
 export class FindJobScreeningQuestionTypeOptionDto extends FindJobScreeningQuestionTypeOptionPublicDto {

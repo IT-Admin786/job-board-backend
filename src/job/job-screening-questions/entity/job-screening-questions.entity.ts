@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
-import { JobScreeningQuestionCustomOptionEntity } from '@/job/job-screening-question-custom-options/entity';
+import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { BooleanColumn, StringColumn, UuidColumn } from '@/shared/decorators';
@@ -55,10 +55,10 @@ export class JobScreeningQuestionEntity extends BaseEntity {
   jobScreeningQuestionType: JobScreeningQuestionTypeEntity | null;
 
   @OneToMany(
-    () => JobScreeningQuestionCustomOptionEntity,
-    (customOption) => customOption.jobScreeningQuestion,
+    () => JobScreeningQuestionOptionEntity,
+    (option) => option.jobScreeningQuestion,
   )
-  customOptions: JobScreeningQuestionCustomOptionEntity[];
+  options: JobScreeningQuestionOptionEntity[];
 
   @OneToMany(
     () => JobScreeningIdealAnswerEntity,

@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { JobScreeningQuestionOptionsService } from '@/job/job-screening-question-options/service';
 import {
   CreateJobScreeningQuestionTypeOptionDto,
   FindJobScreeningQuestionTypeOptionDto,
@@ -23,7 +22,6 @@ export class JobScreeningQuestionTypeOptionsService {
   constructor(
     private readonly jobScreeningQuestionTypeOptionRepository: JobScreeningQuestionTypeOptionRepository,
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
-    private readonly jobScreeningQuestionOptionsService: JobScreeningQuestionOptionsService,
   ) {}
 
   async findAll(dto: FindJobScreeningQuestionTypeOptionDto) {
@@ -47,25 +45,16 @@ export class JobScreeningQuestionTypeOptionsService {
   }
 
   async create(dto: CreateJobScreeningQuestionTypeOptionDto) {
-    const { jobScreeningQuestionTypeId, value, label, deactivated } = dto;
-
-    await this.checkReferences({ jobScreeningQuestionTypeId });
-
-    // Options are shared between types, so reuse the one with the same value.
-    const jobScreeningQuestionOption =
-      (await this.jobScreeningQuestionOptionsService.findByValue(value)) ??
-      (await this.jobScreeningQuestionOptionsService.create({ value, label }));
-
+    await this.checkReferences(dto);
     await this.checkExistingJobScreeningQuestionTypeOption({
-      jobScreeningQuestionTypeId,
-      jobScreeningQuestionOptionId:
-        jobScreeningQuestionOption.jobScreeningQuestionOptionId,
+      jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId,
+      value: dto.value,
     });
 
+    const { deactivated, ...data } = dto;
+
     return this.jobScreeningQuestionTypeOptionRepository.create({
-      jobScreeningQuestionTypeId,
-      jobScreeningQuestionOptionId:
-        jobScreeningQuestionOption.jobScreeningQuestionOptionId,
+      ...data,
       deactivatedAt: deactivated ? new Date() : null,
     });
   }
@@ -78,64 +67,26 @@ export class JobScreeningQuestionTypeOptionsService {
       jobScreeningQuestionTypeOptionId,
     );
 
-    const { jobScreeningQuestionTypeId, value, label, deactivated } = dto;
+    await this.checkReferences(dto);
 
-    await this.checkReferences({ jobScreeningQuestionTypeId });
-
-    let { jobScreeningQuestionOptionId } = jobScreeningQuestionTypeOption;
-    let labelToUpdate: string | undefined;
-
-    if (value !== undefined || label !== undefined) {
-      const currentOption =
-        await this.jobScreeningQuestionOptionsService.findById(
-          jobScreeningQuestionOptionId,
-        );
-
-      if (value !== undefined && value !== currentOption.value) {
-        // Options are shared between types, so a new value links this type to
-        // the option with that value instead of renaming the shared option.
-        const jobScreeningQuestionOption =
-          (await this.jobScreeningQuestionOptionsService.findByValue(value)) ??
-          (await this.jobScreeningQuestionOptionsService.create({
-            value,
-            label: label ?? currentOption.label,
-          }));
-
-        jobScreeningQuestionOptionId =
-          jobScreeningQuestionOption.jobScreeningQuestionOptionId;
-      } else if (label !== undefined && label !== currentOption.label) {
-        labelToUpdate = label;
-      }
-    }
-
-    if (
-      jobScreeningQuestionTypeId ||
-      jobScreeningQuestionOptionId !==
-        jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId
-    ) {
+    if (dto.jobScreeningQuestionTypeId || dto.value) {
       await this.checkExistingJobScreeningQuestionTypeOption(
         {
           jobScreeningQuestionTypeId:
-            jobScreeningQuestionTypeId ??
+            dto.jobScreeningQuestionTypeId ??
             jobScreeningQuestionTypeOption.jobScreeningQuestionTypeId,
-          jobScreeningQuestionOptionId,
+          value: dto.value ?? jobScreeningQuestionTypeOption.value,
         },
         jobScreeningQuestionTypeOptionId,
       );
     }
 
-    if (labelToUpdate !== undefined) {
-      await this.jobScreeningQuestionOptionsService.update(
-        jobScreeningQuestionOptionId,
-        { label: labelToUpdate },
-      );
-    }
+    const { deactivated, ...data } = dto;
 
     return this.jobScreeningQuestionTypeOptionRepository.update(
       jobScreeningQuestionTypeOption,
       {
-        ...(jobScreeningQuestionTypeId && { jobScreeningQuestionTypeId }),
-        jobScreeningQuestionOptionId,
+        ...data,
         ...(deactivated !== undefined && {
           deactivatedAt: deactivated ? new Date() : null,
         }),
@@ -179,14 +130,13 @@ export class JobScreeningQuestionTypeOptionsService {
       throw new NotFoundException('Screening question type option not found');
     }
 
-    // The unique index only covers rows that are not deleted, so the same pair
+    // The unique index only covers rows that are not deleted, so the same value
     // may have been added again since this one was deleted.
     await this.checkExistingJobScreeningQuestionTypeOption(
       {
         jobScreeningQuestionTypeId:
           jobScreeningQuestionTypeOption.jobScreeningQuestionTypeId,
-        jobScreeningQuestionOptionId:
-          jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId,
+        value: jobScreeningQuestionTypeOption.value,
       },
       jobScreeningQuestionTypeOptionId,
     );
@@ -234,7 +184,7 @@ export class JobScreeningQuestionTypeOptionsService {
 
     if (existingJobScreeningQuestionTypeOption !== null) {
       throw new ConflictException(
-        'This option is already added to the screening question type',
+        'An option with this value is already added to the screening question type',
       );
     }
   }

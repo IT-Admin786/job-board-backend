@@ -17,7 +17,6 @@ import { JobEmploymentHistoriesModule } from './job-employment-histories/job-emp
 import { JobProfileTemplatesModule } from './job-profile-templates/job-profile-templates.module';
 import { JobProfilesModule } from './job-profiles/job-profiles.module';
 import { JobScreeningIdealAnswersModule } from './job-screening-ideal-answers/job-screening-ideal-answers.module';
-import { JobScreeningQuestionCustomOptionsModule } from './job-screening-question-custom-options/job-screening-question-custom-options.module';
 import { JobScreeningQuestionOptionsModule } from './job-screening-question-options/job-screening-question-options.module';
 import { JobScreeningQuestionTypeOptionsModule } from './job-screening-question-type-options/job-screening-question-type-options.module';
 import { JobScreeningQuestionTypesModule } from './job-screening-question-types/job-screening-question-types.module';
@@ -51,7 +50,6 @@ import { JobsModule } from './jobs/jobs.module';
     JobScreeningQuestionOptionsModule,
     JobScreeningQuestionTypeOptionsModule,
     JobScreeningQuestionsModule,
-    JobScreeningQuestionCustomOptionsModule,
     JobScreeningIdealAnswersModule,
   ],
 })
