@@ -106,3 +106,56 @@ describe('BlogsService detail tags', () => {
     );
   });
 });
+
+describe('BlogsService admin listing job category', () => {
+  const blogRepository = {
+    findAll: jest.fn(),
+    countByJobCategory: jest.fn(),
+  };
+  // Only the repository is used by findAll.
+  const service = new BlogsService(
+    blogRepository as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+  const jobCategory = { jobCategoryId: 'job-category-1', name: 'Teaching' };
+
+  beforeEach(() => {
+    blogRepository.countByJobCategory.mockResolvedValue([]);
+  });
+
+  it('keeps jobCategory unchanged when the blog has a valid category', async () => {
+    const blog = {
+      blogId: 'blog-1',
+      jobCategoryId: 'job-category-1',
+      jobCategory,
+    };
+    blogRepository.findAll.mockResolvedValue([[blog], 1]);
+
+    const result = await service.findAll({});
+
+    expect(result).toEqual({ data: [blog], total: 1, jobCategoryCounts: [] });
+    expect(result.data[0]).toHaveProperty('jobCategory', jobCategory);
+  });
+
+  it.each([
+    ['null', null],
+    ['undefined', undefined],
+    ['an empty object', {}],
+  ])('omits jobCategory when it is %s', async (_, missingJobCategory) => {
+    const blog = {
+      blogId: 'blog-1',
+      jobCategoryId: null,
+      jobCategory: missingJobCategory,
+    };
+    blogRepository.findAll.mockResolvedValue([[blog], 1]);
+
+    const result = await service.findAll({});
+
+    expect(result.data[0]).not.toHaveProperty('jobCategory');
+    expect(result.data[0]).toEqual({ blogId: 'blog-1', jobCategoryId: null });
+  });
+});

@@ -148,7 +148,7 @@ export class BlogResponseDto extends BaseResponseDto {
     type: PublicJobCategoryResponseDto,
     nullable: true,
     description:
-      'included in listings and the blog details; null when the blog has no job category',
+      'included in listings and the blog details; omitted from the admin listing when the blog has no job category',
   })
   jobCategory?: PublicJobCategoryResponseDto | null;
 

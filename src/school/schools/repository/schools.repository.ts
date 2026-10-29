@@ -2,13 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateSchoolDto,
   FindSchoolDto,
   UpdateSchoolDto,
 } from '@/school/schools/dto';
 import { SchoolEntity } from '@/school/schools/entity';
-import { SchoolFindOne } from '@/school/schools/types';
+import { SchoolFindOne, SchoolWithTeamCount } from '@/school/schools/types';
+import { EMPLOYER_ROLE } from '@/shared/constants/role';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -111,6 +113,48 @@ export class SchoolRepository {
       },
       withDeleted,
     });
+  }
+
+  // Loads the school with its (non soft-deleted) address and the number of
+  // other active employers on the same school in a single query.
+  async findWithTeamCount(
+    schoolId: string,
+    excludeContactId: string,
+  ): Promise<SchoolWithTeamCount | null> {
+    const { entities, raw } = await this.repository
+      .createQueryBuilder('school')
+      .leftJoinAndSelect('school.address', 'address')
+      .addSelect((subQuery) => {
+        return subQuery
+          .select('COUNT(*)', 'count')
+          .from(ContactEntity, 'contact')
+          .innerJoin('contact.role', 'role')
+          .where('contact.schoolId = school.schoolId')
+          .andWhere('contact.contactId != :excludeContactId', {
+            excludeContactId,
+          })
+          .andWhere('contact.deletedAt IS NULL')
+          .andWhere('contact.deactivatedAt IS NULL')
+          .andWhere('LOWER(role.name) = :employerRole', {
+            employerRole: EMPLOYER_ROLE,
+          });
+      }, 'teamMemberCount')
+      .where('school.schoolId = :schoolId', { schoolId })
+      .getRawAndEntities();
+
+    const school = entities[0];
+
+    if (!school) {
+      return null;
+    }
+
+    const teamMemberCountRaw = raw[0] as
+      { teamMemberCount: string } | undefined;
+
+    return {
+      school,
+      teamMemberCount: Number(teamMemberCountRaw?.teamMemberCount ?? 0),
+    };
   }
 
   async findByIds(schoolIds: string[]) {

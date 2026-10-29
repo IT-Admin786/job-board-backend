@@ -13,6 +13,7 @@ import {
   FindBlogPublicDto,
   UpdateBlogDto,
 } from '@/blog/blogs/dto';
+import { BlogEntity } from '@/blog/blogs/entity';
 import { BlogRepository } from '@/blog/blogs/repository';
 import { BlogFindOne } from '@/blog/blogs/types';
 import { TagsService } from '@/blog/tags/service';
@@ -38,7 +39,11 @@ export class BlogsService {
       this.blogRepository.countByJobCategory(dto),
     ]);
 
-    return { data: blogs, total, jobCategoryCounts };
+    return {
+      data: blogs.map((blog) => this.omitMissingJobCategory(blog)),
+      total,
+      jobCategoryCounts,
+    };
   }
 
   // Public listings only ever show published blogs and active categories.
@@ -315,6 +320,18 @@ export class BlogsService {
   }
 
   // ====== Helper functions ======
+
+  // The left join leaves jobCategory null when the blog has no category (or
+  // it no longer resolves); drop the key instead of returning null.
+  omitMissingJobCategory(blog: BlogEntity) {
+    if (blog.jobCategory?.jobCategoryId) {
+      return blog;
+    }
+
+    const { jobCategory: _jobCategory, ...blogWithoutJobCategory } = blog;
+
+    return blogWithoutJobCategory;
+  }
 
   // Tags filtered out by the join's status condition come back as null.
   private toTags(blogTags: BlogTagEntity[]) {
