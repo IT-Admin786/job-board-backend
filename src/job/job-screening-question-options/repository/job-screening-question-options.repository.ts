@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { FindJobScreeningQuestionOptionDto } from '@/job/job-screening-question-options/dto';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
@@ -9,7 +9,6 @@ import {
   JobScreeningQuestionOptionFindOne,
   JobScreeningQuestionOptionUpdate,
 } from '@/job/job-screening-question-options/types';
-import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -19,10 +18,22 @@ export class JobScreeningQuestionOptionRepository {
     private readonly repository: Repository<JobScreeningQuestionOptionEntity>,
   ) {}
 
-  async findAll(dto: FindJobScreeningQuestionOptionDto) {
+  async findAll(
+    dto: FindJobScreeningQuestionOptionDto,
+    schoolId?: string | null,
+  ) {
     const queryBuilder = this.repository.createQueryBuilder(
       'jobScreeningQuestionOption',
     );
+
+    this.scopeToSchool(queryBuilder, schoolId);
+
+    if (dto.jobScreeningQuestionId) {
+      queryBuilder.andWhere(
+        'jobScreeningQuestionOption.jobScreeningQuestionId = :jobScreeningQuestionId',
+        { jobScreeningQuestionId: dto.jobScreeningQuestionId },
+      );
+    }
 
     if (dto.search) {
       queryBuilder.andWhere(
@@ -31,29 +42,21 @@ export class JobScreeningQuestionOptionRepository {
       );
     }
 
-    if (dto.status === ActiveStatusEnum.INACTIVE) {
-      queryBuilder.andWhere(
-        'jobScreeningQuestionOption.deactivatedAt IS NOT NULL',
-      );
-    } else if (dto.status !== ActiveStatusEnum.ALL) {
-      queryBuilder.andWhere('jobScreeningQuestionOption.deactivatedAt IS NULL');
-    }
-
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder.getManyAndCount();
   }
 
   async findOne(dto: JobScreeningQuestionOptionFindOne, ignoreId?: string) {
-    const queryBuilder = this.repository.createQueryBuilder(
-      'jobScreeningQuestionOption',
-    );
-
-    if (dto.value) {
-      queryBuilder.andWhere('jobScreeningQuestionOption.value = :value', {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobScreeningQuestionOption')
+      .andWhere(
+        'jobScreeningQuestionOption.jobScreeningQuestionId = :jobScreeningQuestionId',
+        { jobScreeningQuestionId: dto.jobScreeningQuestionId },
+      )
+      .andWhere('jobScreeningQuestionOption.value = :value', {
         value: dto.value,
       });
-    }
 
     if (ignoreId) {
       queryBuilder.andWhere(
@@ -67,14 +70,23 @@ export class JobScreeningQuestionOptionRepository {
 
   async findById(
     jobScreeningQuestionOptionId: string,
+    schoolId?: string | null,
     withDeleted: boolean = false,
   ) {
-    return this.repository.findOne({
-      where: {
-        jobScreeningQuestionOptionId,
-      },
-      withDeleted,
-    });
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobScreeningQuestionOption')
+      .andWhere(
+        'jobScreeningQuestionOption.jobScreeningQuestionOptionId = :jobScreeningQuestionOptionId',
+        { jobScreeningQuestionOptionId },
+      );
+
+    this.scopeToSchool(queryBuilder, schoolId);
+
+    if (withDeleted) {
+      queryBuilder.withDeleted();
+    }
+
+    return queryBuilder.getOne();
   }
 
   async create(dto: JobScreeningQuestionOptionCreate) {
@@ -90,23 +102,29 @@ export class JobScreeningQuestionOptionRepository {
     return this.repository.save(jobScreeningQuestionOption);
   }
 
-  async deactivate(
-    jobScreeningQuestionOption: JobScreeningQuestionOptionEntity,
-  ) {
-    jobScreeningQuestionOption.deactivatedAt = new Date();
-    return this.repository.save(jobScreeningQuestionOption);
-  }
-
-  async activate(jobScreeningQuestionOption: JobScreeningQuestionOptionEntity) {
-    jobScreeningQuestionOption.deactivatedAt = null;
-    return this.repository.save(jobScreeningQuestionOption);
-  }
-
   async delete(jobScreeningQuestionOptionId: string) {
     return this.repository.softDelete({ jobScreeningQuestionOptionId });
   }
 
   async restore(jobScreeningQuestionOptionId: string) {
     return this.repository.restore({ jobScreeningQuestionOptionId });
+  }
+
+  // ====== Helper functions ======
+
+  // undefined means no scoping (admin). null is an employer without a school,
+  // which matches no jobs.
+  private scopeToSchool(
+    queryBuilder: SelectQueryBuilder<JobScreeningQuestionOptionEntity>,
+    schoolId?: string | null,
+  ) {
+    if (schoolId === undefined) {
+      return;
+    }
+
+    queryBuilder
+      .innerJoin('jobScreeningQuestionOption.jobScreeningQuestion', 'question')
+      .innerJoin('question.job', 'job')
+      .andWhere('job.schoolId = :schoolId', { schoolId });
   }
 }

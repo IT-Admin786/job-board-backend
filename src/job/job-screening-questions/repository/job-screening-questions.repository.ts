@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
+import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
 import { FindJobScreeningQuestionDto } from '@/job/job-screening-questions/dto';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import {
@@ -95,10 +96,9 @@ export class JobScreeningQuestionRepository {
       .setFindOptions({
         relations: {
           jobScreeningQuestionType: {
-            typeOptions: {
-              jobScreeningQuestionOption: true,
-            },
+            typeOptions: true,
           },
+          options: true,
           idealAnswers: true,
         },
       })
@@ -145,6 +145,13 @@ export class JobScreeningQuestionRepository {
 
   async restore(jobScreeningQuestionId: string) {
     return this.repository.restore({ jobScreeningQuestionId });
+  }
+
+  async deleteOptions(jobScreeningQuestionId: string) {
+    return this.repository.manager.softDelete(
+      JobScreeningQuestionOptionEntity,
+      { jobScreeningQuestionId },
+    );
   }
 
   // ====== Helper functions ======

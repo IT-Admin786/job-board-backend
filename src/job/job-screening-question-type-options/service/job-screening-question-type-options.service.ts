@@ -1,10 +1,10 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 
-import { JobScreeningQuestionOptionsService } from '@/job/job-screening-question-options/service';
 import {
   CreateJobScreeningQuestionTypeOptionDto,
   FindJobScreeningQuestionTypeOptionDto,
@@ -12,7 +12,9 @@ import {
 } from '@/job/job-screening-question-type-options/dto';
 import { JobScreeningQuestionTypeOptionRepository } from '@/job/job-screening-question-type-options/repository';
 import { JobScreeningQuestionTypeOptionFindOne } from '@/job/job-screening-question-type-options/types';
+import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
+import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 @Injectable()
@@ -20,7 +22,6 @@ export class JobScreeningQuestionTypeOptionsService {
   constructor(
     private readonly jobScreeningQuestionTypeOptionRepository: JobScreeningQuestionTypeOptionRepository,
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
-    private readonly jobScreeningQuestionOptionsService: JobScreeningQuestionOptionsService,
   ) {}
 
   async findAll(dto: FindJobScreeningQuestionTypeOptionDto) {
@@ -47,7 +48,7 @@ export class JobScreeningQuestionTypeOptionsService {
     await this.checkReferences(dto);
     await this.checkExistingJobScreeningQuestionTypeOption({
       jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId,
-      jobScreeningQuestionOptionId: dto.jobScreeningQuestionOptionId,
+      value: dto.value,
     });
 
     const { deactivated, ...data } = dto;
@@ -68,15 +69,13 @@ export class JobScreeningQuestionTypeOptionsService {
 
     await this.checkReferences(dto);
 
-    if (dto.jobScreeningQuestionTypeId || dto.jobScreeningQuestionOptionId) {
+    if (dto.jobScreeningQuestionTypeId || dto.value) {
       await this.checkExistingJobScreeningQuestionTypeOption(
         {
           jobScreeningQuestionTypeId:
             dto.jobScreeningQuestionTypeId ??
             jobScreeningQuestionTypeOption.jobScreeningQuestionTypeId,
-          jobScreeningQuestionOptionId:
-            dto.jobScreeningQuestionOptionId ??
-            jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId,
+          value: dto.value ?? jobScreeningQuestionTypeOption.value,
         },
         jobScreeningQuestionTypeOptionId,
       );
@@ -131,14 +130,13 @@ export class JobScreeningQuestionTypeOptionsService {
       throw new NotFoundException('Screening question type option not found');
     }
 
-    // The unique index only covers rows that are not deleted, so the same pair
+    // The unique index only covers rows that are not deleted, so the same value
     // may have been added again since this one was deleted.
     await this.checkExistingJobScreeningQuestionTypeOption(
       {
         jobScreeningQuestionTypeId:
           jobScreeningQuestionTypeOption.jobScreeningQuestionTypeId,
-        jobScreeningQuestionOptionId:
-          jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId,
+        value: jobScreeningQuestionTypeOption.value,
       },
       jobScreeningQuestionTypeOptionId,
     );
@@ -151,26 +149,26 @@ export class JobScreeningQuestionTypeOptionsService {
   // ====== Helper functions ======
 
   async checkReferences(dto: UpdateJobScreeningQuestionTypeOptionDto) {
-    const { jobScreeningQuestionTypeId, jobScreeningQuestionOptionId } = dto;
+    const { jobScreeningQuestionTypeId } = dto;
 
     if (jobScreeningQuestionTypeId) {
-      await handleForeignKeyNotFound(
-        async () =>
+      let jobScreeningQuestionType: JobScreeningQuestionTypeEntity | undefined;
+
+      await handleForeignKeyNotFound(async () => {
+        jobScreeningQuestionType =
           await this.jobScreeningQuestionTypesService.findById(
             jobScreeningQuestionTypeId,
-          ),
-        'Screening question type not found',
-      );
-    }
+          );
+      }, 'Screening question type not found');
 
-    if (jobScreeningQuestionOptionId) {
-      await handleForeignKeyNotFound(
-        async () =>
-          await this.jobScreeningQuestionOptionsService.findById(
-            jobScreeningQuestionOptionId,
-          ),
-        'Screening question option not found',
-      );
+      if (
+        jobScreeningQuestionType &&
+        !OPTION_INPUT_TYPES.includes(jobScreeningQuestionType.inputType)
+      ) {
+        throw new BadRequestException(
+          'Options can only be added to radio or checkbox question types',
+        );
+      }
     }
   }
 
@@ -186,7 +184,7 @@ export class JobScreeningQuestionTypeOptionsService {
 
     if (existingJobScreeningQuestionTypeOption !== null) {
       throw new ConflictException(
-        'This option is already added to the screening question type',
+        'An option with this value is already added to the screening question type',
       );
     }
   }

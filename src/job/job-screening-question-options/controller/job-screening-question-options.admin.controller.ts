@@ -37,7 +37,7 @@ export class JobScreeningQuestionOptionsAdminController {
 
   @Get()
   @ApiOperation({
-    summary: 'Find job-screening-question-options based on filters',
+    summary: 'Find job screening question options based on filters',
   })
   @ApiPaginationResponse(
     JobScreeningQuestionOptionResponseDto,
@@ -58,10 +58,7 @@ export class JobScreeningQuestionOptionsAdminController {
   }
 
   @Get(':jobScreeningQuestionOptionId')
-  @ApiOperation({
-    summary:
-      'Find job-screening-question-option based on job screening question option id',
-  })
+  @ApiOperation({ summary: 'Find job screening question option by id' })
   @ApiSuccessResponse(
     JobScreeningQuestionOptionResponseDto,
     'Screening question option retrieved',
@@ -83,7 +80,7 @@ export class JobScreeningQuestionOptionsAdminController {
   }
 
   @Post()
-  @ApiOperation({ summary: 'Create new job-screening-question-option' })
+  @ApiOperation({ summary: 'Create new job screening question option' })
   @ApiCreatedSuccessResponse(
     JobScreeningQuestionOptionResponseDto,
     'Screening question option created',
@@ -102,7 +99,7 @@ export class JobScreeningQuestionOptionsAdminController {
   }
 
   @Put(':jobScreeningQuestionOptionId')
-  @ApiOperation({ summary: 'Update job-screening-question-option data' })
+  @ApiOperation({ summary: 'Update job screening question option' })
   @ApiSuccessResponse(
     JobScreeningQuestionOptionResponseDto,
     'Screening question option updated',
@@ -125,52 +122,8 @@ export class JobScreeningQuestionOptionsAdminController {
     };
   }
 
-  @Patch(':jobScreeningQuestionOptionId/activate')
-  @ApiOperation({ summary: 'Activate the job-screening-question-option' })
-  @ApiSuccessResponse(
-    JobScreeningQuestionOptionResponseDto,
-    'Screening question option activated',
-  )
-  async activate(
-    @UuidParam('jobScreeningQuestionOptionId')
-    jobScreeningQuestionOptionId: string,
-  ): Promise<ApiResponseDto<JobScreeningQuestionOptionResponseDto>> {
-    const jobScreeningQuestionOption =
-      await this.jobScreeningQuestionOptionsService.activate(
-        jobScreeningQuestionOptionId,
-      );
-
-    return {
-      success: true,
-      message: 'Screening question option activated',
-      data: jobScreeningQuestionOption,
-    };
-  }
-
-  @Patch(':jobScreeningQuestionOptionId/deactivate')
-  @ApiOperation({ summary: 'Deactivate the job-screening-question-option' })
-  @ApiSuccessResponse(
-    JobScreeningQuestionOptionResponseDto,
-    'Screening question option deactivated',
-  )
-  async deactivate(
-    @UuidParam('jobScreeningQuestionOptionId')
-    jobScreeningQuestionOptionId: string,
-  ): Promise<ApiResponseDto<JobScreeningQuestionOptionResponseDto>> {
-    const jobScreeningQuestionOption =
-      await this.jobScreeningQuestionOptionsService.deactivate(
-        jobScreeningQuestionOptionId,
-      );
-
-    return {
-      success: true,
-      message: 'Screening question option deactivated',
-      data: jobScreeningQuestionOption,
-    };
-  }
-
   @Delete(':jobScreeningQuestionOptionId')
-  @ApiOperation({ summary: 'Delete job-screening-question-option data' })
+  @ApiOperation({ summary: 'Delete job screening question option' })
   @ApiSuccessResponseNoData('Screening question option deleted')
   async remove(
     @UuidParam('jobScreeningQuestionOptionId')
@@ -187,7 +140,7 @@ export class JobScreeningQuestionOptionsAdminController {
   }
 
   @Patch(':jobScreeningQuestionOptionId/restore')
-  @ApiOperation({ summary: 'Restore job-screening-question-option data' })
+  @ApiOperation({ summary: 'Restore job screening question option' })
   @ApiSuccessResponseNoData('Screening question option restored')
   async restore(
     @UuidParam('jobScreeningQuestionOptionId')
