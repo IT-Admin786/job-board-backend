@@ -31,10 +31,10 @@ export class JobScreeningQuestionTypeOptionRepository {
       );
     }
 
-    if (dto.jobScreeningQuestionOptionId) {
+    if (dto.search) {
       queryBuilder.andWhere(
-        'jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId = :jobScreeningQuestionOptionId',
-        { jobScreeningQuestionOptionId: dto.jobScreeningQuestionOptionId },
+        '(jobScreeningQuestionTypeOption.label ILIKE :search OR jobScreeningQuestionTypeOption.value ILIKE :search)',
+        { search: `%${dto.search}%` },
       );
     }
 
@@ -50,7 +50,13 @@ export class JobScreeningQuestionTypeOptionRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          jobScreeningQuestionType: true,
+        },
+      })
+      .getManyAndCount();
   }
 
   async findOne(dto: JobScreeningQuestionTypeOptionFindOne, ignoreId?: string) {
@@ -60,10 +66,9 @@ export class JobScreeningQuestionTypeOptionRepository {
         'jobScreeningQuestionTypeOption.jobScreeningQuestionTypeId = :jobScreeningQuestionTypeId',
         { jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId },
       )
-      .andWhere(
-        'jobScreeningQuestionTypeOption.jobScreeningQuestionOptionId = :jobScreeningQuestionOptionId',
-        { jobScreeningQuestionOptionId: dto.jobScreeningQuestionOptionId },
-      );
+      .andWhere('jobScreeningQuestionTypeOption.value = :value', {
+        value: dto.value,
+      });
 
     if (ignoreId) {
       queryBuilder.andWhere(

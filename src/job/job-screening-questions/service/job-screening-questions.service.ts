@@ -7,7 +7,10 @@ import {
 
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import {
+  JobScreeningQuestionInputType,
+  OPTION_INPUT_TYPES,
+} from '@/job/job-screening-question-types/types';
 import {
   CreateJobScreeningQuestionDto,
   FindJobScreeningQuestionDto,
@@ -108,6 +111,20 @@ export class JobScreeningQuestionsService {
           jobId: jobScreeningQuestion.jobId,
           ...this.toFindOne(source),
         },
+        jobScreeningQuestionId,
+      );
+    }
+
+    // Only custom radio and checkbox questions store their own options, so
+    // drop the ones left behind when the question moves away from that.
+    if (
+      source &&
+      (source.jobScreeningQuestionTypeId !== null ||
+        !OPTION_INPUT_TYPES.includes(
+          source.customQuestionInputType as JobScreeningQuestionInputType,
+        ))
+    ) {
+      await this.jobScreeningQuestionRepository.deleteOptions(
         jobScreeningQuestionId,
       );
     }

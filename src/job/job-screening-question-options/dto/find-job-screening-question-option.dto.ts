@@ -1,10 +1,10 @@
-import { StatusField } from '@/shared/decorators';
+import { UuidField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
-import { ActiveStatusEnum } from '@/shared/types';
 
 export class FindJobScreeningQuestionOptionDto extends BaseFilterRequestDto {
-  @StatusField({ optional: true })
-  status?: ActiveStatusEnum;
+  @UuidField({
+    description: 'Filter by job screening question id',
+    optional: true,
+  })
+  jobScreeningQuestionId?: string;
 }
-
-export class FindJobScreeningQuestionOptionPublicDto extends BaseFilterRequestDto {}

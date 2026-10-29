@@ -1,5 +1,6 @@
 import { ApiProperty, IntersectionType } from '@nestjs/swagger';
 
+import { PublicJobScreeningQuestionOptionResponseDto } from '@/job/job-screening-question-options/dto';
 import { PublicJobScreeningQuestionTypeResponseDto } from '@/job/job-screening-question-types/dto';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { BooleanField, StringField, UuidField } from '@/shared/decorators';
@@ -47,4 +48,10 @@ export class JobScreeningQuestionDetailResponseDto extends JobScreeningQuestionR
     description: 'null for custom questions',
   })
   jobScreeningQuestionType: PublicJobScreeningQuestionTypeResponseDto | null;
+
+  @ApiProperty({
+    type: [PublicJobScreeningQuestionOptionResponseDto],
+    description: 'Options of custom questions. Empty for predefined questions',
+  })
+  options: PublicJobScreeningQuestionOptionResponseDto[];
 }

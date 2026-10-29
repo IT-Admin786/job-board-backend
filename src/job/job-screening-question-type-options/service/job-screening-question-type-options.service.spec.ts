@@ -1,7 +1,6 @@
 import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 
-import { JobScreeningQuestionOptionsService } from '@/job/job-screening-question-options/service';
 import { JobScreeningQuestionTypeOptionRepository } from '@/job/job-screening-question-type-options/repository';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import { JobScreeningQuestionTypeOptionsService } from './job-screening-question-type-options.service';
@@ -20,10 +19,6 @@ describe('JobScreeningQuestionTypeOptionsService', () => {
         {
           provide: JobScreeningQuestionTypesService,
           useValue: createMock<JobScreeningQuestionTypesService>(),
-        },
-        {
-          provide: JobScreeningQuestionOptionsService,
-          useValue: createMock<JobScreeningQuestionOptionsService>(),
         },
       ],
     }).compile();
