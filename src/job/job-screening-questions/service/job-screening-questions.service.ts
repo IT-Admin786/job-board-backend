@@ -16,12 +16,8 @@ import {
   FindJobScreeningQuestionDto,
   UpdateJobScreeningQuestionDto,
 } from '@/job/job-screening-questions/dto';
-import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionRepository } from '@/job/job-screening-questions/repository';
-import {
-  JobScreeningQuestionFindOne,
-  JobScreeningQuestionSource,
-} from '@/job/job-screening-questions/types';
+import { JobScreeningQuestionFindOne } from '@/job/job-screening-questions/types';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -74,17 +70,16 @@ export class JobScreeningQuestionsService {
   async create(dto: CreateJobScreeningQuestionDto, schoolId?: string | null) {
     await this.checkJobAccess(dto.jobId, schoolId);
 
-    const source = await this.resolveQuestionSource(dto);
+    if (dto.jobScreeningQuestionTypeId) {
+      await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+    }
 
     await this.checkExistingJobScreeningQuestion({
       jobId: dto.jobId,
-      ...this.toFindOne(source),
+      question: dto.question,
     });
 
-    return this.jobScreeningQuestionRepository.create({
-      ...dto,
-      ...source,
-    });
+    return this.jobScreeningQuestionRepository.create(dto);
   }
 
   async update(
@@ -97,42 +92,40 @@ export class JobScreeningQuestionsService {
       schoolId,
     );
 
-    const isSourceChanged =
-      dto.jobScreeningQuestionTypeId !== undefined ||
-      dto.customQuestion !== undefined ||
-      dto.customQuestionInputType !== undefined;
-    const source = isSourceChanged
-      ? await this.resolveQuestionSource(dto, jobScreeningQuestion)
-      : undefined;
-
-    if (source) {
-      await this.checkExistingJobScreeningQuestion(
-        {
-          jobId: jobScreeningQuestion.jobId,
-          ...this.toFindOne(source),
-        },
-        jobScreeningQuestionId,
-      );
-    }
-
-    // Only custom radio and checkbox questions store their own options, so
-    // drop the ones left behind when the question moves away from that.
     if (
-      source &&
-      (source.jobScreeningQuestionTypeId !== null ||
-        !OPTION_INPUT_TYPES.includes(
-          source.customQuestionInputType as JobScreeningQuestionInputType,
-        ))
+      dto.jobScreeningQuestionTypeId &&
+      dto.jobScreeningQuestionTypeId !==
+        jobScreeningQuestion.jobScreeningQuestionTypeId
     ) {
-      await this.jobScreeningQuestionRepository.deleteOptions(
+      await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+    }
+
+    if (dto.question) {
+      await this.checkExistingJobScreeningQuestion(
+        { jobId: jobScreeningQuestion.jobId, question: dto.question },
         jobScreeningQuestionId,
       );
     }
 
-    return this.jobScreeningQuestionRepository.update(jobScreeningQuestion, {
-      ...dto,
-      ...source,
-    });
+    // Ideal answers are written for the old input type, so they go when it
+    // changes. Options go too unless the new type is radio or checkbox.
+    const isInputTypeChanged =
+      dto.questionInputType !== undefined &&
+      dto.questionInputType !==
+        (jobScreeningQuestion.questionInputType as JobScreeningQuestionInputType);
+
+    return this.jobScreeningQuestionRepository.update(
+      jobScreeningQuestion,
+      dto,
+      {
+        deleteOptions:
+          isInputTypeChanged &&
+          !OPTION_INPUT_TYPES.includes(
+            dto.questionInputType as JobScreeningQuestionInputType,
+          ),
+        deleteIdealAnswers: isInputTypeChanged,
+      },
+    );
   }
 
   async delete(jobScreeningQuestionId: string, schoolId?: string | null) {
@@ -170,75 +163,21 @@ export class JobScreeningQuestionsService {
     }
   }
 
-  // A question uses either a predefined type or a custom question with its
-  // input type, never both. Returns the source columns to save. On update,
-  // existing fills in the custom field the request left out.
-  async resolveQuestionSource(
-    dto: UpdateJobScreeningQuestionDto,
-    existing?: JobScreeningQuestionEntity,
-  ): Promise<JobScreeningQuestionSource> {
-    const hasCustom =
-      dto.customQuestion !== undefined ||
-      dto.customQuestionInputType !== undefined;
+  // The type is only a reference to the template the question was created
+  // from, but new questions can't point at an inactive one.
+  async checkQuestionType(jobScreeningQuestionTypeId: string) {
+    let jobScreeningQuestionType: JobScreeningQuestionTypeEntity | undefined;
 
-    if (dto.jobScreeningQuestionTypeId !== undefined && hasCustom) {
-      throw new BadRequestException(
-        'Choose a question type or write a custom question, not both',
-      );
-    }
-
-    if (dto.jobScreeningQuestionTypeId !== undefined) {
-      const jobScreeningQuestionTypeId = dto.jobScreeningQuestionTypeId;
-      let jobScreeningQuestionType: JobScreeningQuestionTypeEntity | undefined;
-
-      await handleForeignKeyNotFound(async () => {
-        jobScreeningQuestionType =
-          await this.jobScreeningQuestionTypesService.findById(
-            jobScreeningQuestionTypeId,
-          );
-      }, 'Screening question type not found');
-
-      if (jobScreeningQuestionType?.deactivatedAt) {
-        throw new BadRequestException('Screening question type is inactive');
-      }
-
-      return {
-        jobScreeningQuestionTypeId,
-        customQuestion: null,
-        customQuestionInputType: null,
-      };
-    }
-
-    if (hasCustom) {
-      const customQuestion = dto.customQuestion ?? existing?.customQuestion;
-      const customQuestionInputType =
-        dto.customQuestionInputType ?? existing?.customQuestionInputType;
-
-      if (!customQuestion || !customQuestionInputType) {
-        throw new BadRequestException(
-          'A custom question needs both the question and its input type',
+    await handleForeignKeyNotFound(async () => {
+      jobScreeningQuestionType =
+        await this.jobScreeningQuestionTypesService.findById(
+          jobScreeningQuestionTypeId,
         );
-      }
+    }, 'Screening question type not found');
 
-      return {
-        jobScreeningQuestionTypeId: null,
-        customQuestion,
-        customQuestionInputType:
-          customQuestionInputType as JobScreeningQuestionInputType,
-      };
+    if (jobScreeningQuestionType?.deactivatedAt) {
+      throw new BadRequestException('Screening question type is inactive');
     }
-
-    throw new BadRequestException(
-      'Choose a question type or write a custom question',
-    );
-  }
-
-  toFindOne(
-    source: JobScreeningQuestionSource,
-  ): Omit<JobScreeningQuestionFindOne, 'jobId'> {
-    return source.jobScreeningQuestionTypeId
-      ? { jobScreeningQuestionTypeId: source.jobScreeningQuestionTypeId }
-      : { customQuestion: source.customQuestion ?? undefined };
   }
 
   async checkExistingJobScreeningQuestion(

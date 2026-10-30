@@ -16,18 +16,14 @@ export class PublicJobScreeningQuestionResponseDto {
   @UuidField({ nullable: true })
   jobScreeningQuestionTypeId: string | null;
 
-  @StringField({
-    example: 'Are you comfortable working weekends?',
-    nullable: true,
-  })
-  customQuestion: string | null;
+  @StringField({ example: 'Are you comfortable working weekends?' })
+  question: string;
 
   @StringField({
     example: JobScreeningQuestionInputType.BOOLEAN,
     enum: JobScreeningQuestionInputType,
-    nullable: true,
   })
-  customQuestionInputType: string | null;
+  questionInputType: string;
 
   @BooleanField({ example: false })
   dealBreaker: boolean;
@@ -45,13 +41,14 @@ export class JobScreeningQuestionDetailResponseDto extends JobScreeningQuestionR
   @ApiProperty({
     type: PublicJobScreeningQuestionTypeResponseDto,
     nullable: true,
-    description: 'null for custom questions',
+    description: 'Question type the question was created from. null when none',
   })
   jobScreeningQuestionType: PublicJobScreeningQuestionTypeResponseDto | null;
 
   @ApiProperty({
     type: [PublicJobScreeningQuestionOptionResponseDto],
-    description: 'Options of custom questions. Empty for predefined questions',
+    description:
+      'Options of the question. Empty unless the input is radio or checkbox',
   })
   options: PublicJobScreeningQuestionOptionResponseDto[];
 }

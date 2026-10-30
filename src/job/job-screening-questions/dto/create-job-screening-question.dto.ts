@@ -12,27 +12,25 @@ export class CreateJobScreeningQuestionDto {
 
   @UuidField({
     description:
-      'Id of a predefined screening question type. Send either this or customQuestion with customQuestionInputType',
+      'Id of the screening question type the question was created from. Kept for reference only',
     example: '123e4567-e89b-12d3-a456-426614174000',
     optional: true,
   })
   jobScreeningQuestionTypeId?: string;
 
   @StringField({
-    description: 'Question written by the employer',
+    description: 'Question to ask the applicant',
     example: 'Are you comfortable working weekends?',
-    optional: true,
   })
-  customQuestion?: string;
+  question: string;
 
   @StringField({
-    description: 'Input type of the answer to the custom question',
+    description: 'Input type of the answer',
     example: JobScreeningQuestionInputType.BOOLEAN,
     enum: JobScreeningQuestionInputType,
-    optional: true,
   })
   @IsEnum(JobScreeningQuestionInputType)
-  customQuestionInputType?: JobScreeningQuestionInputType;
+  questionInputType: JobScreeningQuestionInputType;
 
   @BooleanField({
     description: 'Reject the applicant if the answer does not match',

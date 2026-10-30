@@ -26,11 +26,11 @@ export class JobScreeningQuestionEntity extends BaseEntity {
   @UuidColumn({ name: 'job_screening_question_type_id', nullable: true })
   jobScreeningQuestionTypeId: string | null;
 
-  @StringColumn({ name: 'custom_question', nullable: true })
-  customQuestion: string | null;
+  @StringColumn({ name: 'question' })
+  question: string;
 
-  @StringColumn({ name: 'custom_question_input_type', nullable: true })
-  customQuestionInputType: string | null;
+  @StringColumn({ name: 'question_input_type' })
+  questionInputType: string;
 
   @BooleanColumn({ name: 'deal_breaker', default: false })
   dealBreaker: boolean;
