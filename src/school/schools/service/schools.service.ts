@@ -3,14 +3,98 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { isURL } from 'class-validator';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateSchoolDto,
   FindSchoolDto,
   UpdateSchoolDto,
 } from '@/school/schools/dto';
 import { SchoolRepository } from '@/school/schools/repository';
-import { SchoolFindOne } from '@/school/schools/types';
+import {
+  ProfileCompletion,
+  ProfileSectionCompletion,
+  ProfileSectionDefinition,
+  ProfileSectionEnum,
+  SchoolFindOne,
+} from '@/school/schools/types';
+
+const isFilled = (value: string | null | undefined) =>
+  typeof value === 'string' && value.trim().length > 0;
+
+// Same check as UrlField (IsUrl) on CreateSchoolDto / UpdateSchoolDto.
+const isValidUrl = (value: string | null | undefined) =>
+  isFilled(value) && isURL(value!.trim());
+
+// Every field here counts towards the completion percentage. Optional parts
+// of the address (address line 2, state code, geo location) are not
+// required by the address model and so are not checked.
+const PROFILE_SECTIONS: ProfileSectionDefinition[] = [
+  {
+    id: ProfileSectionEnum.BASIC_INFO,
+    label: 'Basic information',
+    fields: [
+      { key: 'name', isComplete: ({ school }) => isFilled(school.name) },
+      {
+        key: 'website',
+        isComplete: ({ school }) => isValidUrl(school.website),
+      },
+      {
+        key: 'contact_mobile',
+        isComplete: ({ school }) => isFilled(school.contactMobile),
+      },
+    ],
+  },
+  {
+    id: ProfileSectionEnum.COMPANY_DESCRIPTION,
+    label: 'Company description',
+    fields: [
+      {
+        key: 'description',
+        isComplete: ({ school }) => isFilled(school.description),
+      },
+    ],
+  },
+  {
+    id: ProfileSectionEnum.COMPANY_LOGO,
+    label: 'Company logo',
+    fields: [
+      {
+        key: 'logo_url',
+        isComplete: ({ school }) => isValidUrl(school.logoUrl),
+      },
+    ],
+  },
+  {
+    id: ProfileSectionEnum.OFFICE_LOCATION,
+    label: 'Office location',
+    fields: [
+      {
+        // address is null when address_id is unset or points at a missing
+        // or soft-deleted address.
+        key: 'address',
+        isComplete: ({ school }) =>
+          !!school.address &&
+          isFilled(school.address.addressLine1) &&
+          isFilled(school.address.city) &&
+          isFilled(school.address.state) &&
+          isFilled(school.address.zipCode) &&
+          isFilled(school.address.country),
+      },
+    ],
+  },
+  {
+    id: ProfileSectionEnum.TEAM_MEMBERS,
+    label: 'Team members',
+    fields: [
+      {
+        key: 'team_members',
+        isComplete: ({ teamMemberCount }) => teamMemberCount > 0,
+      },
+    ],
+  },
+];
 
 @Injectable()
 export class SchoolsService {
@@ -34,6 +118,37 @@ export class SchoolsService {
     }
 
     return school;
+  }
+
+  // An employer without a school has every applicable field pending.
+  async getProfileCompletion(
+    employer: ContactEntity,
+  ): Promise<ProfileCompletion> {
+    const profile = employer.schoolId
+      ? await this.schoolRepository.findWithTeamCount(
+          employer.schoolId,
+          employer.contactId,
+        )
+      : null;
+
+    const sections: ProfileSectionCompletion[] = PROFILE_SECTIONS.map(
+      (section) => {
+        const completedFields = profile
+          ? section.fields.filter((field) => field.isComplete(profile)).length
+          : 0;
+        const totalFields = section.fields.length;
+
+        return {
+          id: section.id,
+          label: section.label,
+          isComplete: totalFields > 0 && completedFields === totalFields,
+          completedFields,
+          totalFields,
+        };
+      },
+    );
+
+    return this.summarizeCompletion(sections);
   }
 
   async findByIds(schoolIds: string[]) {
@@ -82,6 +197,28 @@ export class SchoolsService {
   }
 
   // ====== Helper functions ======
+
+  summarizeCompletion(sections: ProfileSectionCompletion[]): ProfileCompletion {
+    const completedFields = sections.reduce(
+      (sum, section) => sum + section.completedFields,
+      0,
+    );
+    const totalApplicableFields = sections.reduce(
+      (sum, section) => sum + section.totalFields,
+      0,
+    );
+
+    return {
+      completionPercentage:
+        totalApplicableFields === 0
+          ? 0
+          : Math.round((completedFields / totalApplicableFields) * 100),
+      completedFields,
+      totalApplicableFields,
+      completedSections: sections.filter((section) => section.isComplete),
+      pendingSections: sections.filter((section) => !section.isComplete),
+    };
+  }
 
   async checkExistingSchool(dto: SchoolFindOne, ignoreId?: string) {
     const existingDistrict = await this.schoolRepository.exists(dto, ignoreId);
