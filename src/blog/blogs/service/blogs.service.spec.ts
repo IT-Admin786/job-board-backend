@@ -107,12 +107,12 @@ describe('BlogsService detail tags', () => {
   });
 });
 
-describe('BlogsService admin listing job category', () => {
+describe('BlogsService listings job category', () => {
   const blogRepository = {
     findAll: jest.fn(),
     countByJobCategory: jest.fn(),
   };
-  // Only the repository is used by findAll.
+  // Only the repository is used by the listing methods.
   const service = new BlogsService(
     blogRepository as never,
     {} as never,
@@ -121,41 +121,32 @@ describe('BlogsService admin listing job category', () => {
     {} as never,
     {} as never,
   );
-  const jobCategory = { jobCategoryId: 'job-category-1', name: 'Teaching' };
 
   beforeEach(() => {
+    jest.clearAllMocks();
+    blogRepository.findAll.mockResolvedValue([[], 0]);
     blogRepository.countByJobCategory.mockResolvedValue([]);
   });
 
-  it('keeps jobCategory unchanged when the blog has a valid category', async () => {
-    const blog = {
-      blogId: 'blog-1',
-      jobCategoryId: 'job-category-1',
-      jobCategory,
-    };
-    blogRepository.findAll.mockResolvedValue([[blog], 1]);
+  it('only lists blogs with a job category for the admin listing', async () => {
+    const dto = { search: 'autism' };
+    const blogs = [{ blogId: 'blog-1', jobCategory: { jobCategoryId: 'c1' } }];
+    blogRepository.findAll.mockResolvedValue([blogs, 7]);
 
-    const result = await service.findAll({});
+    const result = await service.findAll(dto);
 
-    expect(result).toEqual({ data: [blog], total: 1, jobCategoryCounts: [] });
-    expect(result.data[0]).toHaveProperty('jobCategory', jobCategory);
+    expect(blogRepository.findAll).toHaveBeenCalledWith(dto, {
+      onlyWithJobCategory: true,
+    });
+    expect(result).toEqual({ data: blogs, total: 7, jobCategoryCounts: [] });
   });
 
-  it.each([
-    ['null', null],
-    ['undefined', undefined],
-    ['an empty object', {}],
-  ])('omits jobCategory when it is %s', async (_, missingJobCategory) => {
-    const blog = {
-      blogId: 'blog-1',
-      jobCategoryId: null,
-      jobCategory: missingJobCategory,
-    };
-    blogRepository.findAll.mockResolvedValue([[blog], 1]);
+  it('keeps the public listing query unchanged', async () => {
+    await service.findAllPublic({});
 
-    const result = await service.findAll({});
-
-    expect(result.data[0]).not.toHaveProperty('jobCategory');
-    expect(result.data[0]).toEqual({ blogId: 'blog-1', jobCategoryId: null });
+    expect(blogRepository.findAll).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'published' }),
+      { withActiveCategories: true },
+    );
   });
 });
