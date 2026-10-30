@@ -3,6 +3,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  ApplicantResponseDto,
+  FindApplicantsDto,
   FindRecentApplicantsDto,
   RecentApplicantResponseDto,
 } from '@/job/job-application/dto';
@@ -22,6 +24,31 @@ export class JobApplicationsEmployerController {
   constructor(
     private readonly jobApplicationsService: JobApplicationsService,
   ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: "List applicants for the logged in employer's jobs",
+  })
+  @ApiPaginationResponse(
+    ApplicantResponseDto,
+    'Applicants fetched successfully',
+  )
+  async findAll(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Query() dto: FindApplicantsDto,
+  ): Promise<ApiPaginationResponseDto<ApplicantResponseDto>> {
+    const { data, total } = await this.jobApplicationsService.findApplicants(
+      currentEmployer,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Applicants fetched successfully',
+      data,
+      total,
+    };
+  }
 
   @Get('recent')
   @ApiOperation({

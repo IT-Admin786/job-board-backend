@@ -5,10 +5,15 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
-import { FindRecentApplicantsDto } from '@/job/job-application/dto';
+import {
+  ApplicantResponseDto,
+  FindApplicantsDto,
+  FindRecentApplicantsDto,
+} from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
 import {
+  ApplicantSortByEnum,
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
@@ -134,6 +139,80 @@ describe('JobApplicationsEmployerController', () => {
       ['status', { status: JobApplicationStatusEnum.DRAFT }],
       ['status', { status: 'unknown' }],
       ['jobId', { jobId: 'not-a-uuid' }],
+    ])('rejects an invalid %s (%o)', async (property, query) => {
+      const errors = await validateQuery(query);
+
+      expect(errors.map((error) => error.property)).toEqual([property]);
+    });
+  });
+
+  it('returns applicants for the logged in employer', async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const dto = { jobId: '2c115733-0117-4a56-a9ad-79854f41e8b5' };
+    const data = [
+      { jobApplicationId: 'application-1' } as ApplicantResponseDto,
+    ];
+    const findSpy = jest
+      .spyOn(jobApplicationsService, 'findApplicants')
+      .mockResolvedValue({ data, total: 1 });
+
+    await expect(controller.findAll(employer, dto)).resolves.toEqual({
+      success: true,
+      message: 'Applicants fetched successfully',
+      data,
+      total: 1,
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, dto);
+  });
+
+  describe('applicants query validation', () => {
+    const validateQuery = (query: Record<string, unknown>) =>
+      validate(
+        plainToInstance(FindApplicantsDto, query, {
+          enableImplicitConversion: true,
+        }),
+      );
+
+    it('accepts an empty query', async () => {
+      await expect(validateQuery({})).resolves.toHaveLength(0);
+    });
+
+    it('accepts every filter together', async () => {
+      await expect(
+        validateQuery({
+          jobId: '2c115733-0117-4a56-a9ad-79854f41e8b5',
+          search: 'jane',
+          stage: JobApplicationStatusEnum.HIRED,
+          location: 'Austin',
+          dateFrom: '2026-10-01',
+          dateTo: '2026-10-31',
+          page: '2',
+          limit: '25',
+        }),
+      ).resolves.toHaveLength(0);
+    });
+
+    it('accepts every supported sort field and direction', async () => {
+      for (const sortBy of Object.values(ApplicantSortByEnum)) {
+        for (const sortOrder of Object.values(SortOrderEnum)) {
+          await expect(
+            validateQuery({ sortBy, sortOrder }),
+          ).resolves.toHaveLength(0);
+        }
+      }
+    });
+
+    it.each([
+      ['page', { page: 'first' }],
+      ['limit', { limit: '2.5' }],
+      ['sortBy', { sortBy: 'rating' }],
+      ['sortBy', { sortBy: 'applied_at; DROP TABLE x' }],
+      ['sortOrder', { sortOrder: 'sideways' }],
+      ['stage', { stage: JobApplicationStatusEnum.DRAFT }],
+      ['stage', { stage: 'unknown' }],
+      ['jobId', { jobId: 'not-a-uuid' }],
+      ['dateFrom', { dateFrom: 'yesterday' }],
+      ['dateTo', { dateTo: '2026-13-40' }],
     ])('rejects an invalid %s (%o)', async (property, query) => {
       const errors = await validateQuery(query);
 

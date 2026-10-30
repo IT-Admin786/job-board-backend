@@ -5,12 +5,14 @@ import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import {
   CreateJobApplicationDto,
+  FindApplicantsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
   UpdateJobApplicationDto,
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
+  ApplicantSortByEnum,
   AttachFilesFunction,
   CreateJobApplicationInput,
   FindOneJobApplication,
@@ -21,6 +23,7 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { createLocation, paginate } from '@/shared/utils';
 
@@ -170,6 +173,137 @@ export class JobApplicationRepository {
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder.getManyAndCount();
+  }
+
+  // Submitted applications for one school's jobs, with only the columns the
+  // applicants list shows. The job join is many-to-one, so rows can't
+  // multiply.
+  async findApplicants(schoolId: string, dto: FindApplicantsDto) {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobApplication')
+      .select([
+        'jobApplication.jobApplicationId',
+        'jobApplication.contactId',
+        'jobApplication.firstName',
+        'jobApplication.middleName',
+        'jobApplication.lastName',
+        'jobApplication.yearsOfExperience',
+        'jobApplication.status',
+        'jobApplication.appliedAt',
+        'jobApplication.city',
+        'jobApplication.state',
+        'jobApplication.country',
+      ])
+      .innerJoin('jobApplication.job', 'job')
+      .addSelect(['job.jobId', 'job.title'])
+      .where('job.schoolId = :schoolId', { schoolId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      });
+
+    if (dto.search) {
+      const search = `%${dto.search}%`;
+
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.orWhere(
+            `CONCAT_WS(' ', jobApplication.firstName, jobApplication.middleName, jobApplication.lastName) ILIKE :search`,
+            { search },
+          ).orWhere('jobApplication.email ILIKE :search', { search });
+        }),
+      );
+    }
+
+    if (dto.jobId) {
+      queryBuilder.andWhere('jobApplication.jobId = :jobId', {
+        jobId: dto.jobId,
+      });
+    }
+
+    if (dto.stage) {
+      queryBuilder.andWhere('jobApplication.status = :stage', {
+        stage: dto.stage,
+      });
+    }
+
+    if (dto.location) {
+      const location = `%${dto.location}%`;
+
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.orWhere('jobApplication.city ILIKE :location', { location })
+            .orWhere('jobApplication.state ILIKE :location', { location })
+            .orWhere('jobApplication.country ILIKE :location', { location });
+        }),
+      );
+    }
+
+    // Whole days: dateTo includes every application made on that day.
+    if (dto.dateFrom) {
+      queryBuilder.andWhere(
+        'jobApplication.appliedAt >= CAST(:dateFrom AS date)',
+        { dateFrom: dto.dateFrom },
+      );
+    }
+
+    if (dto.dateTo) {
+      queryBuilder.andWhere(
+        'jobApplication.appliedAt < CAST(:dateTo AS date) + 1',
+        { dateTo: dto.dateTo },
+      );
+    }
+
+    // Allowlisted sort columns; client input never reaches the SQL. See
+    // findRecentApplicants for why names sort by their parts.
+    const sortColumns: Record<ApplicantSortByEnum, string[]> = {
+      [ApplicantSortByEnum.APPLICATION_DATE]: ['jobApplication.appliedAt'],
+      [ApplicantSortByEnum.CANDIDATE_NAME]: [
+        'jobApplication.firstName',
+        'jobApplication.middleName',
+        'jobApplication.lastName',
+      ],
+      [ApplicantSortByEnum.EXPERIENCE]: ['jobApplication.yearsOfExperience'],
+      [ApplicantSortByEnum.CURRENT_STAGE]: ['jobApplication.status'],
+    };
+    const sortOrder = dto.sortOrder ?? SortOrderEnum.DESC;
+
+    for (const column of sortColumns[
+      dto.sortBy ?? ApplicantSortByEnum.APPLICATION_DATE
+    ]) {
+      queryBuilder.addOrderBy(column, sortOrder, 'NULLS LAST');
+    }
+    // Unique tie-breaker so pages stay stable.
+    queryBuilder.addOrderBy('jobApplication.jobApplicationId', 'ASC');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
+  // One query for a whole page: the title of each application's most recent
+  // position — a current one first, then the latest to/from date.
+  async findDesignations(
+    jobApplicationIds: string[],
+  ): Promise<Map<string, string>> {
+    if (jobApplicationIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.repository.manager
+      .createQueryBuilder(JobEmploymentHistoryEntity, 'employmentHistory')
+      .select('employmentHistory.jobApplicationId', 'jobApplicationId')
+      .addSelect('employmentHistory.title', 'title')
+      .distinctOn(['employmentHistory.jobApplicationId'])
+      .where('employmentHistory.jobApplicationId IN (:...jobApplicationIds)', {
+        jobApplicationIds,
+      })
+      .orderBy('employmentHistory.jobApplicationId')
+      .addOrderBy('employmentHistory.currentlyWorking', 'DESC', 'NULLS LAST')
+      .addOrderBy('employmentHistory.toDate', 'DESC', 'NULLS FIRST')
+      .addOrderBy('employmentHistory.fromDate', 'DESC')
+      .getRawMany<{ jobApplicationId: string; title: string }>();
+
+    return new Map(rows.map((row) => [row.jobApplicationId, row.title]));
   }
 
   async findAll(dto: FindJobApplicationDto) {
