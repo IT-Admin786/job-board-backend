@@ -1,17 +1,5 @@
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
-
-export interface JobScreeningQuestionSource {
-  jobScreeningQuestionTypeId: string | null;
-  customQuestion: string | null;
-  customQuestionInputType: JobScreeningQuestionInputType | null;
-}
-
-export type JobScreeningQuestionCreate = JobScreeningQuestionSource & {
-  jobId: string;
-  dealBreaker?: boolean;
-  isRequired?: boolean;
-};
+import { CreateJobScreeningQuestionDto } from '@/job/job-screening-questions/dto';
 
 export type JobScreeningQuestionUpdate = Partial<
-  Omit<JobScreeningQuestionCreate, 'jobId'>
+  Omit<CreateJobScreeningQuestionDto, 'jobId'>
 >;

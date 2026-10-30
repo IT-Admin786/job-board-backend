@@ -2,11 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, SelectQueryBuilder } from 'typeorm';
 
+import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
-import { FindJobScreeningQuestionDto } from '@/job/job-screening-questions/dto';
+import {
+  CreateJobScreeningQuestionDto,
+  FindJobScreeningQuestionDto,
+} from '@/job/job-screening-questions/dto';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import {
-  JobScreeningQuestionCreate,
   JobScreeningQuestionFindOne,
   JobScreeningQuestionUpdate,
 } from '@/job/job-screening-questions/types';
@@ -40,10 +43,9 @@ export class JobScreeningQuestionRepository {
     }
 
     if (dto.search) {
-      queryBuilder.andWhere(
-        'jobScreeningQuestion.customQuestion ILIKE :search',
-        { search: `%${dto.search}%` },
-      );
+      queryBuilder.andWhere('jobScreeningQuestion.question ILIKE :search', {
+        search: `%${dto.search}%`,
+      });
     }
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
@@ -54,21 +56,10 @@ export class JobScreeningQuestionRepository {
   async findOne(dto: JobScreeningQuestionFindOne, ignoreId?: string) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobScreeningQuestion')
-      .andWhere('jobScreeningQuestion.jobId = :jobId', { jobId: dto.jobId });
-
-    if (dto.jobScreeningQuestionTypeId) {
-      queryBuilder.andWhere(
-        'jobScreeningQuestion.jobScreeningQuestionTypeId = :jobScreeningQuestionTypeId',
-        { jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId },
-      );
-    }
-
-    if (dto.customQuestion) {
-      queryBuilder.andWhere(
-        'jobScreeningQuestion.customQuestion = :customQuestion',
-        { customQuestion: dto.customQuestion },
-      );
-    }
+      .andWhere('jobScreeningQuestion.jobId = :jobId', { jobId: dto.jobId })
+      .andWhere('jobScreeningQuestion.question = :question', {
+        question: dto.question,
+      });
 
     if (ignoreId) {
       queryBuilder.andWhere(
@@ -126,17 +117,39 @@ export class JobScreeningQuestionRepository {
     return queryBuilder.getOne();
   }
 
-  async create(dto: JobScreeningQuestionCreate) {
+  async create(dto: CreateJobScreeningQuestionDto) {
     const newJobScreeningQuestion = this.repository.create(dto);
     return this.repository.save(newJobScreeningQuestion);
   }
 
+  // Saving the question and dropping its stale options and ideal answers
+  // share one transaction.
   async update(
     jobScreeningQuestion: JobScreeningQuestionEntity,
     dto: JobScreeningQuestionUpdate,
+    { deleteOptions = false, deleteIdealAnswers = false } = {},
   ) {
     this.repository.merge(jobScreeningQuestion, dto);
-    return this.repository.save(jobScreeningQuestion);
+
+    return this.repository.manager.transaction(async (manager) => {
+      const { jobScreeningQuestionId } = jobScreeningQuestion;
+
+      if (deleteOptions) {
+        await manager
+          .getRepository(JobScreeningQuestionOptionEntity)
+          .softDelete({ jobScreeningQuestionId });
+      }
+
+      if (deleteIdealAnswers) {
+        await manager
+          .getRepository(JobScreeningIdealAnswerEntity)
+          .softDelete({ jobScreeningQuestionId });
+      }
+
+      return manager
+        .getRepository(JobScreeningQuestionEntity)
+        .save(jobScreeningQuestion);
+    });
   }
 
   async delete(jobScreeningQuestionId: string) {
@@ -145,13 +158,6 @@ export class JobScreeningQuestionRepository {
 
   async restore(jobScreeningQuestionId: string) {
     return this.repository.restore({ jobScreeningQuestionId });
-  }
-
-  async deleteOptions(jobScreeningQuestionId: string) {
-    return this.repository.manager.softDelete(
-      JobScreeningQuestionOptionEntity,
-      { jobScreeningQuestionId },
-    );
   }
 
   // ====== Helper functions ======
