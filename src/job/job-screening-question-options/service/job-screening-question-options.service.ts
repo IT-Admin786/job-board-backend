@@ -12,10 +12,7 @@ import {
 } from '@/job/job-screening-question-options/dto';
 import { JobScreeningQuestionOptionRepository } from '@/job/job-screening-question-options/repository';
 import { JobScreeningQuestionOptionFindOne } from '@/job/job-screening-question-options/types';
-import {
-  JobScreeningQuestionInputType,
-  OPTION_INPUT_TYPES,
-} from '@/job/job-screening-question-types/types';
+import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -153,9 +150,7 @@ export class JobScreeningQuestionOptionsService {
 
     if (
       jobScreeningQuestion &&
-      !OPTION_INPUT_TYPES.includes(
-        jobScreeningQuestion.questionInputType as JobScreeningQuestionInputType,
-      )
+      !OPTION_INPUT_TYPES.includes(jobScreeningQuestion.questionInputType)
     ) {
       throw new BadRequestException(
         'Options can only be added to questions with a radio or checkbox input',

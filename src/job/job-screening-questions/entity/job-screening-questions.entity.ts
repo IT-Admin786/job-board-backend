@@ -10,8 +10,14 @@ import {
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { JobEntity } from '@/job/jobs/entity';
-import { BooleanColumn, StringColumn, UuidColumn } from '@/shared/decorators';
+import {
+  BooleanColumn,
+  EnumColumn,
+  StringColumn,
+  UuidColumn,
+} from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_screening_questions' })
@@ -29,8 +35,11 @@ export class JobScreeningQuestionEntity extends BaseEntity {
   @StringColumn({ name: 'question' })
   question: string;
 
-  @StringColumn({ name: 'question_input_type' })
-  questionInputType: string;
+  @EnumColumn({
+    name: 'question_input_type',
+    enum: JobScreeningQuestionInputType,
+  })
+  questionInputType: JobScreeningQuestionInputType;
 
   @BooleanColumn({ name: 'deal_breaker', default: false })
   dealBreaker: boolean;

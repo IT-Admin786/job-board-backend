@@ -7,10 +7,7 @@ import {
 
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
-import {
-  JobScreeningQuestionInputType,
-  OPTION_INPUT_TYPES,
-} from '@/job/job-screening-question-types/types';
+import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
 import {
   CreateJobScreeningQuestionDto,
   FindJobScreeningQuestionDto,
@@ -111,8 +108,7 @@ export class JobScreeningQuestionsService {
     // changes. Options go too unless the new type is radio or checkbox.
     const isInputTypeChanged =
       dto.questionInputType !== undefined &&
-      dto.questionInputType !==
-        (jobScreeningQuestion.questionInputType as JobScreeningQuestionInputType);
+      dto.questionInputType !== jobScreeningQuestion.questionInputType;
 
     return this.jobScreeningQuestionRepository.update(
       jobScreeningQuestion,
@@ -120,9 +116,7 @@ export class JobScreeningQuestionsService {
       {
         deleteOptions:
           isInputTypeChanged &&
-          !OPTION_INPUT_TYPES.includes(
-            dto.questionInputType as JobScreeningQuestionInputType,
-          ),
+          !OPTION_INPUT_TYPES.includes(dto.questionInputType!),
         deleteIdealAnswers: isInputTypeChanged,
       },
     );
