@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
 
 import { ProfileSectionEnum } from '@/school/schools/types';
 import { BooleanField, NumberField, StringField } from '@/shared/decorators';
@@ -6,9 +7,10 @@ import { BooleanField, NumberField, StringField } from '@/shared/decorators';
 export class ProfileSectionCompletionResponseDto {
   @StringField({
     description: 'section id',
-    enum: ProfileSectionEnum,
     example: ProfileSectionEnum.COMPANY_LOGO,
+    enum: ProfileSectionEnum,
   })
+  @IsEnum(ProfileSectionEnum)
   id: ProfileSectionEnum;
 
   @StringField({ description: 'section label', example: 'Company logo' })
