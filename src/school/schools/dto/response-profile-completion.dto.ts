@@ -1,32 +1,43 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 import { ProfileSectionEnum } from '@/school/schools/types';
+import { BooleanField, NumberField, StringField } from '@/shared/decorators';
 
 export class ProfileSectionCompletionResponseDto {
-  @ApiProperty({ enum: ProfileSectionEnum, example: 'company_logo' })
+  @StringField({
+    description: 'section id',
+    enum: ProfileSectionEnum,
+    example: ProfileSectionEnum.COMPANY_LOGO,
+  })
   id: ProfileSectionEnum;
 
-  @ApiProperty({ example: 'Company logo' })
+  @StringField({ description: 'section label', example: 'Company logo' })
   label: string;
 
-  @ApiProperty({ example: false })
+  @BooleanField({
+    description: 'true when every field of the section is complete',
+    example: false,
+  })
   isComplete: boolean;
 
-  @ApiProperty({ example: 0 })
+  @NumberField({ description: 'completed fields of the section', example: 0 })
   completedFields: number;
 
-  @ApiProperty({ example: 1 })
+  @NumberField({ description: 'total fields of the section', example: 1 })
   totalFields: number;
 }
 
 export class ProfileCompletionResponseDto {
-  @ApiProperty({ example: 75 })
+  @NumberField({
+    description: 'round(completedFields / totalApplicableFields * 100)',
+    example: 71,
+  })
   completionPercentage: number;
 
-  @ApiProperty({ example: 6 })
+  @NumberField({ description: 'completed fields', example: 5 })
   completedFields: number;
 
-  @ApiProperty({ example: 8 })
+  @NumberField({ description: 'total applicable fields', example: 7 })
   totalApplicableFields: number;
 
   @ApiProperty({ type: [ProfileSectionCompletionResponseDto] })

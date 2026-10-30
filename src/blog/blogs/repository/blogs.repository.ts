@@ -35,9 +35,10 @@ export class BlogRepository {
   // With withActiveCategories, each blog also comes with its active
   // categories (tags); it limits the attached tags, not the blogs returned.
   async findAll(dto: FindBlogDto, withActiveCategories = false) {
-    const queryBuilder = this.createDetailQueryBuilder()
-      .leftJoin('blog.jobCategory', 'jobCategory')
-      .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name']);
+    const queryBuilder = this.createDetailQueryBuilder().leftJoinAndSelect(
+      'blog.jobCategory',
+      'jobCategory',
+    );
 
     if (withActiveCategories) {
       this.joinActiveCategories(queryBuilder);
@@ -127,8 +128,7 @@ export class BlogRepository {
     status?: BlogStatusEnum,
   ): Promise<BlogEntity | null> {
     const queryBuilder = this.createMediaDetailQueryBuilder()
-      .leftJoin('blog.jobCategory', 'jobCategory')
-      .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name'])
+      .leftJoinAndSelect('blog.jobCategory', 'jobCategory')
       .leftJoinAndSelect('blog.blogTags', 'blogTag')
       .leftJoinAndSelect('blogTag.tag', 'tag')
       .where('blog.blogId = :blogId', { blogId });
