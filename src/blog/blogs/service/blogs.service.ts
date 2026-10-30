@@ -34,9 +34,7 @@ export class BlogsService {
 
   async findAll(dto: FindBlogDto) {
     const [[blogs, total], jobCategoryCounts] = await Promise.all([
-      this.blogRepository.findAll(dto, {
-        onlyWithJobCategory: true,
-      }),
+      this.blogRepository.findAll(dto),
       this.blogRepository.countByJobCategory(dto),
     ]);
 
@@ -50,9 +48,7 @@ export class BlogsService {
     const filters = { ...dto, status: BlogFilterStatusEnum.PUBLISHED };
 
     const [[blogs, total], jobCategoryCounts] = await Promise.all([
-      this.blogRepository.findAll(filters, {
-        withActiveCategories: true,
-      }),
+      this.blogRepository.findAll(filters, true),
       this.blogRepository.countByJobCategory(filters),
     ]);
 

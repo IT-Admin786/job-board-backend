@@ -18,10 +18,3 @@ export interface JobCategoryCount {
 export type BlogListItem = Omit<BlogEntity, 'blogTags'> & {
   categories: BlogCategory[];
 };
-
-export interface FindAllBlogsOptions {
-  // Attach each blog's active categories (tags).
-  withActiveCategories?: boolean;
-  // Only return blogs whose job category exists and isn't soft-deleted.
-  onlyWithJobCategory?: boolean;
-}

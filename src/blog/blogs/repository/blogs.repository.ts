@@ -14,7 +14,6 @@ import {
   BlogCreate,
   BlogFindOne,
   BlogUpdate,
-  FindAllBlogsOptions,
   JobCategoryCount,
   SaveBlogMediaCallback,
 } from '@/blog/blogs/types';
@@ -35,24 +34,10 @@ export class BlogRepository {
 
   // With withActiveCategories, each blog also comes with its active
   // categories (tags); it limits the attached tags, not the blogs returned.
-  // With onlyWithJobCategory, blogs without a job category (or with a
-  // soft-deleted one) are left out, before pagination and the total count.
-  async findAll(
-    dto: FindBlogDto,
-    {
-      withActiveCategories = false,
-      onlyWithJobCategory = false,
-    }: FindAllBlogsOptions = {},
-  ) {
-    const queryBuilder = this.createDetailQueryBuilder();
-
-    if (onlyWithJobCategory) {
-      queryBuilder.innerJoin('blog.jobCategory', 'jobCategory');
-    } else {
-      queryBuilder.leftJoin('blog.jobCategory', 'jobCategory');
-    }
-
-    queryBuilder.addSelect(['jobCategory.jobCategoryId', 'jobCategory.name']);
+  async findAll(dto: FindBlogDto, withActiveCategories = false) {
+    const queryBuilder = this.createDetailQueryBuilder()
+      .leftJoin('blog.jobCategory', 'jobCategory')
+      .addSelect(['jobCategory.jobCategoryId', 'jobCategory.name']);
 
     if (withActiveCategories) {
       this.joinActiveCategories(queryBuilder);
