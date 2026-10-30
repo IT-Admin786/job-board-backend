@@ -20,22 +20,10 @@ export class JobScreeningQuestionOptionChanges1793271320547 implements Migration
       `ALTER TABLE "job"."job_screening_question_type_options" DROP COLUMN "job_screening_question_option_id"`,
     );
     await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" DROP COLUMN "question"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" DROP COLUMN "question_input_type"`,
-    );
-    await queryRunner.query(
       `ALTER TABLE "job"."job_screening_question_type_options" ADD "value" character varying(255) NOT NULL`,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_question_type_options" ADD "label" character varying(255) NOT NULL`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" ADD "custom_question" character varying(255)`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" ADD "custom_question_input_type" character varying(255)`,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_question_options" DROP COLUMN "job_screening_question_id"`,
@@ -71,22 +59,10 @@ export class JobScreeningQuestionOptionChanges1793271320547 implements Migration
       `ALTER TABLE "job"."job_screening_question_options" ADD "job_screening_question_id" TIMESTAMP`,
     );
     await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" DROP COLUMN "custom_question_input_type"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" DROP COLUMN "custom_question"`,
-    );
-    await queryRunner.query(
       `ALTER TABLE "job"."job_screening_question_type_options" DROP COLUMN "label"`,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_question_type_options" DROP COLUMN "value"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" ADD "question_input_type" character varying(255)`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_questions" ADD "question" character varying(255)`,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_question_type_options" ADD "job_screening_question_option_id" uuid NOT NULL`,
