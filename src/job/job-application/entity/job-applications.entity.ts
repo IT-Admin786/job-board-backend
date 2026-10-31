@@ -108,16 +108,7 @@ export class JobApplicationEntity extends BaseEntity {
   })
   referralSource: string | null;
 
-  // Postgres returns decimals as strings.
-  @Column({
-    name: 'years_of_experience',
-    type: 'decimal',
-    nullable: true,
-    transformer: {
-      to: (value?: number | null) => value,
-      from: (value: string | null) => (value === null ? null : Number(value)),
-    },
-  })
+  @Column({ name: 'years_of_experience', type: 'decimal', nullable: true })
   yearsOfExperience: number | null;
 
   @Column({ name: 'linkedin_url', type: 'text', nullable: true })
