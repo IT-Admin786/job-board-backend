@@ -176,9 +176,12 @@ export class JobApplicationRepository {
   }
 
   // Submitted applications for one school's jobs. The job join is
-  // many-to-one, so rows can't multiply. The employment history join is
-  // one-to-many, so we only want the latest history for each application.
-  async findApplicants(schoolId: string, dto: FindApplicantsDto) {
+  // many-to-one, so rows can't multiply. Employment histories are loaded
+  // afterwards for the page only, keeping the latest one per application.
+  async findApplicants(
+    schoolId: string,
+    dto: FindApplicantsDto,
+  ): Promise<[JobApplicationEntity[], number]> {
     const queryBuilder = this.repository
       .createQueryBuilder('jobApplication')
       .innerJoinAndSelect('jobApplication.job', 'job')
@@ -186,23 +189,6 @@ export class JobApplicationRepository {
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
-
-    const latestEmploymentHistoryId = queryBuilder
-      .subQuery()
-      .select('latest.jobEmploymentHistoryId')
-      .from(JobEmploymentHistoryEntity, 'latest')
-      .where('latest.jobApplicationId = jobApplication.jobApplicationId')
-      .orderBy('latest.currentlyWorking', 'DESC', 'NULLS LAST')
-      .addOrderBy('latest.toDate', 'DESC', 'NULLS FIRST')
-      .addOrderBy('latest.fromDate', 'DESC')
-      .limit(1)
-      .getQuery();
-
-    queryBuilder.leftJoinAndSelect(
-      'jobApplication.employmentHistories',
-      'employmentHistory',
-      `employmentHistory.jobEmploymentHistoryId = ${latestEmploymentHistoryId}`,
-    );
 
     if (dto.search) {
       const search = `%${dto.search}%`;
@@ -280,7 +266,37 @@ export class JobApplicationRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    const [applications, total] = await queryBuilder.getManyAndCount();
+
+    if (applications.length === 0) {
+      return [applications, total];
+    }
+
+    // Latest history for this page only: one query, DISTINCT ON keeps the
+    // first row per application in the ORDER BY.
+    const latestHistories = await this.repository.manager
+      .createQueryBuilder(JobEmploymentHistoryEntity, 'history')
+      .distinctOn(['history.jobApplicationId'])
+      .where('history.jobApplicationId IN (:...ids)', {
+        ids: applications.map((a) => a.jobApplicationId),
+      })
+      .orderBy('history.jobApplicationId')
+      .addOrderBy('history.currentlyWorking', 'DESC', 'NULLS LAST')
+      .addOrderBy('history.toDate', 'DESC', 'NULLS FIRST')
+      .addOrderBy('history.fromDate', 'DESC')
+      .addOrderBy('history.jobEmploymentHistoryId', 'DESC')
+      .getMany();
+
+    const historyByApplication = new Map(
+      latestHistories.map((h) => [h.jobApplicationId, h]),
+    );
+
+    for (const application of applications) {
+      const latest = historyByApplication.get(application.jobApplicationId);
+      application.employmentHistories = latest ? [latest] : [];
+    }
+
+    return [applications, total];
   }
 
   async findAll(dto: FindJobApplicationDto) {
