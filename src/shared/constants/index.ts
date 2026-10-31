@@ -5,3 +5,4 @@ export * from './strategy';
 export * from './oauth';
 export * from './email';
 export * from './location';
+export * from './excel';

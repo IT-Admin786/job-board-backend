@@ -248,6 +248,45 @@ export function capitalize(str: string) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
 
+// addressLine1 -> address_line_1
+export function toSnakeCase(str: string) {
+  return str
+    .replace(/([A-Z])/g, '_$1')
+    .replace(/(\d+)/g, '_$1')
+    .toLowerCase();
+}
+
+// address_line_1 -> addressLine1
+export function toCamelCase(str: string) {
+  return str.replace(/_([a-z0-9])/g, (_, char: string) => char.toUpperCase());
+}
+
+// Splits `items` into arrays of at most `size` items, e.g. to keep a bulk
+// INSERT under Postgres's limit of 65,535 parameters.
+export function chunk<Item>(items: Item[], size: number): Item[][] {
+  const chunks: Item[][] = [];
+  for (let index = 0; index < items.length; index += size) {
+    chunks.push(items.slice(index, index + size));
+  }
+  return chunks;
+}
+
+// Keeps the first item for each key, leaving out items whose key is already
+// in `seen` (keys of the items kept are added to it).
+export function uniqueBy<Item>(
+  items: Item[],
+  key: (item: Item) => string,
+  seen = new Set<string>(),
+): Item[] {
+  return items.filter((item) => {
+    const itemKey = key(item);
+    if (seen.has(itemKey)) return false;
+
+    seen.add(itemKey);
+    return true;
+  });
+}
+
 export function createLocation(latitude?: number, longitude?: number) {
   if (latitude === undefined || longitude === undefined) return null;
 
