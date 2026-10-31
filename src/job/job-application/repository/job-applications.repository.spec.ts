@@ -9,6 +9,7 @@ import {
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
+import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { JobApplicationRepository } from './job-applications.repository';
 
@@ -280,16 +281,21 @@ describe('JobApplicationRepository', () => {
       for (const method of [
         'select',
         'addSelect',
-        'innerJoin',
         'innerJoinAndSelect',
+        'leftJoinAndSelect',
         'where',
         'andWhere',
         'addOrderBy',
         'skip',
         'take',
+        'subQuery',
+        'from',
+        'orderBy',
+        'limit',
       ]) {
         queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
       }
+      queryBuilder.getQuery = jest.fn().mockReturnValue('(latest subquery)');
       queryBuilder.getManyAndCount = jest
         .fn()
         .mockResolvedValue([entities, total]);
@@ -313,7 +319,7 @@ describe('JobApplicationRepository', () => {
       ]);
     });
 
-    it("scopes to the employer's school, excludes drafts and selects only listed columns", async () => {
+    it("scopes to the employer's school and excludes drafts", async () => {
       const queryBuilder = mockQueryBuilder();
 
       await repository.findApplicants(schoolId, {});
@@ -325,17 +331,30 @@ describe('JobApplicationRepository', () => {
       expect(andWhereSql(queryBuilder)).toEqual([
         'jobApplication.status != :draftStatus',
       ]);
-      expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
+    });
+
+    it('loads the job and only the most recent employment history', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicants(schoolId, {});
+
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
         'jobApplication.job',
         'job',
       );
-      expect(queryBuilder.innerJoinAndSelect).not.toHaveBeenCalled();
-      const [selected] = queryBuilder.select.mock.calls[0] as [string[]];
-      expect(selected).not.toContain('jobApplication.email');
-      expect(selected).not.toContain('jobApplication.socialSecurityNumber');
-      expect(queryBuilder.addSelect).toHaveBeenCalledWith([
-        'job.jobId',
-        'job.title',
+      expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
+        'jobApplication.employmentHistories',
+        'employmentHistory',
+        'employmentHistory.jobEmploymentHistoryId = (latest subquery)',
+      );
+      expect(queryBuilder.from).toHaveBeenCalledWith(
+        JobEmploymentHistoryEntity,
+        'latest',
+      );
+      expect(queryBuilder.limit).toHaveBeenCalledWith(1);
+      // Only the subquery selects a column; the main query loads entities.
+      expect(queryBuilder.select.mock.calls).toEqual([
+        ['latest.jobEmploymentHistoryId'],
       ]);
     });
 
@@ -378,7 +397,7 @@ describe('JobApplicationRepository', () => {
 
       await repository.findApplicants(schoolId, {});
 
-      expect(queryBuilder.addOrderBy.mock.calls).toEqual([
+      expect(queryBuilder.addOrderBy.mock.calls.slice(2)).toEqual([
         ['jobApplication.appliedAt', 'DESC', 'NULLS LAST'],
         ['jobApplication.jobApplicationId', 'ASC'],
       ]);
@@ -404,23 +423,12 @@ describe('JobApplicationRepository', () => {
 
         await repository.findApplicants(schoolId, { sortBy, sortOrder });
 
-        expect(queryBuilder.addOrderBy.mock.calls).toEqual([
+        // The first two calls order the latest employment history subquery.
+        expect(queryBuilder.addOrderBy.mock.calls.slice(2)).toEqual([
           ...columns.map((column) => [column, sortOrder, 'NULLS LAST']),
           ['jobApplication.jobApplicationId', 'ASC'],
         ]);
       }
-    });
-  });
-
-  describe('findDesignations', () => {
-    it('returns an empty map without querying for an empty page', async () => {
-      const createQueryBuilder = jest.spyOn(
-        ormRepository.manager,
-        'createQueryBuilder',
-      );
-
-      await expect(repository.findDesignations([])).resolves.toEqual(new Map());
-      expect(createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 });

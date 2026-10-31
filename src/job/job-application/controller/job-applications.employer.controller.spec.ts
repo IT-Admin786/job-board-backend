@@ -6,7 +6,6 @@ import { validate } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
-  ApplicantResponseDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
 } from '@/job/job-application/dto';
@@ -150,7 +149,7 @@ describe('JobApplicationsEmployerController', () => {
     const employer = { schoolId: 'school-1' } as ContactEntity;
     const dto = { jobId: '2c115733-0117-4a56-a9ad-79854f41e8b5' };
     const data = [
-      { jobApplicationId: 'application-1' } as ApplicantResponseDto,
+      { jobApplicationId: 'application-1' } as JobApplicationEntity,
     ];
     const findSpy = jest
       .spyOn(jobApplicationsService, 'findApplicants')

@@ -8,7 +8,6 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
-  ApplicantResponseDto,
   CreateJobApplicationDto,
   FindApplicantsDto,
   FindJobApplicationDto,
@@ -22,7 +21,6 @@ import {
   JobApplicationConflictInput,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
-import { toApplicantResponseDto } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
@@ -136,12 +134,8 @@ export class JobApplicationsService {
     return { data, total };
   }
 
-  // Same school scoping as findRecentApplicants. Designations are loaded
-  // for the whole page in one query.
-  async findApplicants(
-    employer: ContactEntity,
-    dto: FindApplicantsDto,
-  ): Promise<{ data: ApplicantResponseDto[]; total: number }> {
+  // Same school scoping as findRecentApplicants.
+  async findApplicants(employer: ContactEntity, dto: FindApplicantsDto) {
     if (dto.dateFrom && dto.dateTo && dto.dateFrom > dto.dateTo) {
       throw new BadRequestException('dateFrom must not be after dateTo');
     }
@@ -150,20 +144,9 @@ export class JobApplicationsService {
       return { data: [], total: 0 };
     }
 
-    const [jobApplications, total] =
-      await this.jobApplicationRepository.findApplicants(
-        employer.schoolId,
-        dto,
-      );
-    const designations = await this.jobApplicationRepository.findDesignations(
-      jobApplications.map((jobApplication) => jobApplication.jobApplicationId),
-    );
-
-    const data = jobApplications.map((jobApplication) =>
-      toApplicantResponseDto(
-        jobApplication,
-        designations.get(jobApplication.jobApplicationId) ?? null,
-      ),
+    const [data, total] = await this.jobApplicationRepository.findApplicants(
+      employer.schoolId,
+      dto,
     );
 
     return { data, total };

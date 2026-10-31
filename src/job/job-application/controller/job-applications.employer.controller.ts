@@ -36,7 +36,7 @@ export class JobApplicationsEmployerController {
   async findAll(
     @CurrentContact() currentEmployer: ContactEntity,
     @Query() dto: FindApplicantsDto,
-  ): Promise<ApiPaginationResponseDto<ApplicantResponseDto>> {
+  ): Promise<ApiPaginationResponseDto<JobApplicationEntity>> {
     const { data, total } = await this.jobApplicationsService.findApplicants(
       currentEmployer,
       dto,

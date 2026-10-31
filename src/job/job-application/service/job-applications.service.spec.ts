@@ -518,7 +518,7 @@ describe('JobApplicationsService', () => {
       firstName: 'Irshad',
       middleName: null,
       lastName: 'Kurawale',
-      yearsOfExperience: '4.5',
+      yearsOfExperience: 4.5,
       status: JobApplicationStatusEnum.SHORTLISTED,
       appliedAt: new Date('2026-10-01T10:30:00.000Z'),
       city: 'Austin',
@@ -530,15 +530,12 @@ describe('JobApplicationsService', () => {
       },
     } as unknown as JobApplicationEntity;
 
-    it('maps the page and loads designations in one call', async () => {
+    it("returns the employer's school applications as the repository loads them", async () => {
       const dto = { page: 2, limit: 1 };
       jobApplicationRepository.findApplicants.mockResolvedValue([
         [jobApplication],
         3,
       ]);
-      jobApplicationRepository.findDesignations.mockResolvedValue(
-        new Map([[JOB_APPLICATION_ID, 'Resource Teacher']]),
-      );
 
       const result = await service.findApplicants(employer, dto);
 
@@ -546,47 +543,7 @@ describe('JobApplicationsService', () => {
         'school-1',
         dto,
       );
-      expect(jobApplicationRepository.findDesignations).toHaveBeenCalledTimes(
-        1,
-      );
-      expect(jobApplicationRepository.findDesignations).toHaveBeenCalledWith([
-        JOB_APPLICATION_ID,
-      ]);
-      expect(result).toEqual({
-        data: [
-          {
-            jobApplicationId: JOB_APPLICATION_ID,
-            contactId: null,
-            firstName: 'Irshad',
-            middleName: null,
-            lastName: 'Kurawale',
-            designation: 'Resource Teacher',
-            yearsOfExperience: 4.5,
-            status: JobApplicationStatusEnum.SHORTLISTED,
-            appliedAt: new Date('2026-10-01T10:30:00.000Z'),
-            city: 'Austin',
-            state: 'Texas',
-            country: null,
-            job: { jobId: JOB_ID, title: 'Special Education Teacher' },
-          },
-        ],
-        total: 3,
-      });
-    });
-
-    it('returns null designation and experience when they are missing', async () => {
-      jobApplicationRepository.findApplicants.mockResolvedValue([
-        [{ ...jobApplication, yearsOfExperience: null }],
-        1,
-      ]);
-      jobApplicationRepository.findDesignations.mockResolvedValue(new Map());
-
-      const { data } = await service.findApplicants(employer, {});
-
-      expect(data[0]).toMatchObject({
-        designation: null,
-        yearsOfExperience: null,
-      });
+      expect(result).toEqual({ data: [jobApplication], total: 3 });
     });
 
     it('returns an empty page without querying when the employer has no school', async () => {

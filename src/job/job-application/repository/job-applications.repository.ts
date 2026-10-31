@@ -175,31 +175,34 @@ export class JobApplicationRepository {
     return queryBuilder.getManyAndCount();
   }
 
-  // Submitted applications for one school's jobs, with only the columns the
-  // applicants list shows. The job join is many-to-one, so rows can't
-  // multiply.
+  // Submitted applications for one school's jobs. The job join is
+  // many-to-one, so rows can't multiply. The employment history join is
+  // one-to-many, so we only want the latest history for each application.
   async findApplicants(schoolId: string, dto: FindApplicantsDto) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobApplication')
-      .select([
-        'jobApplication.jobApplicationId',
-        'jobApplication.contactId',
-        'jobApplication.firstName',
-        'jobApplication.middleName',
-        'jobApplication.lastName',
-        'jobApplication.yearsOfExperience',
-        'jobApplication.status',
-        'jobApplication.appliedAt',
-        'jobApplication.city',
-        'jobApplication.state',
-        'jobApplication.country',
-      ])
-      .innerJoin('jobApplication.job', 'job')
-      .addSelect(['job.jobId', 'job.title'])
+      .innerJoinAndSelect('jobApplication.job', 'job')
       .where('job.schoolId = :schoolId', { schoolId })
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
+
+    const latestEmploymentHistoryId = queryBuilder
+      .subQuery()
+      .select('latest.jobEmploymentHistoryId')
+      .from(JobEmploymentHistoryEntity, 'latest')
+      .where('latest.jobApplicationId = jobApplication.jobApplicationId')
+      .orderBy('latest.currentlyWorking', 'DESC', 'NULLS LAST')
+      .addOrderBy('latest.toDate', 'DESC', 'NULLS FIRST')
+      .addOrderBy('latest.fromDate', 'DESC')
+      .limit(1)
+      .getQuery();
+
+    queryBuilder.leftJoinAndSelect(
+      'jobApplication.employmentHistories',
+      'employmentHistory',
+      `employmentHistory.jobEmploymentHistoryId = ${latestEmploymentHistoryId}`,
+    );
 
     if (dto.search) {
       const search = `%${dto.search}%`;
@@ -278,32 +281,6 @@ export class JobApplicationRepository {
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder.getManyAndCount();
-  }
-
-  // One query for a whole page: the title of each application's most recent
-  // position — a current one first, then the latest to/from date.
-  async findDesignations(
-    jobApplicationIds: string[],
-  ): Promise<Map<string, string>> {
-    if (jobApplicationIds.length === 0) {
-      return new Map();
-    }
-
-    const rows = await this.repository.manager
-      .createQueryBuilder(JobEmploymentHistoryEntity, 'employmentHistory')
-      .select('employmentHistory.jobApplicationId', 'jobApplicationId')
-      .addSelect('employmentHistory.title', 'title')
-      .distinctOn(['employmentHistory.jobApplicationId'])
-      .where('employmentHistory.jobApplicationId IN (:...jobApplicationIds)', {
-        jobApplicationIds,
-      })
-      .orderBy('employmentHistory.jobApplicationId')
-      .addOrderBy('employmentHistory.currentlyWorking', 'DESC', 'NULLS LAST')
-      .addOrderBy('employmentHistory.toDate', 'DESC', 'NULLS FIRST')
-      .addOrderBy('employmentHistory.fromDate', 'DESC')
-      .getRawMany<{ jobApplicationId: string; title: string }>();
-
-    return new Map(rows.map((row) => [row.jobApplicationId, row.title]));
   }
 
   async findAll(dto: FindJobApplicationDto) {
