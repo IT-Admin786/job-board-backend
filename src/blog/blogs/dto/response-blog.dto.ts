@@ -4,7 +4,7 @@ import { BlogMediaResponseDto } from '@/blog/blog-media/dto';
 import { TagResponseDto } from '@/blog/tags/dto';
 import { BlogStatusEnum } from '@/blog/types';
 import { PublicJobCategoryResponseDto } from '@/job/job-categories/dto';
-import { JobResponseOmitDto } from '@/job/jobs/dto';
+import { JobResponseDto } from '@/job/jobs/dto';
 import {
   DateField,
   StringField,
@@ -205,8 +205,8 @@ export class BlogPublicDetailResponseDto extends BlogDetailResponseDto {
   declare jobCategory: PublicJobCategoryResponseDto;
 
   @ApiProperty({
-    type: [JobResponseOmitDto],
+    type: [JobResponseDto],
     description: "up to 10 newest jobs in the blog's job category",
   })
-  latestJobs: JobResponseOmitDto[];
+  latestJobs: JobResponseDto[];
 }

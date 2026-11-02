@@ -66,12 +66,20 @@ export class JobScreeningQuestionEntity extends BaseEntity {
   @OneToMany(
     () => JobScreeningQuestionOptionEntity,
     (option) => option.jobScreeningQuestion,
+    {
+      cascade: true,
+      orphanedRowAction: 'delete',
+    },
   )
   options: JobScreeningQuestionOptionEntity[];
 
   @OneToMany(
     () => JobScreeningIdealAnswerEntity,
     (idealAnswer) => idealAnswer.jobScreeningQuestion,
+    {
+      cascade: true,
+      orphanedRowAction: 'delete',
+    },
   )
   idealAnswers: JobScreeningIdealAnswerEntity[];
 }

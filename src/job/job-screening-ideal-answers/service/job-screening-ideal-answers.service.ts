@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -10,7 +11,11 @@ import {
   UpdateJobScreeningIdealAnswerDto,
 } from '@/job/job-screening-ideal-answers/dto';
 import { JobScreeningIdealAnswerRepository } from '@/job/job-screening-ideal-answers/repository';
-import { JobScreeningIdealAnswerFindOne } from '@/job/job-screening-ideal-answers/types';
+import {
+  JobScreeningIdealAnswerFindOne,
+  JobScreeningIdealAnswerValues,
+} from '@/job/job-screening-ideal-answers/types';
+import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
@@ -49,7 +54,7 @@ export class JobScreeningIdealAnswersService {
     schoolId?: string | null,
   ) {
     // findById is scoped too, so employers can only answer their own questions.
-    await handleForeignKeyNotFound(
+    const jobScreeningQuestion = await handleForeignKeyNotFound(
       async () =>
         await this.jobScreeningQuestionsService.findById(
           dto.jobScreeningQuestionId,
@@ -58,10 +63,14 @@ export class JobScreeningIdealAnswersService {
       'Screening question not found',
     );
 
-    await this.checkExistingJobScreeningIdealAnswer({
-      jobScreeningQuestionId: dto.jobScreeningQuestionId,
-      idealAnswer: dto.idealAnswer,
-    });
+    this.validateIdealAnswerValues(jobScreeningQuestion.questionInputType, dto);
+
+    if (dto.idealAnswer) {
+      await this.checkExistingJobScreeningIdealAnswer({
+        jobScreeningQuestionId: dto.jobScreeningQuestionId,
+        idealAnswer: dto.idealAnswer,
+      });
+    }
 
     return this.jobScreeningIdealAnswerRepository.create(dto);
   }
@@ -75,6 +84,28 @@ export class JobScreeningIdealAnswersService {
       jobScreeningIdealAnswerId,
       schoolId,
     );
+
+    const jobScreeningQuestion =
+      await this.jobScreeningQuestionsService.findById(
+        jobScreeningIdealAnswer.jobScreeningQuestionId,
+        schoolId,
+      );
+
+    // Validate the values the record will have after the update.
+    this.validateIdealAnswerValues(jobScreeningQuestion.questionInputType, {
+      idealAnswer:
+        dto.idealAnswer !== undefined
+          ? dto.idealAnswer
+          : jobScreeningIdealAnswer.idealAnswer,
+      minValue:
+        dto.minValue !== undefined
+          ? dto.minValue
+          : jobScreeningIdealAnswer.minValue,
+      maxValue:
+        dto.maxValue !== undefined
+          ? dto.maxValue
+          : jobScreeningIdealAnswer.maxValue,
+    });
 
     if (dto.idealAnswer) {
       await this.checkExistingJobScreeningIdealAnswer(
@@ -101,6 +132,43 @@ export class JobScreeningIdealAnswersService {
   }
 
   // ====== Helper functions ======
+
+  // Numeric questions accept an exact answer and/or a min/max range.
+  // Other input types need an exact answer and no range.
+  validateIdealAnswerValues(
+    questionInputType: JobScreeningQuestionInputType,
+    values: JobScreeningIdealAnswerValues,
+  ) {
+    const { idealAnswer, minValue, maxValue } = values;
+    const hasMin = minValue !== undefined && minValue !== null;
+    const hasMax = maxValue !== undefined && maxValue !== null;
+
+    if (questionInputType !== JobScreeningQuestionInputType.NUMERIC) {
+      if (hasMin || hasMax) {
+        throw new BadRequestException(
+          'Min and max values are only allowed for numeric questions',
+        );
+      }
+
+      if (!idealAnswer) {
+        throw new BadRequestException('Ideal answer is required');
+      }
+
+      return;
+    }
+
+    if (!idealAnswer && !hasMin && !hasMax) {
+      throw new BadRequestException(
+        'Provide an ideal answer or a min/max value',
+      );
+    }
+
+    if (hasMin && hasMax && minValue > maxValue) {
+      throw new BadRequestException(
+        'Min value cannot be greater than max value',
+      );
+    }
+  }
 
   async checkExistingJobScreeningIdealAnswer(
     dto: JobScreeningIdealAnswerFindOne,

@@ -1,7 +1,14 @@
 import { ApiProperty, IntersectionType } from '@nestjs/swagger';
 
-import { PublicJobScreeningQuestionOptionResponseDto } from '@/job/job-screening-question-options/dto';
-import { PublicJobScreeningQuestionTypeResponseDto } from '@/job/job-screening-question-types/dto';
+import { JobScreeningIdealAnswerResponseDto } from '@/job/job-screening-ideal-answers/dto';
+import {
+  JobScreeningQuestionOptionResponseDto,
+  PublicJobScreeningQuestionOptionResponseDto,
+} from '@/job/job-screening-question-options/dto';
+import {
+  JobScreeningQuestionTypeResponseDto,
+  PublicJobScreeningQuestionTypeResponseDto,
+} from '@/job/job-screening-question-types/dto';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { BooleanField, StringField, UuidField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
@@ -51,4 +58,26 @@ export class JobScreeningQuestionDetailResponseDto extends JobScreeningQuestionR
       'Options of the question. Empty unless the input is radio or checkbox',
   })
   options: PublicJobScreeningQuestionOptionResponseDto[];
+}
+
+export class JobScreeningQuestionSingleResponseDto extends JobScreeningQuestionResponseDto {
+  @ApiProperty({
+    type: JobScreeningQuestionTypeResponseDto,
+    nullable: true,
+    description: 'Question type the question was created from. null when none',
+  })
+  jobScreeningQuestionType: JobScreeningQuestionTypeResponseDto | null;
+
+  @ApiProperty({
+    type: [JobScreeningQuestionOptionResponseDto],
+    description:
+      'Options of the question. Empty unless the input is radio or checkbox',
+  })
+  options: JobScreeningQuestionOptionResponseDto[];
+
+  @ApiProperty({
+    type: [JobScreeningIdealAnswerResponseDto],
+    description: 'Ideal answers used to screen the applicant',
+  })
+  idealAnswers: JobScreeningIdealAnswerResponseDto[];
 }

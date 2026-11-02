@@ -4,12 +4,10 @@ import { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
-import {
-  CreateJobScreeningQuestionDto,
-  FindJobScreeningQuestionDto,
-} from '@/job/job-screening-questions/dto';
+import { FindJobScreeningQuestionDto } from '@/job/job-screening-questions/dto';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import {
+  JobScreeningQuestionCreate,
   JobScreeningQuestionFindOne,
   JobScreeningQuestionUpdate,
 } from '@/job/job-screening-questions/types';
@@ -117,13 +115,30 @@ export class JobScreeningQuestionRepository {
     return queryBuilder.getOne();
   }
 
-  async create(dto: CreateJobScreeningQuestionDto) {
-    const newJobScreeningQuestion = this.repository.create(dto);
+  // Current options and ideal answers of a question. Kept apart from
+  // findById so update can check the ids it is sent against them.
+  async findAnswers(jobScreeningQuestionId: string) {
+    const [options, idealAnswers] = await Promise.all([
+      this.repository.manager
+        .getRepository(JobScreeningQuestionOptionEntity)
+        .findBy({ jobScreeningQuestionId }),
+      this.repository.manager
+        .getRepository(JobScreeningIdealAnswerEntity)
+        .findBy({ jobScreeningQuestionId }),
+    ]);
+
+    return { options, idealAnswers };
+  }
+
+  // Options and ideal answers are inserted through the relation cascade.
+  async create(data: JobScreeningQuestionCreate) {
+    const newJobScreeningQuestion = this.repository.create(data);
     return this.repository.save(newJobScreeningQuestion);
   }
 
   // Saving the question and dropping its stale options and ideal answers
-  // share one transaction.
+  // share one transaction. When data has options or idealAnswers, the cascade
+  // saves that list and deletes the rows left out of it.
   async update(
     jobScreeningQuestion: JobScreeningQuestionEntity,
     dto: JobScreeningQuestionUpdate,

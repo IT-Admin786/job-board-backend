@@ -1,4 +1,5 @@
 import {
+  Column,
   Entity,
   Index,
   JoinColumn,
@@ -22,8 +23,15 @@ export class JobScreeningIdealAnswerEntity extends BaseEntity {
   @UuidColumn({ name: 'job_screening_question_id' })
   jobScreeningQuestionId: string;
 
-  @StringColumn({ name: 'ideal_answer' })
-  idealAnswer: string;
+  // null when the question is numeric and the answer is a min/max range.
+  @StringColumn({ name: 'ideal_answer', nullable: true })
+  idealAnswer: string | null;
+
+  @Column({ name: 'min_value', type: 'double precision', nullable: true })
+  minValue: number | null;
+
+  @Column({ name: 'max_value', type: 'double precision', nullable: true })
+  maxValue: number | null;
 
   // Relations
 

@@ -1,7 +1,18 @@
-import { IsEnum } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsArray, IsEnum, IsOptional, ValidateNested } from 'class-validator';
 
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
-import { BooleanField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  JsonNested,
+  NumberField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
+import {
+  JobScreeningIdealAnswerItemDto,
+  JobScreeningQuestionOptionItemDto,
+} from './job-screening-question-item.dto';
 
 export class CreateJobScreeningQuestionDto {
   @UuidField({
@@ -45,4 +56,46 @@ export class CreateJobScreeningQuestionDto {
     optional: true,
   })
   isRequired?: boolean;
+
+  @ApiProperty({
+    type: [JobScreeningQuestionOptionItemDto],
+    required: false,
+    description:
+      'Options of a radio or checkbox question. On update the list replaces the current options: ones left out are removed',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @JsonNested(() => JobScreeningQuestionOptionItemDto)
+  options?: JobScreeningQuestionOptionItemDto[];
+
+  @ApiProperty({
+    type: [JobScreeningIdealAnswerItemDto],
+    required: false,
+    description:
+      'Exact answers the employer expects. On update the list replaces the current ideal answers: ones left out are removed',
+  })
+  @IsOptional()
+  @IsArray()
+  @ValidateNested({ each: true })
+  @JsonNested(() => JobScreeningIdealAnswerItemDto)
+  idealAnswers?: JobScreeningIdealAnswerItemDto[];
+
+  @NumberField({
+    description:
+      'Lowest accepted answer of a numeric question. null for no lower limit',
+    example: 2,
+    optional: true,
+    nullable: true,
+  })
+  minValue?: number | null;
+
+  @NumberField({
+    description:
+      'Highest accepted answer of a numeric question. null for no upper limit',
+    example: 10,
+    optional: true,
+    nullable: true,
+  })
+  maxValue?: number | null;
 }
