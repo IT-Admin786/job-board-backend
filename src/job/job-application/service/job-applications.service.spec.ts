@@ -566,4 +566,96 @@ describe('JobApplicationsService', () => {
       expect(jobApplicationRepository.findApplicants).not.toHaveBeenCalled();
     });
   });
+
+  describe('findApplicantDetails', () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+
+    const resume = {
+      jobAttachmentId: 'attachment-1',
+      name: 'resume.pdf',
+      attachmentUrl: 'https://example.com/resume.pdf',
+      mimeType: 'application/pdf',
+      size: 102400,
+    };
+
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      jobId: JOB_ID,
+      firstName: 'Irshad',
+      yearsOfExperience: '4.5',
+      status: JobApplicationStatusEnum.APPLIED,
+      contact: {
+        contactId: 'contact-1',
+        profileUrl: 'https://example.com/p.jpg',
+      },
+      resume,
+      coverLetter: null,
+      reviewer: null,
+      job: { jobId: JOB_ID, title: 'Special Education Teacher' },
+    } as unknown as JobApplicationEntity;
+
+    it('queries within the employer school and flattens the profile picture', async () => {
+      jobApplicationRepository.findApplicantDetails.mockResolvedValue(
+        jobApplication,
+      );
+
+      const result = await service.findApplicantDetails(
+        employer,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(
+        jobApplicationRepository.findApplicantDetails,
+      ).toHaveBeenCalledWith('school-1', JOB_APPLICATION_ID);
+      expect(result).toEqual({
+        jobApplicationId: JOB_APPLICATION_ID,
+        jobId: JOB_ID,
+        firstName: 'Irshad',
+        yearsOfExperience: '4.5',
+        status: JobApplicationStatusEnum.APPLIED,
+        profilePicture: 'https://example.com/p.jpg',
+        resume,
+        coverLetter: null,
+        reviewer: null,
+        job: { jobId: JOB_ID, title: 'Special Education Teacher' },
+      });
+      expect(result).not.toHaveProperty('contact');
+    });
+
+    it('returns a null profile picture when the applicant has no contact', async () => {
+      jobApplicationRepository.findApplicantDetails.mockResolvedValue({
+        ...jobApplication,
+        contact: null,
+      });
+
+      const result = await service.findApplicantDetails(
+        employer,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(result.profilePicture).toBeNull();
+    });
+
+    it('throws NotFoundException when the application is not in the employer school', async () => {
+      jobApplicationRepository.findApplicantDetails.mockResolvedValue(null);
+
+      await expect(
+        service.findApplicantDetails(employer, JOB_APPLICATION_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws NotFoundException without querying when the employer has no school', async () => {
+      jobApplicationRepository.findApplicantDetails.mockClear();
+
+      await expect(
+        service.findApplicantDetails(
+          { schoolId: null } as ContactEntity,
+          JOB_APPLICATION_ID,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(
+        jobApplicationRepository.findApplicantDetails,
+      ).not.toHaveBeenCalled();
+    });
+  });
 });

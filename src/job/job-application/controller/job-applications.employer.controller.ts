@@ -3,6 +3,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  ApplicantDetailsResponseDto,
   ApplicantResponseDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
@@ -10,8 +11,12 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
-import { ApiPaginationResponse } from '@/shared/decorators';
-import { ApiPaginationResponseDto } from '@/shared/dto';
+import {
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  UuidParam,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import {
   CurrentContact,
   EmployerAuth,
@@ -73,6 +78,31 @@ export class JobApplicationsEmployerController {
       message: 'Recent applicants fetched successfully',
       data,
       total,
+    };
+  }
+
+  // Declared after 'recent' so that path isn't captured as an id.
+  @Get(':jobApplicationId')
+  @ApiOperation({
+    summary: "Get an applicant's profile details for the logged in employer",
+  })
+  @ApiSuccessResponse(
+    ApplicantDetailsResponseDto,
+    'Applicant details fetched successfully',
+  )
+  async findApplicantDetails(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+  ): Promise<ApiResponseDto<ApplicantDetailsResponseDto>> {
+    const data = await this.jobApplicationsService.findApplicantDetails(
+      currentEmployer,
+      jobApplicationId,
+    );
+
+    return {
+      success: true,
+      message: 'Applicant details fetched successfully',
+      data,
     };
   }
 }

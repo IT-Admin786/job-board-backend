@@ -6,6 +6,7 @@ import { validate } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  ApplicantDetailsResponseDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
 } from '@/job/job-application/dto';
@@ -217,5 +218,23 @@ describe('JobApplicationsEmployerController', () => {
 
       expect(errors.map((error) => error.property)).toEqual([property]);
     });
+  });
+
+  it('returns applicant details for the logged in employer', async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const jobApplicationId = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+    const data = { jobApplicationId } as ApplicantDetailsResponseDto;
+    const findSpy = jest
+      .spyOn(jobApplicationsService, 'findApplicantDetails')
+      .mockResolvedValue(data);
+
+    await expect(
+      controller.findApplicantDetails(employer, jobApplicationId),
+    ).resolves.toEqual({
+      success: true,
+      message: 'Applicant details fetched successfully',
+      data,
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, jobApplicationId);
   });
 });

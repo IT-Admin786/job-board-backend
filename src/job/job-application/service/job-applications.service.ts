@@ -8,6 +8,7 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  ApplicantDetailsResponseDto,
   CreateJobApplicationDto,
   FindApplicantsDto,
   FindJobApplicationDto,
@@ -150,6 +151,38 @@ export class JobApplicationsService {
     );
 
     return { data, total };
+  }
+
+  // Same school scoping as findApplicants: an application from another
+  // school (or a draft) is reported as not found rather than forbidden, so
+  // its existence isn't revealed.
+  async findApplicantDetails(
+    employer: ContactEntity,
+    jobApplicationId: string,
+  ): Promise<ApplicantDetailsResponseDto> {
+    const jobApplication = employer.schoolId
+      ? await this.jobApplicationRepository.findApplicantDetails(
+          employer.schoolId,
+          jobApplicationId,
+        )
+      : null;
+
+    if (!jobApplication) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    // contact is only joined for the profile picture.
+    const { contact, yearsOfExperience, ...details } = jobApplication;
+
+    return {
+      ...details,
+      // Postgres decimals are returned as strings.
+      yearsOfExperience: yearsOfExperience as unknown as string | null,
+      profilePicture: contact?.profileUrl ?? null,
+      resume: jobApplication.resume ?? null,
+      coverLetter: jobApplication.coverLetter ?? null,
+      reviewer: jobApplication.reviewer ?? null,
+    };
   }
 
   async findById(jobApplicationId: string) {

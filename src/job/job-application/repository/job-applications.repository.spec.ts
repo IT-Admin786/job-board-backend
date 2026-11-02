@@ -411,4 +411,91 @@ describe('JobApplicationRepository', () => {
       }
     });
   });
+
+  describe('findApplicantDetails', () => {
+    const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
+    const jobApplicationId = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+
+    const mockQueryBuilder = (entity: JobApplicationEntity | null = null) => {
+      const queryBuilder: Record<string, jest.Mock> = {};
+      for (const method of [
+        'select',
+        'addSelect',
+        'innerJoin',
+        'leftJoin',
+        'where',
+        'andWhere',
+      ]) {
+        queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+      }
+      queryBuilder.getOne = jest.fn().mockResolvedValue(entity);
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(queryBuilder as never);
+      return queryBuilder;
+    };
+
+    it('returns null when no application matches', async () => {
+      mockQueryBuilder();
+
+      await expect(
+        repository.findApplicantDetails(schoolId, jobApplicationId),
+      ).resolves.toBeNull();
+    });
+
+    it("scopes to the id, the employer's school and excludes drafts", async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicantDetails(schoolId, jobApplicationId);
+
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'jobApplication.jobApplicationId = :jobApplicationId',
+        { jobApplicationId },
+      );
+      expect(queryBuilder.andWhere.mock.calls).toEqual([
+        ['job.schoolId = :schoolId', { schoolId }],
+        [
+          'jobApplication.status != :draftStatus',
+          { draftStatus: JobApplicationStatusEnum.DRAFT },
+        ],
+      ]);
+    });
+
+    it('joins the job, contact, reviewer and attachments in one query', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicantDetails(schoolId, jobApplicationId);
+
+      expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
+        'jobApplication.job',
+        'job',
+      );
+      expect(queryBuilder.leftJoin.mock.calls).toEqual([
+        ['jobApplication.contact', 'contact'],
+        ['jobApplication.reviewer', 'reviewer'],
+        ['jobApplication.resume', 'resume'],
+        ['jobApplication.coverLetter', 'coverLetter'],
+      ]);
+    });
+
+    it('does not select sensitive applicant columns', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicantDetails(schoolId, jobApplicationId);
+
+      const selected = [
+        ...(queryBuilder.select.mock.calls as [string[]][]),
+        ...(queryBuilder.addSelect.mock.calls as [string[]][]),
+      ].flatMap(([columns]: [string[]]) => columns);
+      for (const column of [
+        'jobApplication.socialSecurityNumber',
+        'jobApplication.dob',
+        'jobApplication.ethincity',
+        'jobApplication.eSignature',
+        'jobApplication.gender',
+      ]) {
+        expect(selected).not.toContain(column);
+      }
+    });
+  });
 });

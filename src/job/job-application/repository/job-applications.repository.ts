@@ -394,6 +394,69 @@ export class JobApplicationRepository {
     return await this.repository.save(jobApplication, { reload: true });
   }
 
+  // Single query for the employer's applicant details screen. Scoped to the
+  // employer's school like findApplicants, so another school's application
+  // reads as not found. Columns are allowlisted to keep sensitive fields
+  // (social security number, dob, ethnicity, e-signature) out of the result.
+  async findApplicantDetails(schoolId: string, jobApplicationId: string) {
+    const attachmentColumns = (alias: string) =>
+      ['jobAttachmentId', 'name', 'attachmentUrl', 'mimeType', 'size'].map(
+        (column) => `${alias}.${column}`,
+      );
+
+    return this.repository
+      .createQueryBuilder('jobApplication')
+      .select([
+        'jobApplication.jobApplicationId',
+        'jobApplication.jobId',
+        'jobApplication.contactId',
+        'jobApplication.firstName',
+        'jobApplication.middleName',
+        'jobApplication.lastName',
+        'jobApplication.email',
+        'jobApplication.primaryMobile',
+        'jobApplication.alternateMobile',
+        'jobApplication.linkedinUrl',
+        'jobApplication.yearsOfExperience',
+        'jobApplication.city',
+        'jobApplication.state',
+        'jobApplication.country',
+        'jobApplication.postalCode',
+        'jobApplication.status',
+        'jobApplication.appliedAt',
+        'jobApplication.reviewedAt',
+        'jobApplication.remark',
+        'jobApplication.isAuthorizedToWork',
+        'jobApplication.willingToRelocate',
+        'jobApplication.referralSource',
+        'jobApplication.preferredContactMethod',
+        'jobApplication.createdAt',
+        'jobApplication.updatedAt',
+      ])
+      .innerJoin('jobApplication.job', 'job')
+      .addSelect(['job.jobId', 'job.title'])
+      .leftJoin('jobApplication.contact', 'contact')
+      .addSelect(['contact.contactId', 'contact.profileUrl'])
+      .leftJoin('jobApplication.reviewer', 'reviewer')
+      .addSelect([
+        'reviewer.contactId',
+        'reviewer.firstName',
+        'reviewer.lastName',
+      ])
+      .leftJoin('jobApplication.resume', 'resume')
+      .addSelect(attachmentColumns('resume'))
+      .leftJoin('jobApplication.coverLetter', 'coverLetter')
+      .addSelect(attachmentColumns('coverLetter'))
+      .where('jobApplication.jobApplicationId = :jobApplicationId', {
+        jobApplicationId,
+      })
+      .andWhere('job.schoolId = :schoolId', { schoolId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      })
+      .getOne();
+  }
+
   async findById(jobApplicationId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: { jobApplicationId },
