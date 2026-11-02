@@ -89,8 +89,8 @@ export class BlogRepository {
 
   // Blog count per active job category, honouring the search and status
   // filters but not tagId, jobCategoryId or pagination, so every category
-  // keeps its full count. The filters sit in the join condition, so job
-  // categories without matching blogs still come back with a count of 0.
+  // keeps its full count. Job categories without matching blogs are
+  // dropped by the HAVING clause.
   async countByJobCategory(dto: FindBlogDto): Promise<JobCategoryCount[]> {
     const blogConditions = [
       'blog.jobCategoryId = jobCategory.jobCategoryId',
@@ -116,6 +116,7 @@ export class BlogRepository {
       })
       .where('jobCategory.deactivatedAt IS NULL')
       .groupBy('jobCategory.jobCategoryId')
+      .having('COUNT(DISTINCT blog.blogId) > 0')
       .orderBy('jobCategory.name', 'ASC')
       .getRawMany<JobCategoryCount>();
   }

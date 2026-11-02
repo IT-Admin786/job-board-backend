@@ -106,3 +106,46 @@ describe('BlogsService detail tags', () => {
     );
   });
 });
+
+describe('BlogsService public listing', () => {
+  const blogRepository = {
+    findAll: jest.fn(),
+    countByJobCategory: jest.fn(),
+  };
+  const service = new BlogsService(
+    blogRepository as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+    {} as never,
+  );
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  it('returns the job category counts from the repository', async () => {
+    const jobCategoryCounts = [
+      { jobCategoryId: 'category-1', name: 'Autism', blogCount: 2 },
+    ];
+    blogRepository.findAll.mockResolvedValue([[], 0]);
+    blogRepository.countByJobCategory.mockResolvedValue(jobCategoryCounts);
+
+    const result = await service.findAllPublic({});
+
+    expect(blogRepository.countByJobCategory).toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'published' }),
+    );
+    expect(result.jobCategoryCounts).toEqual(jobCategoryCounts);
+  });
+
+  it('returns empty job category counts when no category has blogs', async () => {
+    blogRepository.findAll.mockResolvedValue([[], 0]);
+    blogRepository.countByJobCategory.mockResolvedValue([]);
+
+    const result = await service.findAllPublic({});
+
+    expect(result).toEqual({ blogs: [], jobCategoryCounts: [], total: 0 });
+  });
+});

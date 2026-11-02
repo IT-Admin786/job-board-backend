@@ -3,3 +3,4 @@ export * from './affinda.types';
 export * from './job-application.types';
 export * from './resume.types';
 export * from './recent-applicant';
+export * from './applicant';

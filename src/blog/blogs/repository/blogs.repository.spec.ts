@@ -11,6 +11,7 @@ import { BlogRepository } from './blogs.repository';
 
 describe('BlogRepository', () => {
   let repository: BlogRepository;
+  let blogRepository: Repository<BlogEntity>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -24,6 +25,7 @@ describe('BlogRepository', () => {
     }).compile();
 
     repository = module.get<BlogRepository>(BlogRepository);
+    blogRepository = module.get(getRepositoryToken(BlogEntity, 'postgres'));
   });
 
   it('should be defined', () => {
@@ -39,5 +41,63 @@ describe('BlogRepository', () => {
     const errors = await validate(dto);
 
     expect(errors).toHaveLength(0);
+  });
+
+  describe('countByJobCategory', () => {
+    // Chainable query builder stub; getRawMany resolves to the given rows.
+    const mockQueryBuilder = (rows: unknown[]) => {
+      const queryBuilder: Record<string, jest.Mock> = {};
+      for (const method of [
+        'select',
+        'addSelect',
+        'leftJoin',
+        'where',
+        'groupBy',
+        'orderBy',
+        'having',
+      ]) {
+        queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+      }
+      queryBuilder.getRawMany = jest.fn().mockResolvedValue(rows);
+      jest
+        .spyOn(blogRepository.manager, 'createQueryBuilder')
+        .mockReturnValue(queryBuilder as never);
+      return queryBuilder;
+    };
+
+    it('returns categories with blogs and their counts', async () => {
+      const rows = [
+        { jobCategoryId: 'category-1', name: 'Autism', blogCount: 3 },
+        { jobCategoryId: 'category-2', name: 'Speech', blogCount: 1 },
+      ];
+      const queryBuilder = mockQueryBuilder(rows);
+
+      const result = await repository.countByJobCategory(
+        plainToInstance(FindBlogDto, {}),
+      );
+
+      expect(result).toEqual(rows);
+      expect(queryBuilder.getRawMany).toHaveBeenCalled();
+    });
+
+    it('excludes categories with zero blogs', async () => {
+      const queryBuilder = mockQueryBuilder([]);
+
+      await repository.countByJobCategory(plainToInstance(FindBlogDto, {}));
+
+      expect(queryBuilder.having).toHaveBeenCalledWith(
+        'COUNT(DISTINCT blog.blogId) > 0',
+      );
+    });
+
+    it('returns an empty array when no category has blogs', async () => {
+      mockQueryBuilder([]);
+
+      const result = await repository.countByJobCategory(
+        plainToInstance(FindBlogDto, {}),
+      );
+
+      expect(result).toEqual([]);
+    });
   });
 });
