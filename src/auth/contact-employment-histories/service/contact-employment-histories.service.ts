@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
   CreateContactEmploymentHistoryDto,
@@ -13,8 +14,11 @@ import {
 } from '@/auth/contact-employment-histories/dto';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
+import { ContactEmploymentHistoryImport } from '@/auth/contact-employment-histories/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { SchoolsService } from '@/school/schools/service';
+import { ImportWriteResult } from '@/shared/types';
+import { safeDateFormat } from '@/shared/utils';
 
 @Injectable()
 export class ContactEmploymentHistoriesService {
@@ -218,7 +222,60 @@ export class ContactEmploymentHistoriesService {
     );
   }
 
+  // Bulk contact import (see ContactsImporter). A row the
+  // contact already has - same school, title and start date - is skipped.
+  async importMany(
+    rows: ContactEmploymentHistoryImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    if (rows.length === 0) return { inserted: 0, restored: 0 };
+
+    const contactIds = new Set<string>();
+    for (const row of rows) {
+      contactIds.add(row.contactId);
+    }
+
+    const existing =
+      await this.contactEmploymentHistoryRepository.findAllByContactIds(
+        [...contactIds],
+        manager,
+      );
+
+    // Keys of the rows the contacts already have, then of the rows kept.
+    const seen = new Set<string>();
+    for (const history of existing) {
+      seen.add(this.importKey(history));
+    }
+
+    const newRows: ContactEmploymentHistoryImport[] = [];
+    for (const row of rows) {
+      const key = this.importKey(row);
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      newRows.push(row);
+    }
+
+    await this.contactEmploymentHistoryRepository.insertMany(newRows, manager);
+
+    return { inserted: newRows.length, restored: 0 };
+  }
+
   // ====== Helper functions ======
+
+  importKey(history: {
+    contactId: string;
+    schoolName: string;
+    title: string;
+    fromDate: Date | string;
+  }) {
+    return [
+      history.contactId,
+      history.schoolName.toLowerCase(),
+      history.title.toLowerCase(),
+      safeDateFormat(history.fromDate),
+    ].join('|');
+  }
 
   checkDateRange(
     fromDate: string | Date | null | undefined,

@@ -1,6 +1,7 @@
 export * from './auth';
 export * from './geography';
 export * from './contact';
+export * from './data-transfer';
 export * from './common';
 export * from './file-upload';
 export * from './swagger';

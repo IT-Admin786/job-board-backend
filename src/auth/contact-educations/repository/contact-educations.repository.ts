@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Not, Repository } from 'typeorm';
+import { EntityManager, In, Not, Repository } from 'typeorm';
 
 import { FindContactEducationDto } from '@/auth/contact-educations/dto';
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import {
   ContactEducationCreate,
+  ContactEducationImport,
   ContactEducationUpdate,
 } from '@/auth/contact-educations/types';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -126,5 +128,27 @@ export class ContactEducationRepository {
     );
 
     return this.repository.softDelete({ contactEducationId });
+  }
+
+  // ====== Bulk contact import ======
+
+  // Rows of the given contacts, soft-deleted ones included.
+  findAllByContactIdsWithDeleted(contactIds: string[], manager: EntityManager) {
+    return manager
+      .getRepository(ContactEducationEntity)
+      .createQueryBuilder('contactEducation')
+      .withDeleted()
+      .addSelect('contactEducation.deletedAt')
+      .where('contactEducation.contactId IN (:...contactIds)', { contactIds })
+      .getMany();
+  }
+
+  // One INSERT per chunk of rows.
+  async insertMany(rows: ContactEducationImport[], manager: EntityManager) {
+    const repository = manager.getRepository(ContactEducationEntity);
+
+    await repository.save(repository.create(rows), {
+      chunk: BULK_INSERT_CHUNK_SIZE,
+    });
   }
 }

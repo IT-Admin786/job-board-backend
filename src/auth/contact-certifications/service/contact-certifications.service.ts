@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
   CreateContactCertificationDto,
@@ -12,8 +13,11 @@ import {
   UpsertManyContactCertificationsDto,
 } from '@/auth/contact-certifications/dto';
 import { ContactCertificationRepository } from '@/auth/contact-certifications/repository';
+import { ContactCertificationImport } from '@/auth/contact-certifications/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { CertificationAreasService } from '@/common/certification-areas/service';
+import { ImportWriteResult } from '@/shared/types';
+import { safeDateFormat } from '@/shared/utils';
 
 type CertificationDate = Date | string | null | undefined;
 
@@ -196,7 +200,61 @@ export class ContactCertificationsService {
     return this.contactCertificationRepository.delete(contactCertificationId);
   }
 
+  // Bulk contact import (see ContactsImporter). A row the
+  // contact already has - same area, certificate id and issue date - is
+  // skipped.
+  async importMany(
+    rows: ContactCertificationImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    if (rows.length === 0) return { inserted: 0, restored: 0 };
+
+    const contactIds = new Set<string>();
+    for (const row of rows) {
+      contactIds.add(row.contactId);
+    }
+
+    const existing =
+      await this.contactCertificationRepository.findAllByContactIds(
+        [...contactIds],
+        manager,
+      );
+
+    // Keys of the rows the contacts already have, then of the rows kept.
+    const seen = new Set<string>();
+    for (const certification of existing) {
+      seen.add(this.importKey(certification));
+    }
+
+    const newRows: ContactCertificationImport[] = [];
+    for (const row of rows) {
+      const key = this.importKey(row);
+      if (seen.has(key)) continue;
+
+      seen.add(key);
+      newRows.push(row);
+    }
+
+    await this.contactCertificationRepository.insertMany(newRows, manager);
+
+    return { inserted: newRows.length, restored: 0 };
+  }
+
   // ====== Helper functions ======
+
+  importKey(certification: {
+    contactId: string;
+    certificationArea: string;
+    certificateId?: string | null;
+    issueDate?: Date | string | null;
+  }) {
+    return [
+      certification.contactId,
+      certification.certificationArea.toLowerCase(),
+      certification.certificateId?.toLowerCase() ?? '',
+      safeDateFormat(certification.issueDate) ?? '',
+    ].join('|');
+  }
 
   checkDates(
     issueDate: CertificationDate,

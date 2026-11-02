@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { DeepPartial, EntityManager } from 'typeorm';
 
 import {
   CreateContactReferenceDto,
@@ -14,8 +15,12 @@ import {
 } from '@/auth/contact-references/dto';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { ContactReferenceRepository } from '@/auth/contact-references/repository';
-import { ContactReferenceFindDuplicates } from '@/auth/contact-references/types';
+import {
+  ContactReferenceFindDuplicates,
+  ContactReferenceImport,
+} from '@/auth/contact-references/types';
 import { ContactsService } from '@/auth/contacts/service';
+import { ImportWriteResult } from '@/shared/types';
 import { createLocation } from '@/shared/utils';
 
 @Injectable()
@@ -260,7 +265,81 @@ export class ContactReferencesService {
     return this.contactReferenceRepository.delete(contactReferenceId);
   }
 
+  // Bulk contact import (see ContactsImporter). A reference is
+  // the same one when its email (ignoring case) or mobile matches. One the
+  // contact had removed is restored with the file's values; one it already
+  // has is left as it is.
+  async importMany(
+    rows: ContactReferenceImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    if (rows.length === 0) return { inserted: 0, restored: 0 };
+
+    const contactIds = new Set<string>();
+    for (const row of rows) {
+      contactIds.add(row.contactId);
+    }
+
+    const existing =
+      await this.contactReferenceRepository.findAllByContactIdsWithDeleted(
+        [...contactIds],
+        manager,
+      );
+
+    const existingByEmail = new Map<string, ContactReferenceEntity>();
+    const existingByMobile = new Map<string, ContactReferenceEntity>();
+    for (const reference of existing) {
+      existingByEmail.set(this.emailKey(reference), reference);
+      existingByMobile.set(this.mobileKey(reference), reference);
+    }
+
+    const seen = new Set<string>();
+    const newRows: DeepPartial<ContactReferenceEntity>[] = [];
+    const restoredRows: ContactReferenceEntity[] = [];
+
+    for (const row of rows) {
+      const emailKey = this.emailKey(row);
+      const mobileKey = this.mobileKey(row);
+      if (seen.has(emailKey) || seen.has(mobileKey)) continue;
+      seen.add(emailKey).add(mobileKey);
+
+      const byEmail = existingByEmail.get(emailKey);
+      const byMobile = existingByMobile.get(mobileKey);
+      // Email and mobile belong to two different references: skipped rather
+      // than guessing which one is meant.
+      if (byEmail && byMobile && byEmail !== byMobile) continue;
+
+      const { latitude, longitude, ...reference } = row;
+      const location = createLocation(latitude, longitude);
+      const existingReference = byEmail ?? byMobile;
+
+      if (!existingReference) {
+        newRows.push({ ...reference, location });
+      } else if (existingReference.deletedAt) {
+        restoredRows.push(
+          Object.assign(existingReference, reference, {
+            ...(location && { location }),
+            deletedAt: null,
+          }),
+        );
+      }
+    }
+
+    await this.contactReferenceRepository.insertMany(newRows, manager);
+    await this.contactReferenceRepository.restoreMany(restoredRows, manager);
+
+    return { inserted: newRows.length, restored: restoredRows.length };
+  }
+
   // ====== Helper functions ======
+
+  emailKey(reference: { contactId: string; email: string }) {
+    return `${reference.contactId}|${reference.email.toLowerCase()}`;
+  }
+
+  mobileKey(reference: { contactId: string; mobile: string }) {
+    return `${reference.contactId}|${reference.mobile}`;
+  }
 
   checkDateRange(
     fromDate: string | Date,

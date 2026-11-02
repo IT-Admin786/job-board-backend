@@ -1,14 +1,16 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 
 import { FindContactLanguageDto } from '@/auth/contact-languages/dto';
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
 import {
   ContactLanguageCreate,
   ContactLanguageFindOne,
+  ContactLanguageImport,
   ContactLanguageUpdate,
 } from '@/auth/contact-languages/types';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -162,5 +164,34 @@ export class ContactLanguageRepository {
 
   async delete(contactLanguageId: string) {
     return this.repository.softDelete({ contactLanguageId });
+  }
+
+  // ====== Bulk contact import ======
+
+  // Rows of the given contacts, soft-deleted ones included.
+  findAllByContactIdsWithDeleted(contactIds: string[], manager: EntityManager) {
+    return manager
+      .getRepository(ContactLanguageEntity)
+      .createQueryBuilder('contactLanguage')
+      .withDeleted()
+      .addSelect('contactLanguage.deletedAt')
+      .where('contactLanguage.contactId IN (:...contactIds)', { contactIds })
+      .getMany();
+  }
+
+  // One INSERT per chunk of rows.
+  async insertMany(rows: ContactLanguageImport[], manager: EntityManager) {
+    const repository = manager.getRepository(ContactLanguageEntity);
+
+    await repository.save(repository.create(rows), {
+      chunk: BULK_INSERT_CHUNK_SIZE,
+    });
+  }
+
+  // Saves rows changed and restored by the import.
+  restoreMany(rows: ContactLanguageEntity[], manager: EntityManager) {
+    return manager
+      .getRepository(ContactLanguageEntity)
+      .save(rows, { chunk: BULK_INSERT_CHUNK_SIZE });
   }
 }

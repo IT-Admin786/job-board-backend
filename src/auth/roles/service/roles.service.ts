@@ -40,6 +40,11 @@ export class RolesService {
     return this.findOrCreateRoleByName(EMPLOYER_ROLE);
   }
 
+  // Lookup only - never creates a role. Names match ignoring case.
+  findManyByNamesCaseInsensitive(names: string[]): Promise<RoleEntity[]> {
+    return this.roleRepository.findManyByNamesCaseInsensitive(names);
+  }
+
   async create(createRoleDto: CreateRoleDto) {
     const roleExists = await this.roleRepository.exists(createRoleDto.name);
 

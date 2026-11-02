@@ -19,6 +19,9 @@ import { ContactRepository } from '@/auth/contacts/repository';
 import {
   ContactCreate,
   ContactEmailsAndMobiles,
+  ContactImportCreate,
+  ContactImportFields,
+  ContactImportIdentifiers,
   ContactUniqueFields,
   ContactUpdate,
   CreateApplicantContactInput,
@@ -271,6 +274,31 @@ export class ContactsService {
   async restore(id: string) {
     await this.findOneById(id, true);
     await this.contactRepository.restore(id);
+  }
+
+  // ====== Bulk contact import (see ContactsImporter) ======
+
+  findAllByImportIdentifiers(
+    identifiers: ContactImportIdentifiers,
+    manager: EntityManager,
+  ) {
+    return this.contactRepository.findAllByImportIdentifiers(
+      identifiers,
+      manager,
+    );
+  }
+
+  createManyForImport(contacts: ContactImportCreate[], manager: EntityManager) {
+    return this.contactRepository.insertMany(contacts, manager);
+  }
+
+  // Fills the given columns and restores a soft-deleted contact.
+  updateForImport(
+    contactId: string,
+    fields: ContactImportFields & { deletedAt?: null },
+    manager: EntityManager,
+  ) {
+    return this.contactRepository.updateForImport(contactId, fields, manager);
   }
 
   // ====== Helper functions ======

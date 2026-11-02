@@ -5,8 +5,9 @@ import { EntityManager, In, Not, Repository } from 'typeorm';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { FindEmailDto } from '@/auth/emails/dto';
 import { EmailEntity } from '@/auth/emails/entity';
-import { EmailCreate, EmailUpdate } from '@/auth/emails/types';
-import { applyBooleanQueryFilter, paginate } from '@/shared/utils';
+import { EmailCreate, EmailImport, EmailUpdate } from '@/auth/emails/types';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
+import { applyBooleanQueryFilter, chunk, paginate } from '@/shared/utils';
 
 @Injectable()
 export class EmailRepository {
@@ -158,5 +159,29 @@ export class EmailRepository {
   async restore(email: EmailEntity) {
     email.deletedAt = null;
     return this.repository.save(email);
+  }
+
+  // Bulk contact import: one INSERT per chunk. Rows whose email is already
+  // active on any contact are skipped (see UQ_ACTIVE_EMAILS_EMAIL).
+  // Returns how many rows were inserted.
+  async insertManyIgnoringDuplicates(
+    emails: EmailImport[],
+    manager: EntityManager,
+  ) {
+    let inserted = 0;
+
+    for (const rows of chunk(emails, BULK_INSERT_CHUNK_SIZE)) {
+      const result = await manager
+        .createQueryBuilder()
+        .insert()
+        .into(EmailEntity)
+        .values(rows)
+        .orIgnore()
+        .execute();
+
+      inserted += (result.raw as unknown[]).length;
+    }
+
+    return inserted;
   }
 }

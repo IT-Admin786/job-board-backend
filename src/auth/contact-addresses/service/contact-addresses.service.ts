@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { DeepPartial, EntityManager } from 'typeorm';
 
 import {
   CreateContactAddressDto,
@@ -15,8 +16,12 @@ import {
 } from '@/auth/contact-addresses/dto';
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactAddressRepository } from '@/auth/contact-addresses/repository';
-import { ContactAddressFindOne } from '@/auth/contact-addresses/types';
+import {
+  ContactAddressFindOne,
+  ContactAddressImport,
+} from '@/auth/contact-addresses/types';
 import { ContactsService } from '@/auth/contacts/service';
+import { ImportWriteResult } from '@/shared/types';
 import { createLocation } from '@/shared/utils';
 
 @Injectable()
@@ -217,7 +222,69 @@ export class ContactAddressesService {
     return this.contactAddressRepository.delete(contactAddressId);
   }
 
+  // Bulk contact import (see ContactsImporter). Labels match
+  // ignoring case. An address the contact had removed is restored with the
+  // file's values; one it already has is left as it is.
+  async importMany(
+    rows: ContactAddressImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    if (rows.length === 0) return { inserted: 0, restored: 0 };
+
+    const contactIds = new Set<string>();
+    for (const row of rows) {
+      contactIds.add(row.contactId);
+    }
+
+    const existing =
+      await this.contactAddressRepository.findAllByContactIdsWithDeleted(
+        [...contactIds],
+        manager,
+      );
+
+    const existingByKey = new Map<string, ContactAddressEntity>();
+    for (const address of existing) {
+      existingByKey.set(this.importKey(address), address);
+    }
+
+    const seen = new Set<string>();
+    const newRows: DeepPartial<ContactAddressEntity>[] = [];
+    const restoredRows: ContactAddressEntity[] = [];
+
+    for (const row of rows) {
+      // The first row of each label wins; a repeat would break the
+      // (contact_id, label) unique index.
+      const key = this.importKey(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const { latitude, longitude, ...address } = row;
+      const location = createLocation(latitude, longitude);
+      const existingAddress = existingByKey.get(key);
+
+      if (!existingAddress) {
+        newRows.push({ ...address, location });
+      } else if (existingAddress.deletedAt) {
+        restoredRows.push(
+          Object.assign(existingAddress, address, {
+            ...(location && { location }),
+            deletedAt: null,
+          }),
+        );
+      }
+    }
+
+    await this.contactAddressRepository.insertMany(newRows, manager);
+    await this.contactAddressRepository.restoreMany(restoredRows, manager);
+
+    return { inserted: newRows.length, restored: restoredRows.length };
+  }
+
   // ====== Helper functions ======
+
+  importKey(address: { contactId: string; label: string }) {
+    return `${address.contactId}|${address.label.toLowerCase()}`;
+  }
 
   checkDuplicateLabels(labels: string[]) {
     const duplicates = labels.filter(

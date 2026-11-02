@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository } from 'typeorm';
+import { Brackets, DeepPartial, EntityManager, In, Repository } from 'typeorm';
 
 import { FindContactReferenceDto } from '@/auth/contact-references/dto';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
@@ -9,6 +9,7 @@ import {
   ContactReferenceFindDuplicates,
   ContactReferenceUpdate,
 } from '@/auth/contact-references/types';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -158,5 +159,37 @@ export class ContactReferenceRepository {
 
   async delete(contactReferenceId: string) {
     return this.repository.softDelete({ contactReferenceId });
+  }
+
+  // ====== Bulk contact import ======
+
+  // Rows of the given contacts, soft-deleted ones included.
+  findAllByContactIdsWithDeleted(contactIds: string[], manager: EntityManager) {
+    return manager
+      .getRepository(ContactReferenceEntity)
+      .createQueryBuilder('contactReference')
+      .withDeleted()
+      .addSelect('contactReference.deletedAt')
+      .where('contactReference.contactId IN (:...contactIds)', { contactIds })
+      .getMany();
+  }
+
+  // One INSERT per chunk of rows.
+  async insertMany(
+    rows: DeepPartial<ContactReferenceEntity>[],
+    manager: EntityManager,
+  ) {
+    const repository = manager.getRepository(ContactReferenceEntity);
+
+    await repository.save(repository.create(rows), {
+      chunk: BULK_INSERT_CHUNK_SIZE,
+    });
+  }
+
+  // Saves rows changed and restored by the import.
+  restoreMany(rows: ContactReferenceEntity[], manager: EntityManager) {
+    return manager
+      .getRepository(ContactReferenceEntity)
+      .save(rows, { chunk: BULK_INSERT_CHUNK_SIZE });
   }
 }

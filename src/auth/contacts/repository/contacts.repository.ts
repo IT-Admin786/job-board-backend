@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository } from 'typeorm';
+import { Brackets, EntityManager, Repository } from 'typeorm';
 
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -8,10 +8,14 @@ import {
   ContactCreate,
   ContactCreateOptions,
   ContactEmailsAndMobiles,
+  ContactImportCreate,
+  ContactImportFields,
+  ContactImportIdentifiers,
   ContactUniqueFields,
   ContactUpdate,
   ContactUpdateOptions,
 } from '@/auth/contacts/type';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
@@ -305,5 +309,57 @@ export class ContactRepository {
 
   async restore(id: string) {
     return this.repository.restore({ contactId: id });
+  }
+
+  // ====== Bulk contact import ======
+
+  // Contacts - soft-deleted ones included - with one of the given active
+  // emails or mobiles, or one of the LinkedIn URLs. Only the matching emails
+  // and mobiles are loaded with them.
+  findAllByImportIdentifiers(
+    { emails, mobiles, linkedinUrls }: ContactImportIdentifiers,
+    manager: EntityManager,
+  ) {
+    return manager
+      .getRepository(ContactEntity)
+      .createQueryBuilder('contact')
+      .withDeleted()
+      .addSelect('contact.deletedAt')
+      .innerJoinAndSelect('contact.role', 'role')
+      .leftJoinAndSelect(
+        'contact.emails',
+        'email',
+        'email.deletedAt IS NULL AND LOWER(email.email) = ANY(:emails)',
+        { emails },
+      )
+      .leftJoinAndSelect(
+        'contact.mobiles',
+        'mobile',
+        'mobile.deletedAt IS NULL AND mobile.mobile = ANY(:mobiles)',
+        { mobiles },
+      )
+      .where('email.emailId IS NOT NULL')
+      .orWhere('mobile.mobileId IS NOT NULL')
+      .orWhere('LOWER(contact.linkedinUrl) = ANY(:linkedinUrls)', {
+        linkedinUrls,
+      })
+      .getMany();
+  }
+
+  // One INSERT per chunk of contacts.
+  async insertMany(contacts: ContactImportCreate[], manager: EntityManager) {
+    const repository = manager.getRepository(ContactEntity);
+
+    await repository.save(repository.create(contacts), {
+      chunk: BULK_INSERT_CHUNK_SIZE,
+    });
+  }
+
+  async updateForImport(
+    contactId: string,
+    fields: ContactImportFields & { deletedAt?: null },
+    manager: EntityManager,
+  ) {
+    await manager.getRepository(ContactEntity).update({ contactId }, fields);
   }
 }

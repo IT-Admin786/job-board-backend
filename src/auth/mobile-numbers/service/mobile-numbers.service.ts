@@ -15,6 +15,8 @@ import {
 } from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { MobileNumberRepository } from '@/auth/mobile-numbers/repository';
+import { MobileNumberImport } from '@/auth/mobile-numbers/types';
+import { ImportWriteResult } from '@/shared/types';
 
 @Injectable()
 export class MobileNumbersService {
@@ -173,6 +175,20 @@ export class MobileNumbersService {
     }
 
     return await this.mobileNumberRepository.restore(mobileNumber);
+  }
+
+  // Bulk contact import (see ContactsImporter).
+  async importMany(
+    mobiles: MobileNumberImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    const inserted =
+      await this.mobileNumberRepository.insertManyIgnoringDuplicates(
+        mobiles,
+        manager,
+      );
+
+    return { inserted, restored: 0 };
   }
 
   // Helpers

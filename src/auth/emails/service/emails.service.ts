@@ -15,6 +15,8 @@ import {
 } from '@/auth/emails/dto';
 import { EmailEntity } from '@/auth/emails/entity';
 import { EmailRepository } from '@/auth/emails/repository';
+import { EmailImport } from '@/auth/emails/types';
+import { ImportWriteResult } from '@/shared/types';
 
 @Injectable()
 export class EmailsService {
@@ -169,6 +171,19 @@ export class EmailsService {
     }
 
     return contactEmail;
+  }
+
+  // Bulk contact import (see ContactsImporter).
+  async importMany(
+    emails: EmailImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    const inserted = await this.emailRepository.insertManyIgnoringDuplicates(
+      emails,
+      manager,
+    );
+
+    return { inserted, restored: 0 };
   }
 
   // Helpers
