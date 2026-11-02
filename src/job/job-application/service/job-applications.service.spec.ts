@@ -1,5 +1,9 @@
 import { createMock } from '@golevelup/ts-jest';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -502,6 +506,64 @@ describe('JobApplicationsService', () => {
       expect(
         jobApplicationRepository.findRecentApplicants,
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findApplicants', () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      contactId: null,
+      firstName: 'Irshad',
+      middleName: null,
+      lastName: 'Kurawale',
+      yearsOfExperience: 4.5,
+      status: JobApplicationStatusEnum.SHORTLISTED,
+      appliedAt: new Date('2026-10-01T10:30:00.000Z'),
+      city: 'Austin',
+      state: 'Texas',
+      country: null,
+      job: {
+        jobId: JOB_ID,
+        title: 'Special Education Teacher',
+      },
+    } as unknown as JobApplicationEntity;
+
+    it("returns the employer's school applications as the repository loads them", async () => {
+      const dto = { page: 2, limit: 1 };
+      jobApplicationRepository.findApplicants.mockResolvedValue([
+        [jobApplication],
+        3,
+      ]);
+
+      const result = await service.findApplicants(employer, dto);
+
+      expect(jobApplicationRepository.findApplicants).toHaveBeenCalledWith(
+        'school-1',
+        dto,
+      );
+      expect(result).toEqual({ data: [jobApplication], total: 3 });
+    });
+
+    it('returns an empty page without querying when the employer has no school', async () => {
+      const result = await service.findApplicants(
+        { schoolId: null } as ContactEntity,
+        {},
+      );
+
+      expect(result).toEqual({ data: [], total: 0 });
+      expect(jobApplicationRepository.findApplicants).not.toHaveBeenCalled();
+    });
+
+    it('rejects a date range that ends before it starts', async () => {
+      await expect(
+        service.findApplicants(employer, {
+          dateFrom: '2026-10-31',
+          dateTo: '2026-10-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(jobApplicationRepository.findApplicants).not.toHaveBeenCalled();
     });
   });
 });

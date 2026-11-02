@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -8,6 +9,7 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateJobApplicationDto,
+  FindApplicantsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
   UpdateJobApplicationDto,
@@ -128,6 +130,24 @@ export class JobApplicationsService {
         employer.schoolId,
         dto,
       );
+
+    return { data, total };
+  }
+
+  // Same school scoping as findRecentApplicants.
+  async findApplicants(employer: ContactEntity, dto: FindApplicantsDto) {
+    if (dto.dateFrom && dto.dateTo && dto.dateFrom > dto.dateTo) {
+      throw new BadRequestException('dateFrom must not be after dateTo');
+    }
+
+    if (!employer.schoolId) {
+      return { data: [], total: 0 };
+    }
+
+    const [data, total] = await this.jobApplicationRepository.findApplicants(
+      employer.schoolId,
+      dto,
+    );
 
     return { data, total };
   }
