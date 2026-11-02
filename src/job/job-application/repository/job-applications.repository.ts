@@ -23,7 +23,6 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
-import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { createLocation, paginate } from '@/shared/utils';
 
@@ -176,8 +175,7 @@ export class JobApplicationRepository {
   }
 
   // Submitted applications for one school's jobs. The job join is
-  // many-to-one, so rows can't multiply. Employment histories are loaded
-  // afterwards for the page only, keeping the latest one per application.
+  // many-to-one, so rows can't multiply.
   async findApplicants(
     schoolId: string,
     dto: FindApplicantsDto,
@@ -266,37 +264,7 @@ export class JobApplicationRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    const [applications, total] = await queryBuilder.getManyAndCount();
-
-    if (applications.length === 0) {
-      return [applications, total];
-    }
-
-    // Latest history for this page only: one query, DISTINCT ON keeps the
-    // first row per application in the ORDER BY.
-    const latestHistories = await this.repository.manager
-      .createQueryBuilder(JobEmploymentHistoryEntity, 'history')
-      .distinctOn(['history.jobApplicationId'])
-      .where('history.jobApplicationId IN (:...ids)', {
-        ids: applications.map((a) => a.jobApplicationId),
-      })
-      .orderBy('history.jobApplicationId')
-      .addOrderBy('history.currentlyWorking', 'DESC', 'NULLS LAST')
-      .addOrderBy('history.toDate', 'DESC', 'NULLS FIRST')
-      .addOrderBy('history.fromDate', 'DESC')
-      .addOrderBy('history.jobEmploymentHistoryId', 'DESC')
-      .getMany();
-
-    const historyByApplication = new Map(
-      latestHistories.map((h) => [h.jobApplicationId, h]),
-    );
-
-    for (const application of applications) {
-      const latest = historyByApplication.get(application.jobApplicationId);
-      application.employmentHistories = latest ? [latest] : [];
-    }
-
-    return [applications, total];
+    return queryBuilder.getManyAndCount();
   }
 
   async findAll(dto: FindJobApplicationDto) {

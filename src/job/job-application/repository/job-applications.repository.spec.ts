@@ -9,7 +9,6 @@ import {
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
-import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { JobApplicationRepository } from './job-applications.repository';
 
@@ -300,21 +299,6 @@ describe('JobApplicationRepository', () => {
       return queryBuilder;
     };
 
-    // Second query: latest employment history per application on the page.
-    const mockHistoryQueryBuilder = (
-      histories: JobEmploymentHistoryEntity[] = [],
-    ) => {
-      const queryBuilder: Record<string, jest.Mock> = {};
-      for (const method of ['distinctOn', 'where', 'orderBy', 'addOrderBy']) {
-        queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
-      }
-      queryBuilder.getMany = jest.fn().mockResolvedValue(histories);
-      jest
-        .spyOn(ormRepository.manager, 'createQueryBuilder')
-        .mockReturnValue(queryBuilder as never);
-      return queryBuilder;
-    };
-
     const andWhereSql = (queryBuilder: Record<string, jest.Mock>) =>
       queryBuilder.andWhere.mock.calls.map(([condition]: unknown[]) =>
         typeof condition === 'string' ? condition : 'brackets',
@@ -343,9 +327,8 @@ describe('JobApplicationRepository', () => {
       ]);
     });
 
-    it('loads the job and skips the history query for an empty page', async () => {
+    it('loads the job with each applicant', async () => {
       const queryBuilder = mockQueryBuilder();
-      const historyQueryBuilder = mockHistoryQueryBuilder();
 
       await repository.findApplicants(schoolId, {});
 
@@ -354,38 +337,6 @@ describe('JobApplicationRepository', () => {
         'job',
       );
       expect(queryBuilder.leftJoinAndSelect).not.toHaveBeenCalled();
-      expect(historyQueryBuilder.getMany).not.toHaveBeenCalled();
-    });
-
-    it("attaches each application's latest employment history", async () => {
-      const applications = [
-        { jobApplicationId: 'application-1' },
-        { jobApplicationId: 'application-2' },
-      ] as JobApplicationEntity[];
-      const latest = {
-        jobEmploymentHistoryId: 'history-1',
-        jobApplicationId: 'application-1',
-      } as JobEmploymentHistoryEntity;
-      mockQueryBuilder(applications, 2);
-      const historyQueryBuilder = mockHistoryQueryBuilder([latest]);
-
-      const [result, total] = await repository.findApplicants(schoolId, {});
-
-      expect(historyQueryBuilder.distinctOn).toHaveBeenCalledWith([
-        'history.jobApplicationId',
-      ]);
-      expect(historyQueryBuilder.where).toHaveBeenCalledWith(
-        'history.jobApplicationId IN (:...ids)',
-        { ids: ['application-1', 'application-2'] },
-      );
-      expect(historyQueryBuilder.addOrderBy.mock.calls).toEqual([
-        ['history.currentlyWorking', 'DESC', 'NULLS LAST'],
-        ['history.toDate', 'DESC', 'NULLS FIRST'],
-        ['history.fromDate', 'DESC'],
-        ['history.jobEmploymentHistoryId', 'DESC'],
-      ]);
-      expect(result.map((a) => a.employmentHistories)).toEqual([[latest], []]);
-      expect(total).toBe(2);
     });
 
     it('applies job, stage, location, search and date filters', async () => {

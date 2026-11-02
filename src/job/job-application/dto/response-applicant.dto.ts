@@ -1,6 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { ContactEmploymentHistoryResponseDto } from '@/auth/contact-employment-histories/dto';
 import { JobResponseDto } from '@/job/jobs/dto';
 import { StringField } from '@/shared/decorators';
 import { JobApplicationResponseDto } from './response-job-application.dto';
@@ -18,13 +17,6 @@ export class ApplicantResponseDto extends JobApplicationResponseDto {
 
   @StringField({ example: 'United States', nullable: true })
   country: string | null;
-
-  @ApiProperty({
-    type: [ContactEmploymentHistoryResponseDto],
-    description:
-      "only the candidate's most recent position (empty when none); its title is the designation",
-  })
-  employmentHistories: ContactEmploymentHistoryResponseDto[];
 
   @ApiProperty({ type: JobResponseDto })
   job: JobResponseDto;
