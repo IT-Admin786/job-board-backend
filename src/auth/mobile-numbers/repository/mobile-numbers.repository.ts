@@ -7,9 +7,11 @@ import { FindMobileNumberDto } from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import {
   MobileNumberCreate,
+  MobileNumberImport,
   MobileNumberUpdate,
 } from '@/auth/mobile-numbers/types';
-import { applyBooleanQueryFilter, paginate } from '@/shared/utils';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
+import { applyBooleanQueryFilter, chunk, paginate } from '@/shared/utils';
 
 @Injectable()
 export class MobileNumberRepository {
@@ -161,5 +163,29 @@ export class MobileNumberRepository {
   async restore(mobile: MobileNumberEntity) {
     mobile.deletedAt = null;
     return this.repository.save(mobile);
+  }
+
+  // Bulk contact import: one INSERT per chunk. Rows whose mobile is already
+  // active on any contact are skipped (see UQ_ACTIVE_MOBILE_NUMBERS_MOBILE).
+  // Returns how many rows were inserted.
+  async insertManyIgnoringDuplicates(
+    mobiles: MobileNumberImport[],
+    manager: EntityManager,
+  ) {
+    let inserted = 0;
+
+    for (const rows of chunk(mobiles, BULK_INSERT_CHUNK_SIZE)) {
+      const result = await manager
+        .createQueryBuilder()
+        .insert()
+        .into(MobileNumberEntity)
+        .values(rows)
+        .orIgnore()
+        .execute();
+
+      inserted += (result.raw as unknown[]).length;
+    }
+
+    return inserted;
   }
 }

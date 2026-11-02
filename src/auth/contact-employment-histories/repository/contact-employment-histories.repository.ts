@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 
 import { FindContactEmploymentHistoryDto } from '@/auth/contact-employment-histories/dto';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import {
   ContactEmploymentHistoryCreate,
+  ContactEmploymentHistoryImport,
   ContactEmploymentHistoryUpdate,
 } from '@/auth/contact-employment-histories/types';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -113,5 +115,25 @@ export class ContactEmploymentHistoryRepository {
     if (data.length === 0) return;
 
     await this.repository.insert(data);
+  }
+
+  // ====== Bulk contact import ======
+
+  findAllByContactIds(contactIds: string[], manager: EntityManager) {
+    return manager
+      .getRepository(ContactEmploymentHistoryEntity)
+      .findBy({ contactId: In(contactIds) });
+  }
+
+  // One INSERT per chunk of rows.
+  async insertMany(
+    rows: ContactEmploymentHistoryImport[],
+    manager: EntityManager,
+  ) {
+    const repository = manager.getRepository(ContactEmploymentHistoryEntity);
+
+    await repository.save(repository.create(rows), {
+      chunk: BULK_INSERT_CHUNK_SIZE,
+    });
   }
 }

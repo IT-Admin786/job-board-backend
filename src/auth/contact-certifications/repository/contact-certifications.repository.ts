@@ -1,13 +1,15 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { EntityManager, In, Repository } from 'typeorm';
 
 import { FindContactCertificationDto } from '@/auth/contact-certifications/dto';
 import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
 import {
   ContactCertificationCreate,
+  ContactCertificationImport,
   ContactCertificationUpdate,
 } from '@/auth/contact-certifications/types';
+import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -91,5 +93,22 @@ export class ContactCertificationRepository {
 
   async delete(contactCertificationId: string) {
     return this.repository.softDelete({ contactCertificationId });
+  }
+
+  // ====== Bulk contact import ======
+
+  findAllByContactIds(contactIds: string[], manager: EntityManager) {
+    return manager
+      .getRepository(ContactCertificationEntity)
+      .findBy({ contactId: In(contactIds) });
+  }
+
+  // One INSERT per chunk of rows.
+  async insertMany(rows: ContactCertificationImport[], manager: EntityManager) {
+    const repository = manager.getRepository(ContactCertificationEntity);
+
+    await repository.save(repository.create(rows), {
+      chunk: BULK_INSERT_CHUNK_SIZE,
+    });
   }
 }

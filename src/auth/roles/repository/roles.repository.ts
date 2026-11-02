@@ -113,6 +113,17 @@ export class RoleRepository {
       .getOne();
   }
 
+  findManyByNamesCaseInsensitive(names: string[]) {
+    if (names.length === 0) return Promise.resolve([]);
+
+    return this.repository
+      .createQueryBuilder('role')
+      .where('LOWER(role.name) IN (:...names)', {
+        names: names.map((name) => name.toLowerCase()),
+      })
+      .getMany();
+  }
+
   update(role: RoleEntity, dto: UpdateRoleDto) {
     if (dto.deactivated !== undefined) {
       if (dto.deactivated) {

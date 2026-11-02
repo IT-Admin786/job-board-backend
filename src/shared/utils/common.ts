@@ -271,22 +271,6 @@ export function chunk<Item>(items: Item[], size: number): Item[][] {
   return chunks;
 }
 
-// Keeps the first item for each key, leaving out items whose key is already
-// in `seen` (keys of the items kept are added to it).
-export function uniqueBy<Item>(
-  items: Item[],
-  key: (item: Item) => string,
-  seen = new Set<string>(),
-): Item[] {
-  return items.filter((item) => {
-    const itemKey = key(item);
-    if (seen.has(itemKey)) return false;
-
-    seen.add(itemKey);
-    return true;
-  });
-}
-
 export function createLocation(latitude?: number, longitude?: number) {
   if (latitude === undefined || longitude === undefined) return null;
 

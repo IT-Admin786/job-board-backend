@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
   CreateContactEducationDto,
@@ -12,8 +13,11 @@ import {
   UpsertManyContactEducationsDto,
 } from '@/auth/contact-educations/dto';
 import { ContactEducationRepository } from '@/auth/contact-educations/repository';
+import { ContactEducationImport } from '@/auth/contact-educations/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { SchoolTypesService } from '@/common/school-types/service';
+import { ImportWriteResult } from '@/shared/types';
+import { safeDateFormat } from '@/shared/utils';
 
 @Injectable()
 export class ContactEducationsService {
@@ -149,7 +153,74 @@ export class ContactEducationsService {
     return this.contactEducationRepository.delete(contactEducationId);
   }
 
+  // Bulk contact import (see ContactsImporter). A row the
+  // contact already has - same school, level, degree and graduation date -
+  // is skipped. Only one education per contact can be currently pursuing
+  // (soft-deleted ones included, see UQ_CONTACT_CURRENTLY_WORKING), so
+  // another one is saved as not current.
+  async importMany(
+    rows: ContactEducationImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    if (rows.length === 0) return { inserted: 0, restored: 0 };
+
+    const contactIds = new Set<string>();
+    for (const row of rows) {
+      contactIds.add(row.contactId);
+    }
+
+    const existing =
+      await this.contactEducationRepository.findAllByContactIdsWithDeleted(
+        [...contactIds],
+        manager,
+      );
+
+    // Keys of the active rows the contacts already have, then of the rows
+    // kept.
+    const seen = new Set<string>();
+    const pursuingContactIds = new Set<string>();
+    for (const education of existing) {
+      if (education.isCurrentlyPersuing) {
+        pursuingContactIds.add(education.contactId);
+      }
+      if (!education.deletedAt) seen.add(this.importKey(education));
+    }
+
+    const newRows: ContactEducationImport[] = [];
+    for (const row of rows) {
+      const key = this.importKey(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      if (row.isCurrentlyPersuing) {
+        row.isCurrentlyPersuing = !pursuingContactIds.has(row.contactId);
+        pursuingContactIds.add(row.contactId);
+      }
+      newRows.push(row);
+    }
+
+    await this.contactEducationRepository.insertMany(newRows, manager);
+
+    return { inserted: newRows.length, restored: 0 };
+  }
+
   // ====== Helper functions ======
+
+  importKey(education: {
+    contactId: string;
+    nameOfSchool: string;
+    educationLevel: string;
+    degree?: string | null;
+    graduationDate?: Date | string | null;
+  }) {
+    return [
+      education.contactId,
+      education.nameOfSchool.toLowerCase(),
+      education.educationLevel,
+      education.degree?.toLowerCase() ?? '',
+      safeDateFormat(education.graduationDate) ?? '',
+    ].join('|');
+  }
 
   async checkCurrentlyPursuing(contactId: string, ignoreId?: string) {
     const education =

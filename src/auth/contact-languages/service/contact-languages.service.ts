@@ -4,6 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
   CreateContactLanguageDto,
@@ -14,8 +15,10 @@ import {
 } from '@/auth/contact-languages/dto';
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
 import { ContactLanguageRepository } from '@/auth/contact-languages/repository';
+import { ContactLanguageImport } from '@/auth/contact-languages/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { LanguagesService } from '@/common/languages/service';
+import { ImportWriteResult } from '@/shared/types';
 
 @Injectable()
 export class ContactLanguagesService {
@@ -202,7 +205,61 @@ export class ContactLanguagesService {
     return this.contactLanguageRepository.delete(contactLanguageId);
   }
 
+  // Bulk contact import (see ContactsImporter). A language the
+  // contact had removed is restored with the file's abilities; one it
+  // already has is left as it is.
+  async importMany(
+    rows: ContactLanguageImport[],
+    manager: EntityManager,
+  ): Promise<ImportWriteResult> {
+    if (rows.length === 0) return { inserted: 0, restored: 0 };
+
+    const contactIds = new Set<string>();
+    for (const row of rows) {
+      contactIds.add(row.contactId);
+    }
+
+    const existing =
+      await this.contactLanguageRepository.findAllByContactIdsWithDeleted(
+        [...contactIds],
+        manager,
+      );
+
+    const existingByKey = new Map<string, ContactLanguageEntity>();
+    for (const language of existing) {
+      existingByKey.set(this.importKey(language), language);
+    }
+
+    const seen = new Set<string>();
+    const newRows: ContactLanguageImport[] = [];
+    const restoredRows: ContactLanguageEntity[] = [];
+
+    for (const row of rows) {
+      // The first row of each language wins.
+      const key = this.importKey(row);
+      if (seen.has(key)) continue;
+      seen.add(key);
+
+      const language = existingByKey.get(key);
+
+      if (!language) {
+        newRows.push(row);
+      } else if (language.deletedAt) {
+        restoredRows.push(Object.assign(language, row, { deletedAt: null }));
+      }
+    }
+
+    await this.contactLanguageRepository.insertMany(newRows, manager);
+    await this.contactLanguageRepository.restoreMany(restoredRows, manager);
+
+    return { inserted: newRows.length, restored: restoredRows.length };
+  }
+
   // ====== Helper functions ======
+
+  importKey(language: { contactId: string; languageName: string }) {
+    return `${language.contactId}|${language.languageName.toLowerCase()}`;
+  }
 
   async findLanguagesForContact(contactId: string, languageIds: string[]) {
     if (languageIds.length === 0) return [];

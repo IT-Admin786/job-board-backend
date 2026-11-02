@@ -98,12 +98,20 @@ describe('assertSafeXlsx', () => {
   });
 
   it('rejects too many entries', () => {
-    const file = zip(
-      Array.from({ length: 11 }, (_, i) => ({
-        name: `${i}.xml`,
-        content: Buffer.from('x'),
-      })),
-    );
+    const content = Buffer.from('x');
+    const file = zip([
+      { name: '0.xml', content },
+      { name: '1.xml', content },
+      { name: '2.xml', content },
+      { name: '3.xml', content },
+      { name: '4.xml', content },
+      { name: '5.xml', content },
+      { name: '6.xml', content },
+      { name: '7.xml', content },
+      { name: '8.xml', content },
+      { name: '9.xml', content },
+      { name: '10.xml', content },
+    ]);
 
     expect(() => assertSafeXlsx(file, LIMITS)).toThrow(
       new ExcelReadError('The file contains too many internal parts (11).'),
