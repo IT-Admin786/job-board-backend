@@ -49,6 +49,11 @@ export class ContactsService {
     return { data, total };
   }
 
+  // See ContactRepository.filteredIdsQuery().
+  filteredIdsQuery(dto: Omit<FindContactDto, 'page' | 'limit'>) {
+    return this.contactRepository.filteredIdsQuery(dto);
+  }
+
   // Employers sign up without a password, like resume applicants — see
   // createApplicantContact() for why password_hash is left null.
   // If a contact already owns the work email, it is onboarded as the employer

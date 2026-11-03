@@ -289,3 +289,11 @@ export const debugLog = {
   warn: (...args: unknown[]) => isDev() && console.warn('[WARN]', ...args),
   error: (...args: unknown[]) => isDev() && console.error('[ERROR]', ...args),
 };
+
+// 0 -> A, 25 -> Z, 26 -> AA.
+export function excelColumnLetter(column: number): string {
+  const letter = String.fromCharCode(65 + (column % 26));
+  return column < 26
+    ? letter
+    : excelColumnLetter(Math.floor(column / 26) - 1) + letter;
+}
