@@ -246,6 +246,11 @@ export class JobRepository {
         address: true,
         manager: true,
         staffManager: true,
+        screeningQuestions: {
+          jobScreeningQuestionType: true,
+          options: true,
+          idealAnswers: true,
+        },
       },
     });
   }

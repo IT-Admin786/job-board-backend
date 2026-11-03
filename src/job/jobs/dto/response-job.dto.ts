@@ -1,10 +1,11 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
-import { IsEnum } from 'class-validator';
+import { ApiProperty } from '@nestjs/swagger';
+import { IsArray, IsEnum } from 'class-validator';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StaffResponseDto } from '@/auth/staffs/dto';
 import { JobCategoryResponseDto } from '@/job/job-categories/dto';
 import { JobProfileResponseDto } from '@/job/job-profiles/dto';
+import { JobScreeningQuestionSingleResponseDto } from '@/job/job-screening-questions/dto';
 import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
@@ -186,7 +187,9 @@ export class JobResponseDto extends BaseResponseDto {
 
   @ApiProperty({ type: JobProfileResponseDto, nullable: true })
   profile: JobProfileResponseDto | null;
+}
 
+export class JobSingleResponseDto extends JobResponseDto {
   @ApiProperty({ type: AddressResponseDto, nullable: true })
   address: AddressResponseDto | null;
 
@@ -199,15 +202,15 @@ export class JobResponseDto extends BaseResponseDto {
 
   @ApiProperty({ type: ContactResponseDto, nullable: true })
   manager: ContactResponseDto | null;
+
+  @ApiProperty({ type: [JobScreeningQuestionSingleResponseDto] })
+  @IsArray()
+  screeningQuestions: JobScreeningQuestionSingleResponseDto[];
 }
 
-export class JobResponseOmitDto extends OmitType(JobResponseDto, [
-  'manager',
-  'staffManager',
-]) {}
-export class JobPublicDetailResponseDto extends JobResponseOmitDto {
-  @ApiProperty({ type: [JobResponseOmitDto] })
-  similarJobs: JobResponseOmitDto[];
+export class JobPublicDetailResponseDto extends JobResponseDto {
+  @ApiProperty({ type: [JobResponseDto] })
+  similarJobs: JobResponseDto[];
 
   @ApiProperty({ example: 84 })
   applicantsCount: number;
