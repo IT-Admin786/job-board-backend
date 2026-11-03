@@ -1,71 +1,14 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 
-import { PublicJobScreeningQuestionOptionResponseDto } from '@/job/job-screening-question-options/dto';
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
-import {
-  BooleanField,
-  NumberField,
-  StringField,
-  UuidField,
-} from '@/shared/decorators';
+import { JobScreeningQuestionSingleResponseDto } from '@/job/job-screening-questions/dto';
+import { NumberField, UuidField } from '@/shared/decorators';
 
-export class ApplicantScreeningQuestionResponseDto {
-  @UuidField({})
-  jobScreeningQuestionId: string;
-
-  @StringField({ example: 'Are you authorized to work in the US?' })
-  question: string;
-
-  @StringField({
-    example: JobScreeningQuestionInputType.BOOLEAN,
-    enum: JobScreeningQuestionInputType,
-  })
-  questionInputType: JobScreeningQuestionInputType;
-
-  @BooleanField({ example: true })
-  isRequired: boolean;
-
-  @BooleanField({ example: false })
-  dealBreaker: boolean;
-
-  @ApiProperty({
-    type: [PublicJobScreeningQuestionOptionResponseDto],
-    description:
-      'Options of the question. Empty unless the input is radio or checkbox',
-  })
-  options: PublicJobScreeningQuestionOptionResponseDto[];
-
-  @ApiProperty({
-    type: [String],
-    example: ['yes'],
-    description: 'Ideal answers configured by the employer',
-  })
-  idealAnswers: string[];
-
-  @NumberField({ example: 2, nullable: true })
-  minValue: number | null;
-
-  @NumberField({ example: 10, nullable: true })
-  maxValue: number | null;
-
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    example: null,
-    description:
-      'Applicant answer. null because no applicant field is linked to screening questions',
-  })
-  applicantAnswer: string | null;
-
-  @ApiProperty({
-    type: Boolean,
-    nullable: true,
-    example: null,
-    description:
-      'Whether the applicant answer matches the ideal answers. null when it cannot be compared',
-  })
-  isMatched: boolean | null;
-}
+// Screening question as loaded with its options and ideal answers. The
+// question type relation is not loaded here.
+export class ApplicantScreeningQuestionResponseDto extends OmitType(
+  JobScreeningQuestionSingleResponseDto,
+  ['jobScreeningQuestionType'] as const,
+) {}
 
 export class ApplicantScreeningMatchScoreResponseDto {
   @ApiProperty({

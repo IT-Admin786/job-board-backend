@@ -10,7 +10,6 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import {
   ApplicantDetailsResponseDto,
   ApplicantScreeningAnswersResponseDto,
-  ApplicantScreeningQuestionResponseDto,
   CreateJobApplicationDto,
   FindApplicantsDto,
   FindJobApplicationDto,
@@ -189,10 +188,10 @@ export class JobApplicationsService {
     };
   }
 
-  // Same school scoping as findApplicantDetails. No applicant field is
-  // linked to a screening question, so applicantAnswer and isMatched are
-  // null until applicant answers are stored. The match score only counts
-  // questions that were evaluated, so it stays null until then.
+  // Same school scoping as findApplicantDetails. Questions are returned as
+  // loaded, with their options and ideal answers. No applicant field is
+  // linked to a screening question, so the match score stays null until
+  // applicant answers are stored.
   async findApplicantScreeningAnswers(
     employer: ContactEntity,
     jobApplicationId: string,
@@ -213,33 +212,10 @@ export class JobApplicationsService {
       jobApplication.jobId,
     );
 
-    const screeningQuestions: ApplicantScreeningQuestionResponseDto[] = [];
-    let matchedQuestions = 0;
-    let unmatchedQuestions = 0;
-
-    for (const question of questions) {
-      const screeningQuestion: ApplicantScreeningQuestionResponseDto = {
-        jobScreeningQuestionId: question.jobScreeningQuestionId,
-        question: question.question,
-        questionInputType: question.questionInputType,
-        isRequired: question.isRequired,
-        dealBreaker: question.dealBreaker,
-        options: question.options,
-        idealAnswers: question.idealAnswers.map(
-          (idealAnswer) => idealAnswer.idealAnswer,
-        ),
-        minValue: question.minValue,
-        maxValue: question.maxValue,
-        applicantAnswer: null,
-        isMatched: null,
-      };
-
-      if (screeningQuestion.isMatched === true) matchedQuestions++;
-      else if (screeningQuestion.isMatched === false) unmatchedQuestions++;
-
-      screeningQuestions.push(screeningQuestion);
-    }
-
+    // Applicant answers are not stored, so no question is matched or
+    // unmatched yet.
+    const matchedQuestions = 0;
+    const unmatchedQuestions = 0;
     const totalApplicableQuestions = matchedQuestions + unmatchedQuestions;
 
     return {
@@ -250,11 +226,10 @@ export class JobApplicationsService {
           : null,
         matchedQuestions,
         unmatchedQuestions,
-        notEvaluatedQuestions:
-          screeningQuestions.length - totalApplicableQuestions,
+        notEvaluatedQuestions: questions.length - totalApplicableQuestions,
         totalApplicableQuestions,
       },
-      questions: screeningQuestions,
+      questions,
     };
   }
 
