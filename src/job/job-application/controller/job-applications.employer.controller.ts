@@ -5,6 +5,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import {
   ApplicantDetailsResponseDto,
   ApplicantResponseDto,
+  ApplicantScreeningAnswersResponseDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
   RecentApplicantResponseDto,
@@ -102,6 +103,32 @@ export class JobApplicationsEmployerController {
     return {
       success: true,
       message: 'Applicant details fetched successfully',
+      data,
+    };
+  }
+
+  @Get(':jobApplicationId/screening-answers')
+  @ApiOperation({
+    summary:
+      "Get the screening questions of an applicant's job with the configured ideal answers",
+  })
+  @ApiSuccessResponse(
+    ApplicantScreeningAnswersResponseDto,
+    'Applicant screening answers fetched successfully',
+  )
+  async findApplicantScreeningAnswers(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+  ): Promise<ApiResponseDto<ApplicantScreeningAnswersResponseDto>> {
+    const data =
+      await this.jobApplicationsService.findApplicantScreeningAnswers(
+        currentEmployer,
+        jobApplicationId,
+      );
+
+    return {
+      success: true,
+      message: 'Applicant screening answers fetched successfully',
       data,
     };
   }

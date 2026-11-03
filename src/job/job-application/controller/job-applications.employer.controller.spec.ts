@@ -7,6 +7,7 @@ import { validate } from 'class-validator';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
   ApplicantDetailsResponseDto,
+  ApplicantScreeningAnswersResponseDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
 } from '@/job/job-application/dto';
@@ -233,6 +234,34 @@ describe('JobApplicationsEmployerController', () => {
     ).resolves.toEqual({
       success: true,
       message: 'Applicant details fetched successfully',
+      data,
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, jobApplicationId);
+  });
+
+  it('returns the applicant screening answers in the standard response', async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const jobApplicationId = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+    const data: ApplicantScreeningAnswersResponseDto = {
+      jobApplicationId,
+      matchScore: {
+        percentage: null,
+        matchedQuestions: 0,
+        unmatchedQuestions: 0,
+        notEvaluatedQuestions: 0,
+        totalApplicableQuestions: 0,
+      },
+      questions: [],
+    };
+    const findSpy = jest
+      .spyOn(jobApplicationsService, 'findApplicantScreeningAnswers')
+      .mockResolvedValue(data);
+
+    await expect(
+      controller.findApplicantScreeningAnswers(employer, jobApplicationId),
+    ).resolves.toEqual({
+      success: true,
+      message: 'Applicant screening answers fetched successfully',
       data,
     });
     expect(findSpy).toHaveBeenCalledWith(employer, jobApplicationId);

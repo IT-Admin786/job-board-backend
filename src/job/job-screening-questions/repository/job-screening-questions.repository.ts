@@ -115,6 +115,18 @@ export class JobScreeningQuestionRepository {
     return queryBuilder.getOne();
   }
 
+  // All questions of a job with their options and ideal answers. Questions
+  // have no order column, so they are returned in the order they were added.
+  async findByJobId(jobId: string) {
+    return this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .leftJoinAndSelect('jobScreeningQuestion.options', 'option')
+      .leftJoinAndSelect('jobScreeningQuestion.idealAnswers', 'idealAnswer')
+      .where('jobScreeningQuestion.jobId = :jobId', { jobId })
+      .orderBy('jobScreeningQuestion.createdAt', 'ASC')
+      .getMany();
+  }
+
   // Current options and ideal answers of a question. Kept apart from
   // findById so update can check the ids it is sent against them.
   async findAnswers(jobScreeningQuestionId: string) {
