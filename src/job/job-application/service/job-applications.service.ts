@@ -213,8 +213,12 @@ export class JobApplicationsService {
       jobApplication.jobId,
     );
 
-    const screeningQuestions: ApplicantScreeningQuestionResponseDto[] =
-      questions.map((question) => ({
+    const screeningQuestions: ApplicantScreeningQuestionResponseDto[] = [];
+    let matchedQuestions = 0;
+    let unmatchedQuestions = 0;
+
+    for (const question of questions) {
+      const screeningQuestion: ApplicantScreeningQuestionResponseDto = {
         jobScreeningQuestionId: question.jobScreeningQuestionId,
         question: question.question,
         questionInputType: question.questionInputType,
@@ -228,14 +232,14 @@ export class JobApplicationsService {
         maxValue: question.maxValue,
         applicantAnswer: null,
         isMatched: null,
-      }));
+      };
 
-    const matchedQuestions = screeningQuestions.filter(
-      ({ isMatched }) => isMatched === true,
-    ).length;
-    const unmatchedQuestions = screeningQuestions.filter(
-      ({ isMatched }) => isMatched === false,
-    ).length;
+      if (screeningQuestion.isMatched === true) matchedQuestions++;
+      else if (screeningQuestion.isMatched === false) unmatchedQuestions++;
+
+      screeningQuestions.push(screeningQuestion);
+    }
+
     const totalApplicableQuestions = matchedQuestions + unmatchedQuestions;
 
     return {
