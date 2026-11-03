@@ -394,6 +394,24 @@ export class JobApplicationRepository {
     return await this.repository.save(jobApplication, { reload: true });
   }
 
+  async findApplicantDetails(schoolId: string, jobApplicationId: string) {
+    return this.repository
+      .createQueryBuilder('jobApplication')
+      .innerJoinAndSelect('jobApplication.job', 'job')
+      .leftJoinAndSelect('jobApplication.contact', 'contact')
+      .leftJoinAndSelect('jobApplication.reviewer', 'reviewer')
+      .leftJoinAndSelect('jobApplication.resume', 'resume')
+      .leftJoinAndSelect('jobApplication.coverLetter', 'coverLetter')
+      .where('jobApplication.jobApplicationId = :jobApplicationId', {
+        jobApplicationId,
+      })
+      .andWhere('job.schoolId = :schoolId', { schoolId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      })
+      .getOne();
+  }
+
   async findById(jobApplicationId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: { jobApplicationId },
