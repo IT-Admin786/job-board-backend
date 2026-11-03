@@ -11,7 +11,7 @@ import {
 
 export class ApplicantScreeningQuestionResponseDto {
   @UuidField({})
-  questionId: string;
+  jobScreeningQuestionId: string;
 
   @StringField({ example: 'Are you authorized to work in the US?' })
   question: string;
@@ -20,13 +20,13 @@ export class ApplicantScreeningQuestionResponseDto {
     example: JobScreeningQuestionInputType.BOOLEAN,
     enum: JobScreeningQuestionInputType,
   })
-  questionType: JobScreeningQuestionInputType;
+  questionInputType: JobScreeningQuestionInputType;
 
   @BooleanField({ example: true })
   isRequired: boolean;
 
   @BooleanField({ example: false })
-  isDealBreaker: boolean;
+  dealBreaker: boolean;
 
   @ApiProperty({
     type: [PublicJobScreeningQuestionOptionResponseDto],

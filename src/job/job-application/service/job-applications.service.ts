@@ -215,11 +215,11 @@ export class JobApplicationsService {
 
     const screeningQuestions: ApplicantScreeningQuestionResponseDto[] =
       questions.map((question) => ({
-        questionId: question.jobScreeningQuestionId,
+        jobScreeningQuestionId: question.jobScreeningQuestionId,
         question: question.question,
-        questionType: question.questionInputType,
+        questionInputType: question.questionInputType,
         isRequired: question.isRequired,
-        isDealBreaker: question.dealBreaker,
+        dealBreaker: question.dealBreaker,
         options: question.options,
         idealAnswers: question.idealAnswers.map(
           (idealAnswer) => idealAnswer.idealAnswer,
