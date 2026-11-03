@@ -5,13 +5,16 @@ import {
   HttpStatus,
   Post,
   Query,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiAcceptedResponse,
   ApiConflictResponse,
   ApiExtraModels,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiTags,
   ApiTooManyRequestsResponse,
   getSchemaPath,
@@ -22,13 +25,17 @@ import {
   DataImportResponseDto,
   FindDataImportDto,
 } from '@/common/data-imports/dto';
-import { ContactsImporter } from '@/common/data-imports/importers';
+import {
+  ContactsImporter,
+  ContactsTemplateExport,
+} from '@/common/data-imports/importers';
 import {
   CONTACT_IMPORT_LIMITS,
   CONTACT_IMPORT_SHEETS,
+  CONTACT_IMPORT_TEMPLATE_FILE_NAME,
 } from '@/common/data-imports/importers/contacts/constants';
 import { DataImportsService } from '@/common/data-imports/service';
-import { EXCEL_MIME_TYPES } from '@/shared/constants';
+import { EXCEL_MIME_TYPES, XLSX_MIME_TYPE } from '@/shared/constants';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
@@ -37,6 +44,7 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { ExcelService } from '@/shared/modules';
 import {
   CurrentStaff,
   StaffAuth,
@@ -51,7 +59,28 @@ export class DataImportsAdminController {
   constructor(
     private readonly dataImportsService: DataImportsService,
     private readonly contactsImporter: ContactsImporter,
+    private readonly excelService: ExcelService,
   ) {}
+
+  @Get('contacts/template')
+  @ApiOperation({
+    summary:
+      'Download the empty .xlsx workbook to fill in for a contacts import',
+    description:
+      'One sheet per table with its heading row, plus an Instructions sheet ' +
+      'describing every column.',
+  })
+  @ApiProduces(XLSX_MIME_TYPE)
+  @ApiOkResponse({
+    description: 'The template workbook',
+    schema: { type: 'string', format: 'binary' },
+  })
+  downloadContactsTemplate(): Promise<StreamableFile> {
+    return this.excelService.download(
+      new ContactsTemplateExport(),
+      CONTACT_IMPORT_TEMPLATE_FILE_NAME,
+    );
+  }
 
   @Post('contacts')
   @HttpCode(HttpStatus.ACCEPTED)
