@@ -152,12 +152,12 @@ export function applyAddressFilters<Entity extends ObjectLiteral>(
   return queryBuilder;
 }
 
-export async function handleForeignKeyNotFound(
-  callback: () => Promise<unknown>,
+export async function handleForeignKeyNotFound<T>(
+  callback: () => Promise<T>,
   message: string,
-) {
+): Promise<T> {
   try {
-    await callback();
+    return await callback();
   } catch (e) {
     if (e instanceof NotFoundException) {
       throw new BadRequestException(message);

@@ -5,7 +5,7 @@ import {
   FindJobPublicDto,
   FindSimilarJobsDto,
   JobPublicDetailResponseDto,
-  JobResponseOmitDto,
+  JobResponseDto,
 } from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
 import { JobDetail } from '@/job/jobs/types';
@@ -46,11 +46,11 @@ export class JobsPublicController {
 
   @Get(':slug/similar')
   @ApiOperation({ summary: 'Find similar jobs based on job slug' })
-  @ApiPaginationResponse(JobResponseOmitDto, 'Similar jobs found successfully')
+  @ApiPaginationResponse(JobResponseDto, 'Similar jobs found successfully')
   async findSimilarJobs(
     @SlugParam('slug') slug: string,
     @Query() dto: FindSimilarJobsDto,
-  ): Promise<ApiPaginationResponseDto<JobResponseOmitDto>> {
+  ): Promise<ApiPaginationResponseDto<JobResponseDto>> {
     const job = await this.jobService.findBySlugPublic(slug);
     const { data, total } = await this.jobService.findSimilarJobs(job, dto);
 

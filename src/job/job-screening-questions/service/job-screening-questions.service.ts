@@ -7,14 +7,20 @@ import {
 
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
-import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
+import {
+  JobScreeningQuestionInputType,
+  OPTION_INPUT_TYPES,
+} from '@/job/job-screening-question-types/types';
 import {
   CreateJobScreeningQuestionDto,
   FindJobScreeningQuestionDto,
   UpdateJobScreeningQuestionDto,
 } from '@/job/job-screening-questions/dto';
 import { JobScreeningQuestionRepository } from '@/job/job-screening-questions/repository';
-import { JobScreeningQuestionFindOne } from '@/job/job-screening-questions/types';
+import {
+  JobScreeningQuestionAnswerValues,
+  JobScreeningQuestionFindOne,
+} from '@/job/job-screening-questions/types';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -76,7 +82,21 @@ export class JobScreeningQuestionsService {
       question: dto.question,
     });
 
-    return this.jobScreeningQuestionRepository.create(dto);
+    const { options, idealAnswers, ...question } = dto;
+
+    this.validateAnswerValues(dto.questionInputType, {
+      options,
+      idealAnswers,
+      minValue: dto.minValue,
+      maxValue: dto.maxValue,
+    });
+
+    // Item ids mean nothing on a new question, so only the values are kept.
+    return this.jobScreeningQuestionRepository.create({
+      ...question,
+      options: options?.map(({ value, label }) => ({ value, label })),
+      idealAnswers: idealAnswers?.map(({ idealAnswer }) => ({ idealAnswer })),
+    });
   }
 
   async update(
@@ -104,21 +124,77 @@ export class JobScreeningQuestionsService {
       );
     }
 
-    // Ideal answers are written for the old input type, so they go when it
-    // changes. Options go too unless the new type is radio or checkbox.
+    const { options, idealAnswers, ...question } = dto;
+    const questionInputType =
+      dto.questionInputType ?? jobScreeningQuestion.questionInputType;
+
+    // Ideal answers and the min/max range are written for the old input
+    // type, so they go when it changes. Options go too unless the new type
+    // is radio or checkbox.
     const isInputTypeChanged =
-      dto.questionInputType !== undefined &&
-      dto.questionInputType !== jobScreeningQuestion.questionInputType;
+      questionInputType !== jobScreeningQuestion.questionInputType;
+    const isOptionsSent = options !== undefined;
+    const isIdealAnswersSent = idealAnswers !== undefined;
+
+    const minValue =
+      dto.minValue !== undefined
+        ? dto.minValue
+        : isInputTypeChanged
+          ? null
+          : jobScreeningQuestion.minValue;
+    const maxValue =
+      dto.maxValue !== undefined
+        ? dto.maxValue
+        : isInputTypeChanged
+          ? null
+          : jobScreeningQuestion.maxValue;
+
+    this.validateAnswerValues(questionInputType, {
+      options,
+      idealAnswers,
+      minValue,
+      maxValue,
+    });
+
+    const deleteFlags = {
+      deleteOptions:
+        !isOptionsSent &&
+        isInputTypeChanged &&
+        !OPTION_INPUT_TYPES.includes(questionInputType),
+      deleteIdealAnswers: !isIdealAnswersSent && isInputTypeChanged,
+    };
+
+    if (!isOptionsSent && !isIdealAnswersSent) {
+      return this.jobScreeningQuestionRepository.update(
+        jobScreeningQuestion,
+        { ...question, minValue, maxValue },
+        deleteFlags,
+      );
+    }
+
+    const current = await this.jobScreeningQuestionRepository.findAnswers(
+      jobScreeningQuestionId,
+    );
+
+    // Ids must belong to this question, or the cascade would move another
+    // question's rows here.
+    this.checkItemIds(
+      options?.map((option) => option.jobScreeningQuestionOptionId),
+      current.options.map((option) => option.jobScreeningQuestionOptionId),
+      'Screening question option not found',
+    );
+    this.checkItemIds(
+      idealAnswers?.map((idealAnswer) => idealAnswer.jobScreeningIdealAnswerId),
+      current.idealAnswers.map(
+        (idealAnswer) => idealAnswer.jobScreeningIdealAnswerId,
+      ),
+      'Ideal answer not found',
+    );
 
     return this.jobScreeningQuestionRepository.update(
       jobScreeningQuestion,
-      dto,
-      {
-        deleteOptions:
-          isInputTypeChanged &&
-          !OPTION_INPUT_TYPES.includes(dto.questionInputType!),
-        deleteIdealAnswers: isInputTypeChanged,
-      },
+      { ...question, minValue, maxValue, options, idealAnswers },
+      deleteFlags,
     );
   }
 
@@ -171,6 +247,65 @@ export class JobScreeningQuestionsService {
 
     if (jobScreeningQuestionType?.deactivatedAt) {
       throw new BadRequestException('Screening question type is inactive');
+    }
+  }
+
+  // Options are only for radio and checkbox, min/max only for numeric.
+  // Values must be unique within the request.
+  validateAnswerValues(
+    questionInputType: JobScreeningQuestionInputType,
+    values: JobScreeningQuestionAnswerValues,
+  ) {
+    const { options, idealAnswers, minValue, maxValue } = values;
+    const hasMin = minValue !== undefined && minValue !== null;
+    const hasMax = maxValue !== undefined && maxValue !== null;
+
+    if (options?.length && !OPTION_INPUT_TYPES.includes(questionInputType)) {
+      throw new BadRequestException(
+        'Options are only allowed for radio and checkbox questions',
+      );
+    }
+
+    if (
+      options &&
+      new Set(options.map((option) => option.value)).size !== options.length
+    ) {
+      throw new BadRequestException('Option values must be unique');
+    }
+
+    if (
+      idealAnswers &&
+      new Set(idealAnswers.map((idealAnswer) => idealAnswer.idealAnswer))
+        .size !== idealAnswers.length
+    ) {
+      throw new BadRequestException('Ideal answers must be unique');
+    }
+
+    if (
+      (hasMin || hasMax) &&
+      questionInputType !== JobScreeningQuestionInputType.NUMERIC
+    ) {
+      throw new BadRequestException(
+        'Min and max values are only allowed for numeric questions',
+      );
+    }
+
+    if (hasMin && hasMax && minValue > maxValue) {
+      throw new BadRequestException(
+        'Min value cannot be greater than max value',
+      );
+    }
+  }
+
+  checkItemIds(
+    sentIds: (string | undefined)[] | undefined,
+    currentIds: string[],
+    message: string,
+  ) {
+    const unknownId = sentIds?.find((id) => id && !currentIds.includes(id));
+
+    if (unknownId) {
+      throw new BadRequestException(message);
     }
   }
 
