@@ -4,9 +4,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
-import { DeepPartial } from 'typeorm';
 
-import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import {
@@ -84,23 +82,20 @@ export class JobScreeningQuestionsService {
       question: dto.question,
     });
 
-    const { options, idealAnswers, minValue, maxValue, ...question } = dto;
+    const { options, idealAnswers, ...question } = dto;
 
     this.validateAnswerValues(dto.questionInputType, {
       options,
       idealAnswers,
-      minValue,
-      maxValue,
+      minValue: dto.minValue,
+      maxValue: dto.maxValue,
     });
 
     // Item ids mean nothing on a new question, so only the values are kept.
     return this.jobScreeningQuestionRepository.create({
       ...question,
       options: options?.map(({ value, label }) => ({ value, label })),
-      idealAnswers: [
-        ...(idealAnswers ?? []).map(({ idealAnswer }) => ({ idealAnswer })),
-        ...this.buildRangeIdealAnswer(minValue, maxValue),
-      ],
+      idealAnswers: idealAnswers?.map(({ idealAnswer }) => ({ idealAnswer })),
     });
   }
 
@@ -129,68 +124,57 @@ export class JobScreeningQuestionsService {
       );
     }
 
-    const { options, idealAnswers, minValue, maxValue, ...question } = dto;
+    const { options, idealAnswers, ...question } = dto;
     const questionInputType =
       dto.questionInputType ?? jobScreeningQuestion.questionInputType;
 
-    // Ideal answers are written for the old input type, so they go when it
-    // changes. Options go too unless the new type is radio or checkbox.
+    // Ideal answers and the min/max range are written for the old input
+    // type, so they go when it changes. Options go too unless the new type
+    // is radio or checkbox.
     const isInputTypeChanged =
       questionInputType !== jobScreeningQuestion.questionInputType;
     const isOptionsSent = options !== undefined;
-    const isIdealAnswersSent =
-      idealAnswers !== undefined ||
-      minValue !== undefined ||
-      maxValue !== undefined;
+    const isIdealAnswersSent = idealAnswers !== undefined;
+
+    const minValue =
+      dto.minValue !== undefined
+        ? dto.minValue
+        : isInputTypeChanged
+          ? null
+          : jobScreeningQuestion.minValue;
+    const maxValue =
+      dto.maxValue !== undefined
+        ? dto.maxValue
+        : isInputTypeChanged
+          ? null
+          : jobScreeningQuestion.maxValue;
+
+    this.validateAnswerValues(questionInputType, {
+      options,
+      idealAnswers,
+      minValue,
+      maxValue,
+    });
+
+    const deleteFlags = {
+      deleteOptions:
+        !isOptionsSent &&
+        isInputTypeChanged &&
+        !OPTION_INPUT_TYPES.includes(questionInputType),
+      deleteIdealAnswers: !isIdealAnswersSent && isInputTypeChanged,
+    };
 
     if (!isOptionsSent && !isIdealAnswersSent) {
       return this.jobScreeningQuestionRepository.update(
         jobScreeningQuestion,
-        question,
-        {
-          deleteOptions:
-            isInputTypeChanged &&
-            !OPTION_INPUT_TYPES.includes(questionInputType),
-          deleteIdealAnswers: isInputTypeChanged,
-        },
+        { ...question, minValue, maxValue },
+        deleteFlags,
       );
     }
 
     const current = await this.jobScreeningQuestionRepository.findAnswers(
       jobScreeningQuestionId,
     );
-
-    // A row with min or max is the numeric range; the rest are exact answers.
-    const currentRange = current.idealAnswers.find(
-      (idealAnswer) =>
-        idealAnswer.minValue !== null || idealAnswer.maxValue !== null,
-    );
-    const currentExactAnswers = current.idealAnswers.filter(
-      (idealAnswer) => idealAnswer !== currentRange,
-    );
-
-    // Values left out of the request keep their current value, unless the
-    // input type changed and the old ideal answers no longer apply.
-    const keepCurrentIdealAnswers = !isInputTypeChanged;
-    const resolvedMinValue =
-      minValue !== undefined
-        ? minValue
-        : keepCurrentIdealAnswers
-          ? (currentRange?.minValue ?? null)
-          : null;
-    const resolvedMaxValue =
-      maxValue !== undefined
-        ? maxValue
-        : keepCurrentIdealAnswers
-          ? (currentRange?.maxValue ?? null)
-          : null;
-
-    this.validateAnswerValues(questionInputType, {
-      options,
-      idealAnswers,
-      minValue: resolvedMinValue,
-      maxValue: resolvedMaxValue,
-    });
 
     // Ids must belong to this question, or the cascade would move another
     // question's rows here.
@@ -201,46 +185,16 @@ export class JobScreeningQuestionsService {
     );
     this.checkItemIds(
       idealAnswers?.map((idealAnswer) => idealAnswer.jobScreeningIdealAnswerId),
-      currentExactAnswers.map(
+      current.idealAnswers.map(
         (idealAnswer) => idealAnswer.jobScreeningIdealAnswerId,
       ),
       'Ideal answer not found',
     );
 
-    // The cascade replaces a relation's rows only when the list is set, so
-    // ideal answers that are kept are passed back by id.
-    let nextIdealAnswers:
-      DeepPartial<JobScreeningIdealAnswerEntity>[] | undefined;
-
-    if (isIdealAnswersSent) {
-      const exactAnswers =
-        idealAnswers ??
-        (keepCurrentIdealAnswers
-          ? currentExactAnswers.map(({ jobScreeningIdealAnswerId }) => ({
-              jobScreeningIdealAnswerId,
-            }))
-          : []);
-
-      nextIdealAnswers = [
-        ...exactAnswers,
-        ...this.buildRangeIdealAnswer(
-          resolvedMinValue,
-          resolvedMaxValue,
-          currentRange?.jobScreeningIdealAnswerId,
-        ),
-      ];
-    }
-
     return this.jobScreeningQuestionRepository.update(
       jobScreeningQuestion,
-      { ...question, options, idealAnswers: nextIdealAnswers },
-      {
-        deleteOptions:
-          !isOptionsSent &&
-          isInputTypeChanged &&
-          !OPTION_INPUT_TYPES.includes(questionInputType),
-        deleteIdealAnswers: !isIdealAnswersSent && isInputTypeChanged,
-      },
+      { ...question, minValue, maxValue, options, idealAnswers },
+      deleteFlags,
     );
   }
 
@@ -353,29 +307,6 @@ export class JobScreeningQuestionsService {
     if (unknownId) {
       throw new BadRequestException(message);
     }
-  }
-
-  // min/max are stored as one ideal answer row with no exact answer.
-  buildRangeIdealAnswer(
-    minValue?: number | null,
-    maxValue?: number | null,
-    jobScreeningIdealAnswerId?: string,
-  ): DeepPartial<JobScreeningIdealAnswerEntity>[] {
-    if (
-      (minValue === undefined || minValue === null) &&
-      (maxValue === undefined || maxValue === null)
-    ) {
-      return [];
-    }
-
-    return [
-      {
-        jobScreeningIdealAnswerId,
-        idealAnswer: null,
-        minValue: minValue ?? null,
-        maxValue: maxValue ?? null,
-      },
-    ];
   }
 
   async checkExistingJobScreeningQuestion(

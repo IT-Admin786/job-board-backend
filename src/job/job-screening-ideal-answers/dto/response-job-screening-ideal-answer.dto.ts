@@ -1,6 +1,6 @@
 import { IntersectionType } from '@nestjs/swagger';
 
-import { NumberField, StringField, UuidField } from '@/shared/decorators';
+import { StringField, UuidField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class PublicJobScreeningIdealAnswerResponseDto {
@@ -10,14 +10,10 @@ export class PublicJobScreeningIdealAnswerResponseDto {
   @UuidField({})
   jobScreeningQuestionId: string;
 
-  @StringField({ example: 'yes', nullable: true })
-  idealAnswer: string | null;
-
-  @NumberField({ example: 2, nullable: true })
-  minValue: number | null;
-
-  @NumberField({ example: 10, nullable: true })
-  maxValue: number | null;
+  @StringField({
+    example: '5',
+  })
+  idealAnswer: string;
 }
 
 export class JobScreeningIdealAnswerResponseDto extends IntersectionType(

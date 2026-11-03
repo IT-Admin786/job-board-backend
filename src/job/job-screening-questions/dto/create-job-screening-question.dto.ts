@@ -73,7 +73,7 @@ export class CreateJobScreeningQuestionDto {
     type: [JobScreeningIdealAnswerItemDto],
     required: false,
     description:
-      'Exact answers the employer expects. On update the list replaces the current ideal answers: ones left out are removed',
+      'Exact answers the employer expects. For a numeric range use minValue/maxValue. On update the list replaces the current ideal answers: ones left out are removed',
   })
   @IsOptional()
   @IsArray()

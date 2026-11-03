@@ -1,4 +1,5 @@
 import {
+  Column,
   Entity,
   Index,
   JoinColumn,
@@ -46,6 +47,13 @@ export class JobScreeningQuestionEntity extends BaseEntity {
 
   @BooleanColumn({ name: 'is_required', default: false })
   isRequired: boolean;
+
+  // Accepted answer range of a numeric question. null means no limit.
+  @Column({ name: 'min_value', type: 'double precision', nullable: true })
+  minValue: number | null;
+
+  @Column({ name: 'max_value', type: 'double precision', nullable: true })
+  maxValue: number | null;
 
   // Relations
 

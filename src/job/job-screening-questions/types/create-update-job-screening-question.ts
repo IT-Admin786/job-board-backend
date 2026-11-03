@@ -4,11 +4,11 @@ import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
 import { CreateJobScreeningQuestionDto } from '@/job/job-screening-questions/dto';
 
-// The DTO's options, ideal answers and min/max become option and ideal
-// answer rows saved through the relation cascade.
+// The DTO's options and ideal answers become rows saved through the
+// relation cascade.
 export type JobScreeningQuestionCreate = Omit<
   CreateJobScreeningQuestionDto,
-  'options' | 'idealAnswers' | 'minValue' | 'maxValue'
+  'options' | 'idealAnswers'
 > & {
   options?: DeepPartial<JobScreeningQuestionOptionEntity>[];
   idealAnswers?: DeepPartial<JobScreeningIdealAnswerEntity>[];

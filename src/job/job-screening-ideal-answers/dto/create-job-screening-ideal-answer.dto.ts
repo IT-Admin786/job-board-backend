@@ -1,4 +1,4 @@
-import { NumberField, StringField, UuidField } from '@/shared/decorators';
+import { StringField, UuidField } from '@/shared/decorators';
 
 export class CreateJobScreeningIdealAnswerDto {
   @UuidField({
@@ -8,26 +8,8 @@ export class CreateJobScreeningIdealAnswerDto {
   jobScreeningQuestionId: string;
 
   @StringField({
-    description:
-      'Answer the employer expects from the applicant. Optional for numeric questions that use minValue/maxValue',
-    example: 'yes',
-    optional: true,
+    description: 'Answer the employer expects from the applicant',
+    example: '5',
   })
-  idealAnswer?: string;
-
-  @NumberField({
-    description:
-      'Lowest accepted answer. Only for numeric questions; leave out for no lower limit',
-    example: 2,
-    optional: true,
-  })
-  minValue?: number;
-
-  @NumberField({
-    description:
-      'Highest accepted answer. Only for numeric questions; leave out for no upper limit',
-    example: 10,
-    optional: true,
-  })
-  maxValue?: number;
+  idealAnswer: string;
 }

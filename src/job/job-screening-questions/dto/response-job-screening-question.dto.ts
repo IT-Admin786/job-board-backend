@@ -10,7 +10,12 @@ import {
   PublicJobScreeningQuestionTypeResponseDto,
 } from '@/job/job-screening-question-types/dto';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
-import { BooleanField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  NumberField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class PublicJobScreeningQuestionResponseDto {
@@ -37,6 +42,12 @@ export class PublicJobScreeningQuestionResponseDto {
 
   @BooleanField({ example: true })
   isRequired: boolean;
+
+  @NumberField({ example: 2, nullable: true })
+  minValue: number | null;
+
+  @NumberField({ example: 10, nullable: true })
+  maxValue: number | null;
 }
 
 export class JobScreeningQuestionResponseDto extends IntersectionType(
