@@ -38,7 +38,7 @@ import {
   type WithTitle,
   type WithValidation,
 } from '@/shared/types';
-import { toCamelCase, toSnakeCase } from '@/shared/utils';
+import { excelColumnLetter, toCamelCase, toSnakeCase } from '@/shared/utils';
 import { readWorkbook } from './read-workbook';
 import { writeWorkbook } from './write-workbook';
 
@@ -343,7 +343,7 @@ export class ExcelService {
     );
 
     const columns = Array.from({ length: columnCount }, (_, column) => {
-      const letter = columnLetter(column);
+      const letter = excelColumnLetter(column);
       return {
         width: widths[letter] ?? autoWidth(headings[column], rows, column),
         format: formats[letter],
@@ -462,14 +462,6 @@ function toCellValue(value: ExcelExportCell): ExcelCellValue {
   if (value instanceof Date)
     return Number.isNaN(value.getTime()) ? null : value;
   return value;
-}
-
-// 0 -> A, 25 -> Z, 26 -> AA.
-function columnLetter(column: number): string {
-  const letter = String.fromCharCode(65 + (column % 26));
-  return column < 26
-    ? letter
-    : columnLetter(Math.floor(column / 26) - 1) + letter;
 }
 
 // Wide enough for the longest value in the column, within 8 to 60

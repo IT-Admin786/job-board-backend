@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, Repository } from 'typeorm';
+import {
+  Brackets,
+  EntityManager,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -80,6 +85,30 @@ export class ContactRepository {
       .leftJoinAndSelect('contact.emails', 'emails')
       .leftJoinAndSelect('contact.mobiles', 'mobiles');
 
+    this.applyFilters(queryBuilder, dto);
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
+  // The ids of the contacts findAll() would return, without paging, as a
+  // query to use in another query: `contactId IN (${query.getQuery()})`
+  // with its parameters.
+  filteredIdsQuery(dto: Omit<FindContactDto, 'page' | 'limit'>) {
+    const queryBuilder = this.repository
+      .createQueryBuilder('contact')
+      .select('DISTINCT contact.contactId')
+      .leftJoin('contact.emails', 'emails')
+      .leftJoin('contact.mobiles', 'mobiles');
+
+    return this.applyFilters(queryBuilder, dto);
+  }
+
+  // Needs the emails and mobiles relations joined as `emails` and `mobiles`.
+  private applyFilters(
+    queryBuilder: SelectQueryBuilder<ContactEntity>,
+    dto: Omit<FindContactDto, 'page' | 'limit'>,
+  ) {
     if (dto.search) {
       const search = `%${dto.search}%`;
 
@@ -107,8 +136,6 @@ export class ContactRepository {
       });
     }
 
-    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
-
     switch (dto.status) {
       case ActiveStatusEnum.ALL:
         break;
@@ -119,14 +146,7 @@ export class ContactRepository {
         queryBuilder.andWhere('contact.deactivatedAt IS NULL');
     }
 
-    return queryBuilder
-      .setFindOptions({
-        relations: {
-          emails: true,
-          mobiles: true,
-        },
-      })
-      .getManyAndCount();
+    return queryBuilder;
   }
 
   findOneById(id: string, withDeleted: boolean = false) {

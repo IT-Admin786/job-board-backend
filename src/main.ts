@@ -41,6 +41,8 @@ async function bootstrap() {
   app.enableCors({
     origin: env.ALLOWED_ORIGINS,
     credentials: true,
+    // Lets the browser read the file name of an Excel download.
+    exposedHeaders: ['Content-Disposition'],
   });
 
   // Swagger config
