@@ -423,6 +423,7 @@ describe('JobApplicationRepository', () => {
         'addSelect',
         'innerJoin',
         'leftJoin',
+        'leftJoinAndSelect',
         'where',
         'andWhere',
       ]) {
@@ -473,6 +474,8 @@ describe('JobApplicationRepository', () => {
       expect(queryBuilder.leftJoin.mock.calls).toEqual([
         ['jobApplication.contact', 'contact'],
         ['jobApplication.reviewer', 'reviewer'],
+      ]);
+      expect(queryBuilder.leftJoinAndSelect.mock.calls).toEqual([
         ['jobApplication.resume', 'resume'],
         ['jobApplication.coverLetter', 'coverLetter'],
       ]);
