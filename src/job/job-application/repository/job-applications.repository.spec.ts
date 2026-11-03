@@ -423,6 +423,7 @@ describe('JobApplicationRepository', () => {
         'addSelect',
         'innerJoin',
         'leftJoin',
+        'innerJoinAndSelect',
         'leftJoinAndSelect',
         'where',
         'andWhere',
@@ -467,15 +468,13 @@ describe('JobApplicationRepository', () => {
 
       await repository.findApplicantDetails(schoolId, jobApplicationId);
 
-      expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
         'jobApplication.job',
         'job',
       );
-      expect(queryBuilder.leftJoin.mock.calls).toEqual([
+      expect(queryBuilder.leftJoinAndSelect.mock.calls).toEqual([
         ['jobApplication.contact', 'contact'],
         ['jobApplication.reviewer', 'reviewer'],
-      ]);
-      expect(queryBuilder.leftJoinAndSelect.mock.calls).toEqual([
         ['jobApplication.resume', 'resume'],
         ['jobApplication.coverLetter', 'coverLetter'],
       ]);
