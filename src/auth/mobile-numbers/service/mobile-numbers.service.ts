@@ -16,7 +16,7 @@ import {
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { MobileNumberRepository } from '@/auth/mobile-numbers/repository';
 import { MobileNumberImport } from '@/auth/mobile-numbers/types';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
 @Injectable()
 export class MobileNumbersService {
@@ -177,18 +177,50 @@ export class MobileNumbersService {
     return await this.mobileNumberRepository.restore(mobileNumber);
   }
 
-  // Bulk contact import (see ContactsImporter).
+  // Bulk contact import (see ContactsImporter). A mobile number repeated for the
+  // contact in the file, or already used by any contact, is skipped with the
+  // reason.
   async importMany(
-    mobiles: MobileNumberImport[],
+    rows: MobileNumberImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
+    const skipped: ImportSkippedRow[] = [];
+    const seen = new Set<string>();
+    const newRows: MobileNumberImport[] = [];
+    const newRowIndexes: number[] = [];
+
+    for (const [index, row] of rows.entries()) {
+      const key = row.mobile;
+
+      if (seen.has(key)) {
+        skipped.push({
+          index,
+          message: `An earlier row already adds ${row.mobile} for this contact.`,
+        });
+      } else {
+        newRows.push(row);
+        newRowIndexes.push(index);
+      }
+
+      seen.add(key);
+    }
+
     const inserted =
       await this.mobileNumberRepository.insertManyIgnoringDuplicates(
-        mobiles,
+        newRows,
         manager,
       );
 
-    return { inserted, restored: 0 };
+    for (const [position, row] of newRows.entries()) {
+      if (!inserted.has(row.mobile)) {
+        skipped.push({
+          index: newRowIndexes[position],
+          message: `${row.mobile} is already used by a contact.`,
+        });
+      }
+    }
+
+    return { created: inserted.size, skipped };
   }
 
   // Helpers

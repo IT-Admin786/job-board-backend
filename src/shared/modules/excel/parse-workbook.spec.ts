@@ -1,3 +1,5 @@
+import ExcelJS from 'exceljs';
+
 import { ExcelTypeEnum } from '@/shared/types';
 import { ExcelReadError } from './assert-safe-xlsx';
 import { CSV_SHEET_NAME, parseWorkbook } from './parse-workbook';
@@ -81,5 +83,30 @@ describe('parseWorkbook (CSV)', () => {
     await expect(parse(Buffer.from([0x00, 0x01, 0x02]))).rejects.toThrow(
       'The file is not a valid .xlsx or .csv file.',
     );
+  });
+});
+
+describe('parseWorkbook (xlsx)', () => {
+  it("reads a link cell as its text, e.g. a result file's contact_key", async () => {
+    const workbook = new ExcelJS.Workbook();
+    const sheet = workbook.addWorksheet('Emails');
+    sheet.addRow(['contact_key', 'email']);
+    sheet.addRow([
+      {
+        text: '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+        hyperlink:
+          'https://admin.example.com/contacts/6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+      },
+      'ann@example.com',
+    ]);
+
+    const { workbook: rows } = await parse(
+      Buffer.from(await workbook.xlsx.writeBuffer()),
+    );
+
+    expect(rows.Emails).toEqual([
+      ['contact_key', 'email'],
+      ['6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b', 'ann@example.com'],
+    ]);
   });
 });

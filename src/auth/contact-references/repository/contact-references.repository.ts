@@ -185,11 +185,4 @@ export class ContactReferenceRepository {
       chunk: BULK_INSERT_CHUNK_SIZE,
     });
   }
-
-  // Saves rows changed and restored by the import.
-  restoreMany(rows: ContactReferenceEntity[], manager: EntityManager) {
-    return manager
-      .getRepository(ContactReferenceEntity)
-      .save(rows, { chunk: BULK_INSERT_CHUNK_SIZE });
-  }
 }

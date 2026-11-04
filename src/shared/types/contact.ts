@@ -5,10 +5,18 @@ export enum GenderEnum {
   OTHER = 'OTHER',
 }
 
-// What a bulk import statement did with its rows; the rest were duplicates.
+// A row a bulk import did not create: its index in the rows passed in, and
+// why, in words the data team can act on.
+export interface ImportSkippedRow {
+  index: number;
+  message: string;
+}
+
+// What a bulk import did with its rows: every row is either created or
+// skipped with a reason.
 export interface ImportWriteResult {
-  inserted: number;
-  restored: number;
+  created: number;
+  skipped: ImportSkippedRow[];
 }
 
 // The only roles a bulk import may assign - matches the role names in

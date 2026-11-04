@@ -68,6 +68,28 @@ export class DataImportResponseDto extends BaseResponseDto {
   @NumberField({ example: 52 })
   issueCount: number;
 
+  @NumberField({ example: 2960, description: 'rows in the imported file' })
+  importedRows: number;
+
+  @NumberField({ example: 40, description: 'rows in the error file' })
+  errorRows: number;
+
+  @StringField({
+    example: 'https://files.example.com/data-imports/1f0e…xlsx',
+    description:
+      'the imported rows as .xlsx, contact_key linked to each contact; null when none',
+    nullable: true,
+  })
+  importedFileUrl: string | null;
+
+  @StringField({
+    example: 'https://files.example.com/data-imports/9a3c…xlsx',
+    description:
+      'the rows that were not imported as .xlsx, with an error_message column, to fix and upload again; null when none',
+    nullable: true,
+  })
+  errorFileUrl: string | null;
+
   @ApiPropertyOptional({
     description: 'counts per table',
     type: 'object',
@@ -76,8 +98,14 @@ export class DataImportResponseDto extends BaseResponseDto {
       additionalProperties: { type: 'number' },
     },
     example: {
-      contacts: { inFile: 3000, created: 2500, updated: 400, flagged: 40 },
-      emails: { inFile: 4500, inserted: 4400, restored: 0, skipped: 100 },
+      contacts: {
+        inFile: 3000,
+        created: 2500,
+        updated: 300,
+        unchanged: 160,
+        skipped: 40,
+      },
+      emails: { inFile: 4500, created: 4400, skipped: 100 },
     },
     nullable: true,
   })

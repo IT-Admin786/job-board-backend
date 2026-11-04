@@ -21,7 +21,7 @@ import {
   ContactAddressImport,
 } from '@/auth/contact-addresses/types';
 import { ContactsService } from '@/auth/contacts/service';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 import { createLocation } from '@/shared/utils';
 
 @Injectable()
@@ -222,14 +222,16 @@ export class ContactAddressesService {
     return this.contactAddressRepository.delete(contactAddressId);
   }
 
-  // Bulk contact import (see ContactsImporter). Labels match
-  // ignoring case. An address the contact had removed is restored with the
-  // file's values; one it already has is left as it is.
+  // Bulk contact import (see ContactsImporter). Labels match ignoring case.
+  // A label the contact already has - soft-deleted addresses included, since
+  // the (contact_id, label) unique index counts them - is skipped with the
+  // reason, as is a label repeated in the file.
   async importMany(
     rows: ContactAddressImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
-    if (rows.length === 0) return { inserted: 0, restored: 0 };
+    const skipped: ImportSkippedRow[] = [];
+    if (rows.length === 0) return { created: 0, skipped };
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -249,35 +251,40 @@ export class ContactAddressesService {
 
     const seen = new Set<string>();
     const newRows: DeepPartial<ContactAddressEntity>[] = [];
-    const restoredRows: ContactAddressEntity[] = [];
 
-    for (const row of rows) {
-      // The first row of each label wins; a repeat would break the
-      // (contact_id, label) unique index.
+    for (const [index, row] of rows.entries()) {
       const key = this.importKey(row);
-      if (seen.has(key)) continue;
-      seen.add(key);
-
-      const { latitude, longitude, ...address } = row;
-      const location = createLocation(latitude, longitude);
       const existingAddress = existingByKey.get(key);
 
-      if (!existingAddress) {
-        newRows.push({ ...address, location });
-      } else if (existingAddress.deletedAt) {
-        restoredRows.push(
-          Object.assign(existingAddress, address, {
-            ...(location && { location }),
-            deletedAt: null,
-          }),
-        );
+      if (seen.has(key)) {
+        skipped.push({
+          index,
+          message: `An earlier row already adds the address label "${row.label}" for this contact.`,
+        });
+      } else if (existingAddress?.deletedAt) {
+        skipped.push({
+          index,
+          message: `A deleted address with the label "${row.label}" exists for this contact.`,
+        });
+      } else if (existingAddress) {
+        skipped.push({
+          index,
+          message: `An address with the label "${row.label}" already exists for this contact.`,
+        });
+      } else {
+        const { latitude, longitude, ...address } = row;
+        newRows.push({
+          ...address,
+          location: createLocation(latitude, longitude),
+        });
       }
+
+      seen.add(key);
     }
 
     await this.contactAddressRepository.insertMany(newRows, manager);
-    await this.contactAddressRepository.restoreMany(restoredRows, manager);
 
-    return { inserted: newRows.length, restored: restoredRows.length };
+    return { created: newRows.length, skipped };
   }
 
   // ====== Helper functions ======

@@ -16,7 +16,7 @@ import { ContactCertificationRepository } from '@/auth/contact-certifications/re
 import { ContactCertificationImport } from '@/auth/contact-certifications/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { CertificationAreasService } from '@/common/certification-areas/service';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 import { safeDateFormat } from '@/shared/utils';
 
 type CertificationDate = Date | string | null | undefined;
@@ -200,14 +200,15 @@ export class ContactCertificationsService {
     return this.contactCertificationRepository.delete(contactCertificationId);
   }
 
-  // Bulk contact import (see ContactsImporter). A row the
-  // contact already has - same area, certificate id and issue date - is
-  // skipped.
+  // Bulk contact import (see ContactsImporter). A certification the contact
+  // already has - same area, certificate id and issue date - is skipped with the reason, as is
+  // one repeated in the file.
   async importMany(
     rows: ContactCertificationImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
-    if (rows.length === 0) return { inserted: 0, restored: 0 };
+    const skipped: ImportSkippedRow[] = [];
+    if (rows.length === 0) return { created: 0, skipped };
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -220,24 +221,38 @@ export class ContactCertificationsService {
         manager,
       );
 
-    // Keys of the rows the contacts already have, then of the rows kept.
-    const seen = new Set<string>();
+    const existingKeys = new Set<string>();
     for (const certification of existing) {
-      seen.add(this.importKey(certification));
+      existingKeys.add(this.importKey(certification));
     }
 
+    const seen = new Set<string>();
     const newRows: ContactCertificationImport[] = [];
-    for (const row of rows) {
+
+    for (const [index, row] of rows.entries()) {
       const key = this.importKey(row);
-      if (seen.has(key)) continue;
+
+      if (seen.has(key)) {
+        skipped.push({
+          index,
+          message:
+            'An earlier row already adds this certification for this contact.',
+        });
+      } else if (existingKeys.has(key)) {
+        skipped.push({
+          index,
+          message: 'This contact already has this certification.',
+        });
+      } else {
+        newRows.push(row);
+      }
 
       seen.add(key);
-      newRows.push(row);
     }
 
     await this.contactCertificationRepository.insertMany(newRows, manager);
 
-    return { inserted: newRows.length, restored: 0 };
+    return { created: newRows.length, skipped };
   }
 
   // ====== Helper functions ======
