@@ -8,7 +8,9 @@ import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { TypeEntity } from '@/job/entity/types.entity';
 import { BenefitsModule } from './benefits/benefits.module';
 import { JobCertificationEntity } from './entity/job-certifications.entity';
+import { JobApplicationActivitiesModule } from './job-application-activities/job-application-activities.module';
 import { JobApplicationAddressesModule } from './job-application-addresses/job-application-addresses.module';
+import { JobApplicationNotesModule } from './job-application-notes/job-application-notes.module';
 import { JobApplicationsModule } from './job-application/job-applications.module';
 import { JobBenefitTemplatesModule } from './job-benefit-templates/job-benefit-templates.module';
 import { JobCategoriesModule } from './job-categories/job-categories.module';
@@ -40,6 +42,8 @@ import { JobsModule } from './jobs/jobs.module';
     JobsModule,
     JobCategoriesModule,
     JobApplicationsModule,
+    JobApplicationActivitiesModule,
+    JobApplicationNotesModule,
     JobProfilesModule,
     JobProfileTemplatesModule,
     JobBenefitTemplatesModule,
