@@ -11,30 +11,37 @@ export class ApplicantScreeningQuestionResponseDto extends OmitType(
 ) {}
 
 export class ApplicantScreeningMatchScoreResponseDto {
-  @ApiProperty({
-    type: Number,
-    nullable: true,
+  @NumberField({
     example: 80,
+    nullable: true,
     description:
       'matchedQuestions / totalApplicableQuestions × 100, rounded. null when no question was evaluated',
   })
   percentage: number | null;
 
-  @NumberField({ example: 4 })
+  @NumberField({
+    example: 4,
+    description:
+      'Questions whose applicant answer matches the ideal answer. Placeholder estimate until applicant answers are stored',
+  })
   matchedQuestions: number;
 
-  @NumberField({ example: 1 })
+  @NumberField({
+    example: 1,
+    description:
+      'Questions whose applicant answer does not match the ideal answer. Placeholder estimate until applicant answers are stored',
+  })
   unmatchedQuestions: number;
 
   @NumberField({
     example: 2,
-    description: 'Questions whose applicant answer could not be compared',
+    description: 'Questions without ideal answers, which cannot be evaluated',
   })
   notEvaluatedQuestions: number;
 
   @NumberField({
     example: 5,
-    description: 'Matched plus unmatched questions',
+    description: 'Questions with ideal answers (matched plus unmatched)',
   })
   totalApplicableQuestions: number;
 }

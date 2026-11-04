@@ -24,6 +24,7 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
+import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
@@ -207,15 +208,23 @@ export class JobApplicationsService {
     ) {
       throw new NotFoundException('Job-application not found');
     }
-
+    // Revisit this logic after Muzammil pushes the tables and implementation for job applicant screening questions and applicant screening question answers.
     const questions = await this.jobScreeningQuestionsService.findByJobId(
       jobApplication.jobId,
     );
 
-    // Applicant answers are not stored, so no question is matched or
-    // unmatched yet.
-    const matchedQuestions = 0;
-    const unmatchedQuestions = 0;
+    // Applicant answers are not stored, so isMatched is never set yet and
+    // both counts are 0. Once answers are persisted, set isMatched per
+    // question (true/false, or undefined when it can't be compared).
+    const evaluatedQuestions: (JobScreeningQuestionEntity & {
+      isMatched?: boolean;
+    })[] = questions;
+    const matchedQuestions = evaluatedQuestions.filter(
+      ({ isMatched }) => isMatched === true,
+    ).length;
+    const unmatchedQuestions = evaluatedQuestions.filter(
+      ({ isMatched }) => isMatched === false,
+    ).length;
     const totalApplicableQuestions = matchedQuestions + unmatchedQuestions;
 
     return {
