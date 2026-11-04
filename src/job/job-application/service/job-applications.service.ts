@@ -33,6 +33,7 @@ import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
+import { capitalize } from '@/shared/utils';
 
 @Injectable()
 export class JobApplicationsService {
@@ -467,6 +468,3 @@ export class JobApplicationsService {
     }
   }
 }
-
-const capitalize = (value: string) =>
-  value.charAt(0).toUpperCase() + value.slice(1);
