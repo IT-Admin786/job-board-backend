@@ -31,8 +31,61 @@ describe('JobRepository Integration Test', () => {
     expect(repository).toBeDefined();
   });
 
+  describe('job detail lookups', () => {
+    const mockDetailQueryBuilder = () => {
+      const queryBuilder: Record<string, jest.Mock> = {};
+      for (const method of [
+        'where',
+        'andWhere',
+        'setFindOptions',
+        'addSelect',
+      ]) {
+        queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+      }
+      queryBuilder.getRawAndEntities = jest.fn().mockResolvedValue({
+        entities: [{ jobId: 'job-1' }],
+        raw: [{ applicantsCount: '4' }],
+      });
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(queryBuilder as never);
+      return queryBuilder;
+    };
+
+    it('finds only published jobs by slug', async () => {
+      const queryBuilder = mockDetailQueryBuilder();
+
+      await expect(repository.findBySlug('teacher')).resolves.toEqual({
+        jobId: 'job-1',
+        applicantsCount: 4,
+      });
+      expect(queryBuilder.where).toHaveBeenCalledWith('job.slug = :slug', {
+        slug: 'teacher',
+      });
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'job.status = :openStatus',
+        { openStatus: JobStatusEnum.OPEN },
+      );
+    });
+
+    it('finds a job by id whatever its status', async () => {
+      const queryBuilder = mockDetailQueryBuilder();
+
+      await repository.findDetailById('job-1');
+
+      expect(queryBuilder.where).toHaveBeenCalledWith('job.jobId = :jobId', {
+        jobId: 'job-1',
+      });
+      expect(queryBuilder.andWhere).not.toHaveBeenCalledWith(
+        'job.status = :openStatus',
+        expect.anything(),
+      );
+    });
+  });
+
   describe('findEmployerJobPerformance', () => {
     const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
+    const owner = { schoolId, managerId: 'contact-1' };
 
     // Chainable query builder stub that records every call.
     const mockQueryBuilder = (
@@ -62,7 +115,7 @@ describe('JobRepository Integration Test', () => {
       return queryBuilder;
     };
 
-    it('scopes jobs to the school and converts applicant counts', async () => {
+    it('scopes jobs to the employer and converts applicant counts', async () => {
       const queryBuilder = mockQueryBuilder(
         [
           {
@@ -78,13 +131,13 @@ describe('JobRepository Integration Test', () => {
       );
 
       const [data, total] = await repository.findEmployerJobPerformance(
-        schoolId,
+        owner,
         {},
       );
 
       expect(queryBuilder.where).toHaveBeenCalledWith(
-        'job.schoolId = :schoolId',
-        { schoolId },
+        '(job.schoolId = :schoolId OR (job.schoolId IS NULL AND job.managerId = :managerId))',
+        owner,
       );
       expect(total).toBe(1);
       expect(data).toEqual([
@@ -101,7 +154,7 @@ describe('JobRepository Integration Test', () => {
         2,
       );
 
-      const [data] = await repository.findEmployerJobPerformance(schoolId, {});
+      const [data] = await repository.findEmployerJobPerformance(owner, {});
 
       expect(queryBuilder.leftJoin).toHaveBeenCalledWith(
         'job.applications',
@@ -121,7 +174,7 @@ describe('JobRepository Integration Test', () => {
     it('defaults to the first page with the default limit', async () => {
       const queryBuilder = mockQueryBuilder([], 0);
 
-      await repository.findEmployerJobPerformance(schoolId, {});
+      await repository.findEmployerJobPerformance(owner, {});
 
       expect(queryBuilder.offset).toHaveBeenCalledWith(0);
       expect(queryBuilder.limit).toHaveBeenCalledWith(10);
@@ -131,14 +184,14 @@ describe('JobRepository Integration Test', () => {
       mockQueryBuilder([], 0);
 
       await expect(
-        repository.findEmployerJobPerformance(schoolId, {}),
+        repository.findEmployerJobPerformance(owner, {}),
       ).resolves.toEqual([[], 0]);
     });
 
     it('applies search, status and pagination', async () => {
       const queryBuilder = mockQueryBuilder([], 0);
 
-      await repository.findEmployerJobPerformance(schoolId, {
+      await repository.findEmployerJobPerformance(owner, {
         search: 'teach',
         status: JobStatusEnum.PAUSED,
         page: 3,
@@ -160,7 +213,7 @@ describe('JobRepository Integration Test', () => {
     it('sorts by applicant count when requested', async () => {
       const queryBuilder = mockQueryBuilder([], 0);
 
-      await repository.findEmployerJobPerformance(schoolId, {
+      await repository.findEmployerJobPerformance(owner, {
         sortBy: JobPerformanceSortByEnum.MOST_APPLICANTS,
       });
 

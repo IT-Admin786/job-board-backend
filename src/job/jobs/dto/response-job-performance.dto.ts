@@ -10,6 +10,9 @@ export class JobPerformanceResponseDto {
   @StringField({ example: 'Special Education Teacher' })
   title: string;
 
+  @StringField({ example: 'special-education-teacher' })
+  slug: string;
+
   @StringField({ example: JobStatusEnum.OPEN, enum: JobStatusEnum })
   @IsEnum(JobStatusEnum)
   status: JobStatusEnum | null;

@@ -39,6 +39,7 @@ describe('JobsController', () => {
       {
         jobId: 'job-1',
         title: 'Teacher',
+        slug: 'teacher',
         status: null,
         totalApplicants: 2,
         postedOn: null,
@@ -58,6 +59,40 @@ describe('JobsController', () => {
       },
     );
     expect(findSpy).toHaveBeenCalledWith(employer, dto);
+  });
+
+  it("returns the employer's job", async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const job = { jobId: 'job-1', title: 'Teacher' } as Awaited<
+      ReturnType<JobsService['findOwnEmployerJob']>
+    >;
+    const findSpy = jest
+      .spyOn(jobsService, 'findOwnEmployerJob')
+      .mockResolvedValue(job);
+
+    await expect(controller.findOne(employer, 'job-1')).resolves.toEqual({
+      success: true,
+      message: 'Job fetched successfully',
+      data: job,
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, 'job-1');
+  });
+
+  it("returns the employer's job preview", async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const job = { jobId: 'job-1', similarJobs: [] } as unknown as Awaited<
+      ReturnType<JobsService['findEmployerJobPreview']>
+    >;
+    const findSpy = jest
+      .spyOn(jobsService, 'findEmployerJobPreview')
+      .mockResolvedValue(job);
+
+    await expect(controller.findPreview(employer, 'job-1')).resolves.toEqual({
+      success: true,
+      message: 'Job preview fetched successfully',
+      data: job,
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, 'job-1');
   });
 
   describe('performance query validation', () => {

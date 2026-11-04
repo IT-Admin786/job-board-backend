@@ -4,7 +4,6 @@ import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
-  CreateJobDto,
   FindJobDto,
   FindJobPerformanceDto,
   FindJobPublicDto,
@@ -12,7 +11,9 @@ import {
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
 import {
+  CreateJobData,
   EmployerDashboardSummary,
+  EmployerJobOwner,
   JobPerformance,
   JobPerformanceSortByEnum,
 } from '@/job/jobs/types';
@@ -30,6 +31,11 @@ import {
   getRadialWhereClause,
   paginate,
 } from '@/shared/utils';
+
+// Jobs of the employer's school, plus the school-less jobs they posted. A null
+// schoolId never matches, leaving only the school-less jobs.
+const EMPLOYER_JOB_SCOPE =
+  '(job.schoolId = :schoolId OR (job.schoolId IS NULL AND job.managerId = :managerId))';
 
 @Injectable()
 export class JobRepository {
@@ -92,7 +98,9 @@ export class JobRepository {
   }
 
   async findAllPublic(dto: FindJobPublicDto) {
-    const queryBuilder = this.repository.createQueryBuilder('job');
+    const queryBuilder = this.repository
+      .createQueryBuilder('job')
+      .where('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN });
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
     const payBy = dto.payBy ?? JobShowPayByEnum.HOURLY;
@@ -255,10 +263,31 @@ export class JobRepository {
     });
   }
 
+  // Public, so only published (open) jobs are found.
   async findBySlug(slug: string) {
-    const { entities, raw } = await this.repository
-      .createQueryBuilder('job')
-      .where('job.slug = :slug', { slug })
+    return this.findDetail((queryBuilder) =>
+      queryBuilder
+        .where('job.slug = :slug', { slug })
+        .andWhere('job.status = :openStatus', {
+          openStatus: JobStatusEnum.OPEN,
+        }),
+    );
+  }
+
+  // Any status, for the employer's preview; ownership is checked by the caller.
+  async findDetailById(jobId: string) {
+    return this.findDetail((queryBuilder) =>
+      queryBuilder.where('job.jobId = :jobId', { jobId }),
+    );
+  }
+
+  private async findDetail(
+    applyWhere: (queryBuilder: SelectQueryBuilder<JobEntity>) => void,
+  ) {
+    const queryBuilder = this.repository.createQueryBuilder('job');
+    applyWhere(queryBuilder);
+
+    const { entities, raw } = await queryBuilder
       .setFindOptions({
         relations: {
           category: true,
@@ -337,6 +366,7 @@ export class JobRepository {
         jobCategoryId: job.jobCategoryId,
       })
       .andWhere('job.jobId != :jobId', { jobId: job.jobId })
+      .andWhere('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
       .orderBy(distanceAlias, 'ASC')
       .take(limit);
 
@@ -351,12 +381,30 @@ export class JobRepository {
       .leftJoinAndSelect('job.school', 'school')
       .addSelect('job.createdAt')
       .where('job.jobCategoryId = :jobCategoryId', { jobCategoryId })
+      .andWhere('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
       .orderBy('job.createdAt', 'DESC')
       .take(limit)
       .getMany();
   }
 
-  async create(dto: CreateJobDto): Promise<JobEntity> {
+  // Without the manager relations, which are admin-only.
+  async findEmployerJobById(jobId: string) {
+    return this.repository.findOne({
+      where: { jobId },
+      relations: {
+        category: true,
+        profile: true,
+        address: true,
+      },
+    });
+  }
+
+  // Soft-deleted jobs are ignored, matching the partial unique slug index.
+  async slugExists(slug: string) {
+    return this.repository.exists({ where: { slug } });
+  }
+
+  async create(dto: CreateJobData): Promise<JobEntity> {
     const newJobEntity = this.repository.create(dto);
     const newJob = await this.repository.save(newJobEntity);
     return (await this.findById(newJob.jobId)) || newJob;
@@ -383,7 +431,7 @@ export class JobRepository {
   // Active = open and not past expires_at; expiring soon = active and expiring
   // within expiringSoonDays (inclusive). Soft-deleted jobs/applications are excluded.
   async getEmployerDashboardSummary(
-    schoolId: string,
+    owner: EmployerJobOwner,
     expiringSoonDays: number,
   ): Promise<EmployerDashboardSummary> {
     const jobCounts = await this.repository
@@ -403,14 +451,14 @@ export class JobRepository {
         )`,
         'expiringSoon',
       )
-      .where('job.schoolId = :schoolId', { schoolId })
+      .where(EMPLOYER_JOB_SCOPE, owner)
       .setParameters({ openStatus: JobStatusEnum.OPEN, expiringSoonDays })
       .getRawOne<{ activeJobs: string; expiringSoon: string }>();
 
     const totalApplicants = await this.repository.manager
       .createQueryBuilder(JobApplicationEntity, 'jobApplication')
       .innerJoin('jobApplication.job', 'job')
-      .where('job.schoolId = :schoolId', { schoolId })
+      .where(EMPLOYER_JOB_SCOPE, owner)
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       })
@@ -428,12 +476,12 @@ export class JobRepository {
   // sits in the join so it doesn't drop those jobs. Draft applications are
   // not applicants.
   async findEmployerJobPerformance(
-    schoolId: string,
+    owner: EmployerJobOwner,
     dto: FindJobPerformanceDto,
   ): Promise<[JobPerformance[], number]> {
     const queryBuilder = this.repository
       .createQueryBuilder('job')
-      .where('job.schoolId = :schoolId', { schoolId });
+      .where(EMPLOYER_JOB_SCOPE, owner);
 
     if (dto.search) {
       queryBuilder.andWhere('job.title ILIKE :title', {
@@ -456,6 +504,7 @@ export class JobRepository {
       )
       .select('job.jobId', 'jobId')
       .addSelect('job.title', 'title')
+      .addSelect('job.slug', 'slug')
       .addSelect('job.status', 'status')
       .addSelect('job.postedOn', 'postedOn')
       .addSelect('job.expiresAt', 'expiresAt')

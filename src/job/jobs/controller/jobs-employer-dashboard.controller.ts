@@ -1,15 +1,28 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  CreatePublicJobDto,
   EmployerDashboardSummaryResponseDto,
   FindJobPerformanceDto,
+  JobEmployerResponseDto,
   JobPerformanceResponseDto,
+  JobPublicDetailResponseDto,
+  UpdatePublicJobDto,
 } from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
-import { EmployerDashboardSummary, JobPerformance } from '@/job/jobs/types';
-import { ApiPaginationResponse, ApiSuccessResponse } from '@/shared/decorators';
+import {
+  EmployerDashboardSummary,
+  JobDetail,
+  JobPerformance,
+} from '@/job/jobs/types';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  UuidParam,
+} from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import {
   CurrentContact,
@@ -65,6 +78,92 @@ export class JobsEmployerController {
       message: 'Job performance fetched successfully',
       data,
       total,
+    };
+  }
+
+  // Not a bare ':jobId': JobsModule registers before JobApplicationsModule, so
+  // it would shadow GET employer/jobs/applicants.
+  @Get(':jobId/details')
+  @ApiOperation({ summary: 'Get a job of the logged in employer' })
+  @ApiSuccessResponse(JobEmployerResponseDto, 'Job fetched successfully')
+  async findOne(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @UuidParam('jobId') jobId: string,
+  ): Promise<ApiResponseDto<JobEmployerResponseDto>> {
+    const job = await this.jobsService.findOwnEmployerJob(
+      currentEmployer,
+      jobId,
+    );
+
+    return {
+      success: true,
+      message: 'Job fetched successfully',
+      data: job,
+    };
+  }
+
+  @Get(':jobId/preview')
+  @ApiOperation({
+    summary:
+      'Preview a job of the logged in employer as candidates see it, whatever its status',
+  })
+  @ApiSuccessResponse(
+    JobPublicDetailResponseDto,
+    'Job preview fetched successfully',
+  )
+  async findPreview(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @UuidParam('jobId') jobId: string,
+  ): Promise<ApiResponseDto<JobDetail>> {
+    const job = await this.jobsService.findEmployerJobPreview(
+      currentEmployer,
+      jobId,
+    );
+
+    return {
+      success: true,
+      message: 'Job preview fetched successfully',
+      data: job,
+    };
+  }
+
+  @Post()
+  @ApiOperation({
+    summary:
+      "Post a job for the logged in employer's school, or without a school when IS_SCHOOL_REQUIRED_TO_POST_JOB is off",
+  })
+  @ApiCreatedSuccessResponse(JobEmployerResponseDto, 'Job posted')
+  async create(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Body() dto: CreatePublicJobDto,
+  ): Promise<ApiResponseDto<JobEmployerResponseDto>> {
+    const job = await this.jobsService.createForEmployer(currentEmployer, dto);
+
+    return {
+      success: true,
+      message: 'Job posted',
+      data: job,
+    };
+  }
+
+  @Put(':jobId')
+  @ApiOperation({ summary: 'Update a job of the logged in employer' })
+  @ApiSuccessResponse(JobEmployerResponseDto, 'Job updated')
+  async update(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @UuidParam('jobId') jobId: string,
+    @Body() dto: UpdatePublicJobDto,
+  ): Promise<ApiResponseDto<JobEmployerResponseDto>> {
+    const job = await this.jobsService.updateForEmployer(
+      currentEmployer,
+      jobId,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Job updated',
+      data: job,
     };
   }
 }
