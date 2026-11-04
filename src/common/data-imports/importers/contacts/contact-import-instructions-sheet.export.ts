@@ -29,6 +29,8 @@ export class ContactImportInstructionsSheet
       'The Required column below lists the required columns. school_name in Contacts is required when role is employer.',
       'The phone and zip code columns are formatted as Text, so Excel keeps leading zeros.',
       'Existing contacts (matched by email, phone or LinkedIn URL) only have their empty fields filled in; their rows in the other tabs are added if new.',
+      "contact_key can also be an existing contact's id (as in exported files and import result files): rows in the other tabs with that key are added to that contact, with or without a row in Contacts.",
+      'After an import, download the rows with errors: fix them and upload that file again. Its error_message column is ignored, and rows already imported are not in it.',
       'This Instructions tab can stay in the file; the import ignores it.',
     ];
 

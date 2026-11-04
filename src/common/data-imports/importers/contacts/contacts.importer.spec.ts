@@ -19,10 +19,31 @@ import { DataImportsService } from '@/common/data-imports/service';
 import { LanguagesService } from '@/common/languages/service';
 import { ExcelService } from '@/shared/modules';
 import { readWorkbook } from '@/shared/modules/excel/read-workbook';
-import { ExcelTypeEnum, type ExcelWorkbook } from '@/shared/types';
+import { writeWorkbook } from '@/shared/modules/excel/write-workbook';
+import {
+  ExcelTypeEnum,
+  type ExcelWorkbook,
+  type ExcelWriteSheet,
+} from '@/shared/types';
 import { ContactsImporter } from './contacts.importer';
 
 jest.mock('@/shared/modules/excel/read-workbook');
+jest.mock('@/shared/modules/excel/write-workbook');
+
+const APP_URL = 'https://admin.example.com';
+
+// The sheet of a written result file: the first call of writeWorkbook
+// writes the imported file, the second the error file.
+function writtenSheet(call: number, title: string) {
+  const [sheets] = jest.mocked(writeWorkbook).mock.calls[call];
+  return sheets.find((sheet) => sheet.title === title) as ExcelWriteSheet;
+}
+
+// The cell of a written sheet's row under `heading`.
+function cell(sheet: ExcelWriteSheet, row: number, heading: string) {
+  return sheet.rows[row][sheet.headings.indexOf(heading)];
+}
+const EXISTING_ID = '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b';
 
 const CONTACTS_HEADING = ['contact_key', 'role', 'first_name', 'last_name'];
 const EMAILS_HEADING = ['contact_key', 'email'];
@@ -67,15 +88,15 @@ describe('ContactsImporter', () => {
   let contactReferencesService: DeepMocked<ContactReferencesService>;
   const manager = createMock<EntityManager>();
 
-  // Every row of a child sheet is inserted.
-  const insertAll = (rows: unknown[]) =>
-    Promise.resolve({ inserted: rows.length, restored: 0 });
+  // Every row of a child sheet is created.
+  const createAll = (rows: unknown[]) =>
+    Promise.resolve({ created: rows.length, skipped: [] });
 
   const process = (workbook: ExcelWorkbook) => {
     jest
       .mocked(readWorkbook)
       .mockResolvedValue({ type: ExcelTypeEnum.XLSX, workbook });
-    return service.process(Buffer.from('xlsx'));
+    return service.process(Buffer.from('xlsx'), { appUrl: APP_URL });
   };
 
   beforeEach(async () => {
@@ -159,15 +180,18 @@ describe('ContactsImporter', () => {
     ]);
     languagesService.findOrCreateManyByNames.mockResolvedValue([]);
     contactsService.findAllByImportIdentifiers.mockResolvedValue([]);
+    contactsService.findAllByIdsForImport.mockResolvedValue([]);
+    jest.mocked(writeWorkbook).mockClear();
+    jest.mocked(writeWorkbook).mockResolvedValue(Buffer.from('result file'));
 
-    emailsService.importMany.mockImplementation(insertAll);
-    mobileNumbersService.importMany.mockImplementation(insertAll);
-    contactEmploymentHistoriesService.importMany.mockImplementation(insertAll);
-    contactEducationsService.importMany.mockImplementation(insertAll);
-    contactCertificationsService.importMany.mockImplementation(insertAll);
-    contactLanguagesService.importMany.mockImplementation(insertAll);
-    contactAddressesService.importMany.mockImplementation(insertAll);
-    contactReferencesService.importMany.mockImplementation(insertAll);
+    emailsService.importMany.mockImplementation(createAll);
+    mobileNumbersService.importMany.mockImplementation(createAll);
+    contactEmploymentHistoriesService.importMany.mockImplementation(createAll);
+    contactEducationsService.importMany.mockImplementation(createAll);
+    contactCertificationsService.importMany.mockImplementation(createAll);
+    contactLanguagesService.importMany.mockImplementation(createAll);
+    contactAddressesService.importMany.mockImplementation(createAll);
+    contactReferencesService.importMany.mockImplementation(createAll);
   });
 
   it('creates new contacts with the existing role and links their rows', async () => {
@@ -238,19 +262,21 @@ describe('ContactsImporter', () => {
       'contact_key "C1" is used by more than one row.',
       'shared@example.com is also used by C3 in this file.',
       'shared@example.com is also used by C2 in this file.',
-      'has no email, phone or LinkedIn URL to identify it.',
-      'contact_key "X9" is not in the Contacts sheet.',
+      'This contact has no email, phone or LinkedIn URL to identify it.',
+      'contact_key "X9" is not in the Contacts sheet, nor the id of an existing contact.',
     ]);
-    expect(result.summary.contacts).toMatchObject({ created: 1, flagged: 4 });
+    expect(result.summary.contacts).toEqual({
+      inFile: 5,
+      created: 1,
+      updated: 0,
+      unchanged: 0,
+      skipped: 4,
+    });
   });
 
-  it('fills the empty columns of an existing contact and restores it', async () => {
+  it('fills the empty columns of an existing contact', async () => {
     contactsService.findAllByImportIdentifiers.mockResolvedValue([
-      existingContact({
-        email: 'ann@example.com',
-        deletedAt: new Date(),
-        lastName: 'Kept',
-      }),
+      existingContact({ email: 'ann@example.com', lastName: 'Kept' }),
     ]);
 
     const result = await process({
@@ -263,14 +289,69 @@ describe('ContactsImporter', () => {
 
     expect(contactsService.updateForImport).toHaveBeenCalledWith(
       'existing-1',
-      { bio: 'New bio', deletedAt: null },
+      { bio: 'New bio' },
       manager,
     );
     expect(contactsService.createManyForImport).toHaveBeenCalledWith(
       [],
       manager,
     );
-    expect(result.summary.contacts).toMatchObject({ updated: 1, restored: 1 });
+    expect(result.summary.contacts).toMatchObject({ created: 0, updated: 1 });
+  });
+
+  it('flags a contact that matches a deleted contact', async () => {
+    contactsService.findAllByImportIdentifiers.mockResolvedValue([
+      existingContact({ email: 'ann@example.com', deletedAt: new Date() }),
+    ]);
+
+    const result = await process({
+      Contacts: [CONTACTS_HEADING, ['C1', 'candidate', 'Ann']],
+      Emails: [EMAILS_HEADING, ['C1', 'ann@example.com']],
+    });
+
+    expect(result.issues).toEqual([
+      {
+        sheet: 'Contacts',
+        row: 2,
+        key: 'C1',
+        message: 'Matches a deleted contact, so it was not imported.',
+      },
+    ]);
+    expect(contactsService.updateForImport).not.toHaveBeenCalled();
+    expect(emailsService.importMany).toHaveBeenCalledWith([], manager);
+    expect(result.summary.contacts).toMatchObject({ created: 0, skipped: 1 });
+  });
+
+  it('reports each row a table skipped on its Excel row', async () => {
+    emailsService.importMany.mockResolvedValue({
+      created: 1,
+      skipped: [
+        { index: 1, message: 'bob@example.com is already used by a contact.' },
+      ],
+    });
+
+    const result = await process({
+      Contacts: [CONTACTS_HEADING, ['C1', 'candidate', 'Ann']],
+      Emails: [
+        EMAILS_HEADING,
+        ['C1', 'ann@example.com'],
+        ['C1', 'bob@example.com'],
+      ],
+    });
+
+    expect(result.issues).toEqual([
+      {
+        sheet: 'Emails',
+        row: 3,
+        key: 'C1',
+        message: 'bob@example.com is already used by a contact.',
+      },
+    ]);
+    expect(result.summary.emails).toEqual({
+      inFile: 2,
+      created: 1,
+      skipped: 1,
+    });
   });
 
   it('flags an existing contact with a different role', async () => {
@@ -297,8 +378,8 @@ describe('ContactsImporter', () => {
     });
 
     expect(result.issues.map((issue) => issue.message)).toEqual([
-      'matches an existing employer, but the file says candidate.',
-      'matches an existing contact with the role "admin"; only candidates and employers can be imported.',
+      'Matches an existing employer, but the file says candidate.',
+      'Matches an existing contact with the role "admin"; only candidates and employers can be imported.',
     ]);
     expect(contactsService.updateForImport).not.toHaveBeenCalled();
   });
@@ -326,6 +407,146 @@ describe('ContactsImporter', () => {
     ]);
     expect(result.issues).toEqual([
       expect.objectContaining({ sheet: 'Educations', row: 3 }),
+    ]);
+  });
+
+  it('writes the imported rows and the rows with errors to two files', async () => {
+    emailsService.importMany.mockResolvedValue({
+      created: 1,
+      skipped: [
+        {
+          index: 1,
+          message: 'taken@example.com is already used by a contact.',
+        },
+      ],
+    });
+
+    const result = await process({
+      Contacts: [
+        CONTACTS_HEADING,
+        ['C1', 'candidate', 'Ann'],
+        ['C2', 'candidate', 'Bob'],
+        ['C3', 'candidate', null, 'Cy'],
+      ],
+      Emails: [
+        EMAILS_HEADING,
+        ['C1', 'ann@example.com'],
+        ['C1', 'taken@example.com'],
+        ['C3', 'cy@example.com'],
+      ],
+    });
+
+    const [[[{ contactId }]]] = contactsService.createManyForImport.mock.calls;
+    // Invalid rows and rows of a skipped contact count as skipped, like
+    // the rows the tables skipped: skipped is the sheet's error file rows.
+    expect(result.summary.contacts).toEqual({
+      inFile: 3,
+      created: 1,
+      updated: 0,
+      unchanged: 0,
+      skipped: 2,
+    });
+    expect(result.summary.emails).toEqual({
+      inFile: 3,
+      created: 1,
+      skipped: 2,
+    });
+    expect(result.importedFile).toEqual({
+      file: Buffer.from('result file'),
+      rows: 2,
+    });
+    expect(result.errorFile).toEqual({
+      file: Buffer.from('result file'),
+      rows: 4,
+    });
+
+    const importedContacts = writtenSheet(0, 'Contacts');
+    expect(importedContacts.rows).toHaveLength(1);
+    expect(cell(importedContacts, 0, 'contact_key')).toEqual({
+      text: contactId,
+      hyperlink: `${APP_URL}/contacts/${contactId}`,
+    });
+    expect(cell(importedContacts, 0, 'first_name')).toBe('Ann');
+    const importedEmails = writtenSheet(0, 'Emails');
+    expect(importedEmails.rows).toHaveLength(1);
+    expect(cell(importedEmails, 0, 'email')).toBe('ann@example.com');
+
+    const errorContacts = writtenSheet(1, 'Contacts');
+    expect(errorContacts.headings.at(-1)).toBe('error_message');
+    expect(cell(errorContacts, 0, 'contact_key')).toBe('C2');
+    expect(cell(errorContacts, 0, 'error_message')).toBe(
+      'This contact has no email, phone or LinkedIn URL to identify it.',
+    );
+    expect(cell(errorContacts, 1, 'contact_key')).toBe('C3');
+    expect(cell(errorContacts, 1, 'last_name')).toBe('Cy');
+    expect(cell(errorContacts, 1, 'error_message')).toEqual(
+      expect.stringContaining('first_name'),
+    );
+
+    const errorEmails = writtenSheet(1, 'Emails');
+    expect(cell(errorEmails, 0, 'contact_key')).toEqual({
+      text: contactId,
+      hyperlink: `${APP_URL}/contacts/${contactId}`,
+    });
+    expect(cell(errorEmails, 0, 'email')).toBe('taken@example.com');
+    expect(cell(errorEmails, 0, 'error_message')).toBe(
+      'taken@example.com is already used by a contact.',
+    );
+    expect(cell(errorEmails, 1, 'contact_key')).toBe('C3');
+    expect(cell(errorEmails, 1, 'error_message')).toBe(
+      'Not imported because the contact "C3" was not imported; see its row in the Contacts sheet.',
+    );
+  });
+
+  it('adds rows to an existing contact named by its id', async () => {
+    contactsService.findAllByIdsForImport.mockResolvedValue([
+      existingContact({ contactId: EXISTING_ID, email: 'ann@example.com' }),
+    ]);
+
+    const result = await process({
+      Contacts: [CONTACTS_HEADING],
+      Emails: [EMAILS_HEADING, [EXISTING_ID, 'new@example.com']],
+    });
+
+    expect(contactsService.findAllByIdsForImport).toHaveBeenCalledWith(
+      [EXISTING_ID],
+      manager,
+    );
+    expect(emailsService.importMany).toHaveBeenCalledWith(
+      [
+        {
+          contactId: EXISTING_ID,
+          email: 'new@example.com',
+          emailType: 'unknown',
+        },
+      ],
+      manager,
+    );
+    expect(result.issues).toEqual([]);
+  });
+
+  it('reports rows naming a deleted contact by its id', async () => {
+    contactsService.findAllByIdsForImport.mockResolvedValue([
+      existingContact({
+        contactId: EXISTING_ID,
+        email: 'ann@example.com',
+        deletedAt: new Date(),
+      }),
+    ]);
+
+    const result = await process({
+      Contacts: [CONTACTS_HEADING],
+      Emails: [EMAILS_HEADING, [EXISTING_ID, 'new@example.com']],
+    });
+
+    expect(emailsService.importMany).toHaveBeenCalledWith([], manager);
+    expect(result.issues).toEqual([
+      {
+        sheet: 'Emails',
+        row: 2,
+        key: EXISTING_ID,
+        message: `contact_key "${EXISTING_ID}" is a deleted contact.`,
+      },
     ]);
   });
 });

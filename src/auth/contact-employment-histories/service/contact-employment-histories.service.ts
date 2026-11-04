@@ -17,7 +17,7 @@ import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-hi
 import { ContactEmploymentHistoryImport } from '@/auth/contact-employment-histories/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { SchoolsService } from '@/school/schools/service';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 import { safeDateFormat } from '@/shared/utils';
 
 @Injectable()
@@ -222,13 +222,15 @@ export class ContactEmploymentHistoriesService {
     );
   }
 
-  // Bulk contact import (see ContactsImporter). A row the
-  // contact already has - same school, title and start date - is skipped.
+  // Bulk contact import (see ContactsImporter). A employment history the contact
+  // already has - same school, title and start date - is skipped with the reason, as is
+  // one repeated in the file.
   async importMany(
     rows: ContactEmploymentHistoryImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
-    if (rows.length === 0) return { inserted: 0, restored: 0 };
+    const skipped: ImportSkippedRow[] = [];
+    if (rows.length === 0) return { created: 0, skipped };
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -241,24 +243,38 @@ export class ContactEmploymentHistoriesService {
         manager,
       );
 
-    // Keys of the rows the contacts already have, then of the rows kept.
-    const seen = new Set<string>();
+    const existingKeys = new Set<string>();
     for (const history of existing) {
-      seen.add(this.importKey(history));
+      existingKeys.add(this.importKey(history));
     }
 
+    const seen = new Set<string>();
     const newRows: ContactEmploymentHistoryImport[] = [];
-    for (const row of rows) {
+
+    for (const [index, row] of rows.entries()) {
       const key = this.importKey(row);
-      if (seen.has(key)) continue;
+
+      if (seen.has(key)) {
+        skipped.push({
+          index,
+          message:
+            'An earlier row already adds this employment history for this contact.',
+        });
+      } else if (existingKeys.has(key)) {
+        skipped.push({
+          index,
+          message: 'This contact already has this employment history.',
+        });
+      } else {
+        newRows.push(row);
+      }
 
       seen.add(key);
-      newRows.push(row);
     }
 
     await this.contactEmploymentHistoryRepository.insertMany(newRows, manager);
 
-    return { inserted: newRows.length, restored: 0 };
+    return { created: newRows.length, skipped };
   }
 
   // ====== Helper functions ======

@@ -57,6 +57,12 @@ export interface WithValidation<Row extends object> {
   rowDto(): ClassConstructor<Row>;
 }
 
+// Receives every row of the sheet as it was read, valid or not, before
+// validation (needs WithHeadingRow), e.g. to write rows back to a file.
+export interface WithHeadedRows {
+  headedRows(rows: ExcelHeadedRow[]): void;
+}
+
 // Receives the failures of invalid rows; those rows are left out.
 export interface SkipsOnFailure {
   onFailure(...failures: ExcelRowFailure[]): void;

@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { Injectable, UnprocessableEntityException } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  UnprocessableEntityException,
+} from '@nestjs/common';
+import { isUUID } from 'class-validator';
 import { EntityManager } from 'typeorm';
 
 import { ContactAddressesService } from '@/auth/contact-addresses/service';
@@ -16,6 +21,7 @@ import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RolesService } from '@/auth/roles/service';
 import { DataImportsService } from '@/common/data-imports/service';
 import {
+  DataImportContext,
   DataImporter,
   DataImportIssue,
   DataImportResult,
@@ -30,11 +36,13 @@ import {
   ExcelRowFailure,
   ImportWriteResult,
 } from '@/shared/types';
+import { ContactImportOutcome } from './contact-import-outcome';
+import { ContactImportResultExport } from './contact-import-result.export';
 import { ContactSheetImport } from './contact-sheet.import';
 import { ContactsImport } from './contacts.import';
 import { ImportContactChildRowDto, ImportContactRowDto } from './dto';
 
-// The existing contact a Contacts row is for, or why the row is flagged.
+// The existing contact a Contacts row is for, or why it can't be imported.
 type ContactMatch = { contact?: ContactEntity; problem?: string };
 
 // A child row with the id of its contact instead of its contact_key.
@@ -42,8 +50,33 @@ type LinkedRow<Row> = Omit<Row, 'contactKey' | 'rowNumber'> & {
   contactId: string;
 };
 
+// Where a row passed to a table came from.
+type RowSource = { rowNumber: number; contactKey: string; contactId: string };
+
+// The state of one import, shared by its steps.
+type ImportRun = {
+  workbook: ContactsImport;
+  issues: DataImportIssue[];
+  outcome: ContactImportOutcome;
+  manager: EntityManager;
+};
+
+// How the rows of the other sheets find their contact.
+type ContactLinks = {
+  // contact_key -> id of each contact saved from the Contacts sheet.
+  byKey: Map<string, string>;
+  // Lowercased id -> id of each existing contact a row may name by its id.
+  byId: Map<string, string>;
+  // Lowercased ids of deleted contacts named by their id.
+  deletedIds: Set<string>;
+  // Keys of the Contacts sheet, invalid rows included.
+  keysInFile: Set<string>;
+};
+
 @Injectable()
 export class ContactsImporter implements DataImporter {
+  private readonly logger = new Logger(ContactsImporter.name);
+
   constructor(
     private readonly excelService: ExcelService,
     private readonly dataImportsService: DataImportsService,
@@ -61,10 +94,13 @@ export class ContactsImporter implements DataImporter {
   ) {}
 
   // Reads the workbook and writes it into the contact tables in one
-  // transaction. Throws an HttpException with a user-safe message when the
-  // whole file is rejected; problems with single rows are returned as
-  // issues instead.
-  async process(file: Buffer): Promise<DataImportResult> {
+  // transaction, then builds the result files. Throws an HttpException with
+  // a user-safe message when the whole file is rejected; problems with
+  // single rows are returned as issues instead.
+  async process(
+    file: Buffer,
+    { appUrl }: DataImportContext,
+  ): Promise<DataImportResult> {
     const workbook = new ContactsImport();
     await this.excelService.import(workbook, file);
 
@@ -75,39 +111,39 @@ export class ContactsImporter implements DataImporter {
       workbook.languages.rows.map((row) => row.languageName),
     );
 
-    const issues = workbook
-      .allSheets()
-      .flatMap((sheet) =>
-        sheet.failures.map((failure) => this.toIssue(sheet.name, failure)),
-      );
+    const issues: DataImportIssue[] = [];
+    const outcome = new ContactImportOutcome();
+    for (const sheet of workbook.allSheets()) {
+      for (const failure of sheet.failures) {
+        const issue = this.toIssue(sheet.name, failure);
+        issues.push(issue);
+        outcome.failed(sheet.name, issue.row, issue.message);
+      }
+    }
 
-    return this.dataImportsService.transaction(
+    const { summary, links } = await this.dataImportsService.transaction(
       DataTransferTypeEnum.CONTACTS,
       async (manager) => {
+        const run: ImportRun = { workbook, issues, outcome, manager };
+        const contactsById = await this.findContactsById(workbook, manager);
         const { contactIds, ...contacts } = await this.saveContacts(
-          workbook,
+          run,
           roleIds,
-          issues,
-          manager,
+          contactsById,
         );
-        const summary = await this.saveChildRows(
-          workbook,
-          contactIds,
-          languages,
-          issues,
-          manager,
-        );
+        const links = this.contactLinks(workbook, contactIds, contactsById);
+        const childSummary = await this.saveChildRows(run, links, languages);
 
-        return {
-          totalRows:
-            workbook.contacts.rows.length +
-            new Set(workbook.contacts.failures.map((failure) => failure.row))
-              .size,
-          issues,
-          summary: { contacts, ...summary },
-        };
+        return { summary: { contacts, ...childSummary }, links };
       },
     );
+
+    return {
+      totalRows: workbook.contacts.headed.length,
+      issues,
+      summary,
+      ...(await this.resultFiles(workbook, outcome, links, appUrl)),
+    };
   }
 
   // ====== Helper functions ======
@@ -133,32 +169,56 @@ export class ContactsImporter implements DataImporter {
     return roleIds;
   }
 
-  // Creates the new contacts, and fills in or restores the existing ones.
-  // Returns the contact id of every contact_key that was saved.
+  // Existing contacts - deleted ones included - named by their id as
+  // contact_key, e.g. in an exported file or a result file, by lowercased
+  // id.
+  async findContactsById(workbook: ContactsImport, manager: EntityManager) {
+    const ids = new Set<string>();
+    for (const sheet of workbook.allSheets()) {
+      for (const { contactKey } of sheet.rows) {
+        if (isUUID(contactKey)) ids.add(contactKey.toLowerCase());
+      }
+    }
+
+    const contacts = await this.contactsService.findAllByIdsForImport(
+      [...ids],
+      manager,
+    );
+
+    const contactsById = new Map<string, ContactEntity>();
+    for (const contact of contacts) {
+      contactsById.set(contact.contactId.toLowerCase(), contact);
+    }
+    return contactsById;
+  }
+
+  // Creates the new contacts, and fills in the existing ones. Returns the
+  // contact id of every contact_key that was saved, and the counts of the
+  // sheet's rows: every row is created, updated, unchanged (an existing
+  // contact with nothing to fill in) or skipped (it is in the error file).
   async saveContacts(
-    workbook: ContactsImport,
+    { workbook, issues, outcome, manager }: ImportRun,
     roleIds: Map<string, string>,
-    issues: DataImportIssue[],
-    manager: EntityManager,
+    contactsById: Map<string, ContactEntity>,
   ) {
-    const result = {
-      contactIds: new Map<string, string>(),
-      created: 0,
-      updated: 0,
-      restored: 0,
-      flagged: 0,
-    };
-    const flag = (row: ImportContactRowDto, message: string) => {
-      result.flagged++;
+    const sheet = workbook.contacts;
+    const contactIds = new Map<string, string>();
+    const counts = { created: 0, updated: 0, unchanged: 0 };
+    const skip = (row: ImportContactRowDto, message: string) => {
       issues.push({
-        sheet: workbook.contacts.name,
+        sheet: sheet.name,
         row: row.rowNumber,
         key: row.contactKey,
         message,
       });
+      outcome.failed(sheet.name, row.rowNumber, message);
+    };
+    const save = (row: ImportContactRowDto, contactId: string) => {
+      contactIds.set(row.contactKey, contactId);
+      outcome.imported(sheet.name, row.rowNumber, contactId);
     };
 
-    const rows = this.withUniqueContactKeys(workbook.contacts.rows, flag);
+    const rows = this.withUniqueContactKeys(sheet.rows, skip);
     const identifiers = this.identifiersByContactKey(workbook);
     const owners = this.ownersByIdentifier(rows, identifiers);
     const existingContacts = await this.findExistingContacts(
@@ -173,18 +233,22 @@ export class ContactsImporter implements DataImporter {
         identifiers,
         owners,
         existingContacts,
+        contactsById,
       );
 
       if (problem) {
-        flag(row, problem);
+        skip(row, problem);
       } else if (contact) {
-        result.contactIds.set(row.contactKey, contact.contactId);
-        if (await this.updateContact(contact, row, manager)) result.updated++;
-        if (contact.deletedAt) result.restored++;
+        save(row, contact.contactId);
+        if (await this.updateContact(contact, row, manager)) {
+          counts.updated++;
+        } else {
+          counts.unchanged++;
+        }
       } else {
         const contactId = randomUUID();
-        result.contactIds.set(row.contactKey, contactId);
-        result.created++;
+        save(row, contactId);
+        counts.created++;
         newContacts.push({
           ...this.contactFields(row),
           contactId,
@@ -196,19 +260,26 @@ export class ContactsImporter implements DataImporter {
 
     await this.contactsService.createManyForImport(newContacts, manager);
 
-    return result;
+    // Invalid rows included, so skipped matches the error file.
+    const inFile = sheet.headed.length;
+    return {
+      contactIds,
+      inFile,
+      ...counts,
+      skipped: inFile - counts.created - counts.updated - counts.unchanged,
+    };
   }
 
-  // Keeps the first row of each contact_key and flags the others.
+  // Keeps the first row of each contact_key and skips the others.
   withUniqueContactKeys(
     rows: ImportContactRowDto[],
-    flag: (row: ImportContactRowDto, message: string) => void,
+    skip: (row: ImportContactRowDto, message: string) => void,
   ) {
     const seen = new Set<string>();
 
     return rows.filter((row) => {
       if (seen.has(row.contactKey)) {
-        flag(
+        skip(
           row,
           `contact_key "${row.contactKey}" is used by more than one row.`,
         );
@@ -307,16 +378,22 @@ export class ContactsImporter implements DataImporter {
   }
 
   // The existing contact the row is for (none for a new contact), or why
-  // the row can't be imported.
+  // the row can't be imported. A contact_key that is an existing contact's
+  // id names that contact.
   matchContact(
     row: ImportContactRowDto,
     identifiers: Map<string, Set<string>>,
     owners: Map<string, string[]>,
     existingContacts: Map<string, ContactEntity[]>,
+    contactsById: Map<string, ContactEntity>,
   ): ContactMatch {
+    const contactById = contactsById.get(row.contactKey.toLowerCase());
     const rowIdentifiers = [...(identifiers.get(row.contactKey) ?? [])];
-    if (rowIdentifiers.length === 0) {
-      return { problem: 'has no email, phone or LinkedIn URL to identify it.' };
+    if (rowIdentifiers.length === 0 && !contactById) {
+      return {
+        problem:
+          'This contact has no email, phone or LinkedIn URL to identify it.',
+      };
     }
 
     for (const identifier of rowIdentifiers) {
@@ -337,38 +414,43 @@ export class ContactsImporter implements DataImporter {
         .flatMap((identifier) => existingContacts.get(identifier) ?? [])
         .map((contact) => [contact.contactId, contact]),
     );
+    if (contactById) contacts.set(contactById.contactId, contactById);
     if (contacts.size > 1) {
       return {
-        problem: `its emails, phones or LinkedIn URL belong to ${contacts.size} different existing contacts.`,
+        problem: `Its contact_key, emails, phones or LinkedIn URL belong to ${contacts.size} different existing contacts.`,
       };
     }
 
     const [contact] = contacts.values();
     if (!contact) return {};
 
+    if (contact.deletedAt) {
+      return { problem: 'Matches a deleted contact, so it was not imported.' };
+    }
+
     const role = contact.role.name.toLowerCase();
     if (!Object.values<string>(ContactImportRoleEnum).includes(role)) {
       return {
-        problem: `matches an existing contact with the role "${contact.role.name}"; only candidates and employers can be imported.`,
+        problem: `Matches an existing contact with the role "${contact.role.name}"; only candidates and employers can be imported.`,
       };
     }
     if (role !== (row.role as string)) {
       return {
-        problem: `matches an existing ${role}, but the file says ${row.role}.`,
+        problem: `Matches an existing ${role}, but the file says ${row.role}.`,
       };
     }
 
     return { contact };
   }
 
-  // Fills the contact's empty columns from the file and restores it if it
-  // was soft-deleted. Returns whether anything changed.
+  // Fills the contact's empty columns from the file. Returns whether
+  // anything changed.
   async updateContact(
     contact: ContactEntity,
     row: ImportContactRowDto,
     manager: EntityManager,
   ) {
-    const changes: ContactImportFields & { deletedAt?: null } = {};
+    const changes: ContactImportFields = {};
 
     for (const [field, value] of Object.entries(this.contactFields(row))) {
       const key = field as keyof ContactImportFields;
@@ -376,7 +458,6 @@ export class ContactsImporter implements DataImporter {
         Object.assign(changes, { [key]: value });
       }
     }
-    if (contact.deletedAt) changes.deletedAt = null;
 
     if (Object.keys(changes).length === 0) return false;
 
@@ -400,124 +481,186 @@ export class ContactsImporter implements DataImporter {
     };
   }
 
-  // Saves the rows of every other sheet for the contacts that were saved.
-  async saveChildRows(
+  // A row of another sheet belongs to the contact saved from the Contacts
+  // sheet under its contact_key or, when the key is not in the Contacts
+  // sheet, to the existing contact whose id it is.
+  contactLinks(
     workbook: ContactsImport,
     contactIds: Map<string, string>,
+    contactsById: Map<string, ContactEntity>,
+  ): ContactLinks {
+    const keysInFile = new Set<string>();
+    for (const row of workbook.contacts.rows) {
+      keysInFile.add(row.contactKey);
+    }
+    for (const failure of workbook.contacts.failures) {
+      const contactKey = this.contactKeyOf(failure);
+      if (contactKey !== undefined) keysInFile.add(contactKey);
+    }
+
+    const byId = new Map<string, string>();
+    const deletedIds = new Set<string>();
+    for (const [id, contact] of contactsById) {
+      if (keysInFile.has(contact.contactId) || keysInFile.has(id)) continue;
+
+      if (contact.deletedAt) {
+        deletedIds.add(id);
+      } else {
+        byId.set(id, contact.contactId);
+      }
+    }
+
+    return { byKey: contactIds, byId, deletedIds, keysInFile };
+  }
+
+  // Saves the rows of every other sheet for the contacts that were saved.
+  async saveChildRows(
+    run: ImportRun,
+    links: ContactLinks,
     languages: Pick<LanguageEntity, 'languageId' | 'name'>[],
-    issues: DataImportIssue[],
-    manager: EntityManager,
   ): Promise<DataImportSummary> {
-    // Invalid Contacts rows included.
-    const contactKeysInFile = new Set([
-      ...workbook.contacts.rows.map((row) => row.contactKey),
-      ...workbook.contacts.failures.flatMap(
-        (failure) => this.contactKeyOf(failure) ?? [],
-      ),
-    ]);
-    const link = <Row extends ImportContactChildRowDto>(
+    const { workbook, manager } = run;
+    const save = <Row extends ImportContactChildRowDto, Import>(
       sheet: ContactSheetImport<Row>,
-    ) => this.linkToContacts(sheet, contactIds, contactKeysInFile, issues);
+      toImport: (row: LinkedRow<Row>) => Import,
+      write: (
+        rows: Import[],
+        manager: EntityManager,
+      ) => Promise<ImportWriteResult>,
+    ) => this.saveSheet(run, links, sheet, toImport, write);
 
-    this.checkOnePursuingEducation(workbook.educations, issues);
+    // Languages are saved under the language list's spelling, like the rest
+    // of the app does (see ContactLanguagesService.create).
+    const languagesByName = new Map(
+      languages.map((language) => [language.name.toLowerCase(), language]),
+    );
 
-    const emails = link(workbook.emails).map(({ type, ...email }) => ({
-      ...email,
-      emailType: type,
-    }));
-    const mobiles = link(workbook.phones).map(({ type, ...mobile }) => ({
-      ...mobile,
-      mobileType: type,
-    }));
-    const employment = link(workbook.employment);
-    const educations = link(workbook.educations).map(
-      ({ schoolType, isCurrentlyPursuing, gpa, ...education }) => ({
-        ...education,
-        typeOfSchool: schoolType,
-        isCurrentlyPersuing: isCurrentlyPursuing,
-        gpa: gpa?.toString(),
-      }),
-    );
-    const certifications = link(workbook.certifications);
-    const contactLanguages = this.withLanguageIds(
-      link(workbook.languages),
-      languages,
-    );
-    const addresses = link(workbook.addresses);
-    const references = link(workbook.references);
+    this.checkOnePursuingEducation(workbook.educations, run.issues);
 
     return {
-      emails: this.summarize(
-        emails.length,
-        await this.emailsService.importMany(emails, manager),
+      emails: await save(
+        workbook.emails,
+        ({ type, ...email }) => ({ ...email, emailType: type }),
+        (rows) => this.emailsService.importMany(rows, manager),
       ),
-      mobileNumbers: this.summarize(
-        mobiles.length,
-        await this.mobileNumbersService.importMany(mobiles, manager),
+      mobileNumbers: await save(
+        workbook.phones,
+        ({ type, ...mobile }) => ({ ...mobile, mobileType: type }),
+        (rows) => this.mobileNumbersService.importMany(rows, manager),
       ),
-      employmentHistories: this.summarize(
-        employment.length,
-        await this.contactEmploymentHistoriesService.importMany(
-          employment,
-          manager,
-        ),
+      employmentHistories: await save(
+        workbook.employment,
+        (row) => row,
+        (rows) =>
+          this.contactEmploymentHistoriesService.importMany(rows, manager),
       ),
-      educations: this.summarize(
-        educations.length,
-        await this.contactEducationsService.importMany(educations, manager),
+      educations: await save(
+        workbook.educations,
+        ({ schoolType, isCurrentlyPursuing, gpa, ...education }) => ({
+          ...education,
+          typeOfSchool: schoolType,
+          isCurrentlyPersuing: isCurrentlyPursuing,
+          gpa: gpa?.toString(),
+        }),
+        (rows) => this.contactEducationsService.importMany(rows, manager),
       ),
-      certifications: this.summarize(
-        certifications.length,
-        await this.contactCertificationsService.importMany(
-          certifications,
-          manager,
-        ),
+      certifications: await save(
+        workbook.certifications,
+        (row) => row,
+        (rows) => this.contactCertificationsService.importMany(rows, manager),
       ),
-      languages: this.summarize(
-        contactLanguages.length,
-        await this.contactLanguagesService.importMany(
-          contactLanguages,
-          manager,
-        ),
+      languages: await save(
+        workbook.languages,
+        (row) => {
+          const language = languagesByName.get(row.languageName.toLowerCase())!;
+          return {
+            ...row,
+            languageId: language.languageId,
+            languageName: language.name,
+          };
+        },
+        (rows) => this.contactLanguagesService.importMany(rows, manager),
       ),
-      addresses: this.summarize(
-        addresses.length,
-        await this.contactAddressesService.importMany(addresses, manager),
+      addresses: await save(
+        workbook.addresses,
+        (row) => row,
+        (rows) => this.contactAddressesService.importMany(rows, manager),
       ),
-      references: this.summarize(
-        references.length,
-        await this.contactReferencesService.importMany(references, manager),
+      references: await save(
+        workbook.references,
+        (row) => row,
+        (rows) => this.contactReferencesService.importMany(rows, manager),
       ),
     };
   }
 
-  // Gives each row the id of its contact. Rows of a contact_key missing
-  // from the Contacts sheet are reported; rows of a contact that was flagged
-  // or invalid are left out quietly, since the contact was reported.
-  linkToContacts<Row extends ImportContactChildRowDto>(
+  // Links one sheet's rows to their contacts, writes them, and records what
+  // happened to each row.
+  async saveSheet<Row extends ImportContactChildRowDto, Import>(
+    { issues, outcome, manager }: ImportRun,
+    links: ContactLinks,
     sheet: ContactSheetImport<Row>,
-    contactIds: Map<string, string>,
-    contactKeysInFile: Set<string>,
-    issues: DataImportIssue[],
+    toImport: (row: LinkedRow<Row>) => Import,
+    write: (
+      rows: Import[],
+      manager: EntityManager,
+    ) => Promise<ImportWriteResult>,
   ) {
-    const linked: LinkedRow<Row>[] = [];
+    const rows: Import[] = [];
+    const sources: RowSource[] = [];
 
     for (const { contactKey, rowNumber, ...fields } of sheet.rows) {
-      const contactId = contactIds.get(contactKey);
+      const contactId = this.contactIdOf(links, contactKey);
 
       if (contactId) {
-        linked.push({ ...fields, contactId });
-      } else if (!contactKeysInFile.has(contactKey)) {
+        rows.push(toImport({ ...fields, contactId }));
+        sources.push({ rowNumber, contactKey, contactId });
+      } else if (links.keysInFile.has(contactKey)) {
+        // The contact was reported in the Contacts sheet; the row only goes
+        // to the error file, to be uploaded again with it.
+        outcome.failed(
+          sheet.name,
+          rowNumber,
+          `Not imported because the contact "${contactKey}" was not imported; see its row in the Contacts sheet.`,
+        );
+      } else {
+        const message = links.deletedIds.has(contactKey.toLowerCase())
+          ? `contact_key "${contactKey}" is a deleted contact.`
+          : `contact_key "${contactKey}" is not in the Contacts sheet, nor the id of an existing contact.`;
         issues.push({
           sheet: sheet.name,
           row: rowNumber,
           key: contactKey,
-          message: `contact_key "${contactKey}" is not in the Contacts sheet.`,
+          message,
         });
+        outcome.failed(sheet.name, rowNumber, message);
       }
     }
 
-    return linked;
+    const { created, skipped } = await write(rows, manager);
+
+    const skippedIndexes = new Set<number>();
+    for (const { index, message } of skipped) {
+      const { rowNumber, contactKey } = sources[index];
+      skippedIndexes.add(index);
+      issues.push({
+        sheet: sheet.name,
+        row: rowNumber,
+        key: contactKey,
+        message,
+      });
+      outcome.failed(sheet.name, rowNumber, message);
+    }
+    for (const [index, { rowNumber, contactId }] of sources.entries()) {
+      if (!skippedIndexes.has(index)) {
+        outcome.imported(sheet.name, rowNumber, contactId);
+      }
+    }
+
+    // Rows that are invalid or have no contact included, so skipped matches
+    // the error file.
+    const inFile = sheet.headed.length;
+    return { inFile, created, skipped: inFile - created };
   }
 
   // Only one education per contact can be currently pursuing; the others
@@ -545,33 +688,53 @@ export class ContactsImporter implements DataImporter {
     }
   }
 
-  // Languages are saved under the language list's spelling, like the rest
-  // of the app does (see ContactLanguagesService.create).
-  withLanguageIds<Row extends { languageName: string }>(
-    rows: Row[],
-    languages: Pick<LanguageEntity, 'languageId' | 'name'>[],
-  ) {
-    const languagesByName = new Map(
-      languages.map((language) => [language.name.toLowerCase(), language]),
+  // The imported file and the error file. The rows are saved by now, so a
+  // file that can't be built is logged and left out rather than failing
+  // the import.
+  async resultFiles(
+    workbook: ContactsImport,
+    outcome: ContactImportOutcome,
+    links: ContactLinks,
+    appUrl: string | null,
+  ): Promise<Pick<DataImportResult, 'importedFile' | 'errorFile'>> {
+    const result = new ContactImportResultExport(
+      workbook,
+      outcome,
+      (contactKey) => this.contactIdOf(links, contactKey),
+      appUrl,
     );
 
-    return rows.map((row) => {
-      const language = languagesByName.get(row.languageName.toLowerCase())!;
+    try {
       return {
-        ...row,
-        languageId: language.languageId,
-        languageName: language.name,
+        importedFile:
+          result.importedRows > 0
+            ? {
+                file: await this.excelService.raw(result.imported()),
+                rows: result.importedRows,
+              }
+            : null,
+        errorFile:
+          result.errorRows > 0
+            ? {
+                file: await this.excelService.raw(result.errors()),
+                rows: result.errorRows,
+              }
+            : null,
       };
-    });
+    } catch (error) {
+      this.logger.error(
+        `The result files of a contacts import could not be built: ${error instanceof Error ? error.stack : String(error)}`,
+      );
+      return { importedFile: null, errorFile: null };
+    }
   }
 
-  summarize(inFile: number, { inserted, restored }: ImportWriteResult) {
-    return {
-      inFile,
-      inserted,
-      restored,
-      skipped: inFile - inserted - restored,
-    };
+  // The id of the contact a row of another sheet belongs to: the one saved
+  // under its contact_key, or the existing contact whose id the key is.
+  contactIdOf(links: ContactLinks, contactKey: string) {
+    return (
+      links.byKey.get(contactKey) ?? links.byId.get(contactKey.toLowerCase())
+    );
   }
 
   toIssue(sheet: string, failure: ExcelRowFailure): DataImportIssue {

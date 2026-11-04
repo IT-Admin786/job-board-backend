@@ -2,15 +2,25 @@ import type { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import type { ExcelCellValue, ExcelTypeEnum } from './excel';
 
+// A cell showing `text` that opens `hyperlink` when clicked. Written as
+// plain text in a CSV file.
+export interface ExcelHyperlink {
+  text: string;
+  hyperlink: string;
+}
+
 // A value an export may put in a cell. Booleans are written as Yes / No.
 export type ExcelExportCell =
-  string | number | boolean | Date | null | undefined;
+  string | number | boolean | Date | ExcelHyperlink | null | undefined;
+
+// A cell as sent to the write worker.
+export type ExcelWriteCell = ExcelCellValue | ExcelHyperlink;
 
 // One sheet of a file being written, as sent to the write worker.
 export interface ExcelWriteSheet {
   title: string;
   headings: string[];
-  rows: ExcelCellValue[][];
+  rows: ExcelWriteCell[][];
   // One per column: width in characters, and an Excel number format such as
   // 'yyyy-mm-dd' or '@' (text).
   columns: { width: number; format?: string }[];

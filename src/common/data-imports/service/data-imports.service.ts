@@ -13,8 +13,18 @@ import { EntityManager } from 'typeorm';
 import { DATA_IMPORT_LIMITS } from '@/common/data-imports/constants';
 import { FindDataImportDto } from '@/common/data-imports/dto';
 import { DataImportRepository } from '@/common/data-imports/repository';
-import { DataImporter } from '@/common/data-imports/types';
-import { DataTransferStatusEnum, DataTransferTypeEnum } from '@/shared/types';
+import {
+  DataImportContext,
+  DataImporter,
+  DataImportFile,
+} from '@/common/data-imports/types';
+import { XLSX_MIME_TYPE } from '@/shared/constants';
+import { FileUploadService } from '@/shared/modules';
+import {
+  DataTransferStatusEnum,
+  DataTransferTypeEnum,
+  FileUploadFolderEnum,
+} from '@/shared/types';
 
 const INTERRUPTED_MESSAGE =
   'The server restarted before this import finished, so nothing was saved. Upload the file again.';
@@ -30,7 +40,10 @@ export class DataImportsService implements OnApplicationBootstrap {
   private queue: Promise<void> = Promise.resolve();
   private queuedCount = 0;
 
-  constructor(private readonly dataImportRepository: DataImportRepository) {}
+  constructor(
+    private readonly dataImportRepository: DataImportRepository,
+    private readonly fileUploadService: FileUploadService,
+  ) {}
 
   async onApplicationBootstrap() {
     await this.dataImportRepository.failStale(
@@ -61,6 +74,7 @@ export class DataImportsService implements OnApplicationBootstrap {
     file: Express.Multer.File,
     staffId: string,
     importer: DataImporter,
+    context: DataImportContext,
   ) {
     const fileHash = createHash('sha256').update(file.buffer).digest('hex');
 
@@ -88,7 +102,7 @@ export class DataImportsService implements OnApplicationBootstrap {
       importedBy: staffId,
     });
 
-    this.enqueue(dataImport.dataImportId, file.buffer, importer);
+    this.enqueue(dataImport.dataImportId, file.buffer, importer, context);
 
     return dataImport;
   }
@@ -105,10 +119,15 @@ export class DataImportsService implements OnApplicationBootstrap {
   // The queue must never reject: a rejected queue would skip every later
   // import and crash the process as an unhandled rejection. run() records
   // its own failures, so this catch is only a safety net.
-  enqueue(dataImportId: string, file: Buffer, importer: DataImporter) {
+  enqueue(
+    dataImportId: string,
+    file: Buffer,
+    importer: DataImporter,
+    context: DataImportContext,
+  ) {
     this.queuedCount++;
     this.queue = this.queue
-      .then(() => this.run(dataImportId, file, importer))
+      .then(() => this.run(dataImportId, file, importer, context))
       .catch((error: unknown) => {
         this.logger.error(
           `Data import ${dataImportId} stopped unexpectedly: ${error instanceof Error ? error.stack : String(error)}`,
@@ -120,17 +139,31 @@ export class DataImportsService implements OnApplicationBootstrap {
   }
 
   // Never throws: every outcome is recorded on the import.
-  async run(dataImportId: string, file: Buffer, importer: DataImporter) {
+  async run(
+    dataImportId: string,
+    file: Buffer,
+    importer: DataImporter,
+    context: DataImportContext,
+  ) {
     try {
       await this.dataImportRepository.update(dataImportId, {
         status: DataTransferStatusEnum.PROCESSING,
         startedAt: new Date(),
       });
 
-      const { issues, ...result } = await importer.process(file);
+      const { issues, importedFile, errorFile, ...result } =
+        await importer.process(file, context);
 
       await this.dataImportRepository.update(dataImportId, {
         ...result,
+        importedRows: importedFile?.rows ?? 0,
+        importedFileUrl: await this.storeFile(
+          dataImportId,
+          'imported',
+          importedFile,
+        ),
+        errorRows: errorFile?.rows ?? 0,
+        errorFileUrl: await this.storeFile(dataImportId, 'errors', errorFile),
         issueCount: issues.length,
         issues: issues.slice(0, DATA_IMPORT_LIMITS.maxStoredIssues),
         status: DataTransferStatusEnum.COMPLETED,
@@ -138,6 +171,35 @@ export class DataImportsService implements OnApplicationBootstrap {
       });
     } catch (error) {
       await this.recordFailure(dataImportId, error);
+    }
+  }
+
+  // Uploads a result file and returns its URL. The rows are saved by now,
+  // so a file that can't be stored is logged and left out rather than
+  // failing the import.
+  async storeFile(
+    dataImportId: string,
+    name: 'imported' | 'errors',
+    resultFile: DataImportFile | null,
+  ) {
+    if (!resultFile) return null;
+
+    try {
+      const { url } = await this.fileUploadService.upload(
+        {
+          buffer: resultFile.file,
+          originalname: `${dataImportId}-${name}.xlsx`,
+          mimetype: XLSX_MIME_TYPE,
+          size: resultFile.file.length,
+        } as Express.Multer.File,
+        FileUploadFolderEnum.DATA_IMPORTS,
+      );
+      return url;
+    } catch (error) {
+      this.logger.error(
+        `The ${name} file of data import ${dataImportId} could not be stored: ${error instanceof Error ? error.stack : String(error)}`,
+      );
+      return null;
     }
   }
 

@@ -187,11 +187,4 @@ export class ContactLanguageRepository {
       chunk: BULK_INSERT_CHUNK_SIZE,
     });
   }
-
-  // Saves rows changed and restored by the import.
-  restoreMany(rows: ContactLanguageEntity[], manager: EntityManager) {
-    return manager
-      .getRepository(ContactLanguageEntity)
-      .save(rows, { chunk: BULK_INSERT_CHUNK_SIZE });
-  }
 }

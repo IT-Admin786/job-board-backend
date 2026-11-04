@@ -166,13 +166,13 @@ export class MobileNumberRepository {
   }
 
   // Bulk contact import: one INSERT per chunk. Rows whose mobile is already
-  // active on any contact are skipped (see UQ_ACTIVE_MOBILE_NUMBERS_MOBILE).
-  // Returns how many rows were inserted.
+  // active on any contact are left out (see UQ_ACTIVE_MOBILE_NUMBERS_MOBILE).
+  // Returns the mobiles that were inserted.
   async insertManyIgnoringDuplicates(
     mobiles: MobileNumberImport[],
     manager: EntityManager,
   ) {
-    let inserted = 0;
+    const inserted = new Set<string>();
 
     for (const rows of chunk(mobiles, BULK_INSERT_CHUNK_SIZE)) {
       const result = await manager
@@ -181,9 +181,12 @@ export class MobileNumberRepository {
         .into(MobileNumberEntity)
         .values(rows)
         .orIgnore()
+        .returning(['mobile'])
         .execute();
 
-      inserted += (result.raw as unknown[]).length;
+      for (const row of result.raw as Pick<MobileNumberEntity, 'mobile'>[]) {
+        inserted.add(row.mobile);
+      }
     }
 
     return inserted;

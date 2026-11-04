@@ -18,7 +18,7 @@ import { ContactLanguageRepository } from '@/auth/contact-languages/repository';
 import { ContactLanguageImport } from '@/auth/contact-languages/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { LanguagesService } from '@/common/languages/service';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
 @Injectable()
 export class ContactLanguagesService {
@@ -205,14 +205,15 @@ export class ContactLanguagesService {
     return this.contactLanguageRepository.delete(contactLanguageId);
   }
 
-  // Bulk contact import (see ContactsImporter). A language the
-  // contact had removed is restored with the file's abilities; one it
-  // already has is left as it is.
+  // Bulk contact import (see ContactsImporter). A language the contact
+  // already has - soft-deleted ones included - is skipped with the reason,
+  // as is a language repeated in the file.
   async importMany(
     rows: ContactLanguageImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
-    if (rows.length === 0) return { inserted: 0, restored: 0 };
+    const skipped: ImportSkippedRow[] = [];
+    if (rows.length === 0) return { created: 0, skipped };
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -232,27 +233,36 @@ export class ContactLanguagesService {
 
     const seen = new Set<string>();
     const newRows: ContactLanguageImport[] = [];
-    const restoredRows: ContactLanguageEntity[] = [];
 
-    for (const row of rows) {
-      // The first row of each language wins.
+    for (const [index, row] of rows.entries()) {
       const key = this.importKey(row);
-      if (seen.has(key)) continue;
-      seen.add(key);
+      const existingLanguage = existingByKey.get(key);
 
-      const language = existingByKey.get(key);
-
-      if (!language) {
+      if (seen.has(key)) {
+        skipped.push({
+          index,
+          message: `An earlier row already adds ${row.languageName} for this contact.`,
+        });
+      } else if (existingLanguage?.deletedAt) {
+        skipped.push({
+          index,
+          message: `${row.languageName} was deleted from this contact's languages.`,
+        });
+      } else if (existingLanguage) {
+        skipped.push({
+          index,
+          message: `${row.languageName} is already one of this contact's languages.`,
+        });
+      } else {
         newRows.push(row);
-      } else if (language.deletedAt) {
-        restoredRows.push(Object.assign(language, row, { deletedAt: null }));
       }
+
+      seen.add(key);
     }
 
     await this.contactLanguageRepository.insertMany(newRows, manager);
-    await this.contactLanguageRepository.restoreMany(restoredRows, manager);
 
-    return { inserted: newRows.length, restored: restoredRows.length };
+    return { created: newRows.length, skipped };
   }
 
   // ====== Helper functions ======
