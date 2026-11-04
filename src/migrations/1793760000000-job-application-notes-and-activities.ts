@@ -14,16 +14,16 @@ export class JobApplicationNotesAndActivities1793760000000 implements MigrationI
       `CREATE INDEX "IDX_JOB_APPLICATION_NOTES_JOB_APPLICATION_ID_CREATED_AT" ON "job"."job_application_notes" ("job_application_id", "created_at") `,
     );
     await queryRunner.query(
-      `CREATE TYPE "job"."job_application_activities_activity_type_enum" AS ENUM('applied', 'status_changed', 'reviewed', 'note_added', 'note_updated', 'note_deleted')`,
+      `CREATE TYPE "job"."job_application_activities_history_activity_type_enum" AS ENUM('applied', 'status_changed', 'reviewed', 'note_added', 'note_updated', 'note_deleted')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "job"."job_application_activities" ("created_at" TIMESTAMP NOT NULL DEFAULT now(), "updated_at" TIMESTAMP DEFAULT now(), "deleted_at" TIMESTAMP, "job_application_activity_id" uuid NOT NULL DEFAULT uuid_generate_v4(), "job_application_id" uuid NOT NULL, "activity_type" "job"."job_application_activities_activity_type_enum" NOT NULL, "description" character varying(255) NOT NULL, "performed_by" uuid, "metadata" jsonb, CONSTRAINT "PK_76b349ff7e087f96dfb09064a48" PRIMARY KEY ("job_application_activity_id"))`,
+      `CREATE TABLE "job"."job_application_activities_history" ("created_at" TIMESTAMP NOT NULL DEFAULT now(), "updated_at" TIMESTAMP DEFAULT now(), "deleted_at" TIMESTAMP, "job_application_activity_id" uuid NOT NULL DEFAULT uuid_generate_v4(), "job_application_id" uuid NOT NULL, "activity_type" "job"."job_application_activities_history_activity_type_enum" NOT NULL, "description" character varying(255) NOT NULL, "performed_by" uuid, "metadata" jsonb, CONSTRAINT "PK_15acce78b349889c5975495c450" PRIMARY KEY ("job_application_activity_id"))`,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_JOB_APPLICATION_ACTIVITIES_DELETED_AT" ON "job"."job_application_activities" ("deleted_at") `,
+      `CREATE INDEX "IDX_JOB_APPLICATION_ACTIVITIES_HISTORY_DELETED_AT" ON "job"."job_application_activities_history" ("deleted_at") `,
     );
     await queryRunner.query(
-      `CREATE INDEX "IDX_JOB_APPLICATION_ACTIVITIES_JOB_APPLICATION_ID_CREATED_AT" ON "job"."job_application_activities" ("job_application_id", "created_at") `,
+      `CREATE INDEX "IDX_JOB_APP_ACTIVITIES_HISTORY_JOB_APP_ID_CREATED_AT" ON "job"."job_application_activities_history" ("job_application_id", "created_at") `,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_application_notes" ADD CONSTRAINT "FK_77e6788bfb56d8bfe045377cc19" FOREIGN KEY ("job_application_id") REFERENCES "job"."job_applications"("job_application_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
@@ -35,19 +35,19 @@ export class JobApplicationNotesAndActivities1793760000000 implements MigrationI
       `ALTER TABLE "job"."job_application_notes" ADD CONSTRAINT "FK_c3848f0578464d1cb3f617d3764" FOREIGN KEY ("updated_by") REFERENCES "auth"."contacts"("contact_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
-      `ALTER TABLE "job"."job_application_activities" ADD CONSTRAINT "FK_599c29abeb21fd35d32c2a4a1d0" FOREIGN KEY ("job_application_id") REFERENCES "job"."job_applications"("job_application_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
+      `ALTER TABLE "job"."job_application_activities_history" ADD CONSTRAINT "FK_17605f60bbbd79a64716ac45978" FOREIGN KEY ("job_application_id") REFERENCES "job"."job_applications"("job_application_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
-      `ALTER TABLE "job"."job_application_activities" ADD CONSTRAINT "FK_cf51580262bc68543749c2e0107" FOREIGN KEY ("performed_by") REFERENCES "auth"."contacts"("contact_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
+      `ALTER TABLE "job"."job_application_activities_history" ADD CONSTRAINT "FK_4f312d7b928847e46c1ca697189" FOREIGN KEY ("performed_by") REFERENCES "auth"."contacts"("contact_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
-      `ALTER TABLE "job"."job_application_activities" DROP CONSTRAINT "FK_cf51580262bc68543749c2e0107"`,
+      `ALTER TABLE "job"."job_application_activities_history" DROP CONSTRAINT "FK_4f312d7b928847e46c1ca697189"`,
     );
     await queryRunner.query(
-      `ALTER TABLE "job"."job_application_activities" DROP CONSTRAINT "FK_599c29abeb21fd35d32c2a4a1d0"`,
+      `ALTER TABLE "job"."job_application_activities_history" DROP CONSTRAINT "FK_17605f60bbbd79a64716ac45978"`,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_application_notes" DROP CONSTRAINT "FK_c3848f0578464d1cb3f617d3764"`,
@@ -59,14 +59,16 @@ export class JobApplicationNotesAndActivities1793760000000 implements MigrationI
       `ALTER TABLE "job"."job_application_notes" DROP CONSTRAINT "FK_77e6788bfb56d8bfe045377cc19"`,
     );
     await queryRunner.query(
-      `DROP INDEX "job"."IDX_JOB_APPLICATION_ACTIVITIES_JOB_APPLICATION_ID_CREATED_AT"`,
+      `DROP INDEX "job"."IDX_JOB_APP_ACTIVITIES_HISTORY_JOB_APP_ID_CREATED_AT"`,
     );
     await queryRunner.query(
-      `DROP INDEX "job"."IDX_JOB_APPLICATION_ACTIVITIES_DELETED_AT"`,
+      `DROP INDEX "job"."IDX_JOB_APPLICATION_ACTIVITIES_HISTORY_DELETED_AT"`,
     );
-    await queryRunner.query(`DROP TABLE "job"."job_application_activities"`);
     await queryRunner.query(
-      `DROP TYPE "job"."job_application_activities_activity_type_enum"`,
+      `DROP TABLE "job"."job_application_activities_history"`,
+    );
+    await queryRunner.query(
+      `DROP TYPE "job"."job_application_activities_history_activity_type_enum"`,
     );
     await queryRunner.query(
       `DROP INDEX "job"."IDX_JOB_APPLICATION_NOTES_JOB_APPLICATION_ID_CREATED_AT"`,

@@ -16,9 +16,9 @@ import { BaseEntity } from '@/shared/entity';
 // Append-only: rows are written by JobApplicationActivitiesService.record
 // and never updated or deleted through the API. created_at is the activity
 // timestamp.
-@Entity({ schema: 'job', name: 'job_application_activities' })
-@Index('IDX_JOB_APPLICATION_ACTIVITIES_DELETED_AT', ['deletedAt'])
-@Index('IDX_JOB_APPLICATION_ACTIVITIES_JOB_APPLICATION_ID_CREATED_AT', [
+@Entity({ schema: 'job', name: 'job_application_activities_history' })
+@Index('IDX_JOB_APPLICATION_ACTIVITIES_HISTORY_DELETED_AT', ['deletedAt'])
+@Index('IDX_JOB_APP_ACTIVITIES_HISTORY_JOB_APP_ID_CREATED_AT', [
   'jobApplicationId',
   'createdAt',
 ])
