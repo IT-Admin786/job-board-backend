@@ -162,13 +162,13 @@ export class EmailRepository {
   }
 
   // Bulk contact import: one INSERT per chunk. Rows whose email is already
-  // active on any contact are skipped (see UQ_ACTIVE_EMAILS_EMAIL).
-  // Returns how many rows were inserted.
+  // active on any contact are left out (see UQ_ACTIVE_EMAILS_EMAIL).
+  // Returns the emails that were inserted, lowercased.
   async insertManyIgnoringDuplicates(
     emails: EmailImport[],
     manager: EntityManager,
   ) {
-    let inserted = 0;
+    const inserted = new Set<string>();
 
     for (const rows of chunk(emails, BULK_INSERT_CHUNK_SIZE)) {
       const result = await manager
@@ -177,9 +177,12 @@ export class EmailRepository {
         .into(EmailEntity)
         .values(rows)
         .orIgnore()
+        .returning(['email'])
         .execute();
 
-      inserted += (result.raw as unknown[]).length;
+      for (const row of result.raw as Pick<EmailEntity, 'email'>[]) {
+        inserted.add(row.email.toLowerCase());
+      }
     }
 
     return inserted;

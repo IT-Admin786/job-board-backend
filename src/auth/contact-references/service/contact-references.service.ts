@@ -20,7 +20,7 @@ import {
   ContactReferenceImport,
 } from '@/auth/contact-references/types';
 import { ContactsService } from '@/auth/contacts/service';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 import { createLocation } from '@/shared/utils';
 
 @Injectable()
@@ -265,15 +265,16 @@ export class ContactReferencesService {
     return this.contactReferenceRepository.delete(contactReferenceId);
   }
 
-  // Bulk contact import (see ContactsImporter). A reference is
-  // the same one when its email (ignoring case) or mobile matches. One the
-  // contact had removed is restored with the file's values; one it already
-  // has is left as it is.
+  // Bulk contact import (see ContactsImporter). A reference is the same one
+  // when its email (ignoring case) or mobile matches. One the contact already
+  // has - soft-deleted ones included - is skipped with the reason, as is one
+  // repeated in the file.
   async importMany(
     rows: ContactReferenceImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
-    if (rows.length === 0) return { inserted: 0, restored: 0 };
+    const skipped: ImportSkippedRow[] = [];
+    if (rows.length === 0) return { created: 0, skipped };
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -295,40 +296,52 @@ export class ContactReferencesService {
 
     const seen = new Set<string>();
     const newRows: DeepPartial<ContactReferenceEntity>[] = [];
-    const restoredRows: ContactReferenceEntity[] = [];
 
-    for (const row of rows) {
+    for (const [index, row] of rows.entries()) {
       const emailKey = this.emailKey(row);
       const mobileKey = this.mobileKey(row);
-      if (seen.has(emailKey) || seen.has(mobileKey)) continue;
-      seen.add(emailKey).add(mobileKey);
-
       const byEmail = existingByEmail.get(emailKey);
       const byMobile = existingByMobile.get(mobileKey);
-      // Email and mobile belong to two different references: skipped rather
-      // than guessing which one is meant.
-      if (byEmail && byMobile && byEmail !== byMobile) continue;
-
-      const { latitude, longitude, ...reference } = row;
-      const location = createLocation(latitude, longitude);
       const existingReference = byEmail ?? byMobile;
 
-      if (!existingReference) {
-        newRows.push({ ...reference, location });
-      } else if (existingReference.deletedAt) {
-        restoredRows.push(
-          Object.assign(existingReference, reference, {
-            ...(location && { location }),
-            deletedAt: null,
-          }),
-        );
+      if (seen.has(emailKey) || seen.has(mobileKey)) {
+        skipped.push({
+          index,
+          message:
+            'An earlier row already adds a reference with this email or mobile for this contact.',
+        });
+      } else if (byEmail && byMobile && byEmail !== byMobile) {
+        skipped.push({
+          index,
+          message:
+            'The email and mobile belong to two different references of this contact.',
+        });
+      } else if (existingReference?.deletedAt) {
+        skipped.push({
+          index,
+          message:
+            'A deleted reference with this email or mobile exists for this contact.',
+        });
+      } else if (existingReference) {
+        skipped.push({
+          index,
+          message:
+            'A reference with this email or mobile already exists for this contact.',
+        });
+      } else {
+        const { latitude, longitude, ...reference } = row;
+        newRows.push({
+          ...reference,
+          location: createLocation(latitude, longitude),
+        });
       }
+
+      seen.add(emailKey).add(mobileKey);
     }
 
     await this.contactReferenceRepository.insertMany(newRows, manager);
-    await this.contactReferenceRepository.restoreMany(restoredRows, manager);
 
-    return { inserted: newRows.length, restored: restoredRows.length };
+    return { created: newRows.length, skipped };
   }
 
   // ====== Helper functions ======

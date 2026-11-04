@@ -293,14 +293,18 @@ export class ContactsService {
     );
   }
 
+  findAllByIdsForImport(contactIds: string[], manager: EntityManager) {
+    return this.contactRepository.findAllByIdsForImport(contactIds, manager);
+  }
+
   createManyForImport(contacts: ContactImportCreate[], manager: EntityManager) {
     return this.contactRepository.insertMany(contacts, manager);
   }
 
-  // Fills the given columns and restores a soft-deleted contact.
+  // Fills the given columns of an existing contact.
   updateForImport(
     contactId: string,
-    fields: ContactImportFields & { deletedAt?: null },
+    fields: ContactImportFields,
     manager: EntityManager,
   ) {
     return this.contactRepository.updateForImport(contactId, fields, manager);

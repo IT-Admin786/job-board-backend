@@ -22,6 +22,7 @@ import {
   type ExcelRow,
   type ExcelRowFailure,
   type ExcelWorkbook,
+  type ExcelWriteCell,
   type ExcelWriteSheet,
   type FromArray,
   type FromQuery,
@@ -30,6 +31,7 @@ import {
   type ToCollection,
   type WithColumnFormatting,
   type WithColumnWidths,
+  type WithHeadedRows,
   type WithHeadingRow,
   type WithHeadings,
   type WithMapping,
@@ -95,9 +97,17 @@ export class ExcelService {
         : `${fileName}.xlsx`;
     const file = await this.raw(exportable, type);
 
+    return this.downloadFile(file, name);
+  }
+
+  // A file built earlier by raw() as a download, e.g. one stored in the
+  // database. The extension of `fileName` (.csv or .xlsx) gives its type.
+  downloadFile(file: Buffer, fileName: string) {
+    const isCsv = fileName.toLowerCase().endsWith('.csv');
+
     return new StreamableFile(file, {
       type: isCsv ? `${CSV_MIME_TYPE}; charset=utf-8` : XLSX_MIME_TYPE,
-      disposition: attachmentDisposition(name),
+      disposition: attachmentDisposition(fileName),
       length: file.length,
     });
   }
@@ -172,6 +182,10 @@ export class ExcelService {
       throw new UnprocessableEntityException(
         `The ${sheetName} sheet has ${rows.length} rows; the limit is ${sheetImport.maxRows()}.`,
       );
+    }
+
+    if (withHeadingRow(sheetImport) && withHeadedRows(sheetImport)) {
+      sheetImport.headedRows(rows as ExcelHeadedRow[]);
     }
 
     if (withValidation(sheetImport)) {
@@ -317,7 +331,7 @@ export class ExcelService {
     items: unknown[],
   ): Promise<ExcelWriteSheet> {
     const headings = withHeadings(sheetExport) ? sheetExport.headings() : [];
-    const rows: ExcelCellValue[][] = [];
+    const rows: ExcelWriteCell[][] = [];
 
     for (const [index, item] of items.entries()) {
       // Mapping 25,000 rows takes a while; let other requests run.
@@ -369,6 +383,9 @@ const withHeadingRow = (value: object): value is WithHeadingRow =>
 
 const withValidation = (value: object): value is WithValidation<object> =>
   'rowDto' in value;
+
+const withHeadedRows = (value: object): value is WithHeadedRows =>
+  'headedRows' in value;
 
 const skipsOnFailure = (value: object): value is SkipsOnFailure =>
   'onFailure' in value;
@@ -455,7 +472,7 @@ function assertRowsFit(count: number, rowsLeft: number) {
 
 // What is written to the cell. Booleans become Yes / No, the way imports
 // read them back; values that can't be shown become empty cells.
-function toCellValue(value: ExcelExportCell): ExcelCellValue {
+function toCellValue(value: ExcelExportCell): ExcelWriteCell {
   if (value === undefined || value === null) return null;
   if (typeof value === 'boolean') return value ? 'Yes' : 'No';
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
@@ -468,7 +485,7 @@ function toCellValue(value: ExcelExportCell): ExcelCellValue {
 // characters.
 function autoWidth(
   heading: string | undefined,
-  rows: ExcelCellValue[][],
+  rows: ExcelWriteCell[][],
   column: number,
 ) {
   let longest = heading?.length ?? 0;
@@ -480,7 +497,9 @@ function autoWidth(
         ? 10
         : value === null || value === undefined
           ? 0
-          : String(value).length;
+          : typeof value === 'object'
+            ? value.text.length
+            : String(value).length;
     longest = Math.max(longest, length);
   }
 

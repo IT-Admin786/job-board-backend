@@ -16,7 +16,7 @@ import { ContactEducationRepository } from '@/auth/contact-educations/repository
 import { ContactEducationImport } from '@/auth/contact-educations/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { SchoolTypesService } from '@/common/school-types/service';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 import { safeDateFormat } from '@/shared/utils';
 
 @Injectable()
@@ -153,16 +153,18 @@ export class ContactEducationsService {
     return this.contactEducationRepository.delete(contactEducationId);
   }
 
-  // Bulk contact import (see ContactsImporter). A row the
-  // contact already has - same school, level, degree and graduation date -
-  // is skipped. Only one education per contact can be currently pursuing
-  // (soft-deleted ones included, see UQ_CONTACT_CURRENTLY_WORKING), so
-  // another one is saved as not current.
+  // Bulk contact import (see ContactsImporter). An education the contact
+  // already has - same school, level, degree and graduation date - is
+  // skipped with the reason, as is one repeated in the file. Only one
+  // education per contact can be currently pursuing (soft-deleted ones
+  // included, see UQ_CONTACT_CURRENTLY_WORKING), so another one is saved as
+  // not current.
   async importMany(
     rows: ContactEducationImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
-    if (rows.length === 0) return { inserted: 0, restored: 0 };
+    const skipped: ImportSkippedRow[] = [];
+    if (rows.length === 0) return { created: 0, skipped };
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -175,33 +177,46 @@ export class ContactEducationsService {
         manager,
       );
 
-    // Keys of the active rows the contacts already have, then of the rows
-    // kept.
-    const seen = new Set<string>();
+    const existingKeys = new Set<string>();
     const pursuingContactIds = new Set<string>();
     for (const education of existing) {
       if (education.isCurrentlyPersuing) {
         pursuingContactIds.add(education.contactId);
       }
-      if (!education.deletedAt) seen.add(this.importKey(education));
+      if (!education.deletedAt) existingKeys.add(this.importKey(education));
     }
 
+    const seen = new Set<string>();
     const newRows: ContactEducationImport[] = [];
-    for (const row of rows) {
-      const key = this.importKey(row);
-      if (seen.has(key)) continue;
-      seen.add(key);
 
-      if (row.isCurrentlyPersuing) {
-        row.isCurrentlyPersuing = !pursuingContactIds.has(row.contactId);
-        pursuingContactIds.add(row.contactId);
+    for (const [index, row] of rows.entries()) {
+      const key = this.importKey(row);
+
+      if (seen.has(key)) {
+        skipped.push({
+          index,
+          message:
+            'An earlier row already adds this education for this contact.',
+        });
+      } else if (existingKeys.has(key)) {
+        skipped.push({
+          index,
+          message: 'This contact already has this education.',
+        });
+      } else {
+        if (row.isCurrentlyPersuing) {
+          row.isCurrentlyPersuing = !pursuingContactIds.has(row.contactId);
+          pursuingContactIds.add(row.contactId);
+        }
+        newRows.push(row);
       }
-      newRows.push(row);
+
+      seen.add(key);
     }
 
     await this.contactEducationRepository.insertMany(newRows, manager);
 
-    return { inserted: newRows.length, restored: 0 };
+    return { created: newRows.length, skipped };
   }
 
   // ====== Helper functions ======

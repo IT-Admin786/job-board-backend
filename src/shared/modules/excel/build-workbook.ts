@@ -3,6 +3,7 @@ import ExcelJS from 'exceljs';
 // From the files, not the '@/shared/types' barrel: this runs in the worker.
 import { ExcelTypeEnum, type ExcelCellValue } from '@/shared/types/excel';
 import type {
+  ExcelWriteCell,
   ExcelWriteRequest,
   ExcelWriteSheet,
 } from '@/shared/types/excel-export';
@@ -40,14 +41,20 @@ async function buildXlsx({ sheets, dateFormat }: ExcelWriteRequest) {
     for (const cells of rows) {
       const row = worksheet.addRow(
         cells.map((value, column) =>
-          columns[column]?.format === '@' ? toText(value) : value,
+          columns[column]?.format === '@' && !isHyperlink(value)
+            ? toText(value)
+            : value,
         ),
       );
 
-      // A date in a column without a format would show as a plain number.
-      row.eachCell((cell) => {
+      row.eachCell((cell, column) => {
+        // A date in a column without a format would show as a plain number.
         if (cell.value instanceof Date && !cell.numFmt) {
           cell.numFmt = dateFormat;
+        }
+        // Styled like a link, as Excel does for links typed in.
+        if (isHyperlink(cells[column - 1])) {
+          cell.font = { color: { argb: 'FF0563C1' }, underline: true };
         }
       });
     }
@@ -74,6 +81,14 @@ async function buildCsv({ headings, rows }: ExcelWriteSheet) {
   );
 }
 
+function isHyperlink(
+  value: ExcelWriteCell | undefined,
+): value is Exclude<ExcelWriteCell, ExcelCellValue> {
+  return (
+    typeof value === 'object' && value !== null && !(value instanceof Date)
+  );
+}
+
 // A cell of a text ('@') column: numbers and dates as text too, so Excel
 // keeps leading zeros and long digits.
 function toText(value: ExcelCellValue) {
@@ -83,8 +98,9 @@ function toText(value: ExcelCellValue) {
 
 // A CSV cell. Text that Excel would run as a formula gets a leading ',
 // which Excel shows as plain text (OWASP's CSV injection advice).
-function toCsvText(value: ExcelCellValue): string {
+function toCsvText(value: ExcelWriteCell): string {
   if (value === null) return '';
+  if (isHyperlink(value)) return toCsvText(value.text);
   if (value instanceof Date) return formatDate(value);
   if (typeof value !== 'string') return String(value);
 

@@ -16,7 +16,7 @@ import {
 import { EmailEntity } from '@/auth/emails/entity';
 import { EmailRepository } from '@/auth/emails/repository';
 import { EmailImport } from '@/auth/emails/types';
-import { ImportWriteResult } from '@/shared/types';
+import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
 @Injectable()
 export class EmailsService {
@@ -173,17 +173,49 @@ export class EmailsService {
     return contactEmail;
   }
 
-  // Bulk contact import (see ContactsImporter).
+  // Bulk contact import (see ContactsImporter). A email repeated for the
+  // contact in the file, or already used by any contact, is skipped with the
+  // reason.
   async importMany(
-    emails: EmailImport[],
+    rows: EmailImport[],
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
+    const skipped: ImportSkippedRow[] = [];
+    const seen = new Set<string>();
+    const newRows: EmailImport[] = [];
+    const newRowIndexes: number[] = [];
+
+    for (const [index, row] of rows.entries()) {
+      const key = row.email.toLowerCase();
+
+      if (seen.has(key)) {
+        skipped.push({
+          index,
+          message: `An earlier row already adds ${row.email} for this contact.`,
+        });
+      } else {
+        newRows.push(row);
+        newRowIndexes.push(index);
+      }
+
+      seen.add(key);
+    }
+
     const inserted = await this.emailRepository.insertManyIgnoringDuplicates(
-      emails,
+      newRows,
       manager,
     );
 
-    return { inserted, restored: 0 };
+    for (const [position, row] of newRows.entries()) {
+      if (!inserted.has(row.email.toLowerCase())) {
+        skipped.push({
+          index: newRowIndexes[position],
+          message: `${row.email} is already used by a contact.`,
+        });
+      }
+    }
+
+    return { created: inserted.size, skipped };
   }
 
   // Helpers

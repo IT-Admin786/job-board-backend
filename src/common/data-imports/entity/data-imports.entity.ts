@@ -69,6 +69,23 @@ export class DataImportEntity extends BaseEntity {
   @Column({ name: 'issues', type: 'jsonb', nullable: true, select: false })
   issues: DataImportIssue[] | null;
 
+  // Rows in the result files below.
+  @Column({ name: 'imported_rows', type: 'integer', default: 0 })
+  importedRows: number;
+
+  @Column({ name: 'error_rows', type: 'integer', default: 0 })
+  errorRows: number;
+
+  // The rows that were imported, as uploaded, with contact_key linked to
+  // each record (see ContactImportResultExport). A public URL for now.
+  @TextColumn({ name: 'imported_file_url', nullable: true })
+  importedFileUrl: string | null;
+
+  // The rows that were not imported, as uploaded, with an error_message
+  // column; fixed, the file can be uploaded again. A public URL for now.
+  @TextColumn({ name: 'error_file_url', nullable: true })
+  errorFileUrl: string | null;
+
   @TextColumn({ name: 'failure_reason', nullable: true })
   failureReason: string | null;
 

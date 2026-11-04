@@ -1,6 +1,7 @@
 import {
   Controller,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Post,
@@ -35,6 +36,7 @@ import {
   CONTACT_IMPORT_TEMPLATE_FILE_NAME,
 } from '@/common/data-imports/importers/contacts/constants';
 import { DataImportsService } from '@/common/data-imports/service';
+import { env } from '@/env';
 import { EXCEL_MIME_TYPES, XLSX_MIME_TYPE } from '@/shared/constants';
 import {
   ApiPaginationResponse,
@@ -107,6 +109,7 @@ export class DataImportsAdminController {
   @UploadFile('file', { maxSize: CONTACT_IMPORT_LIMITS.maxFileSize })
   async importContacts(
     @CurrentStaff() staff: StaffEntity,
+    @Headers('origin') origin: string | undefined,
     @UploadedFile({
       mimeTypes: EXCEL_MIME_TYPES,
       maxSize: CONTACT_IMPORT_LIMITS.maxFileSize,
@@ -119,6 +122,7 @@ export class DataImportsAdminController {
       file,
       staff.staffId,
       this.contactsImporter,
+      { appUrl: this.appUrlOf(origin) },
     );
 
     return {
@@ -163,5 +167,13 @@ export class DataImportsAdminController {
       message: 'Data import found successfully',
       data: dataImport,
     };
+  }
+
+  // ====== Helper functions ======
+
+  // The admin app the request came from, for links in the result files.
+  // Only an allowed origin is trusted: the header can be set by any client.
+  appUrlOf(origin: string | undefined) {
+    return origin && env.ALLOWED_ORIGINS?.includes(origin) ? origin : null;
   }
 }

@@ -366,6 +366,21 @@ export class ContactRepository {
       .getMany();
   }
 
+  // Contacts - soft-deleted ones included - with the given ids, used as
+  // contact_key in a file.
+  findAllByIdsForImport(contactIds: string[], manager: EntityManager) {
+    if (contactIds.length === 0) return Promise.resolve([]);
+
+    return manager
+      .getRepository(ContactEntity)
+      .createQueryBuilder('contact')
+      .withDeleted()
+      .addSelect('contact.deletedAt')
+      .innerJoinAndSelect('contact.role', 'role')
+      .where('contact.contactId IN (:...contactIds)', { contactIds })
+      .getMany();
+  }
+
   // One INSERT per chunk of contacts.
   async insertMany(contacts: ContactImportCreate[], manager: EntityManager) {
     const repository = manager.getRepository(ContactEntity);
@@ -377,7 +392,7 @@ export class ContactRepository {
 
   async updateForImport(
     contactId: string,
-    fields: ContactImportFields & { deletedAt?: null },
+    fields: ContactImportFields,
     manager: EntityManager,
   ) {
     await manager.getRepository(ContactEntity).update({ contactId }, fields);

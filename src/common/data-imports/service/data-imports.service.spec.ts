@@ -9,7 +9,12 @@ import { DATA_IMPORT_LIMITS } from '@/common/data-imports/constants';
 import { DataImportEntity } from '@/common/data-imports/entity';
 import { DataImportRepository } from '@/common/data-imports/repository';
 import { DataImporter, DataImportIssue } from '@/common/data-imports/types';
-import { DataTransferStatusEnum, DataTransferTypeEnum } from '@/shared/types';
+import { FileUploadService } from '@/shared/modules';
+import {
+  DataTransferStatusEnum,
+  DataTransferTypeEnum,
+  FileUploadFolderEnum,
+} from '@/shared/types';
 import { DataImportsService } from './data-imports.service';
 
 function file(content = 'xlsx bytes') {
@@ -24,8 +29,12 @@ function file(content = 'xlsx bytes') {
 describe('DataImportsService', () => {
   let service: DataImportsService;
   let repository: DeepMocked<DataImportRepository>;
+  let fileUploadService: DeepMocked<FileUploadService>;
   const importer = {
-    process: jest.fn<ReturnType<DataImporter['process']>, [Buffer]>(),
+    process: jest.fn<
+      ReturnType<DataImporter['process']>,
+      Parameters<DataImporter['process']>
+    >(),
   };
 
   const upload = (content?: string) =>
@@ -34,6 +43,7 @@ describe('DataImportsService', () => {
       file(content),
       'staff-1',
       importer,
+      { appUrl: 'https://admin.example.com' },
     );
 
   // Waits for the imports queued by upload().
@@ -50,11 +60,16 @@ describe('DataImportsService', () => {
           provide: DataImportRepository,
           useValue: createMock<DataImportRepository>(),
         },
+        {
+          provide: FileUploadService,
+          useValue: createMock<FileUploadService>(),
+        },
       ],
     }).compile();
 
     service = module.get(DataImportsService);
     repository = module.get(DataImportRepository);
+    fileUploadService = module.get(FileUploadService);
 
     importer.process.mockReset();
     repository.findNotFailedByHash.mockResolvedValue(null);
@@ -69,7 +84,22 @@ describe('DataImportsService', () => {
       totalRows: 2,
       issues: [issue],
       summary: { contacts: { created: 2 } },
+      importedFile: { file: Buffer.from('imported'), rows: 3 },
+      errorFile: { file: Buffer.from('errors'), rows: 1 },
     });
+    fileUploadService.upload
+      .mockResolvedValueOnce({
+        key: 'data-imports/a.xlsx',
+        url: 'https://files.example.com/data-imports/a.xlsx',
+        mimeType: 'xlsx',
+        size: 8,
+      })
+      .mockResolvedValueOnce({
+        key: 'data-imports/b.xlsx',
+        url: 'https://files.example.com/data-imports/b.xlsx',
+        mimeType: 'xlsx',
+        size: 6,
+      });
 
     const dataImport = await upload();
     await importsFinished();
@@ -80,11 +110,57 @@ describe('DataImportsService', () => {
       fileName: 'contacts.xlsx',
       importedBy: 'staff-1',
     });
+    expect(importer.process).toHaveBeenCalledWith(Buffer.from('xlsx bytes'), {
+      appUrl: 'https://admin.example.com',
+    });
     expect(finalUpdate()).toMatchObject({
       totalRows: 2,
       issueCount: 1,
       issues: [issue],
       summary: { contacts: { created: 2 } },
+      importedRows: 3,
+      importedFileUrl: 'https://files.example.com/data-imports/a.xlsx',
+      errorRows: 1,
+      errorFileUrl: 'https://files.example.com/data-imports/b.xlsx',
+      status: DataTransferStatusEnum.COMPLETED,
+    });
+    expect(fileUploadService.upload).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        buffer: Buffer.from('imported'),
+        originalname: 'import-1-imported.xlsx',
+      }),
+      FileUploadFolderEnum.DATA_IMPORTS,
+    );
+    expect(fileUploadService.upload).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        buffer: Buffer.from('errors'),
+        originalname: 'import-1-errors.xlsx',
+      }),
+      FileUploadFolderEnum.DATA_IMPORTS,
+    );
+  });
+
+  it('completes without the file when storing it fails', async () => {
+    importer.process.mockResolvedValue({
+      totalRows: 1,
+      issues: [],
+      summary: {},
+      importedFile: { file: Buffer.from('imported'), rows: 1 },
+      errorFile: null,
+    });
+    fileUploadService.upload.mockRejectedValueOnce(new Error('storage down'));
+
+    await upload();
+    await importsFinished();
+
+    expect(fileUploadService.upload).toHaveBeenCalledTimes(1);
+    expect(finalUpdate()).toMatchObject({
+      importedRows: 1,
+      importedFileUrl: null,
+      errorRows: 0,
+      errorFileUrl: null,
       status: DataTransferStatusEnum.COMPLETED,
     });
   });
@@ -94,7 +170,13 @@ describe('DataImportsService', () => {
       { length: DATA_IMPORT_LIMITS.maxStoredIssues + 1 },
       (_, row) => ({ sheet: 'Contacts', row, message: 'bad' }),
     );
-    importer.process.mockResolvedValue({ totalRows: 0, issues, summary: {} });
+    importer.process.mockResolvedValue({
+      totalRows: 0,
+      issues,
+      summary: {},
+      importedFile: null,
+      errorFile: null,
+    });
 
     await upload();
     await importsFinished();
@@ -147,6 +229,8 @@ describe('DataImportsService', () => {
       totalRows: 1,
       issues: [],
       summary: {},
+      importedFile: null,
+      errorFile: null,
     });
 
     await upload('first file');

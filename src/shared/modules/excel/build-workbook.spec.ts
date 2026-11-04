@@ -1,3 +1,5 @@
+import ExcelJS from 'exceljs';
+
 import { ExcelTypeEnum, type ExcelWriteSheet } from '@/shared/types';
 import { buildWorkbook } from './build-workbook';
 import { CSV_SHEET_NAME, parseWorkbook } from './parse-workbook';
@@ -29,6 +31,37 @@ describe('buildWorkbook', () => {
   const date = new Date('2026-01-31T00:00:00Z');
 
   describe('xlsx', () => {
+    it('writes a link cell that opens its address', async () => {
+      const file = await buildWorkbook({
+        type: ExcelTypeEnum.XLSX,
+        sheets: [
+          sheet({
+            title: 'Contacts',
+            headings: ['contact_key'],
+            rows: [
+              [
+                {
+                  text: 'contact-1',
+                  hyperlink: 'https://admin.example.com/contacts/contact-1',
+                },
+              ],
+            ],
+            columns: [{ width: 40 }],
+          }),
+        ],
+        dateFormat: 'yyyy-mm-dd',
+      });
+      const excel = new ExcelJS.Workbook();
+      await excel.xlsx.load(file as unknown as ArrayBuffer);
+
+      const linkCell = excel.getWorksheet('Contacts')!.getCell('A2');
+      expect(linkCell.value).toEqual({
+        text: 'contact-1',
+        hyperlink: 'https://admin.example.com/contacts/contact-1',
+      });
+      expect(linkCell.font).toMatchObject({ underline: true });
+    });
+
     it('writes headings and typed cells', async () => {
       const workbook = await roundTrip(ExcelTypeEnum.XLSX, [
         sheet({
@@ -78,6 +111,22 @@ describe('buildWorkbook', () => {
   });
 
   describe('csv', () => {
+    it('writes a link cell as its text', async () => {
+      const workbook = await roundTrip(ExcelTypeEnum.CSV, [
+        sheet({
+          headings: ['contact_key'],
+          rows: [
+            [{ text: 'contact-1', hyperlink: 'https://admin.example.com' }],
+          ],
+        }),
+      ]);
+
+      expect(workbook[CSV_SHEET_NAME]).toEqual([
+        ['contact_key'],
+        ['contact-1'],
+      ]);
+    });
+
     it('writes UTF-8 with a BOM and CRLF line endings', async () => {
       const file = await buildWorkbook({
         type: ExcelTypeEnum.CSV,
