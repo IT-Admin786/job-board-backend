@@ -26,12 +26,7 @@ export class JobApplicationActivityRepository {
     const queryBuilder = this.repository
       .createQueryBuilder('activity')
       .addSelect('activity.createdAt')
-      .leftJoin('activity.performer', 'performer')
-      .addSelect([
-        'performer.contactId',
-        'performer.firstName',
-        'performer.lastName',
-      ])
+      .leftJoinAndSelect('activity.performer', 'performer')
       .where('activity.jobApplicationId = :jobApplicationId', {
         jobApplicationId,
       })

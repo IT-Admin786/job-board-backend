@@ -16,7 +16,6 @@ export class JobApplicationActivitiesService {
     return this.jobApplicationActivityRepository.create({
       ...input,
       performedBy: input.performedBy ?? null,
-      metadata: input.metadata ?? null,
     });
   }
 

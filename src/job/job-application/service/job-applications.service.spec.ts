@@ -959,11 +959,6 @@ describe('JobApplicationsService', () => {
           jobApplicationId: JOB_APPLICATION_ID,
           activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
           description: 'Moved to Shortlisted',
-          metadata: {
-            from: JobApplicationStatusEnum.APPLIED,
-            to: JobApplicationStatusEnum.SHORTLISTED,
-            remark: 'Good fit',
-          },
         },
       );
     });

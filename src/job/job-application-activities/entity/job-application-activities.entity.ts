@@ -42,9 +42,6 @@ export class JobApplicationActivityEntity extends BaseEntity {
   @Column({ name: 'performed_by', type: 'uuid', nullable: true })
   performedBy: string | null;
 
-  @Column({ name: 'metadata', type: 'jsonb', nullable: true })
-  metadata: Record<string, unknown> | null;
-
   // Relations
 
   @ManyToOne(() => JobApplicationEntity, {

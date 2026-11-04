@@ -13,5 +13,4 @@ export type RecordJobApplicationActivityInput = {
   description: string;
   // null when the action isn't done by a logged-in contact (system, admin).
   performedBy?: string | null;
-  metadata?: Record<string, unknown> | null;
 };

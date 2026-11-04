@@ -99,7 +99,6 @@ describe('JobApplicationNotesService', () => {
         activityType: JobApplicationActivityTypeEnum.NOTE_ADDED,
         description: 'Note added',
         performedBy: author.contactId,
-        metadata: { jobApplicationNoteId: NOTE_ID },
       });
     });
 
@@ -170,7 +169,6 @@ describe('JobApplicationNotesService', () => {
         activityType: JobApplicationActivityTypeEnum.NOTE_UPDATED,
         description: 'Note updated',
         performedBy: author.contactId,
-        metadata: { jobApplicationNoteId: NOTE_ID },
       });
     });
 
@@ -218,7 +216,6 @@ describe('JobApplicationNotesService', () => {
         activityType: JobApplicationActivityTypeEnum.NOTE_DELETED,
         description: 'Note deleted',
         performedBy: author.contactId,
-        metadata: { jobApplicationNoteId: NOTE_ID },
       });
     });
 

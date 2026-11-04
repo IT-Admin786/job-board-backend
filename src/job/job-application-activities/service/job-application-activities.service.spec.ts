@@ -38,7 +38,7 @@ describe('JobApplicationActivitiesService', () => {
   });
 
   describe('record', () => {
-    it('stores a system activity with null performer and metadata', async () => {
+    it('stores a system activity with a null performer', async () => {
       const saved = {
         jobApplicationActivityId: 'activity-1',
       } as JobApplicationActivityEntity;
@@ -56,23 +56,20 @@ describe('JobApplicationActivitiesService', () => {
         activityType: JobApplicationActivityTypeEnum.APPLIED,
         description: 'Application received',
         performedBy: null,
-        metadata: null,
       });
     });
 
-    it('keeps the performer and metadata when given', async () => {
+    it('keeps the performer when given', async () => {
       await service.record({
         jobApplicationId: JOB_APPLICATION_ID,
         activityType: JobApplicationActivityTypeEnum.NOTE_ADDED,
         description: 'Note added',
         performedBy: 'contact-1',
-        metadata: { jobApplicationNoteId: 'note-1' },
       });
 
       expect(jobApplicationActivityRepository.create).toHaveBeenCalledWith(
         expect.objectContaining({
           performedBy: 'contact-1',
-          metadata: { jobApplicationNoteId: 'note-1' },
         }),
       );
     });

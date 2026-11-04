@@ -69,18 +69,12 @@ export class JobApplicationNoteRepository {
   // ====== Helper functions ======
 
   // createdAt/updatedAt are select: false on BaseEntity but are part of the
-  // response; only the names of the creator/updater are exposed.
+  // response.
   private createSelectQuery() {
     return this.repository
       .createQueryBuilder('note')
       .addSelect(['note.createdAt', 'note.updatedAt'])
-      .innerJoin('note.creator', 'creator')
-      .addSelect(['creator.contactId', 'creator.firstName', 'creator.lastName'])
-      .leftJoin('note.updater', 'updater')
-      .addSelect([
-        'updater.contactId',
-        'updater.firstName',
-        'updater.lastName',
-      ]);
+      .leftJoinAndSelect('note.creator', 'creator')
+      .leftJoinAndSelect('note.updater', 'updater');
   }
 }

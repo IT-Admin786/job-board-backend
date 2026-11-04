@@ -17,7 +17,7 @@ export class JobApplicationNotesAndActivities1793760000000 implements MigrationI
       `CREATE TYPE "job"."job_application_activities_history_activity_type_enum" AS ENUM('applied', 'status_changed', 'reviewed', 'note_added', 'note_updated', 'note_deleted')`,
     );
     await queryRunner.query(
-      `CREATE TABLE "job"."job_application_activities_history" ("created_at" TIMESTAMP NOT NULL DEFAULT now(), "updated_at" TIMESTAMP DEFAULT now(), "deleted_at" TIMESTAMP, "job_application_activity_id" uuid NOT NULL DEFAULT uuid_generate_v4(), "job_application_id" uuid NOT NULL, "activity_type" "job"."job_application_activities_history_activity_type_enum" NOT NULL, "description" character varying(255) NOT NULL, "performed_by" uuid, "metadata" jsonb, CONSTRAINT "PK_15acce78b349889c5975495c450" PRIMARY KEY ("job_application_activity_id"))`,
+      `CREATE TABLE "job"."job_application_activities_history" ("created_at" TIMESTAMP NOT NULL DEFAULT now(), "updated_at" TIMESTAMP DEFAULT now(), "deleted_at" TIMESTAMP, "job_application_activity_id" uuid NOT NULL DEFAULT uuid_generate_v4(), "job_application_id" uuid NOT NULL, "activity_type" "job"."job_application_activities_history_activity_type_enum" NOT NULL, "description" character varying(255) NOT NULL, "performed_by" uuid, CONSTRAINT "PK_15acce78b349889c5975495c450" PRIMARY KEY ("job_application_activity_id"))`,
     );
     await queryRunner.query(
       `CREATE INDEX "IDX_JOB_APPLICATION_ACTIVITIES_HISTORY_DELETED_AT" ON "job"."job_application_activities_history" ("deleted_at") `,

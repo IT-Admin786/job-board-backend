@@ -32,7 +32,7 @@ import {
 } from '@/shared/modules/authentication/decorator';
 
 @Controller('employer/jobs/applicants/:jobApplicationId/notes')
-@ApiTags('Jobs Employer Dashboard')
+@ApiTags('Job Application Notes Employer Dashboard')
 @EmployerAuth()
 export class JobApplicationNotesEmployerController {
   constructor(

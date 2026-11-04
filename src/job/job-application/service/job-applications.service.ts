@@ -359,11 +359,6 @@ export class JobApplicationsService {
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
         description: `Moved to ${capitalize(dto.status)}`,
-        metadata: {
-          from: jobApplication.status,
-          to: dto.status,
-          remark: dto.remark ?? null,
-        },
       });
     }
   }

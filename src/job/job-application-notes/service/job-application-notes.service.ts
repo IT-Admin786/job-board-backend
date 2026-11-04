@@ -48,7 +48,6 @@ export class JobApplicationNotesService {
       activityType: JobApplicationActivityTypeEnum.NOTE_ADDED,
       description: 'Note added',
       performedBy: employer.contactId,
-      metadata: { jobApplicationNoteId },
     });
 
     return this.findOneOrFail(jobApplicationId, jobApplicationNoteId);
@@ -94,7 +93,6 @@ export class JobApplicationNotesService {
       activityType: JobApplicationActivityTypeEnum.NOTE_UPDATED,
       description: 'Note updated',
       performedBy: employer.contactId,
-      metadata: { jobApplicationNoteId },
     });
 
     return this.findOneOrFail(jobApplicationId, jobApplicationNoteId);
@@ -118,7 +116,6 @@ export class JobApplicationNotesService {
       activityType: JobApplicationActivityTypeEnum.NOTE_DELETED,
       description: 'Note deleted',
       performedBy: employer.contactId,
-      metadata: { jobApplicationNoteId },
     });
   }
 

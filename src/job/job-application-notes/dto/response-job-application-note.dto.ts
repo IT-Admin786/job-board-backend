@@ -1,6 +1,6 @@
 import { ApiProperty, IntersectionType } from '@nestjs/swagger';
 
-import { JobApplicationActivityPerformerResponseDto } from '@/job/job-application-activities/dto';
+import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StringField, UuidField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
@@ -22,14 +22,14 @@ export class PublicJobApplicationNoteResponseDto {
   @UuidField({ nullable: true })
   updatedBy: string | null;
 
-  @ApiProperty({ type: JobApplicationActivityPerformerResponseDto })
-  creator: JobApplicationActivityPerformerResponseDto;
+  @ApiProperty({ type: ContactResponseDto })
+  creator: ContactResponseDto;
 
   @ApiProperty({
-    type: JobApplicationActivityPerformerResponseDto,
+    type: ContactResponseDto,
     nullable: true,
   })
-  updater: JobApplicationActivityPerformerResponseDto | null;
+  updater: ContactResponseDto | null;
 }
 
 export class JobApplicationNoteResponseDto extends IntersectionType(

@@ -1,18 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
 
+import { ContactResponseDto } from '@/auth/contacts/dto';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
-import { NameField, StringField, UuidField } from '@/shared/decorators';
-
-export class JobApplicationActivityPerformerResponseDto {
-  @UuidField({})
-  contactId: string;
-
-  @NameField({ example: 'Sarah' })
-  firstName: string;
-
-  @NameField({ example: 'Chen', nullable: true })
-  lastName: string | null;
-}
+import { StringField, UuidField } from '@/shared/decorators';
 
 export class JobApplicationActivityResponseDto {
   @UuidField({})
@@ -34,22 +24,14 @@ export class JobApplicationActivityResponseDto {
   performedBy: string | null;
 
   @ApiProperty({
-    type: 'object',
-    additionalProperties: true,
-    nullable: true,
-    example: { from: 'applied', to: 'shortlisted' },
-  })
-  metadata: Record<string, unknown> | null;
-
-  @ApiProperty({
     description: 'activity time',
     example: '2025-07-22T15:15:00.000Z',
   })
   createdAt: Date;
 
   @ApiProperty({
-    type: JobApplicationActivityPerformerResponseDto,
+    type: ContactResponseDto,
     nullable: true,
   })
-  performer: JobApplicationActivityPerformerResponseDto | null;
+  performer: ContactResponseDto | null;
 }
