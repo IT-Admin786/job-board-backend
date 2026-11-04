@@ -17,6 +17,9 @@ import { JobApplicationsService } from '@/job/job-application/service';
 import { AttachFilesFunction } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
+import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
+import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
@@ -52,6 +55,8 @@ describe('JobApplicationsService', () => {
   const jobsService = createMock<JobsService>();
   const fileUploadService = createMock<FileUploadService>();
   const jobAttachmentsService = createMock<JobAttachmentsService>();
+  const jobScreeningQuestionsService =
+    createMock<JobScreeningQuestionsService>();
 
   const createDto: CreateJobApplicationDto = {
     jobId: JOB_ID,
@@ -135,6 +140,10 @@ describe('JobApplicationsService', () => {
         { provide: JobsService, useValue: jobsService },
         { provide: FileUploadService, useValue: fileUploadService },
         { provide: JobAttachmentsService, useValue: jobAttachmentsService },
+        {
+          provide: JobScreeningQuestionsService,
+          useValue: jobScreeningQuestionsService,
+        },
       ],
     }).compile();
 
@@ -656,6 +665,166 @@ describe('JobApplicationsService', () => {
       expect(
         jobApplicationRepository.findApplicantDetails,
       ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findApplicantScreeningAnswers', () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      jobId: JOB_ID,
+      status: JobApplicationStatusEnum.APPLIED,
+      job: { jobId: JOB_ID, schoolId: 'school-1' },
+    } as JobApplicationEntity;
+
+    const booleanQuestion = {
+      jobScreeningQuestionId: 'question-1',
+      question: 'Are you authorized to work in the US?',
+      questionInputType: JobScreeningQuestionInputType.BOOLEAN,
+      isRequired: true,
+      dealBreaker: true,
+      minValue: null,
+      maxValue: null,
+      options: [],
+      idealAnswers: [
+        {
+          jobScreeningIdealAnswerId: 'ideal-1',
+          jobScreeningQuestionId: 'question-1',
+          idealAnswer: 'yes',
+        },
+      ],
+    } as unknown as JobScreeningQuestionEntity;
+
+    const numericQuestion = {
+      jobScreeningQuestionId: 'question-2',
+      question: 'How many years of experience do you have?',
+      questionInputType: JobScreeningQuestionInputType.NUMERIC,
+      isRequired: false,
+      dealBreaker: false,
+      minValue: 3,
+      maxValue: 8,
+      options: [],
+      idealAnswers: [],
+    } as unknown as JobScreeningQuestionEntity;
+
+    const radioOption = {
+      jobScreeningQuestionOptionId: 'option-1',
+      jobScreeningQuestionId: 'question-3',
+      value: 'full_time',
+      label: 'Full time',
+    };
+
+    const radioQuestion = {
+      jobScreeningQuestionId: 'question-3',
+      question: 'Which schedule do you prefer?',
+      questionInputType: JobScreeningQuestionInputType.RADIO,
+      isRequired: true,
+      dealBreaker: false,
+      minValue: null,
+      maxValue: null,
+      options: [radioOption],
+      idealAnswers: [
+        {
+          jobScreeningIdealAnswerId: 'ideal-3',
+          jobScreeningQuestionId: 'question-3',
+          idealAnswer: 'full_time',
+        },
+      ],
+    } as unknown as JobScreeningQuestionEntity;
+
+    it("returns the job's questions in the repository order with their configuration", async () => {
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      jobScreeningQuestionsService.findByJobId.mockResolvedValue([
+        booleanQuestion,
+        numericQuestion,
+        radioQuestion,
+      ]);
+
+      const result = await service.findApplicantScreeningAnswers(
+        employer,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(jobApplicationRepository.findById).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+      );
+      expect(jobScreeningQuestionsService.findByJobId).toHaveBeenCalledWith(
+        JOB_ID,
+      );
+      expect(result).toEqual({
+        jobApplicationId: JOB_APPLICATION_ID,
+        // No applicant answers are available, so nothing is evaluated.
+        matchScore: {
+          percentage: null,
+          matchedQuestions: 0,
+          unmatchedQuestions: 0,
+          notEvaluatedQuestions: 3,
+          totalApplicableQuestions: 0,
+        },
+        questions: [booleanQuestion, numericQuestion, radioQuestion],
+      });
+    });
+
+    it('returns an empty list when the job has no screening questions', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      jobScreeningQuestionsService.findByJobId.mockResolvedValue([]);
+
+      await expect(
+        service.findApplicantScreeningAnswers(employer, JOB_APPLICATION_ID),
+      ).resolves.toEqual({
+        jobApplicationId: JOB_APPLICATION_ID,
+        matchScore: {
+          percentage: null,
+          matchedQuestions: 0,
+          unmatchedQuestions: 0,
+          notEvaluatedQuestions: 0,
+          totalApplicableQuestions: 0,
+        },
+        questions: [],
+      });
+    });
+
+    it('throws NotFoundException when the application does not exist', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(null);
+
+      await expect(
+        service.findApplicantScreeningAnswers(employer, JOB_APPLICATION_ID),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobScreeningQuestionsService.findByJobId).not.toHaveBeenCalled();
+    });
+
+    it("throws NotFoundException when the application belongs to another school's job", async () => {
+      jobApplicationRepository.findById.mockResolvedValue({
+        ...jobApplication,
+        job: { jobId: JOB_ID, schoolId: 'school-2' },
+      } as JobApplicationEntity);
+
+      await expect(
+        service.findApplicantScreeningAnswers(employer, JOB_APPLICATION_ID),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobScreeningQuestionsService.findByJobId).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException for a draft application', async () => {
+      jobApplicationRepository.findById.mockResolvedValue({
+        ...jobApplication,
+        status: JobApplicationStatusEnum.DRAFT,
+      });
+
+      await expect(
+        service.findApplicantScreeningAnswers(employer, JOB_APPLICATION_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws NotFoundException without querying when the employer has no school', async () => {
+      await expect(
+        service.findApplicantScreeningAnswers(
+          { schoolId: null } as ContactEntity,
+          JOB_APPLICATION_ID,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
     });
   });
 });

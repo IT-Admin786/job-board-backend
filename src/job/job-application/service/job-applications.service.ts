@@ -9,6 +9,7 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
   ApplicantDetailsResponseDto,
+  ApplicantScreeningAnswersResponseDto,
   CreateJobApplicationDto,
   FindApplicantsDto,
   FindJobApplicationDto,
@@ -23,6 +24,8 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
+import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
+import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
@@ -37,6 +40,7 @@ export class JobApplicationsService {
     private readonly jobsService: JobsService,
     private readonly fileUploadService: FileUploadService,
     private readonly jobAttachmentsService: JobAttachmentsService,
+    private readonly jobScreeningQuestionsService: JobScreeningQuestionsService,
   ) {}
 
   /**
@@ -182,6 +186,65 @@ export class JobApplicationsService {
       resume: jobApplication.resume ?? null,
       coverLetter: jobApplication.coverLetter ?? null,
       reviewer: jobApplication.reviewer ?? null,
+    };
+  }
+
+  // Same school scoping as findApplicantDetails. Questions are returned as
+  // loaded, with their options and ideal answers. No applicant field is
+  // linked to a screening question, so the match score stays null until
+  // applicant answers are stored.
+  async findApplicantScreeningAnswers(
+    employer: ContactEntity,
+    jobApplicationId: string,
+  ): Promise<ApplicantScreeningAnswersResponseDto> {
+    const jobApplication = employer.schoolId
+      ? await this.jobApplicationRepository.findById(jobApplicationId)
+      : null;
+
+    if (
+      !jobApplication ||
+      jobApplication.job.schoolId !== employer.schoolId ||
+      jobApplication.status === JobApplicationStatusEnum.DRAFT
+    ) {
+      throw new NotFoundException('Job-application not found');
+    }
+    // Revisit this logic after Muzammil pushes the tables and implementation for job applicant screening questions and applicant screening question answers.
+    const questions: (JobScreeningQuestionEntity & {
+      isMatched?: boolean;
+    })[] = await this.jobScreeningQuestionsService.findByJobId(
+      jobApplication.jobId,
+    );
+
+    // Applicant answers are not stored, so isMatched is never set yet and
+    // both counts are 0. Once answers are persisted, set isMatched per
+    // question (true/false, or undefined when it can't be compared).
+    const { matchedQuestions, unmatchedQuestions } = questions.reduce(
+      (counts, { isMatched }) => {
+        if (isMatched === true) {
+          counts.matchedQuestions++;
+        } else if (isMatched === false) {
+          counts.unmatchedQuestions++;
+        }
+
+        return counts;
+      },
+      { matchedQuestions: 0, unmatchedQuestions: 0 },
+    );
+
+    const totalApplicableQuestions = matchedQuestions + unmatchedQuestions;
+
+    return {
+      jobApplicationId,
+      matchScore: {
+        percentage: totalApplicableQuestions
+          ? Math.round((matchedQuestions / totalApplicableQuestions) * 100)
+          : null,
+        matchedQuestions,
+        unmatchedQuestions,
+        notEvaluatedQuestions: questions.length - totalApplicableQuestions,
+        totalApplicableQuestions,
+      },
+      questions,
     };
   }
 

@@ -13,6 +13,7 @@ import {
   ResumeService,
 } from '@/job/job-application/service';
 import { JobAttachmentsModule } from '@/job/job-attachments/job-attachments.module';
+import { JobScreeningQuestionsModule } from '@/job/job-screening-questions/job-screening-questions.module';
 import { JobsModule } from '@/job/jobs/jobs.module';
 import { FileUploadModule } from '@/shared/modules';
 import {
@@ -33,6 +34,7 @@ import { JobApplicationsService } from './service';
     JobAttachmentsModule,
     FileUploadModule,
     JobsModule,
+    JobScreeningQuestionsModule,
   ],
   controllers: [
     JobApplicationsAdminController,

@@ -56,6 +56,10 @@ export class JobScreeningQuestionsService {
     return jobScreeningQuestion;
   }
 
+  async findByJobId(jobId: string) {
+    return this.jobScreeningQuestionRepository.findByJobId(jobId);
+  }
+
   async findById(jobScreeningQuestionId: string, schoolId?: string | null) {
     const jobScreeningQuestion =
       await this.jobScreeningQuestionRepository.findById(

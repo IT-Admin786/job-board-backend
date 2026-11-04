@@ -11,3 +11,4 @@ export * from './response-recent-applicant.dto';
 export * from './find-applicants.dto';
 export * from './response-applicant.dto';
 export * from './response-applicant-details.dto';
+export * from './response-applicant-screening-answers.dto';
