@@ -3,6 +3,11 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  FindJobApplicationActivityDto,
+  JobApplicationActivityResponseDto,
+} from '@/job/job-application-activities/dto';
+import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
+import {
   ApplicantDetailsResponseDto,
   ApplicantResponseDto,
   ApplicantScreeningAnswersResponseDto,
@@ -130,6 +135,34 @@ export class JobApplicationsEmployerController {
       success: true,
       message: 'Applicant screening answers fetched successfully',
       data,
+    };
+  }
+
+  @Get(':jobApplicationId/activities')
+  @ApiOperation({
+    summary: "Get an applicant's activity history (read-only)",
+  })
+  @ApiPaginationResponse(
+    JobApplicationActivityResponseDto,
+    'Applicant activity history fetched successfully',
+  )
+  async findApplicantActivities(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Query() dto: FindJobApplicationActivityDto,
+  ): Promise<ApiPaginationResponseDto<JobApplicationActivityEntity>> {
+    const { data, total } =
+      await this.jobApplicationsService.findApplicantActivities(
+        currentEmployer,
+        jobApplicationId,
+        dto,
+      );
+
+    return {
+      success: true,
+      message: 'Applicant activity history fetched successfully',
+      data,
+      total,
     };
   }
 }

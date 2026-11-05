@@ -5,6 +5,8 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
+import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import {
   ApplicantDetailsResponseDto,
   ApplicantScreeningAnswersResponseDto,
@@ -265,5 +267,35 @@ describe('JobApplicationsEmployerController', () => {
       data,
     });
     expect(findSpy).toHaveBeenCalledWith(employer, jobApplicationId);
+  });
+
+  it('returns the applicant activity history in the pagination response', async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const jobApplicationId = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+    const dto = { page: 1, limit: 10, sortOrder: SortOrderEnum.ASC };
+    const data = [
+      { jobApplicationActivityId: 'activity-1' },
+    ] as JobApplicationActivityEntity[];
+    const findSpy = jest
+      .spyOn(jobApplicationsService, 'findApplicantActivities')
+      .mockResolvedValue({ data, total: 1 });
+
+    await expect(
+      controller.findApplicantActivities(employer, jobApplicationId, dto),
+    ).resolves.toEqual({
+      success: true,
+      message: 'Applicant activity history fetched successfully',
+      data,
+      total: 1,
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, jobApplicationId, dto);
+  });
+
+  it('rejects an invalid activity history sort order', async () => {
+    const errors = await validate(
+      plainToInstance(FindJobApplicationActivityDto, { sortOrder: 'sideways' }),
+    );
+
+    expect(errors.map((error) => error.property)).toEqual(['sortOrder']);
   });
 });

@@ -7,6 +7,8 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
+import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import {
   CreateJobApplicationDto,
   UpdateJobApplicationDto,
@@ -57,6 +59,8 @@ describe('JobApplicationsService', () => {
   const jobAttachmentsService = createMock<JobAttachmentsService>();
   const jobScreeningQuestionsService =
     createMock<JobScreeningQuestionsService>();
+  const jobApplicationActivitiesService =
+    createMock<JobApplicationActivitiesService>();
 
   const createDto: CreateJobApplicationDto = {
     jobId: JOB_ID,
@@ -144,6 +148,10 @@ describe('JobApplicationsService', () => {
           provide: JobScreeningQuestionsService,
           useValue: jobScreeningQuestionsService,
         },
+        {
+          provide: JobApplicationActivitiesService,
+          useValue: jobApplicationActivitiesService,
+        },
       ],
     }).compile();
 
@@ -166,6 +174,11 @@ describe('JobApplicationsService', () => {
         appliedAt: expect.any(Date) as Date,
       });
       expect(result).toBe(created);
+      expect(jobApplicationActivitiesService.record).toHaveBeenCalledWith({
+        jobApplicationId: JOB_APPLICATION_ID,
+        activityType: JobApplicationActivityTypeEnum.APPLIED,
+        description: 'Application received',
+      });
     });
 
     it('throws NotFoundException when the job does not exist', async () => {
@@ -175,6 +188,7 @@ describe('JobApplicationsService', () => {
 
       await expect(service.create(JOB_ID)).rejects.toThrow(NotFoundException);
       expect(jobApplicationRepository.create).not.toHaveBeenCalled();
+      expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
     });
   });
 
@@ -825,6 +839,156 @@ describe('JobApplicationsService', () => {
         ),
       ).rejects.toThrow(NotFoundException);
       expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findEmployerApplicationOrFail', () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+
+    it('returns an application of the employer school', async () => {
+      const jobApplication = createJobApplication({
+        status: JobApplicationStatusEnum.APPLIED,
+        job: { ...mockJob, schoolId: 'school-1' },
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+
+      await expect(
+        service.findEmployerApplicationOrFail(employer, JOB_APPLICATION_ID),
+      ).resolves.toBe(jobApplication);
+    });
+
+    it.each([
+      ['does not exist', null],
+      [
+        'belongs to another school',
+        createJobApplication({
+          status: JobApplicationStatusEnum.APPLIED,
+          job: { ...mockJob, schoolId: 'school-2' },
+        }),
+      ],
+      [
+        'is a draft',
+        createJobApplication({
+          status: JobApplicationStatusEnum.DRAFT,
+          job: { ...mockJob, schoolId: 'school-1' },
+        }),
+      ],
+    ])('throws NotFoundException when the application %s', async (_, found) => {
+      jobApplicationRepository.findById.mockResolvedValue(found);
+
+      await expect(
+        service.findEmployerApplicationOrFail(employer, JOB_APPLICATION_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('throws NotFoundException without querying when the employer has no school', async () => {
+      await expect(
+        service.findEmployerApplicationOrFail(
+          { schoolId: null } as ContactEntity,
+          JOB_APPLICATION_ID,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findApplicantActivities', () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const dto = { page: 1, limit: 10 };
+
+    it('returns the activity history of an application of the employer school', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({
+          status: JobApplicationStatusEnum.APPLIED,
+          job: { ...mockJob, schoolId: 'school-1' },
+        }),
+      );
+      const page = { data: [], total: 0 };
+      jobApplicationActivitiesService.findAll.mockResolvedValue(page);
+
+      await expect(
+        service.findApplicantActivities(employer, JOB_APPLICATION_ID, dto),
+      ).resolves.toBe(page);
+      expect(jobApplicationActivitiesService.findAll).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+        dto,
+      );
+    });
+
+    it("doesn't read another school's activity history", async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({
+          status: JobApplicationStatusEnum.APPLIED,
+          job: { ...mockJob, schoolId: 'school-2' },
+        }),
+      );
+
+      await expect(
+        service.findApplicantActivities(employer, JOB_APPLICATION_ID, dto),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobApplicationActivitiesService.findAll).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('updateStatus', () => {
+    it('records a review and a status change on the first review', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({
+          status: JobApplicationStatusEnum.APPLIED,
+          reviewedAt: null,
+          remark: null,
+        }),
+      );
+
+      await service.updateStatus(JOB_APPLICATION_ID, {
+        status: JobApplicationStatusEnum.SHORTLISTED,
+        remark: 'Good fit',
+      });
+
+      expect(jobApplicationActivitiesService.record).toHaveBeenNthCalledWith(
+        1,
+        {
+          jobApplicationId: JOB_APPLICATION_ID,
+          activityType: JobApplicationActivityTypeEnum.REVIEWED,
+          description: 'Application reviewed',
+        },
+      );
+      expect(jobApplicationActivitiesService.record).toHaveBeenNthCalledWith(
+        2,
+        {
+          jobApplicationId: JOB_APPLICATION_ID,
+          activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
+          description: 'Moved to Shortlisted',
+        },
+      );
+    });
+
+    it('records nothing when an already reviewed application keeps its status', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({
+          status: JobApplicationStatusEnum.SHORTLISTED,
+          reviewedAt: new Date('2026-10-01T00:00:00.000Z'),
+          remark: null,
+        }),
+      );
+
+      await service.updateStatus(JOB_APPLICATION_ID, {
+        status: JobApplicationStatusEnum.SHORTLISTED,
+      });
+
+      expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
+    });
+
+    it('throws NotFoundException for a missing application', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(null);
+
+      await expect(
+        service.updateStatus(JOB_APPLICATION_ID, {
+          status: JobApplicationStatusEnum.HIRED,
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobApplicationRepository.updateStatus).not.toHaveBeenCalled();
+      expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
     });
   });
 });

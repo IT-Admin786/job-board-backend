@@ -7,6 +7,9 @@ import {
 } from '@nestjs/common';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
+import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
+import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import {
   ApplicantDetailsResponseDto,
   ApplicantScreeningAnswersResponseDto,
@@ -30,6 +33,7 @@ import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
+import { capitalize } from '@/shared/utils';
 
 @Injectable()
 export class JobApplicationsService {
@@ -41,6 +45,7 @@ export class JobApplicationsService {
     private readonly fileUploadService: FileUploadService,
     private readonly jobAttachmentsService: JobAttachmentsService,
     private readonly jobScreeningQuestionsService: JobScreeningQuestionsService,
+    private readonly jobApplicationActivitiesService: JobApplicationActivitiesService,
   ) {}
 
   /**
@@ -51,11 +56,19 @@ export class JobApplicationsService {
   async create(jobId: string) {
     await this.findJobById(jobId);
 
-    return this.jobApplicationRepository.create({
+    const jobApplication = await this.jobApplicationRepository.create({
       jobId,
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date(),
     });
+
+    await this.jobApplicationActivitiesService.record({
+      jobApplicationId: jobApplication.jobApplicationId,
+      activityType: JobApplicationActivityTypeEnum.APPLIED,
+      description: 'Application received',
+    });
+
+    return jobApplication;
   }
 
   async saveJobApplication(
@@ -197,17 +210,11 @@ export class JobApplicationsService {
     employer: ContactEntity,
     jobApplicationId: string,
   ): Promise<ApplicantScreeningAnswersResponseDto> {
-    const jobApplication = employer.schoolId
-      ? await this.jobApplicationRepository.findById(jobApplicationId)
-      : null;
+    const jobApplication = await this.findEmployerApplicationOrFail(
+      employer,
+      jobApplicationId,
+    );
 
-    if (
-      !jobApplication ||
-      jobApplication.job.schoolId !== employer.schoolId ||
-      jobApplication.status === JobApplicationStatusEnum.DRAFT
-    ) {
-      throw new NotFoundException('Job-application not found');
-    }
     // Revisit this logic after Muzammil pushes the tables and implementation for job applicant screening questions and applicant screening question answers.
     const questions: (JobScreeningQuestionEntity & {
       isMatched?: boolean;
@@ -246,6 +253,39 @@ export class JobApplicationsService {
       },
       questions,
     };
+  }
+
+  // Same school scoping as findApplicantDetails.
+  async findApplicantActivities(
+    employer: ContactEntity,
+    jobApplicationId: string,
+    dto: FindJobApplicationActivityDto,
+  ) {
+    await this.findEmployerApplicationOrFail(employer, jobApplicationId);
+
+    return this.jobApplicationActivitiesService.findAll(jobApplicationId, dto);
+  }
+
+  // An application from another school (or a draft) is reported as not
+  // found rather than forbidden, so its existence isn't revealed. Also used
+  // by JobApplicationNotesService to scope notes.
+  async findEmployerApplicationOrFail(
+    employer: ContactEntity,
+    jobApplicationId: string,
+  ) {
+    const jobApplication = employer.schoolId
+      ? await this.jobApplicationRepository.findById(jobApplicationId)
+      : null;
+
+    if (
+      !jobApplication ||
+      jobApplication.job.schoolId !== employer.schoolId ||
+      jobApplication.status === JobApplicationStatusEnum.DRAFT
+    ) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    return jobApplication;
   }
 
   async findById(jobApplicationId: string) {
@@ -294,7 +334,34 @@ export class JobApplicationsService {
       reviewedAt: jobApplication.reviewedAt ?? new Date(),
     });
 
+    await this.recordStatusUpdateActivities(jobApplication, dto);
+
     return this.findById(jobApplicationId);
+  }
+
+  // Status updates come from the admin API, which has no logged-in contact,
+  // so performedBy is left null.
+  private async recordStatusUpdateActivities(
+    jobApplication: JobApplicationEntity,
+    dto: UpdateJobApplicationStatusDto,
+  ) {
+    const { jobApplicationId } = jobApplication;
+
+    if (!jobApplication.reviewedAt) {
+      await this.jobApplicationActivitiesService.record({
+        jobApplicationId,
+        activityType: JobApplicationActivityTypeEnum.REVIEWED,
+        description: 'Application reviewed',
+      });
+    }
+
+    if (jobApplication.status !== dto.status) {
+      await this.jobApplicationActivitiesService.record({
+        jobApplicationId,
+        activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
+        description: `Moved to ${capitalize(dto.status)}`,
+      });
+    }
   }
 
   private async findOneOrFail(jobApplicationId: string) {

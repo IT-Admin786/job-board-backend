@@ -6,6 +6,7 @@ import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-hist
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
+import { JobApplicationActivitiesModule } from '@/job/job-application-activities/job-application-activities.module';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
@@ -35,6 +36,7 @@ import { JobApplicationsService } from './service';
     FileUploadModule,
     JobsModule,
     JobScreeningQuestionsModule,
+    JobApplicationActivitiesModule,
   ],
   controllers: [
     JobApplicationsAdminController,
