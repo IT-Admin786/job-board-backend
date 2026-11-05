@@ -43,6 +43,7 @@ export class ContactsExport implements WithMultipleSheets {
         role: (contact) => contact.role?.name.toLowerCase(),
         school_name: (contact) =>
           contact.school?.name ?? contact.unverifiedSchoolName,
+        dnd: (contact) => contact.dndAt !== null,
       },
     );
   }

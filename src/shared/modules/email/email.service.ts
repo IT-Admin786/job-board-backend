@@ -1,21 +1,24 @@
 import {
+  ForbiddenException,
   Inject,
   Injectable,
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
 
+import { EmailsService } from '@/auth/emails/service';
 import { EmailTemplatesService } from '@/common/email-templates/service';
 import { env } from '@/env';
 import { MAIL_PROVIDER } from '@/shared/constants';
-import type {
-  MailAddress,
-  MailAttachment,
-  MailMessage,
-  MailProvider,
-  SendMailOptions,
-  SendMailResult,
-  SendTemplateMailOptions,
+import {
+  MailCategoryEnum,
+  type MailAddress,
+  type MailAttachment,
+  type MailMessage,
+  type MailProvider,
+  type SendMailOptions,
+  type SendMailResult,
+  type SendTemplateMailOptions,
 } from '@/shared/types';
 import { MailDeliveryError, renderTemplate } from './utils';
 
@@ -27,10 +30,15 @@ export class EmailService {
     @Inject(MAIL_PROVIDER)
     private readonly provider: MailProvider,
     private readonly emailTemplatesService: EmailTemplatesService,
+    private readonly emailsService: EmailsService,
   ) {}
 
   async send(options: SendMailOptions): Promise<SendMailResult> {
-    const message = this.buildMessage(options);
+    const message = this.buildMessage(
+      options.category === MailCategoryEnum.OUTREACH
+        ? await this.withoutDndRecipients(options)
+        : options,
+    );
 
     try {
       const result = await this.provider.send(message);
@@ -84,6 +92,43 @@ export class EmailService {
         optionalVariables,
       ),
     });
+  }
+
+  // Drops the recipients whose contact has Do Not Disturb on. Refuses the
+  // mail when none of its "to" recipients are left.
+  private async withoutDndRecipients(
+    options: SendMailOptions,
+  ): Promise<SendMailOptions> {
+    const { to = [], cc = [], bcc = [] } = options;
+    const dndEmails = new Set(
+      await this.emailsService.findDndEmails(
+        [...to, ...cc, ...bcc].map(({ email }) => email),
+      ),
+    );
+
+    if (dndEmails.size === 0) return options;
+
+    const allowed = ({ email }: MailAddress) =>
+      !dndEmails.has(email.trim().toLowerCase());
+
+    this.logger.log({
+      event: 'email_dnd_recipients_dropped',
+      recipients: dndEmails.size,
+    });
+
+    const allowedTo = to.filter(allowed);
+    if (allowedTo.length === 0) {
+      throw new ForbiddenException(
+        'The recipient has Do Not Disturb turned on',
+      );
+    }
+
+    return {
+      ...options,
+      to: allowedTo,
+      cc: cc.filter(allowed),
+      bcc: bcc.filter(allowed),
+    };
   }
 
   private buildMessage(options: SendMailOptions): MailMessage {

@@ -37,6 +37,7 @@ import {
 } from '@/shared/modules/authentication/type';
 import { EmailService } from '@/shared/modules/email';
 import {
+  MailCategoryEnum,
   OauthProviderEnum,
   VerificationTokenPurposeEnum,
 } from '@/shared/types';
@@ -354,6 +355,7 @@ export class AuthService {
 
     if (verificationToken) {
       const result = await this.emailSendingService.send({
+        category: MailCategoryEnum.TRANSACTIONAL,
         to: [
           {
             email,

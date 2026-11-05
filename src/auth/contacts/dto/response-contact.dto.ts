@@ -59,6 +59,11 @@ export class ContactResponseDto extends BaseResponseDto {
 
   @DateWithTimeZoneField({ example: '2026-01-01T00:00:00.000Z' })
   deactivatedAt: Date | null;
+
+  // Do Not Disturb is on when this is set: show it and disable mailing and
+  // calling the contact.
+  @DateWithTimeZoneField({ example: '2026-01-01T00:00:00.000Z' })
+  dndAt: Date | null;
 }
 
 export class ContactResponseWithRelationsDto extends ContactResponseDto {

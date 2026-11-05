@@ -104,6 +104,12 @@ export const CONTACT_IMPORT_COLUMNS: Record<
       format: TEXT_255,
       example: 'Lincoln High School',
     },
+    {
+      heading: 'dnd',
+      format:
+        'yes / no (default no). Do Not Disturb: staff and employers cannot mail or call the contact. An import never turns it off',
+      example: 'no',
+    },
   ],
   emails: [
     CONTACT_KEY_COLUMN,

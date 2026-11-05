@@ -1,6 +1,7 @@
 import { ValidateIf } from 'class-validator';
 
 import {
+  ExcelBooleanField,
   ExcelDateField,
   ExcelEnumField,
   ExcelStringField,
@@ -47,4 +48,8 @@ export class ImportContactRowDto extends ExcelRowDto {
   )
   @ExcelStringField({ maxLength: 255 })
   schoolName?: string;
+
+  // Do Not Disturb. "no" leaves an existing contact's setting as it is.
+  @ExcelBooleanField({ optional: true })
+  dnd: boolean = false;
 }

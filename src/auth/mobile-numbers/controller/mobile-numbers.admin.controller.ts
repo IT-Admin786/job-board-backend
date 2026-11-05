@@ -163,4 +163,22 @@ export class MobileNumbersController {
       message: 'Mobile-number restored successfully',
     };
   }
+
+  @Patch(':mobileNumberId/primary')
+  @ApiSuccessResponse(
+    MobileNumberResponseDto,
+    'Primary mobile-number set successfully',
+  )
+  async setPrimary(
+    @UuidParam('mobileNumberId') mobileNumberId: string,
+  ): Promise<ApiResponseDto<MobileNumberResponseDto>> {
+    const mobileNumber =
+      await this.mobileNumbersService.setPrimary(mobileNumberId);
+
+    return {
+      success: true,
+      message: 'Primary mobile-number set successfully',
+      data: mobileNumber,
+    };
+  }
 }

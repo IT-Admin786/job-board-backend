@@ -4,6 +4,16 @@ export enum MailDriverEnum {
   BREVO = 'brevo',
 }
 
+// Decides whether Do Not Disturb applies (see EmailService.send()).
+export enum MailCategoryEnum {
+  // Mail the recipient asked for or needs to use the app, e.g. login OTPs.
+  // Always sent.
+  TRANSACTIONAL = 'transactional',
+  // Everything else staff or employers send. Not sent to contacts with Do
+  // Not Disturb on.
+  OUTREACH = 'outreach',
+}
+
 export type MailAttachment = {
   filename: string;
   // Raw bytes or a pre-encoded base64 string.
@@ -32,6 +42,9 @@ export type MailAddress = {
 export type MailAddresses = MailAddress[];
 
 type BaseSendMailOptions = {
+  // Required so every new kind of mail decides whether Do Not Disturb
+  // applies to it.
+  category: MailCategoryEnum;
   to: MailAddresses;
   cc?: MailAddresses;
   bcc?: MailAddresses;
