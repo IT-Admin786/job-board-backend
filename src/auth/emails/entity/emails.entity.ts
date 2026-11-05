@@ -8,6 +8,7 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  BooleanColumn,
   DateColumn,
   EmailColumn,
   EnumColumn,
@@ -21,6 +22,11 @@ import { EmailTypeEnum } from '@/shared/types';
 @Index('UQ_ACTIVE_EMAILS_EMAIL', ['email'], {
   unique: true,
   where: `"deleted_at" IS NULL`,
+})
+// At most one primary per contact - see EmailRepository.syncPrimary().
+@Index('UQ_ACTIVE_EMAILS_PRIMARY_CONTACT', ['contactId'], {
+  unique: true,
+  where: `"is_primary" AND "deleted_at" IS NULL`,
 })
 export class EmailEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'email_id' })
@@ -41,6 +47,9 @@ export class EmailEntity extends BaseEntity {
     default: EmailTypeEnum.UNKNOWN,
   })
   emailType: EmailTypeEnum;
+
+  @BooleanColumn({ name: 'is_primary', default: false })
+  isPrimary: boolean;
 
   // Relations
 

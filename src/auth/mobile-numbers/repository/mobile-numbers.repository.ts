@@ -7,11 +7,16 @@ import { FindMobileNumberDto } from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import {
   MobileNumberCreate,
-  MobileNumberImport,
+  MobileNumberImportRow,
   MobileNumberUpdate,
 } from '@/auth/mobile-numbers/types';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
-import { applyBooleanQueryFilter, chunk, paginate } from '@/shared/utils';
+import {
+  applyBooleanQueryFilter,
+  chunk,
+  paginate,
+  pickPrimaries,
+} from '@/shared/utils';
 
 @Injectable()
 export class MobileNumberRepository {
@@ -165,11 +170,88 @@ export class MobileNumberRepository {
     return this.repository.save(mobile);
   }
 
+  // ====== Primary mobile number ======
+
+  // The contacts of the given mobile numbers, soft-deleted ones included.
+  async findContactIds(mobileIds: string[], manager?: EntityManager) {
+    if (mobileIds.length === 0) return [];
+
+    const repository = manager
+      ? manager.getRepository(MobileNumberEntity)
+      : this.repository;
+
+    const mobiles = await repository.find({
+      select: { mobileId: true, contactId: true },
+      where: { mobileId: In(mobileIds) },
+      withDeleted: true,
+    });
+
+    return mobiles.map(({ contactId }) => contactId);
+  }
+
+  // Which of the given contacts have an active mobile number.
+  async findContactIdsWithMobiles(
+    contactIds: string[],
+    manager?: EntityManager,
+  ) {
+    const withMobiles = new Set<string>();
+    if (contactIds.length === 0) return withMobiles;
+
+    const repository = manager
+      ? manager.getRepository(MobileNumberEntity)
+      : this.repository;
+
+    for (const ids of chunk(contactIds, BULK_INSERT_CHUNK_SIZE)) {
+      const rows = await repository.find({
+        select: { mobile: true, contactId: true },
+        where: { contactId: In(ids) },
+        withDeleted: true,
+      });
+
+      for (const { contactId } of rows) withMobiles.add(contactId);
+    }
+
+    return withMobiles;
+  }
+
+  // Re-picks each contact's primary mobile number from its active ones (see
+  // pickPrimaries()). Runs in the given transaction, or its own.
+  async syncPrimary(contactIds: string[], manager?: EntityManager) {
+    const uniqueIds = [...new Set(contactIds)];
+    if (uniqueIds.length === 0) return;
+
+    if (manager) {
+      return this.syncPrimaryInTransaction(uniqueIds, manager);
+    }
+
+    return this.repository.manager.transaction((transactionManager) =>
+      this.syncPrimaryInTransaction(uniqueIds, transactionManager),
+    );
+  }
+
+  // Makes the mobile number its contact's primary in place of the current
+  // one.
+  async makePrimary(mobile: MobileNumberEntity) {
+    await this.repository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(MobileNumberEntity);
+
+      await this.lockContacts([mobile.contactId], manager);
+      await repository.update(
+        { contactId: mobile.contactId, isPrimary: true },
+        { isPrimary: false },
+      );
+      await repository.update(
+        { mobileId: mobile.mobileId },
+        { isPrimary: true },
+      );
+    });
+  }
+
   // Bulk contact import: one INSERT per chunk. Rows whose mobile is already
   // active on any contact are left out (see UQ_ACTIVE_MOBILE_NUMBERS_MOBILE).
   // Returns the mobiles that were inserted.
   async insertManyIgnoringDuplicates(
-    mobiles: MobileNumberImport[],
+    mobiles: MobileNumberImportRow[],
     manager: EntityManager,
   ) {
     const inserted = new Set<string>();
@@ -190,5 +272,57 @@ export class MobileNumberRepository {
     }
 
     return inserted;
+  }
+
+  // ====== Helper functions ======
+
+  // Locks the contacts' rows, in a fixed order, so two writes to the same
+  // contact's mobile numbers can't pick different primaries at once.
+  private lockContacts(contactIds: string[], manager: EntityManager) {
+    return manager.find(ContactEntity, {
+      select: { contactId: true },
+      where: { contactId: In(contactIds) },
+      order: { contactId: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+      withDeleted: true,
+    });
+  }
+
+  private async syncPrimaryInTransaction(
+    contactIds: string[],
+    manager: EntityManager,
+  ) {
+    const repository = manager.getRepository(MobileNumberEntity);
+
+    for (const ids of chunk(contactIds, BULK_INSERT_CHUNK_SIZE)) {
+      await this.lockContacts(ids, manager);
+
+      const mobiles = await repository.find({
+        where: { contactId: In(ids) },
+      });
+
+      const contactPrimaryMobiles = pickPrimaries(mobiles);
+      const primaryMobiles = [...contactPrimaryMobiles.values()];
+      const primaryIds = primaryMobiles.map(({ mobileId }) => mobileId);
+
+      // Cleared first, since the unique index allows one primary per contact
+      // at any moment. update() doesn't skip soft-deleted rows, so a deleted
+      // primary is cleared too and can't clash when it's restored.
+      await repository.update(
+        {
+          contactId: In(ids),
+          isPrimary: true,
+          ...(primaryIds.length > 0 && { mobileId: Not(In(primaryIds)) }),
+        },
+        { isPrimary: false },
+      );
+
+      if (primaryIds.length > 0) {
+        await repository.update(
+          { mobileId: In(primaryIds), isPrimary: false },
+          { isPrimary: true },
+        );
+      }
+    }
   }
 }

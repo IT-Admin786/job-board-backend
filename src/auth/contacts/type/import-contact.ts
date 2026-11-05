@@ -16,6 +16,7 @@ export type ContactImportFields = Pick<
 > & {
   websiteUrl?: string;
   unverifiedSchoolName?: string;
+  dndAt?: Date;
 };
 
 export type ContactImportCreate = ContactImportFields &

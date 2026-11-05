@@ -141,4 +141,18 @@ export class EmailsAdminController {
       message: 'Email restored successfully',
     };
   }
+
+  @Patch(':emailId/primary')
+  @ApiSuccessResponse(EmailResponseDto, 'Primary email set successfully')
+  async setPrimary(
+    @UuidParam('emailId') emailId: string,
+  ): Promise<ApiResponseDto<EmailResponseDto>> {
+    const email = await this.emailsService.setPrimary(emailId);
+
+    return {
+      success: true,
+      message: 'Primary email set successfully',
+      data: email,
+    };
+  }
 }

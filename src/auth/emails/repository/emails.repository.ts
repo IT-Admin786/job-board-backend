@@ -5,9 +5,14 @@ import { EntityManager, In, Not, Repository } from 'typeorm';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { FindEmailDto } from '@/auth/emails/dto';
 import { EmailEntity } from '@/auth/emails/entity';
-import { EmailCreate, EmailImport, EmailUpdate } from '@/auth/emails/types';
+import { EmailCreate, EmailImportRow, EmailUpdate } from '@/auth/emails/types';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
-import { applyBooleanQueryFilter, chunk, paginate } from '@/shared/utils';
+import {
+  applyBooleanQueryFilter,
+  chunk,
+  paginate,
+  pickPrimaries,
+} from '@/shared/utils';
 
 @Injectable()
 export class EmailRepository {
@@ -161,11 +166,103 @@ export class EmailRepository {
     return this.repository.save(email);
   }
 
+  // ====== Primary email ======
+
+  // The contacts of the given emails, soft-deleted emails included.
+  async findContactIds(emailIds: string[], manager?: EntityManager) {
+    if (emailIds.length === 0) return [];
+
+    const repository = manager
+      ? manager.getRepository(EmailEntity)
+      : this.repository;
+
+    const emails = await repository.find({
+      select: { emailId: true, contactId: true },
+      where: { emailId: In(emailIds) },
+      withDeleted: true,
+    });
+
+    return emails.map(({ contactId }) => contactId);
+  }
+
+  // Which of the given contacts have an active email.
+  async findContactIdsWithEmails(
+    contactIds: string[],
+    manager?: EntityManager,
+  ) {
+    const withEmails = new Set<string>();
+    if (contactIds.length === 0) return withEmails;
+
+    const repository = manager
+      ? manager.getRepository(EmailEntity)
+      : this.repository;
+
+    for (const ids of chunk(contactIds, BULK_INSERT_CHUNK_SIZE)) {
+      const rows = await repository.find({
+        select: { email: true, contactId: true },
+        where: { contactId: In(ids) },
+        withDeleted: true,
+      });
+
+      for (const { contactId } of rows) withEmails.add(contactId);
+    }
+
+    return withEmails;
+  }
+
+  // Re-picks each contact's primary email from its active emails (see
+  // pickPrimaries()). Runs in the given transaction, or its own.
+  async syncPrimary(contactIds: string[], manager?: EntityManager) {
+    const uniqueIds = [...new Set(contactIds)];
+    if (uniqueIds.length === 0) return;
+
+    if (manager) {
+      return this.syncPrimaryInTransaction(uniqueIds, manager);
+    }
+
+    return this.repository.manager.transaction((transactionManager) =>
+      this.syncPrimaryInTransaction(uniqueIds, transactionManager),
+    );
+  }
+
+  // Makes the email its contact's primary in place of the current one.
+  async makePrimary(email: EmailEntity) {
+    await this.repository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(EmailEntity);
+
+      await this.lockContacts([email.contactId], manager);
+      await repository.update(
+        { contactId: email.contactId, isPrimary: true },
+        { isPrimary: false },
+      );
+      await repository.update({ emailId: email.emailId }, { isPrimary: true });
+    });
+  }
+
+  // ====== Do Not Disturb ======
+
+  // The given addresses whose contact has Do Not Disturb on, lowercased.
+  async findDndEmails(emails: string[]) {
+    if (emails.length === 0) return [];
+
+    const rows = await this.repository
+      .createQueryBuilder('emails')
+      .setFindOptions({
+        select: { email: true },
+      })
+      .innerJoin('emails.contact', 'contact')
+      .where('LOWER(emails.email) IN (:...emails)', { emails: emails })
+      .andWhere('contact.dndAt IS NOT NULL')
+      .getMany();
+
+    return rows.map(({ email }) => email);
+  }
+
   // Bulk contact import: one INSERT per chunk. Rows whose email is already
   // active on any contact are left out (see UQ_ACTIVE_EMAILS_EMAIL).
   // Returns the emails that were inserted, lowercased.
   async insertManyIgnoringDuplicates(
-    emails: EmailImport[],
+    emails: EmailImportRow[],
     manager: EntityManager,
   ) {
     const inserted = new Set<string>();
@@ -186,5 +283,57 @@ export class EmailRepository {
     }
 
     return inserted;
+  }
+
+  // ====== Helper functions ======
+
+  // Locks the contacts' rows, in a fixed order, so two writes to the same
+  // contact's emails can't pick different primaries at once.
+  private lockContacts(contactIds: string[], manager: EntityManager) {
+    return manager.find(ContactEntity, {
+      select: { contactId: true },
+      where: { contactId: In(contactIds) },
+      order: { contactId: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
+      withDeleted: true,
+    });
+  }
+
+  private async syncPrimaryInTransaction(
+    contactIds: string[],
+    manager: EntityManager,
+  ) {
+    const repository = manager.getRepository(EmailEntity);
+
+    for (const ids of chunk(contactIds, BULK_INSERT_CHUNK_SIZE)) {
+      await this.lockContacts(ids, manager);
+
+      const emails = await repository.find({
+        where: { contactId: In(ids) },
+      });
+
+      const contactPrimaryEmails = pickPrimaries(emails);
+      const primaryEmails = [...contactPrimaryEmails.values()];
+      const primaryIds = primaryEmails.map(({ emailId }) => emailId);
+
+      // Cleared first, since the unique index allows one primary per contact
+      // at any moment. update() doesn't skip soft-deleted rows, so a deleted
+      // primary is cleared too and can't clash when it's restored.
+      await repository.update(
+        {
+          contactId: In(ids),
+          isPrimary: true,
+          ...(primaryIds.length > 0 && { emailId: Not(In(primaryIds)) }),
+        },
+        { isPrimary: false },
+      );
+
+      if (primaryIds.length > 0) {
+        await repository.update(
+          { emailId: In(primaryIds), isPrimary: false },
+          { isPrimary: true },
+        );
+      }
+    }
   }
 }

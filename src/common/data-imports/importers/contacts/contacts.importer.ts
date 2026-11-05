@@ -478,6 +478,9 @@ export class ContactsImporter implements DataImporter {
       websiteUrl: row.websiteUrl,
       bio: row.bio,
       unverifiedSchoolName: row.schoolName,
+      // Like the other columns, only fills a contact without it, so an
+      // import never turns Do Not Disturb off.
+      dndAt: row.dnd ? new Date() : undefined,
     };
   }
 

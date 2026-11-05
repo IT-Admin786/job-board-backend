@@ -8,6 +8,7 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  BooleanColumn,
   DateColumn,
   EnumColumn,
   MobileColumn,
@@ -22,6 +23,11 @@ import { MobileTypeEnum } from '@/shared/types';
   where: `"deleted_at" IS NULL`,
 })
 @Index('IDX_MOBILE_NUMBERS_DELETED_AT', ['deletedAt'])
+// At most one primary per contact - see MobileNumberRepository.syncPrimary().
+@Index('UQ_ACTIVE_MOBILE_NUMBERS_PRIMARY_CONTACT', ['contactId'], {
+  unique: true,
+  where: `"is_primary" AND "deleted_at" IS NULL`,
+})
 export class MobileNumberEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'mobile_id' })
   mobileId: string;
@@ -41,6 +47,9 @@ export class MobileNumberEntity extends BaseEntity {
     default: MobileTypeEnum.UNKNOWN,
   })
   mobileType: MobileTypeEnum;
+
+  @BooleanColumn({ name: 'is_primary', default: false })
+  isPrimary: boolean;
 
   // Relations
 

@@ -6,13 +6,14 @@ import {
 
 export type ContactCreate = Omit<
   CreateContactDto,
-  'emails' | 'password' | 'mobiles' | 'deactivated' | 'lastName'
+  'emails' | 'password' | 'mobiles' | 'deactivated' | 'dnd' | 'lastName'
 > & {
   lastName?: string | null;
   schoolId?: string | null;
   unverifiedSchoolName?: string | null;
   passwordHash: string | null;
   deactivatedAt: Date | null;
+  dndAt?: Date | null;
 };
 
 export type ContactUpdate = Partial<ContactCreate>;

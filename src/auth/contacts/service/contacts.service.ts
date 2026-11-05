@@ -148,7 +148,7 @@ export class ContactsService {
   }
 
   async create(createContactDto: CreateContactDto) {
-    const { password, deactivated, emails, mobiles, ...rest } =
+    const { password, deactivated, dnd, emails, mobiles, ...rest } =
       createContactDto;
     const emailsAndMobiles = {
       emails,
@@ -169,12 +169,14 @@ export class ContactsService {
       passwordHash = await argon2.hash(password);
     }
     const deactivatedAt = deactivated ? new Date() : null;
+    const dndAt = dnd ? new Date() : null;
 
     return this.contactRepository.create(
       {
         ...rest,
         passwordHash,
         deactivatedAt,
+        dndAt,
       },
       emailsAndMobiles,
       {
@@ -240,14 +242,19 @@ export class ContactsService {
       await this.rolesService.findOneById(updateContactDto.roleId);
     }
 
-    const { deactivated, ...updateDto } = updateContactDto;
+    const { deactivated, dnd, ...updateDto } = updateContactDto;
 
     let deactivatedAt = contact.deactivatedAt;
+    let dndAt = contact.dndAt;
 
     if (deactivated !== undefined) {
       deactivatedAt = deactivated
         ? (contact.deactivatedAt ?? new Date())
         : null;
+    }
+
+    if (dnd !== undefined) {
+      dndAt = dnd ? (contact.dndAt ?? new Date()) : null;
     }
 
     await this.checkForConflicts(
@@ -258,6 +265,7 @@ export class ContactsService {
     return this.contactRepository.update(contact, {
       ...updateDto,
       deactivatedAt,
+      dndAt,
     });
   }
 

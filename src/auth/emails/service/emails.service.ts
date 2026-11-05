@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -15,7 +16,7 @@ import {
 } from '@/auth/emails/dto';
 import { EmailEntity } from '@/auth/emails/entity';
 import { EmailRepository } from '@/auth/emails/repository';
-import { EmailImport } from '@/auth/emails/types';
+import { EmailImport, EmailImportRow } from '@/auth/emails/types';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
 @Injectable()
@@ -46,24 +47,34 @@ export class EmailsService {
 
     const verifiedAt = dto.verified ? new Date() : null;
 
-    return this.emailRepository.create({
+    const email = await this.emailRepository.create({
       ...dto,
       verifiedAt,
     });
+    await this.emailRepository.syncPrimary([email.contactId]);
+
+    return this.findById(email.emailId);
   }
 
   async createMany(dto: CreateManyEmailsDto, manager?: EntityManager) {
     await this.checkExistingEmails(dto.emails);
 
     const verifiedAt = dto.verified ? new Date() : null;
+    const isFirstEmail = !(await this.hasEmails(dto.contactId, manager));
 
-    const emailsDto = dto.emails.map((email) => ({
+    // The rows share one created_at, so syncPrimary() can't tell which came
+    // first - the first one is marked as the primary of a new contact here.
+    const emailsDto = dto.emails.map((email, index) => ({
       contactId: dto.contactId,
       email,
       verifiedAt,
+      isPrimary: isFirstEmail && index === 0,
     }));
 
-    return this.emailRepository.createMany(emailsDto, manager);
+    const emails = await this.emailRepository.createMany(emailsDto, manager);
+    await this.emailRepository.syncPrimary([dto.contactId], manager);
+
+    return emails;
   }
 
   async update(emailId: string, dto: UpdateEmailDto) {
@@ -82,19 +93,59 @@ export class EmailsService {
       }
     }
 
-    return await this.emailRepository.update(email, {
+    const contactIds = [email.contactId];
+    let isPrimary = email.isPrimary;
+
+    // Moved to another contact, it would clash with that contact's primary.
+    if (dto.contactId !== undefined && dto.contactId !== email.contactId) {
+      contactIds.push(dto.contactId);
+      isPrimary = false;
+    }
+
+    await this.emailRepository.update(email, {
       ...dto,
       verifiedAt,
+      isPrimary,
     });
+    await this.emailRepository.syncPrimary(contactIds);
+
+    return this.findById(emailId);
+  }
+
+  // Only a verified email can be made primary, the same as when it's picked
+  // automatically (see pickPrimaries()).
+  async setPrimary(emailId: string) {
+    const email = await this.findById(emailId);
+
+    if (!email.verifiedAt) {
+      throw new BadRequestException(
+        'Only a verified email can be the primary email',
+      );
+    }
+
+    if (!email.isPrimary) {
+      await this.emailRepository.makePrimary(email);
+    }
+
+    return this.findById(emailId);
   }
 
   async delete(emailId: string) {
     const email = await this.findById(emailId);
-    return await this.emailRepository.delete(email);
+    const deletedEmail = await this.emailRepository.delete(email);
+    await this.emailRepository.syncPrimary([email.contactId]);
+
+    return deletedEmail;
   }
 
   async deleteMany(emailIds: string[], manager?: EntityManager) {
-    return this.emailRepository.deleteMany(emailIds, manager);
+    const contactIds = await this.emailRepository.findContactIds(
+      emailIds,
+      manager,
+    );
+
+    await this.emailRepository.deleteMany(emailIds, manager);
+    await this.emailRepository.syncPrimary(contactIds, manager);
   }
 
   // Creates rows without an emailId and updates rows with one, all in one
@@ -118,6 +169,10 @@ export class EmailsService {
       existingEmails.map((email) => [email.emailId, email]),
     );
 
+    // Same as createMany(): the first new email of a contact without any is
+    // its primary.
+    let isFirstEmail = !(await this.hasEmails(contactId));
+
     const entities = emails.map(({ emailId, email, emailType, verified }) => {
       let existingEmail: EmailEntity | undefined;
       if (emailId) existingEmail = existingEmailsById.get(emailId);
@@ -127,11 +182,15 @@ export class EmailsService {
         : null;
 
       if (!existingEmail) {
+        const isPrimary = isFirstEmail;
+        isFirstEmail = false;
+
         return this.emailRepository.build({
           contactId,
           email,
           emailType,
           verifiedAt,
+          isPrimary,
         });
       }
 
@@ -143,6 +202,7 @@ export class EmailsService {
     });
 
     await this.emailRepository.saveMany(entities);
+    await this.emailRepository.syncPrimary([contactId]);
 
     return this.emailRepository.findAllForContact(contactId);
   }
@@ -150,7 +210,8 @@ export class EmailsService {
   async deleteManyForContact({ contactId, emailIds }: DeleteManyEmailsDto) {
     await this.findEmailsForContact(contactId, emailIds);
 
-    return this.emailRepository.deleteMany(emailIds);
+    await this.emailRepository.deleteMany(emailIds);
+    await this.emailRepository.syncPrimary([contactId]);
   }
 
   async restore(emailId: string) {
@@ -160,7 +221,10 @@ export class EmailsService {
       throw new NotFoundException('Email not found');
     }
 
-    return await this.emailRepository.restore(email);
+    await this.emailRepository.restore(email);
+    await this.emailRepository.syncPrimary([email.contactId]);
+
+    return this.findById(emailId);
   }
 
   async findOneByEmail(email: string) {
@@ -201,10 +265,30 @@ export class EmailsService {
       seen.add(key);
     }
 
+    // Same as createMany(): the first email of a contact without any is its primary.
+    const contactIds: string[] = [];
+    const insertRows: EmailImportRow[] = [];
+
+    const contactsWithEmails =
+      await this.emailRepository.findContactIdsWithEmails(contactIds, manager);
+    const contactsWithPrimary = new Set<string>();
+
+    for (const row of newRows) {
+      contactIds.push(row.contactId);
+
+      const isPrimary =
+        !contactsWithEmails.has(row.contactId) &&
+        !contactsWithPrimary.has(row.contactId);
+      if (isPrimary) contactsWithPrimary.add(row.contactId);
+
+      insertRows.push({ ...row, isPrimary });
+    }
+
     const inserted = await this.emailRepository.insertManyIgnoringDuplicates(
-      newRows,
+      insertRows,
       manager,
     );
+    await this.emailRepository.syncPrimary(contactIds, manager);
 
     for (const [position, row] of newRows.entries()) {
       if (!inserted.has(row.email.toLowerCase())) {
@@ -218,7 +302,19 @@ export class EmailsService {
     return { created: inserted.size, skipped };
   }
 
+  // The given addresses whose contact has Do Not Disturb on, lowercased.
+  findDndEmails(emails: string[]) {
+    return this.emailRepository.findDndEmails(emails);
+  }
+
   // Helpers
+
+  async hasEmails(contactId: string, manager?: EntityManager) {
+    const contactsWithEmails =
+      await this.emailRepository.findContactIdsWithEmails([contactId], manager);
+
+    return contactsWithEmails.has(contactId);
+  }
 
   async checkContactExists(contactId: string) {
     const contactExists = await this.emailRepository.contactExists(contactId);

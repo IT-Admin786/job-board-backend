@@ -1,6 +1,11 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { DateField, MobileField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  DateField,
+  MobileField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 import { MobileTypeEnum } from '@/shared/types';
 
@@ -23,4 +28,11 @@ export class MobileNumberResponseDto extends BaseResponseDto {
     example: MobileTypeEnum.PERSONAL,
   })
   mobileType: MobileTypeEnum;
+
+  @BooleanField({
+    description:
+      "The contact's primary mobile number. A newly verified number becomes primary only when the contact has no verified primary.",
+    example: true,
+  })
+  isPrimary: boolean;
 }

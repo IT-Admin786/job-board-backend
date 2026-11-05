@@ -78,6 +78,14 @@ export class CreateContactDto {
   })
   deactivated?: boolean;
 
+  @BooleanField({
+    description:
+      'Do Not Disturb: staff and employers cannot mail or call the contact',
+    example: false,
+    optional: true,
+  })
+  dnd?: boolean;
+
   @StringField({
     description: 'Password for the contact account',
     example: 'S3curePass!',

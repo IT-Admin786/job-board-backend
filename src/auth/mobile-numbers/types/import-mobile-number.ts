@@ -5,3 +5,6 @@ import { CreateMobileNumberDto } from '@/auth/mobile-numbers/dto';
 export type MobileNumberImport = Required<
   Omit<CreateMobileNumberDto, 'verified'>
 >;
+
+// An imported mobile number as it's inserted.
+export type MobileNumberImportRow = MobileNumberImport & { isPrimary: boolean };

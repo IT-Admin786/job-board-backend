@@ -95,6 +95,12 @@ export class ContactEntity extends BaseEntity {
   @DateColumn({ name: 'deactivated_at', nullable: true })
   deactivatedAt: Date | null;
 
+  // Do Not Disturb: when set, staff and employers can't mail or call the
+  // contact. Only transactional mail (e.g. login OTPs) still goes out - see
+  // EmailService.send().
+  @DateColumn({ name: 'dnd_at', nullable: true })
+  dndAt: Date | null;
+
   // Relations
 
   @ManyToOne(() => RoleEntity, (role) => role.contacts)

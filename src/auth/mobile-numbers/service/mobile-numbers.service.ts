@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -15,7 +16,10 @@ import {
 } from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { MobileNumberRepository } from '@/auth/mobile-numbers/repository';
-import { MobileNumberImport } from '@/auth/mobile-numbers/types';
+import {
+  MobileNumberImport,
+  MobileNumberImportRow,
+} from '@/auth/mobile-numbers/types';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
 @Injectable()
@@ -50,24 +54,37 @@ export class MobileNumbersService {
 
     const verifiedAt = dto.verified ? new Date() : null;
 
-    return this.mobileNumberRepository.create({
+    const mobileNumber = await this.mobileNumberRepository.create({
       ...dto,
       verifiedAt,
     });
+    await this.mobileNumberRepository.syncPrimary([mobileNumber.contactId]);
+
+    return this.findById(mobileNumber.mobileId);
   }
 
   async createMany(dto: CreateManyMobileNumberDto, manager?: EntityManager) {
     await this.checkExistingMobileNumbers(dto.mobiles);
 
     const verifiedAt = dto.verified ? new Date() : null;
+    const isFirstMobile = !(await this.hasMobiles(dto.contactId, manager));
 
-    const phonesDto = dto.mobiles.map((mobile) => ({
+    // The rows share one created_at, so syncPrimary() can't tell which came
+    // first - the first one is marked as the primary of a new contact here.
+    const phonesDto = dto.mobiles.map((mobile, index) => ({
       contactId: dto.contactId,
       verifiedAt,
       mobile,
+      isPrimary: isFirstMobile && index === 0,
     }));
 
-    return this.mobileNumberRepository.createMany(phonesDto, manager);
+    const mobiles = await this.mobileNumberRepository.createMany(
+      phonesDto,
+      manager,
+    );
+    await this.mobileNumberRepository.syncPrimary([dto.contactId], manager);
+
+    return mobiles;
   }
 
   async update(mobileNumberId: string, dto: UpdateMobileNumberDto) {
@@ -86,19 +103,63 @@ export class MobileNumbersService {
       }
     }
 
-    return await this.mobileNumberRepository.update(mobileNumber, {
+    const contactIds = [mobileNumber.contactId];
+    let isPrimary = mobileNumber.isPrimary;
+
+    // Moved to another contact, it would clash with that contact's primary.
+    if (
+      dto.contactId !== undefined &&
+      dto.contactId !== mobileNumber.contactId
+    ) {
+      contactIds.push(dto.contactId);
+      isPrimary = false;
+    }
+
+    await this.mobileNumberRepository.update(mobileNumber, {
       ...dto,
       verifiedAt,
+      isPrimary,
     });
+    await this.mobileNumberRepository.syncPrimary(contactIds);
+
+    return this.findById(mobileNumberId);
+  }
+
+  // Only a verified mobile number can be made primary, the same as when it's
+  // picked automatically (see pickPrimaries()).
+  async setPrimary(mobileNumberId: string) {
+    const mobileNumber = await this.findById(mobileNumberId);
+
+    if (!mobileNumber.verifiedAt) {
+      throw new BadRequestException(
+        'Only a verified mobile number can be the primary mobile number',
+      );
+    }
+
+    if (!mobileNumber.isPrimary) {
+      await this.mobileNumberRepository.makePrimary(mobileNumber);
+    }
+
+    return this.findById(mobileNumberId);
   }
 
   async delete(mobileNumberId: string) {
     const mobileNumber = await this.findById(mobileNumberId);
-    return await this.mobileNumberRepository.delete(mobileNumber);
+    const deletedMobileNumber =
+      await this.mobileNumberRepository.delete(mobileNumber);
+    await this.mobileNumberRepository.syncPrimary([mobileNumber.contactId]);
+
+    return deletedMobileNumber;
   }
 
   async deleteMany(mobileIds: string[], manager?: EntityManager) {
-    return this.mobileNumberRepository.deleteMany(mobileIds, manager);
+    const contactIds = await this.mobileNumberRepository.findContactIds(
+      mobileIds,
+      manager,
+    );
+
+    await this.mobileNumberRepository.deleteMany(mobileIds, manager);
+    await this.mobileNumberRepository.syncPrimary(contactIds, manager);
   }
 
   // Creates rows without a mobileId and updates rows with one, all in one
@@ -125,6 +186,10 @@ export class MobileNumbersService {
       existingMobiles.map((mobile) => [mobile.mobileId, mobile]),
     );
 
+    // Same as createMany(): the first new mobile number of a contact without
+    // any is its primary.
+    let isFirstMobile = !(await this.hasMobiles(contactId));
+
     const entities = mobiles.map(
       ({ mobileId, mobile, mobileType, verified }) => {
         let existingMobile: MobileNumberEntity | undefined;
@@ -134,11 +199,15 @@ export class MobileNumbersService {
           : null;
 
         if (!existingMobile) {
+          const isPrimary = isFirstMobile;
+          isFirstMobile = false;
+
           return this.mobileNumberRepository.build({
             contactId,
             mobile,
             mobileType,
             verifiedAt,
+            isPrimary,
           });
         }
 
@@ -151,6 +220,7 @@ export class MobileNumbersService {
     );
 
     await this.mobileNumberRepository.saveMany(entities);
+    await this.mobileNumberRepository.syncPrimary([contactId]);
 
     return this.mobileNumberRepository.findAllForContact(contactId);
   }
@@ -161,7 +231,8 @@ export class MobileNumbersService {
   }: DeleteManyMobileNumbersDto) {
     await this.findMobilesForContact(contactId, mobileIds);
 
-    return this.mobileNumberRepository.deleteMany(mobileIds);
+    await this.mobileNumberRepository.deleteMany(mobileIds);
+    await this.mobileNumberRepository.syncPrimary([contactId]);
   }
 
   async restore(mobileNumberId: string) {
@@ -174,7 +245,10 @@ export class MobileNumbersService {
       throw new NotFoundException('Mobile-number not found');
     }
 
-    return await this.mobileNumberRepository.restore(mobileNumber);
+    await this.mobileNumberRepository.restore(mobileNumber);
+    await this.mobileNumberRepository.syncPrimary([mobileNumber.contactId]);
+
+    return this.findById(mobileNumberId);
   }
 
   // Bulk contact import (see ContactsImporter). A mobile number repeated for the
@@ -205,11 +279,35 @@ export class MobileNumbersService {
       seen.add(key);
     }
 
-    const inserted =
-      await this.mobileNumberRepository.insertManyIgnoringDuplicates(
-        newRows,
+    // Same as createMany(): the first mobile number of a contact without any
+    // is its primary.
+    const contactIds: string[] = [];
+    const insertRows: MobileNumberImportRow[] = [];
+
+    const contactsWithMobiles =
+      await this.mobileNumberRepository.findContactIdsWithMobiles(
+        contactIds,
         manager,
       );
+    const contactsWithPrimary = new Set<string>();
+
+    for (const row of newRows) {
+      contactIds.push(row.contactId);
+
+      const isPrimary =
+        !contactsWithMobiles.has(row.contactId) &&
+        !contactsWithPrimary.has(row.contactId);
+      if (isPrimary) contactsWithPrimary.add(row.contactId);
+
+      insertRows.push({ ...row, isPrimary });
+    }
+
+    const inserted =
+      await this.mobileNumberRepository.insertManyIgnoringDuplicates(
+        insertRows,
+        manager,
+      );
+    await this.mobileNumberRepository.syncPrimary(contactIds, manager);
 
     for (const [position, row] of newRows.entries()) {
       if (!inserted.has(row.mobile)) {
@@ -224,6 +322,16 @@ export class MobileNumbersService {
   }
 
   // Helpers
+
+  async hasMobiles(contactId: string, manager?: EntityManager) {
+    const contactsWithMobiles =
+      await this.mobileNumberRepository.findContactIdsWithMobiles(
+        [contactId],
+        manager,
+      );
+
+    return contactsWithMobiles.has(contactId);
+  }
 
   async checkExistingMobileNumber(mobileNumber: string, ignoreId?: string) {
     const existingMobileNumber = await this.mobileNumberRepository.exists(
