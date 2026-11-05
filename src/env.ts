@@ -94,7 +94,6 @@ export const serverSchema = {
     ),
 
   JWT_ACCESS_EXPIRES_IN: z.coerce.number().int().positive().default(900), // 15 minutes
-  STAFF_JWT_ACCESS_EXPIRES_IN: z.coerce.number().int().positive().default(3600), // 1 hour
   JWT_REFRESH_EXPIRES_IN: z.coerce.number().int().positive().default(604800), // 7 days
 
   // Google OAuth (contacts only). Optional — the Google strategy and its
