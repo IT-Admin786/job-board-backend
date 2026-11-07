@@ -96,6 +96,8 @@ export const serverSchema = {
   JWT_ACCESS_EXPIRES_IN: z.coerce.number().int().positive().default(900), // 15 minutes
   JWT_REFRESH_EXPIRES_IN: z.coerce.number().int().positive().default(604800), // 7 days
 
+  COOKIE_DOMAIN: z.string().default('localhost'),
+
   // Google OAuth (contacts only). Optional — the Google strategy and its
   // routes are only enabled when all three are set.
   GOOGLE_CLIENT_ID: z.string().optional(),
