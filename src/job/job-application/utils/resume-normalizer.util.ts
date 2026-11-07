@@ -40,11 +40,15 @@ function email(raw: AffindaResumeData): string | null {
 
 function phone(raw: AffindaResumeData, index: number): string | null {
   const value = raw.contact?.phoneNumbers?.[index];
-  // `formatted` is the complete number including country code (e.g.
-  // "+91 98765 43210") — preferred over `raw` so the full number is always
-  // preserved, never sliced/truncated. Fall back to `raw` only when the
-  // parser could not produce a formatted version.
-  return toText(value?.formatted) ?? toText(value?.raw);
+  // Prefer `formatted` (e.g. "+91 98765 43210"), falling back to `raw`.
+  // Stored as the last 10 digits only — country codes, spaces, hyphens,
+  // brackets and any other non-numeric characters are dropped. Numbers
+  // with fewer than 10 digits are treated as invalid.
+  const digits = (toText(value?.formatted) ?? toText(value?.raw) ?? '').replace(
+    /\D/g,
+    '',
+  );
+  return digits.length >= 10 ? digits.slice(-10) : null;
 }
 
 function linkedinUrl(raw: AffindaResumeData): string | null {
