@@ -2,6 +2,7 @@
 /dist
 /node_modules
 /build
+/logs
 
 # locally stored uploaded resumes (see RESUME_STORAGE_DIR)
 /uploads

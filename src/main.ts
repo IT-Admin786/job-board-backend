@@ -4,6 +4,7 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import { Logger } from 'nestjs-pino';
 
 import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
 import { AppModule } from './app.module';
@@ -11,7 +12,11 @@ import { env } from './env';
 import { HttpExceptionFilter } from './global-exception.filter';
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    bufferLogs: true,
+  });
+
+  app.useLogger(app.get(Logger));
 
   app.useStaticAssets(join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH), {
     prefix: FILE_UPLOAD_LOCAL_STATIC_PATH,
