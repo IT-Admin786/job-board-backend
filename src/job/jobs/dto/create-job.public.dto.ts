@@ -2,11 +2,9 @@ import { ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDateString,
   IsEnum,
   IsIn,
   IsInt,
-  IsNumber,
   IsOptional,
   Min,
   ValidateNested,
@@ -22,7 +20,9 @@ import {
 import { CreateAddressDto } from '@/school/addresses/dto';
 import {
   BooleanField,
+  DateField,
   NameField,
+  NumberField,
   StringField,
   UrlField,
   UuidField,
@@ -108,13 +108,12 @@ export class CreatePublicJobDto {
   })
   workSchedule?: string;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'number of openings',
     example: 2,
     minimum: 1,
+    optional: true,
   })
-  @IsOptional()
-  @IsInt()
   @Min(1)
   noOfPositions?: number;
 
@@ -125,50 +124,48 @@ export class CreatePublicJobDto {
   })
   applyFromUrl?: string;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'work model',
     enum: JobLocationTypeEnum,
     example: JobLocationTypeEnum.HYBRID,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobLocationTypeEnum)
   locationType?: JobLocationTypeEnum;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'employment type',
     enum: JobContractTypeEnum,
     example: JobContractTypeEnum.FULL_TIME,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobContractTypeEnum)
   contractType?: JobContractTypeEnum;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'minimum pay',
     example: 40000,
     minimum: 0,
+    optional: true,
   })
-  @IsOptional()
-  @IsNumber()
   @Min(0)
   minPay?: number;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'maximum pay',
     example: 60000,
     minimum: 0,
+    optional: true,
   })
-  @IsOptional()
-  @IsNumber()
   @Min(0)
   maxPay?: number;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'pay type, salary (annually) or hourly',
     enum: JobShowPayByEnum,
     example: JobShowPayByEnum.ANNUALLY,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobShowPayByEnum)
   showPayBy?: JobShowPayByEnum;
 
@@ -196,25 +193,24 @@ export class CreatePublicJobDto {
   @IsBoolean()
   urgentlyNeeded?: boolean;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'expected working hours per week',
     example: 40,
     minimum: 0,
+    optional: true,
   })
-  @IsOptional()
   @IsInt()
   @Min(0)
   expectedHours?: number;
 
-  @ApiPropertyOptional({
+  @DateField({
     description: 'application deadline',
     example: '2026-12-31',
+    optional: true,
   })
-  @IsOptional()
-  @IsDateString()
   expiresAt?: string;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'pending saves a draft, open publishes the job',
     enum: EMPLOYER_CREATE_JOB_STATUSES,
     example: JobStatusEnum.OPEN,
