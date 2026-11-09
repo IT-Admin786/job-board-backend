@@ -25,9 +25,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/verification-tokens')
 @ApiTags('Admin verification tokens')
+@StaffAuth()
 export class VerificationTokensController {
   constructor(
     private readonly verificationTokensService: VerificationTokensService,

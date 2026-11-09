@@ -7,9 +7,11 @@ import {
 } from '@/job/job-educations/dto';
 import { JobEducationsService } from '@/job/job-educations/service';
 import { UuidParam } from '@/shared/decorators';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/job-educations')
 @ApiTags('Job Educations Admin')
+@StaffAuth()
 export class JobEducationsAdminController {
   constructor(private readonly jobEducationsService: JobEducationsService) {}
 

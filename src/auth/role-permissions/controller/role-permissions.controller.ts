@@ -14,9 +14,11 @@ import {
   UpdateRolePermissionDto,
 } from '@/auth/role-permissions/dto';
 import { RolePermissionsService } from '@/auth/role-permissions/service';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/role-permissions')
 @ApiTags('Role Permissions')
+@StaffAuth()
 export class RolePermissionsController {
   constructor(
     private readonly rolePermissionsService: RolePermissionsService,

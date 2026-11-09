@@ -26,9 +26,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/jobs')
 @ApiTags('Jobs (Completed)')
+@StaffAuth()
 export class JobsAdminController {
   constructor(private readonly jobsService: JobsService) {}
 
