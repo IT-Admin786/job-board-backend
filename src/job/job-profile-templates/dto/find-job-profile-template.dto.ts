@@ -1,4 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
 
 import { JobProfileTemplateTypeEnum } from '@/job/types';
@@ -24,3 +24,9 @@ export class FindJobProfileTemplateDto extends BaseFilterRequestDto {
   @StatusField({ optional: true })
   status?: ActiveStatusEnum;
 }
+
+// Employers only see active templates, so there is no status filter.
+export class FindJobProfileTemplatePublicDto extends OmitType(
+  FindJobProfileTemplateDto,
+  ['status'] as const,
+) {}

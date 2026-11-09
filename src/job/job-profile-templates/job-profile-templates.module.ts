@@ -2,7 +2,10 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { JobProfilesModule } from '@/job/job-profiles/job-profiles.module';
-import { JobProfileTemplatesController } from './controller';
+import {
+  JobProfileTemplatesController,
+  JobProfileTemplatesPublicController,
+} from './controller';
 import { JobProfileTemplateEntity } from './entity';
 import { JobProfileTemplateRepository } from './repository';
 import { JobProfileTemplatesService } from './service';
@@ -12,7 +15,10 @@ import { JobProfileTemplatesService } from './service';
     TypeOrmModule.forFeature([JobProfileTemplateEntity], 'postgres'),
     JobProfilesModule,
   ],
-  controllers: [JobProfileTemplatesController],
+  controllers: [
+    JobProfileTemplatesController,
+    JobProfileTemplatesPublicController,
+  ],
   providers: [JobProfileTemplatesService, JobProfileTemplateRepository],
   exports: [JobProfileTemplatesService],
 })

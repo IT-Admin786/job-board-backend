@@ -8,27 +8,37 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
+import { slugify } from '@/database/utils/slugify';
 import { JobCategoriesService } from '@/job/job-categories/service';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import {
   CreateJobDto,
+  CreatePublicJobDto,
   FindJobDto,
   FindJobPerformanceDto,
   FindJobPublicDto,
   FindSimilarJobsDto,
   UpdateJobDto,
+  UpdatePublicJobDto,
 } from '@/job/jobs/dto';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobRepository } from '@/job/jobs/repository';
 import {
+  CreateJobData,
   EmployerDashboardSummary,
+  EmployerJobOwner,
   JobDetail,
+  JobEmployer,
   JobPerformance,
 } from '@/job/jobs/types';
 import { JobStatusEnum } from '@/job/types';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
-import { handleForeignKeyNotFound } from '@/shared/utils';
+import {
+  DEFAULT_IS_SCHOOL_REQUIRED_TO_POST_JOB,
+  IS_SCHOOL_REQUIRED_TO_POST_JOB_CONFIG_KEY,
+} from '@/shared/constants';
+import { handleForeignKeyNotFound, safeDateFormat } from '@/shared/utils';
 
 @Injectable()
 export class JobsService {
@@ -47,34 +57,26 @@ export class JobsService {
     return await this.jobRepository.count(dto);
   }
 
-  // Jobs belong to an employer through the employer's school; an employer
-  // without a school has no jobs yet.
+  // Covers the jobs of the employer's school and the jobs they posted
+  // without a school.
   async getEmployerDashboardSummary(
     employer: ContactEntity,
   ): Promise<EmployerDashboardSummary> {
-    if (!employer.schoolId) {
-      return { activeJobs: 0, totalApplicants: 0, expiringSoon: 0 };
-    }
-
     const expiringSoonDays = await this.getExpiringSoonDays();
 
     return await this.jobRepository.getEmployerDashboardSummary(
-      employer.schoolId,
+      this.getEmployerJobOwner(employer),
       expiringSoonDays,
     );
   }
 
-  // Scoped to the employer's school, same as the dashboard summary.
+  // Scoped to the employer's jobs, same as the dashboard summary.
   async findEmployerJobPerformance(
     employer: ContactEntity,
     dto: FindJobPerformanceDto,
   ): Promise<{ data: JobPerformance[]; total: number }> {
-    if (!employer.schoolId) {
-      return { data: [], total: 0 };
-    }
-
     const [data, total] = await this.jobRepository.findEmployerJobPerformance(
-      employer.schoolId,
+      this.getEmployerJobOwner(employer),
       dto,
     );
 
@@ -115,6 +117,22 @@ export class JobsService {
     return { ...job, similarJobs };
   }
 
+  // The job as candidates would see it, whatever its status, for its employer.
+  async findEmployerJobPreview(
+    employer: ContactEntity,
+    jobId: string,
+  ): Promise<JobDetail> {
+    const job = await this.jobRepository.findDetailById(jobId);
+
+    if (!job || !this.isEmployerJob(employer, job)) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const similarJobs = await this.jobRepository.findSimilar(job);
+
+    return { ...job, similarJobs };
+  }
+
   async findSimilarJobs(job: JobEntity, dto: FindSimilarJobsDto) {
     const similarJobs = await this.jobRepository.findSimilar(job, dto.limit);
 
@@ -134,6 +152,169 @@ export class JobsService {
     await this.commonJobValidations(dto);
 
     return await this.jobRepository.create(dto);
+  }
+
+  // The job belongs to the employer's school and the employer manages it.
+  // Without an address in the body, the job is placed at the school's address.
+  // When IS_SCHOOL_REQUIRED_TO_POST_JOB is off, an employer without a school
+  // posts a school-less job and must give its address.
+  async createForEmployer(
+    employer: ContactEntity,
+    dto: CreatePublicJobDto,
+  ): Promise<JobEmployer> {
+    if (!employer.schoolId && (await this.isSchoolRequiredToPostJob())) {
+      throw new BadRequestException(
+        'Set up your school profile before posting a job',
+      );
+    }
+
+    const { address, status = JobStatusEnum.PENDING, ...rest } = dto;
+
+    this.checkPayRange(rest.minPay, rest.maxPay);
+
+    const school = employer.schoolId
+      ? await this.schoolService.findById(employer.schoolId)
+      : null;
+
+    if (!address && !school?.addressId) {
+      throw new BadRequestException('Add a location for the job');
+    }
+
+    const data: Omit<CreateJobData, 'addressId'> = {
+      ...rest,
+      status,
+      schoolId: employer.schoolId,
+      managerId: employer.contactId,
+      slug: await this.generateUniqueSlug(rest.title),
+      postedOn:
+        status === JobStatusEnum.OPEN
+          ? (safeDateFormat(new Date()) ?? undefined)
+          : undefined,
+    };
+
+    // The school was already loaded above, so it isn't checked again.
+    await this.commonJobValidations({ ...data, schoolId: undefined });
+
+    // Created only after the other checks pass, so a rejected job leaves no
+    // orphan address behind.
+    const addressId = address
+      ? (await this.addressService.create(address)).addressId
+      : school!.addressId!;
+
+    const job = await this.jobRepository.create({ ...data, addressId });
+
+    return await this.findEmployerJob(job.jobId);
+  }
+
+  // Jobs the employer doesn't own are reported as not found so ids don't leak.
+  async updateForEmployer(
+    employer: ContactEntity,
+    jobId: string,
+    dto: UpdatePublicJobDto,
+  ): Promise<JobEmployer> {
+    const job = await this.jobRepository.findById(jobId);
+
+    if (!job || !this.isEmployerJob(employer, job)) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const { address, ...rest } = dto;
+
+    this.checkPayRange(rest.minPay ?? job.minPay, rest.maxPay ?? job.maxPay);
+
+    const status = rest.status ?? job.status;
+    // The first move out of pending is when the job gets posted. The slug is
+    // kept on a title change so shared links keep working.
+    const postedOn =
+      status && status !== JobStatusEnum.PENDING
+        ? (safeDateFormat(job.postedOn ?? new Date()) ?? undefined)
+        : undefined;
+    const data: UpdateJobDto = {
+      ...rest,
+      postedOn,
+      expiresAt: rest.expiresAt ?? safeDateFormat(job.expiresAt) ?? undefined,
+    };
+
+    await this.commonJobValidations(data, job);
+
+    if (address) {
+      // A new address, since the current one may be shared with the school.
+      job.address = await this.addressService.create(address);
+      data.addressId = job.address.addressId;
+    }
+
+    await this.jobRepository.update(job, data);
+
+    return await this.findEmployerJob(jobId);
+  }
+
+  // Jobs the employer doesn't own are reported as not found so ids don't leak.
+  async findOwnEmployerJob(
+    employer: ContactEntity,
+    jobId: string,
+  ): Promise<JobEmployer> {
+    const job = await this.jobRepository.findEmployerJobById(jobId);
+
+    if (!job || !this.isEmployerJob(employer, job)) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const {
+      managerId: _managerId,
+      staffManagerId: _staffManagerId,
+      ...jobForEmployer
+    } = job;
+
+    return jobForEmployer;
+  }
+
+  async findEmployerJob(jobId: string): Promise<JobEmployer> {
+    const job = await this.jobRepository.findEmployerJobById(jobId);
+
+    if (!job) {
+      throw new NotFoundException('Job not found');
+    }
+
+    const {
+      managerId: _managerId,
+      staffManagerId: _staffManagerId,
+      ...jobForEmployer
+    } = job;
+
+    return jobForEmployer;
+  }
+
+  getEmployerJobOwner(employer: ContactEntity): EmployerJobOwner {
+    return { schoolId: employer.schoolId, managerId: employer.contactId };
+  }
+
+  // Same rule as the repository's employer scope: a job of the employer's
+  // school, or a school-less job the employer posted.
+  isEmployerJob(employer: ContactEntity, job: JobEntity) {
+    return job.schoolId
+      ? job.schoolId === employer.schoolId
+      : job.managerId === employer.contactId;
+  }
+
+  checkPayRange(minPay?: number | null, maxPay?: number | null) {
+    if (minPay != null && maxPay != null && minPay > maxPay) {
+      throw new BadRequestException(
+        'Minimum pay cannot be more than maximum pay',
+      );
+    }
+  }
+
+  async generateUniqueSlug(title: string) {
+    const baseSlug = slugify(title) || 'job';
+    let slug = baseSlug;
+    let suffix = 1;
+
+    while (await this.jobRepository.slugExists(slug)) {
+      suffix += 1;
+      slug = `${baseSlug}-${suffix}`;
+    }
+
+    return slug;
   }
 
   async update(jobId: string, dto: UpdateJobDto): Promise<JobEntity> {
@@ -240,6 +421,22 @@ export class JobsService {
       throw new BadRequestException(
         'Job cannot be set to paused from pending status',
       );
+    }
+  }
+
+  // Missing, deactivated or non-boolean values fall back to the default.
+  async isSchoolRequiredToPostJob(): Promise<boolean> {
+    const configValue = await this.systemConfigsService.findActiveValueByKey(
+      IS_SCHOOL_REQUIRED_TO_POST_JOB_CONFIG_KEY,
+    );
+
+    switch (configValue?.trim().toLowerCase()) {
+      case 'true':
+        return true;
+      case 'false':
+        return false;
+      default:
+        return DEFAULT_IS_SCHOOL_REQUIRED_TO_POST_JOB;
     }
   }
 

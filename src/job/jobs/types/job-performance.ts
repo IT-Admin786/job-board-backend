@@ -9,6 +9,7 @@ export enum JobPerformanceSortByEnum {
 export type JobPerformance = {
   jobId: string;
   title: string;
+  slug: string;
   status: JobStatusEnum | null;
   totalApplicants: number;
   postedOn: Date | null;

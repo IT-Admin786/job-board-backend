@@ -6,3 +6,4 @@ export * from './oauth';
 export * from './email';
 export * from './location';
 export * from './excel';
+export * from './job';

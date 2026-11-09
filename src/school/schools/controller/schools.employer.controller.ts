@@ -2,7 +2,11 @@ import { Controller, Get } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
-import { ProfileCompletionResponseDto } from '@/school/schools/dto';
+import {
+  ProfileCompletionResponseDto,
+  SchoolResponseDto,
+} from '@/school/schools/dto';
+import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolsService } from '@/school/schools/service';
 import { ProfileCompletion } from '@/school/schools/types';
 import { ApiSuccessResponse } from '@/shared/decorators';
@@ -17,6 +21,25 @@ import {
 @EmployerAuth()
 export class SchoolsEmployerController {
   constructor(private readonly schoolsService: SchoolsService) {}
+
+  @Get('me')
+  @ApiOperation({
+    summary:
+      "Get the logged in employer's school with its address. null when the employer has no school",
+  })
+  @ApiSuccessResponse(SchoolResponseDto, 'School fetched successfully')
+  async findEmployerSchool(
+    @CurrentContact() currentEmployer: ContactEntity,
+  ): Promise<ApiResponseDto<SchoolEntity | null>> {
+    const school =
+      await this.schoolsService.findEmployerSchool(currentEmployer);
+
+    return {
+      success: true,
+      message: 'School fetched successfully',
+      data: school,
+    };
+  }
 
   @Get('profile-completion')
   @ApiOperation({

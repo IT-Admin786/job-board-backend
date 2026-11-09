@@ -120,6 +120,13 @@ export class SchoolsService {
     return school;
   }
 
+  // null when the employer isn't linked to a school yet.
+  async findEmployerSchool(employer: ContactEntity) {
+    if (!employer.schoolId) return null;
+
+    return await this.schoolRepository.findById(employer.schoolId);
+  }
+
   // An employer without a school has every applicable field pending.
   async getProfileCompletion(
     employer: ContactEntity,

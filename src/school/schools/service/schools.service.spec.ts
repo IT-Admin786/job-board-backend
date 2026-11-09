@@ -77,6 +77,23 @@ describe('SchoolsService', () => {
     expect(service).toBeDefined();
   });
 
+  describe('findEmployerSchool', () => {
+    it("returns the employer's school with its address", async () => {
+      const school = createSchool();
+      schoolRepository.findById.mockResolvedValue(school);
+
+      await expect(service.findEmployerSchool(employer)).resolves.toBe(school);
+      expect(schoolRepository.findById).toHaveBeenCalledWith(SCHOOL_ID);
+    });
+
+    it('returns null without a lookup when the employer has no school', async () => {
+      await expect(
+        service.findEmployerSchool({ ...employer, schoolId: null }),
+      ).resolves.toBeNull();
+      expect(schoolRepository.findById).not.toHaveBeenCalled();
+    });
+  });
+
   describe('getProfileCompletion', () => {
     it('returns 100% when every applicable field is complete', async () => {
       mockProfile();

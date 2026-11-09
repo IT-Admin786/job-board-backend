@@ -1,13 +1,4 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import {
-  IsBoolean,
-  IsDateString,
-  IsEnum,
-  IsInt,
-  IsNumber,
-  IsOptional,
-  IsUrl,
-} from 'class-validator';
+import { IsBoolean, IsEnum, IsInt, IsNumber } from 'class-validator';
 
 import {
   JobContractTypeEnum,
@@ -18,9 +9,12 @@ import {
 } from '@/job/types';
 import {
   BooleanField,
+  DateField,
   IsSlug,
   NameField,
+  NumberField,
   StringField,
+  UrlField,
   UuidField,
 } from '@/shared/decorators';
 
@@ -118,88 +112,86 @@ export class CreateJobDto {
   })
   workSchedule?: string;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'number of open positions',
     example: 2,
+    optional: true,
   })
-  @IsOptional()
   @IsInt()
   noOfPositions?: number;
 
-  @ApiPropertyOptional({
+  @UrlField({
     description: 'external apply url',
     example: 'https://example.com/apply',
+    optional: true,
   })
-  @IsOptional()
-  @IsUrl()
   applyFromUrl?: string;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'location type',
     enum: JobLocationTypeEnum,
     example: JobLocationTypeEnum.REMOTE,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobLocationTypeEnum)
   locationType?: JobLocationTypeEnum;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'contract type',
     enum: JobContractTypeEnum,
+    optional: true,
     example: JobContractTypeEnum.FULL_TIME,
   })
-  @IsOptional()
   @IsEnum(JobContractTypeEnum)
   contractType?: JobContractTypeEnum;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'minimum pay',
     example: 40000,
+    optional: true,
   })
-  @IsOptional()
-  @IsNumber()
   minPay?: number;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'maximum pay',
     example: 60000,
+    optional: true,
   })
-  @IsOptional()
   @IsNumber()
   maxPay?: number;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'pay display cycle',
     enum: JobPayCycleEnum,
     example: JobPayCycleEnum.YEARLY,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobShowPayByEnum)
   showPayBy?: JobShowPayByEnum;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'pay disbursement cycle',
     enum: JobPayCycleEnum,
     example: JobPayCycleEnum.MONTHLY,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobPayCycleEnum)
   paymentCycle?: JobPayCycleEnum;
 
-  @ApiPropertyOptional({
+  @BooleanField({
     description: 'whether the job is urgently needed',
     example: false,
+    optional: true,
   })
-  @IsOptional()
   @IsBoolean()
   urgentlyNeeded?: boolean;
 
-  @ApiPropertyOptional({
+  @StringField({
     description: 'job status',
     enum: JobStatusEnum,
     example: JobStatusEnum.PENDING,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobStatusEnum)
   status?: JobStatusEnum;
 
@@ -210,27 +202,25 @@ export class CreateJobDto {
   })
   doNotDisclosePay?: boolean;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'expected working hours',
     example: 40,
+    optional: true,
   })
-  @IsOptional()
   @IsInt()
   expectedHours?: number;
 
-  @ApiPropertyOptional({
+  @DateField({
     description: 'posted on date',
     example: '2026-08-01',
+    optional: true,
   })
-  @IsOptional()
-  @IsDateString()
   postedOn?: string;
 
-  @ApiPropertyOptional({
+  @DateField({
     description: 'expiry date',
     example: '2026-09-01',
+    optional: true,
   })
-  @IsOptional()
-  @IsDateString()
   expiresAt?: string;
 }

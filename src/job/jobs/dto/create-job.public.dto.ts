@@ -1,12 +1,13 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
-  IsDateString,
   IsEnum,
+  IsIn,
   IsInt,
-  IsNumber,
   IsOptional,
-  IsUrl,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 
 import {
@@ -16,34 +17,26 @@ import {
   JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
+import { CreateAddressDto } from '@/school/addresses/dto';
 import {
   BooleanField,
-  IsSlug,
+  DateField,
   NameField,
+  NumberField,
   StringField,
+  UrlField,
   UuidField,
 } from '@/shared/decorators';
 
+// Employers can only save a draft (pending) or publish (open) a new job.
+const EMPLOYER_CREATE_JOB_STATUSES = [
+  JobStatusEnum.PENDING,
+  JobStatusEnum.OPEN,
+] as const;
+
+// Body of the employer's post-job wizard. The school and manager come from the
+// logged in employer, and the slug is generated from the title.
 export class CreatePublicJobDto {
-  @UuidField({
-    description: 'manager id the job belongs to',
-    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    optional: true,
-  })
-  managerId?: string;
-
-  @UuidField({
-    description: 'school id the job belongs to',
-    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-  })
-  schoolId: string;
-
-  @UuidField({
-    description: 'address id the job belongs to',
-    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-  })
-  addressId: string;
-
   @UuidField({
     description: 'job category id the job belongs to',
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
@@ -63,15 +56,18 @@ export class CreatePublicJobDto {
   })
   title: string;
 
-  @NameField({
-    description: 'job slug',
-    example: 'special-education-teacher',
+  @ApiPropertyOptional({
+    description:
+      "job location. Defaults to the school's address when not provided, required when the employer has no school",
+    type: CreateAddressDto,
   })
-  @IsSlug()
-  slug: string;
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => CreateAddressDto)
+  address?: CreateAddressDto;
 
   @StringField({
-    description: 'job description',
+    description: 'job summary',
     example: 'We are looking for a passionate special education teacher.',
     optional: true,
   })
@@ -79,7 +75,7 @@ export class CreatePublicJobDto {
 
   @StringField({
     description: 'job responsibilities',
-    example: 'We are looking for a passionate special education teacher.',
+    example: 'Assist students with individualized education plans.',
     optional: true,
   })
   responsibilities?: string;
@@ -92,93 +88,102 @@ export class CreatePublicJobDto {
   requirements?: string;
 
   @StringField({
-    description: 'job qualification',
-    example: 'Bachelors degree in Education',
+    description: 'preferred qualifications',
+    example: 'Experience with IEP software is a plus.',
     optional: true,
   })
   preferredQualifications?: string;
 
   @StringField({
     description: 'benefits',
-    example: 'Travel reimbursement',
+    example: 'Health insurance, paid time off',
     optional: true,
   })
   benefits?: string;
 
   @StringField({
     description: 'work schedule',
-    example: '9:00 am to 5:00 pm',
+    example: 'Monday to Friday, 9:00 am to 5:00 pm',
     optional: true,
   })
   workSchedule?: string;
 
-  @ApiPropertyOptional({
-    description: 'number of open positions',
+  @NumberField({
+    description: 'number of openings',
     example: 2,
+    minimum: 1,
+    optional: true,
   })
-  @IsOptional()
-  @IsInt()
+  @Min(1)
   noOfPositions?: number;
 
-  @ApiPropertyOptional({
-    description: 'external apply url',
+  @UrlField({
+    description: 'external application url (careers page / ATS)',
     example: 'https://example.com/apply',
+    optional: true,
   })
-  @IsOptional()
-  @IsUrl()
   applyFromUrl?: string;
 
-  @ApiPropertyOptional({
-    description: 'location type',
+  @StringField({
+    description: 'work model',
     enum: JobLocationTypeEnum,
-    example: JobLocationTypeEnum.REMOTE,
+    example: JobLocationTypeEnum.HYBRID,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobLocationTypeEnum)
   locationType?: JobLocationTypeEnum;
 
-  @ApiPropertyOptional({
-    description: 'contract type',
+  @StringField({
+    description: 'employment type',
     enum: JobContractTypeEnum,
     example: JobContractTypeEnum.FULL_TIME,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobContractTypeEnum)
   contractType?: JobContractTypeEnum;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'minimum pay',
     example: 40000,
+    minimum: 0,
+    optional: true,
   })
-  @IsOptional()
-  @IsNumber()
+  @Min(0)
   minPay?: number;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'maximum pay',
     example: 60000,
+    minimum: 0,
+    optional: true,
   })
-  @IsOptional()
-  @IsNumber()
+  @Min(0)
   maxPay?: number;
 
-  @ApiPropertyOptional({
-    description: 'pay display cycle',
-    enum: JobPayCycleEnum,
-    example: JobPayCycleEnum.YEARLY,
+  @StringField({
+    description: 'pay type, salary (annually) or hourly',
+    enum: JobShowPayByEnum,
+    example: JobShowPayByEnum.ANNUALLY,
+    optional: true,
   })
-  @IsOptional()
   @IsEnum(JobShowPayByEnum)
   showPayBy?: JobShowPayByEnum;
 
   @ApiPropertyOptional({
-    description: 'pay disbursement cycle',
+    description: 'pay period',
     enum: JobPayCycleEnum,
-    example: JobPayCycleEnum.MONTHLY,
+    example: JobPayCycleEnum.YEARLY,
   })
   @IsOptional()
   @IsEnum(JobPayCycleEnum)
   paymentCycle?: JobPayCycleEnum;
+
+  @BooleanField({
+    description: 'whether the pay should be hidden from candidates',
+    example: false,
+    optional: true,
+  })
+  doNotDisclosePay?: boolean;
 
   @ApiPropertyOptional({
     description: 'whether the job is urgently needed',
@@ -188,43 +193,30 @@ export class CreatePublicJobDto {
   @IsBoolean()
   urgentlyNeeded?: boolean;
 
-  @ApiPropertyOptional({
-    description: 'job status',
-    enum: JobStatusEnum,
-    example: JobStatusEnum.PENDING,
-  })
-  @IsOptional()
-  @IsEnum(JobStatusEnum)
-  status?: JobStatusEnum;
-
-  @BooleanField({
-    description: 'whether the pay should be disclosed',
-    example: false,
+  @NumberField({
+    description: 'expected working hours per week',
+    example: 40,
+    minimum: 0,
     optional: true,
   })
-  doNotDisclosePay?: boolean;
-
-  @ApiPropertyOptional({
-    description: 'expected working hours',
-    example: 40,
-  })
-  @IsOptional()
   @IsInt()
+  @Min(0)
   expectedHours?: number;
 
-  @ApiPropertyOptional({
-    description: 'posted on date',
-    example: '2026-08-01',
+  @DateField({
+    description: 'application deadline',
+    example: '2026-12-31',
+    optional: true,
   })
-  @IsOptional()
-  @IsDateString()
-  postedOn?: string;
-
-  @ApiPropertyOptional({
-    description: 'expiry date',
-    example: '2026-09-01',
-  })
-  @IsOptional()
-  @IsDateString()
   expiresAt?: string;
+
+  @StringField({
+    description: 'pending saves a draft, open publishes the job',
+    enum: EMPLOYER_CREATE_JOB_STATUSES,
+    example: JobStatusEnum.OPEN,
+    default: JobStatusEnum.PENDING,
+  })
+  @IsOptional()
+  @IsIn(EMPLOYER_CREATE_JOB_STATUSES)
+  status?: (typeof EMPLOYER_CREATE_JOB_STATUSES)[number];
 }

@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 import { IsArray, IsEnum } from 'class-validator';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
@@ -206,6 +206,15 @@ export class JobSingleResponseDto extends JobResponseDto {
   @ApiProperty({ type: [JobScreeningQuestionSingleResponseDto] })
   @IsArray()
   screeningQuestions: JobScreeningQuestionSingleResponseDto[];
+}
+
+// Job as the employer sees it, without the admin-only manager fields.
+export class JobEmployerResponseDto extends OmitType(JobResponseDto, [
+  'managerId',
+  'staffManagerId',
+] as const) {
+  @ApiProperty({ type: AddressResponseDto, nullable: true })
+  address: AddressResponseDto | null;
 }
 
 export class JobPublicDetailResponseDto extends JobResponseDto {
