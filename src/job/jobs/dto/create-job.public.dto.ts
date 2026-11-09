@@ -8,7 +8,6 @@ import {
   IsInt,
   IsNumber,
   IsOptional,
-  IsUrl,
   Min,
   ValidateNested,
 } from 'class-validator';
@@ -25,11 +24,12 @@ import {
   BooleanField,
   NameField,
   StringField,
+  UrlField,
   UuidField,
 } from '@/shared/decorators';
 
 // Employers can only save a draft (pending) or publish (open) a new job.
-export const EMPLOYER_CREATE_JOB_STATUSES = [
+const EMPLOYER_CREATE_JOB_STATUSES = [
   JobStatusEnum.PENDING,
   JobStatusEnum.OPEN,
 ] as const;
@@ -118,12 +118,11 @@ export class CreatePublicJobDto {
   @Min(1)
   noOfPositions?: number;
 
-  @ApiPropertyOptional({
+  @UrlField({
     description: 'external application url (careers page / ATS)',
     example: 'https://example.com/apply',
+    optional: true,
   })
-  @IsOptional()
-  @IsUrl()
   applyFromUrl?: string;
 
   @ApiPropertyOptional({

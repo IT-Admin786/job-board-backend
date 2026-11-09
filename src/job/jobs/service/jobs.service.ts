@@ -259,7 +259,11 @@ export class JobsService {
       throw new NotFoundException('Job not found');
     }
 
-    const { managerId: _, staffManagerId: __, ...jobForEmployer } = job;
+    const {
+      managerId: _managerId,
+      staffManagerId: _staffManagerId,
+      ...jobForEmployer
+    } = job;
 
     return jobForEmployer;
   }
@@ -271,7 +275,11 @@ export class JobsService {
       throw new NotFoundException('Job not found');
     }
 
-    const { managerId: _, staffManagerId: __, ...jobForEmployer } = job;
+    const {
+      managerId: _managerId,
+      staffManagerId: _staffManagerId,
+      ...jobForEmployer
+    } = job;
 
     return jobForEmployer;
   }

@@ -7,7 +7,6 @@ export type CreateJobData = Omit<
   CreateJobDto,
   'staffManagerId' | 'schoolId'
 > & {
-  staffManagerId?: string;
   schoolId: string | null;
 };
 
