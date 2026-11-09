@@ -2,7 +2,11 @@ import { createEnv } from '@t3-oss/env-core';
 import { config } from 'dotenv';
 import z from 'zod';
 
-import { FileUploadProviderEnum, MailDriverEnum } from '@/shared/types';
+import {
+  FileUploadProviderEnum,
+  LogLevelEnum,
+  MailDriverEnum,
+} from '@/shared/types';
 
 config({ quiet: true });
 
@@ -167,6 +171,11 @@ export const serverSchema = {
   EMPLOYER_GOOGLE_SUCCESS_REDIRECT_URL: z.url().optional(),
   EMPLOYER_LINKEDIN_CALLBACK_URL: z.url().optional(),
   EMPLOYER_LINKEDIN_SUCCESS_REDIRECT_URL: z.url().optional(),
+
+  // Logging (pino) - see src/shared/modules/logging
+  SERVICE_NAME: stringSchema.min(1).default('job-board-api'),
+  LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.DEBUG),
+  LOG_DIR: stringSchema.min(1).default('./logs'),
 };
 
 export const env = createEnv({

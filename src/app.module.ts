@@ -11,6 +11,7 @@ import { PaymentModule } from './payment/payment.module';
 import { SchoolModule } from './school/school.module';
 import { EmailModule, FileUploadModule } from './shared/modules';
 import { AuthenticationModule } from './shared/modules/authentication';
+import { LoggingModule } from './shared/modules/logging/logging.module';
 import { SubscriptionModule } from './subscription/subscription.module';
 
 @Module({
@@ -40,6 +41,7 @@ import { SubscriptionModule } from './subscription/subscription.module';
     FileUploadModule,
     EmailModule,
     BlogModule,
+    LoggingModule,
   ],
 })
 export class AppModule {}
