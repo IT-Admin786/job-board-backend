@@ -25,9 +25,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/sessions')
 @ApiTags('Admin sessions')
+@StaffAuth()
 export class SessionsController {
   constructor(private readonly sessionsService: SessionsService) {}
 

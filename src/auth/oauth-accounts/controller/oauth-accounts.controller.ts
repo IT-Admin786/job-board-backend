@@ -25,9 +25,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/oauth-accounts')
 @ApiTags('Admin oauth accounts')
+@StaffAuth()
 export class OauthAccountsController {
   constructor(private readonly oauthAccountsService: OauthAccountsService) {}
 

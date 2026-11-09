@@ -26,9 +26,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/benefits')
 @ApiTags('Benefits')
+@StaffAuth()
 export class BenefitsController {
   constructor(private readonly benefitsService: BenefitsService) {}
 

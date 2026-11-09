@@ -27,9 +27,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/mobile-numbers')
 @ApiTags('Admin Mobile Numbers')
+@StaffAuth()
 export class MobileNumbersController {
   constructor(private readonly mobileNumbersService: MobileNumbersService) {}
 

@@ -25,9 +25,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/staff-roles')
 @ApiTags('Staff Roles (Completed)')
+@StaffAuth()
 export class StaffRolesController {
   constructor(private readonly staffRolesService: StaffRolesService) {}
 

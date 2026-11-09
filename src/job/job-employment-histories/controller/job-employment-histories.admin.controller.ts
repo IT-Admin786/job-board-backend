@@ -7,9 +7,11 @@ import {
 } from '@/job/job-employment-histories/dto';
 import { JobEmploymentHistoriesService } from '@/job/job-employment-histories/service';
 import { UuidParam } from '@/shared/decorators';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/job-employment-histories')
 @ApiTags('Job Employment Histories Admin')
+@StaffAuth()
 export class JobEmploymentHistoriesAdminController {
   constructor(
     private readonly jobEmploymentHistoriesService: JobEmploymentHistoriesService,

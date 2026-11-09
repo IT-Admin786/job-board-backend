@@ -26,9 +26,11 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import { StaffAuth } from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/certification-areas')
 @ApiTags('Certification Areas (Completed)')
+@StaffAuth()
 export class CertificationAreasController {
   constructor(
     private readonly certificationAreaService: CertificationAreasService,
