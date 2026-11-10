@@ -1,5 +1,5 @@
 import dataSource from '@/config/typeorm.config';
-import { JobApplicationSeeder } from './06-job-application.seeder';
+import { JobApplicationSeeder } from './12-job-application.seeder';
 
 async function main() {
   console.log('[INFO] Initializing database...');
