@@ -14,17 +14,19 @@ import type { Request, Response } from 'express';
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { env } from '@/env';
-import { COOKIES } from '@/shared/constants';
+import { AUTH_ROUTE_PREFIX, COOKIES } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
+  ClearAuthCookiesOnUnauthorized,
   ContactOrEmployerAuth,
   CurrentContact,
 } from '@/shared/modules/authentication/decorator';
 import {
+  AccessTokenResponseDto,
   AuthTokensResponseDto,
   LoginDto,
   RefreshTokenDto,
@@ -38,10 +40,15 @@ import {
   AuthSubjectEnum,
   OauthProfile,
 } from '@/shared/modules/authentication/type';
-import { OauthProviderEnum } from '@/shared/types';
-import { clearAuthCookies, getCookie, setAuthCookies } from '@/shared/utils';
+import { AuthCookieScopeEnum, OauthProviderEnum } from '@/shared/types';
+import {
+  clearAuthCookies,
+  getCookie,
+  setAccessCookie,
+  setAuthCookies,
+} from '@/shared/utils';
 
-@Controller('auth/contact')
+@Controller(AUTH_ROUTE_PREFIX.CONTACT)
 @ApiTags('Contact Auth')
 export class ContactAuthController {
   constructor(private readonly authService: AuthService) {}
@@ -65,21 +72,26 @@ export class ContactAuthController {
   }
 
   @Post('refresh')
+  @ClearAuthCookiesOnUnauthorized(
+    AuthSubjectEnum.CONTACT,
+    AuthCookieScopeEnum.ALL,
+  )
   @ApiOperation({
-    summary: 'Rotate contact tokens using a refresh token (cookie or body)',
+    summary:
+      'Get a new contact access token using the refresh token (cookie or body); the refresh token is not rotated',
   })
-  @ApiSuccessResponse(AuthTokensResponseDto, 'Token refreshed successfully')
+  @ApiSuccessResponse(AccessTokenResponseDto, 'Token refreshed successfully')
   async refresh(
     @Body() refreshTokenDto: RefreshTokenDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+  ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.contactRefresh(
       refreshTokenDto.refreshToken ||
         getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
     );
 
-    setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
+    setAccessCookie(response, AuthSubjectEnum.CONTACT, data.accessToken);
 
     return {
       success: true,
@@ -98,12 +110,16 @@ export class ContactAuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto> {
-    await this.authService.contactLogout(
-      refreshTokenDto.refreshToken ||
-        getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
-    );
-
-    clearAuthCookies(response, AuthSubjectEnum.CONTACT);
+    // Clear the cookies even if revoking the session fails, so the browser
+    // is never left holding tokens after a logout.
+    try {
+      await this.authService.contactLogout(
+        refreshTokenDto.refreshToken ||
+          getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
+      );
+    } finally {
+      clearAuthCookies(response, AuthSubjectEnum.CONTACT);
+    }
 
     return {
       success: true,
@@ -113,6 +129,10 @@ export class ContactAuthController {
 
   // Shared by contacts and employers; accepts either token.
   @Get('me')
+  @ClearAuthCookiesOnUnauthorized(
+    [AuthSubjectEnum.CONTACT, AuthSubjectEnum.EMPLOYER],
+    AuthCookieScopeEnum.ACCESS,
+  )
   @ContactOrEmployerAuth()
   @ApiOperation({ summary: 'Get the authenticated contact or employer' })
   @ApiSuccessResponse(ContactResponseDto, 'Contact verified successfully')

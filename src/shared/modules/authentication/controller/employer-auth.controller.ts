@@ -14,17 +14,19 @@ import type { Request, Response } from 'express';
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { env } from '@/env';
-import { COOKIES } from '@/shared/constants';
+import { AUTH_ROUTE_PREFIX, COOKIES } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
+  ClearAuthCookiesOnUnauthorized,
   CurrentContact,
   EmployerAuth,
 } from '@/shared/modules/authentication/decorator';
 import {
+  AccessTokenResponseDto,
   AuthTokensResponseDto,
   EmailLoginDto,
   LoginDto,
@@ -40,13 +42,18 @@ import {
   AuthSubjectEnum,
   OauthProfile,
 } from '@/shared/modules/authentication/type';
-import { OauthProviderEnum } from '@/shared/types';
-import { clearAuthCookies, getCookie, setAuthCookies } from '@/shared/utils';
+import { AuthCookieScopeEnum, OauthProviderEnum } from '@/shared/types';
+import {
+  clearAuthCookies,
+  getCookie,
+  setAccessCookie,
+  setAuthCookies,
+} from '@/shared/utils';
 
 // Same as ContactAuthController, for contacts with the employer role. Issues
 // employer tokens (employer_* cookies), which only @EmployerAuth() routes
 // accept.
-@Controller('auth/employer')
+@Controller(AUTH_ROUTE_PREFIX.EMPLOYER)
 @ApiTags('Employer Auth')
 export class EmployerAuthController {
   constructor(private readonly authService: AuthService) {}
@@ -117,21 +124,26 @@ export class EmployerAuthController {
   }
 
   @Post('refresh')
+  @ClearAuthCookiesOnUnauthorized(
+    AuthSubjectEnum.EMPLOYER,
+    AuthCookieScopeEnum.ALL,
+  )
   @ApiOperation({
-    summary: 'Rotate employer tokens using a refresh token (cookie or body)',
+    summary:
+      'Get a new employer access token using the refresh token (cookie or body); the refresh token is not rotated',
   })
-  @ApiSuccessResponse(AuthTokensResponseDto, 'Token refreshed successfully')
+  @ApiSuccessResponse(AccessTokenResponseDto, 'Token refreshed successfully')
   async refresh(
     @Body() refreshTokenDto: RefreshTokenDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+  ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.employerRefresh(
       refreshTokenDto.refreshToken ||
         getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
     );
 
-    setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
+    setAccessCookie(response, AuthSubjectEnum.EMPLOYER, data.accessToken);
 
     return {
       success: true,
@@ -150,12 +162,16 @@ export class EmployerAuthController {
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto> {
-    await this.authService.employerLogout(
-      refreshTokenDto.refreshToken ||
-        getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
-    );
-
-    clearAuthCookies(response, AuthSubjectEnum.EMPLOYER);
+    // Clear the cookies even if revoking the session fails, so the browser
+    // is never left holding tokens after a logout.
+    try {
+      await this.authService.employerLogout(
+        refreshTokenDto.refreshToken ||
+          getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
+      );
+    } finally {
+      clearAuthCookies(response, AuthSubjectEnum.EMPLOYER);
+    }
 
     return {
       success: true,
@@ -164,6 +180,10 @@ export class EmployerAuthController {
   }
 
   @Get('me')
+  @ClearAuthCookiesOnUnauthorized(
+    AuthSubjectEnum.EMPLOYER,
+    AuthCookieScopeEnum.ACCESS,
+  )
   @EmployerAuth()
   @ApiOperation({ summary: 'Get the authenticated employer' })
   @ApiSuccessResponse(ContactResponseDto, 'Employer verified successfully')
