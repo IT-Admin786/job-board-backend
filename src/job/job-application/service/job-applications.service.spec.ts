@@ -486,7 +486,16 @@ describe('JobApplicationsService', () => {
     });
   });
 
+  // The real owner shape, so each test can assert what reaches the repository.
+  const useEmployerJobOwner = () =>
+    jobsService.getEmployerJobOwner.mockImplementation((employer) => ({
+      schoolId: employer.schoolId,
+      managerId: employer.contactId,
+    }));
+
   describe('findRecentApplicants', () => {
+    beforeEach(useEmployerJobOwner);
+
     const jobApplication = {
       jobApplicationId: JOB_APPLICATION_ID,
       jobId: JOB_ID,
@@ -509,31 +518,40 @@ describe('JobApplicationsService', () => {
       ]);
 
       const result = await service.findRecentApplicants(
-        { schoolId: 'school-1' } as ContactEntity,
+        { schoolId: 'school-1', contactId: 'contact-1' } as ContactEntity,
         dto,
       );
 
       expect(
         jobApplicationRepository.findRecentApplicants,
-      ).toHaveBeenCalledWith('school-1', dto);
+      ).toHaveBeenCalledWith(
+        { schoolId: 'school-1', managerId: 'contact-1' },
+        dto,
+      );
       expect(result).toEqual({ data: [jobApplication], total: 3 });
     });
 
-    it('returns an empty page without querying when the employer has no school', async () => {
-      const result = await service.findRecentApplicants(
-        { schoolId: null } as ContactEntity,
+    it('queries the jobs an employer without a school posted', async () => {
+      jobApplicationRepository.findRecentApplicants.mockResolvedValue([[], 0]);
+
+      await service.findRecentApplicants(
+        { schoolId: null, contactId: 'contact-1' } as ContactEntity,
         {},
       );
 
-      expect(result).toEqual({ data: [], total: 0 });
       expect(
         jobApplicationRepository.findRecentApplicants,
-      ).not.toHaveBeenCalled();
+      ).toHaveBeenCalledWith({ schoolId: null, managerId: 'contact-1' }, {});
     });
   });
 
   describe('findApplicants', () => {
-    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const employer = {
+      schoolId: 'school-1',
+      contactId: 'contact-1',
+    } as ContactEntity;
+
+    beforeEach(useEmployerJobOwner);
 
     const jobApplication = {
       jobApplicationId: JOB_APPLICATION_ID,
@@ -563,20 +581,24 @@ describe('JobApplicationsService', () => {
       const result = await service.findApplicants(employer, dto);
 
       expect(jobApplicationRepository.findApplicants).toHaveBeenCalledWith(
-        'school-1',
+        { schoolId: 'school-1', managerId: 'contact-1' },
         dto,
       );
       expect(result).toEqual({ data: [jobApplication], total: 3 });
     });
 
-    it('returns an empty page without querying when the employer has no school', async () => {
-      const result = await service.findApplicants(
-        { schoolId: null } as ContactEntity,
+    it('queries the jobs an employer without a school posted', async () => {
+      jobApplicationRepository.findApplicants.mockResolvedValue([[], 0]);
+
+      await service.findApplicants(
+        { schoolId: null, contactId: 'contact-1' } as ContactEntity,
         {},
       );
 
-      expect(result).toEqual({ data: [], total: 0 });
-      expect(jobApplicationRepository.findApplicants).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.findApplicants).toHaveBeenCalledWith(
+        { schoolId: null, managerId: 'contact-1' },
+        {},
+      );
     });
 
     it('rejects a date range that ends before it starts', async () => {
@@ -591,7 +613,12 @@ describe('JobApplicationsService', () => {
   });
 
   describe('findApplicantDetails', () => {
-    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const employer = {
+      schoolId: 'school-1',
+      contactId: 'contact-1',
+    } as ContactEntity;
+
+    beforeEach(useEmployerJobOwner);
 
     const resume = {
       jobAttachmentId: 'attachment-1',
@@ -617,7 +644,7 @@ describe('JobApplicationsService', () => {
       job: { jobId: JOB_ID, title: 'Special Education Teacher' },
     } as unknown as JobApplicationEntity;
 
-    it('queries within the employer school and flattens the profile picture', async () => {
+    it("queries within the employer's jobs and flattens the profile picture", async () => {
       jobApplicationRepository.findApplicantDetails.mockResolvedValue(
         jobApplication,
       );
@@ -629,7 +656,10 @@ describe('JobApplicationsService', () => {
 
       expect(
         jobApplicationRepository.findApplicantDetails,
-      ).toHaveBeenCalledWith('school-1', JOB_APPLICATION_ID);
+      ).toHaveBeenCalledWith(
+        { schoolId: 'school-1', managerId: 'contact-1' },
+        JOB_APPLICATION_ID,
+      );
       expect(result).toEqual({
         jobApplicationId: JOB_APPLICATION_ID,
         jobId: JOB_ID,
@@ -659,7 +689,7 @@ describe('JobApplicationsService', () => {
       expect(result.profilePicture).toBeNull();
     });
 
-    it('throws NotFoundException when the application is not in the employer school', async () => {
+    it("throws NotFoundException when the application is not for the employer's jobs", async () => {
       jobApplicationRepository.findApplicantDetails.mockResolvedValue(null);
 
       await expect(
@@ -667,18 +697,21 @@ describe('JobApplicationsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws NotFoundException without querying when the employer has no school', async () => {
-      jobApplicationRepository.findApplicantDetails.mockClear();
+    it('queries the jobs an employer without a school posted', async () => {
+      jobApplicationRepository.findApplicantDetails.mockResolvedValue(null);
 
       await expect(
         service.findApplicantDetails(
-          { schoolId: null } as ContactEntity,
+          { schoolId: null, contactId: 'contact-1' } as ContactEntity,
           JOB_APPLICATION_ID,
         ),
       ).rejects.toThrow(NotFoundException);
       expect(
         jobApplicationRepository.findApplicantDetails,
-      ).not.toHaveBeenCalled();
+      ).toHaveBeenCalledWith(
+        { schoolId: null, managerId: 'contact-1' },
+        JOB_APPLICATION_ID,
+      );
     });
   });
 

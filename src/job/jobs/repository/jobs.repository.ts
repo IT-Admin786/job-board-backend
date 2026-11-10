@@ -12,6 +12,7 @@ import {
 import { JobEntity } from '@/job/jobs/entity';
 import {
   CreateJobData,
+  EMPLOYER_JOB_SCOPE,
   EmployerDashboardSummary,
   EmployerJobOwner,
   JobPerformance,
@@ -31,11 +32,6 @@ import {
   getRadialWhereClause,
   paginate,
 } from '@/shared/utils';
-
-// Jobs of the employer's school, plus the school-less jobs they posted. A null
-// schoolId never matches, leaving only the school-less jobs.
-const EMPLOYER_JOB_SCOPE =
-  '(job.schoolId = :schoolId OR (job.schoolId IS NULL AND job.managerId = :managerId))';
 
 @Injectable()
 export class JobRepository {

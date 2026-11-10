@@ -46,9 +46,8 @@ export class CreatePublicJobDto {
   @UuidField({
     description: 'job profile id the job belongs to',
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-    optional: true,
   })
-  jobProfileId?: string;
+  jobProfileId: string;
 
   @NameField({
     description: 'job title',
@@ -65,6 +64,22 @@ export class CreatePublicJobDto {
   @ValidateNested()
   @Type(() => CreateAddressDto)
   address?: CreateAddressDto;
+
+  @BooleanField({
+    description:
+      "places the job at the school's address; can't be sent with an address",
+    example: true,
+    optional: true,
+  })
+  useSchoolAddress?: boolean;
+
+  @UuidField({
+    description:
+      "school to post the job at, for an employer without a school; the job uses the school's address. Must match the employer's school when they have one",
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+    optional: true,
+  })
+  schoolId?: string;
 
   @StringField({
     description: 'job summary',

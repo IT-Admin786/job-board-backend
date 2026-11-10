@@ -20,7 +20,10 @@ export class JobProfileRepository {
   ) {}
 
   async findAll(dto: FindJobProfileDto) {
-    const queryBuilder = this.repository.createQueryBuilder('jobProfile');
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobProfile')
+      .leftJoin('jobProfile.category', 'category')
+      .addSelect(['category.jobCategoryId', 'category.name']);
 
     if (dto.search) {
       queryBuilder.andWhere('jobProfile.name ILIKE :search', {
@@ -60,6 +63,7 @@ export class JobProfileRepository {
       where: {
         jobProfileId,
       },
+      relations: { category: true },
       withDeleted,
     });
   }

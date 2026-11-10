@@ -133,56 +133,47 @@ export class JobApplicationsService {
     return { data, total };
   }
 
-  // Jobs belong to an employer through the employer's school; an employer
-  // without a school has no applicants yet.
+  // Applicants to the employer's jobs: those of their school plus every job
+  // they posted.
   async findRecentApplicants(
     employer: ContactEntity,
     dto: FindRecentApplicantsDto,
   ) {
-    if (!employer.schoolId) {
-      return { data: [], total: 0 };
-    }
-
     const [data, total] =
       await this.jobApplicationRepository.findRecentApplicants(
-        employer.schoolId,
+        this.jobsService.getEmployerJobOwner(employer),
         dto,
       );
 
     return { data, total };
   }
 
-  // Same school scoping as findRecentApplicants.
+  // Same job scoping as findRecentApplicants.
   async findApplicants(employer: ContactEntity, dto: FindApplicantsDto) {
     if (dto.dateFrom && dto.dateTo && dto.dateFrom > dto.dateTo) {
       throw new BadRequestException('dateFrom must not be after dateTo');
     }
 
-    if (!employer.schoolId) {
-      return { data: [], total: 0 };
-    }
-
     const [data, total] = await this.jobApplicationRepository.findApplicants(
-      employer.schoolId,
+      this.jobsService.getEmployerJobOwner(employer),
       dto,
     );
 
     return { data, total };
   }
 
-  // Same school scoping as findApplicants: an application from another
-  // school (or a draft) is reported as not found rather than forbidden, so
-  // its existence isn't revealed.
+  // Same job scoping as findApplicants: an application to another employer's
+  // job (or a draft) is reported as not found rather than forbidden, so its
+  // existence isn't revealed.
   async findApplicantDetails(
     employer: ContactEntity,
     jobApplicationId: string,
   ): Promise<ApplicantDetailsResponseDto> {
-    const jobApplication = employer.schoolId
-      ? await this.jobApplicationRepository.findApplicantDetails(
-          employer.schoolId,
-          jobApplicationId,
-        )
-      : null;
+    const jobApplication =
+      await this.jobApplicationRepository.findApplicantDetails(
+        this.jobsService.getEmployerJobOwner(employer),
+        jobApplicationId,
+      );
 
     if (!jobApplication) {
       throw new NotFoundException('Job-application not found');

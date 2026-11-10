@@ -4,6 +4,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { JobCategoriesService } from '@/job/job-categories/service';
 import {
   CreateJobProfileDto,
   FindJobProfileDto,
@@ -11,10 +12,14 @@ import {
 } from '@/job/job-profiles/dto';
 import { JobProfileRepository } from '@/job/job-profiles/repository';
 import { JobProfileFindOne } from '@/job/job-profiles/types';
+import { handleForeignKeyNotFound } from '@/shared/utils';
 
 @Injectable()
 export class JobProfilesService {
-  constructor(private readonly jobProfileRepository: JobProfileRepository) {}
+  constructor(
+    private readonly jobProfileRepository: JobProfileRepository,
+    private readonly jobCategoriesService: JobCategoriesService,
+  ) {}
 
   async findAll(dto: FindJobProfileDto) {
     const [jobProfiles, total] = await this.jobProfileRepository.findAll(dto);
@@ -34,11 +39,13 @@ export class JobProfilesService {
 
   async create(dto: CreateJobProfileDto) {
     await this.checkExistingJobProfile({ name: dto.name });
+    const category = await this.findJobCategory(dto.jobCategoryId);
 
     const { deactivated, ...rest } = dto;
 
     return await this.jobProfileRepository.create({
       ...rest,
+      category,
       deactivatedAt: deactivated ? new Date() : null,
     });
   }
@@ -48,6 +55,10 @@ export class JobProfilesService {
 
     if (dto.name) {
       await this.checkExistingJobProfile({ name: dto.name }, jobProfileId);
+    }
+
+    if (dto.jobCategoryId) {
+      jobProfile.category = await this.findJobCategory(dto.jobCategoryId);
     }
 
     const { deactivated, ...rest } = dto;
@@ -89,6 +100,13 @@ export class JobProfilesService {
   }
 
   // ====== Helper functions ======
+
+  async findJobCategory(jobCategoryId: string) {
+    return handleForeignKeyNotFound(
+      () => this.jobCategoriesService.findById(jobCategoryId),
+      'Job Category not found',
+    );
+  }
 
   async checkExistingJobProfile(dto: JobProfileFindOne, ignoreId?: string) {
     const existingJobProfile = await this.jobProfileRepository.findOne(

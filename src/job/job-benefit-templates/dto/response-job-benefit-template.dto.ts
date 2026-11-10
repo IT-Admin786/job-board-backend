@@ -10,6 +10,9 @@ export class JobBenefitTemplateResponseDto extends BaseResponseDto {
   @ApiProperty({ example: 'Health Insurance' })
   name: string;
 
+  @ApiProperty({ example: 'Full medical, dental and vision coverage.' })
+  description: string;
+
   @ApiProperty({
     example: 'Health, dental and vision insurance covered at 100%.',
   })

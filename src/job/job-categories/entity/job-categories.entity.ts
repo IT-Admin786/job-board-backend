@@ -6,6 +6,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
@@ -38,4 +39,7 @@ export class JobCategoryEntity extends BaseEntity {
 
   @OneToMany(() => JobEntity, (job) => job.category)
   jobs: JobEntity[];
+
+  @OneToMany(() => JobProfileEntity, (profile) => profile.category)
+  profiles: JobProfileEntity[];
 }

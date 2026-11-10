@@ -32,6 +32,7 @@ import {
   JobPerformance,
 } from '@/job/jobs/types';
 import { JobStatusEnum } from '@/job/types';
+import { CreateAddressDto } from '@/school/addresses/dto';
 import { AddressesService } from '@/school/addresses/service';
 import { SchoolsService } from '@/school/schools/service';
 import {
@@ -157,7 +158,7 @@ export class JobsService {
   // The job belongs to the employer's school and the employer manages it.
   // Without an address in the body, the job is placed at the school's address.
   // When IS_SCHOOL_REQUIRED_TO_POST_JOB is off, an employer without a school
-  // posts a school-less job and must give its address.
+  // either picks a school for the job (schoolId) or gives its address.
   async createForEmployer(
     employer: ContactEntity,
     dto: CreatePublicJobDto,
@@ -168,13 +169,18 @@ export class JobsService {
       );
     }
 
-    const { address, status = JobStatusEnum.PENDING, ...rest } = dto;
+    const {
+      address,
+      useSchoolAddress,
+      schoolId,
+      status = JobStatusEnum.PENDING,
+      ...rest
+    } = dto;
 
+    this.checkAddressChoice(address, useSchoolAddress, schoolId);
     this.checkPayRange(rest.minPay, rest.maxPay);
 
-    const school = employer.schoolId
-      ? await this.schoolService.findById(employer.schoolId)
-      : null;
+    const school = await this.findJobSchool(employer, schoolId);
 
     if (!address && !school?.addressId) {
       throw new BadRequestException('Add a location for the job');
@@ -183,7 +189,7 @@ export class JobsService {
     const data: Omit<CreateJobData, 'addressId'> = {
       ...rest,
       status,
-      schoolId: employer.schoolId,
+      schoolId: employer.schoolId ?? schoolId ?? null,
       managerId: employer.contactId,
       slug: await this.generateUniqueSlug(rest.title),
       postedOn:
@@ -218,8 +224,9 @@ export class JobsService {
       throw new NotFoundException('Job not found');
     }
 
-    const { address, ...rest } = dto;
+    const { address, useSchoolAddress, schoolId, ...rest } = dto;
 
+    this.checkAddressChoice(address, useSchoolAddress, schoolId);
     this.checkPayRange(rest.minPay ?? job.minPay, rest.maxPay ?? job.maxPay);
 
     const status = rest.status ?? job.status;
@@ -241,11 +248,64 @@ export class JobsService {
       // A new address, since the current one may be shared with the school.
       job.address = await this.addressService.create(address);
       data.addressId = job.address.addressId;
+
+      // An employer without a school only has a school on the job while it's
+      // placed at that school.
+      if (!employer.schoolId) {
+        job.school = null;
+        job.schoolId = null;
+      }
+    } else if (useSchoolAddress) {
+      const school = await this.findJobSchool(
+        employer,
+        employer.schoolId ? schoolId : (schoolId ?? job.schoolId ?? undefined),
+      );
+
+      if (!school?.address) {
+        throw new BadRequestException('Pick a school that has an address');
+      }
+
+      job.school = school;
+      job.schoolId = school.schoolId;
+      job.address = school.address;
+      data.addressId = school.address.addressId;
     }
 
     await this.jobRepository.update(job, data);
 
     return await this.findEmployerJob(jobId);
+  }
+
+  // The job is either at a school's address or at its own, never both.
+  checkAddressChoice(
+    address?: CreateAddressDto,
+    useSchoolAddress?: boolean,
+    schoolId?: string,
+  ) {
+    if (address && (useSchoolAddress || schoolId)) {
+      throw new BadRequestException(
+        'Send either an address or a school, not both',
+      );
+    }
+  }
+
+  // An employer with a school always posts at it; one without a school may
+  // pick any school for the job.
+  async findJobSchool(employer: ContactEntity, schoolId?: string) {
+    if (employer.schoolId) {
+      if (schoolId && schoolId !== employer.schoolId) {
+        throw new BadRequestException('Jobs can only be posted at your school');
+      }
+
+      return this.schoolService.findById(employer.schoolId);
+    }
+
+    if (!schoolId) return null;
+
+    return handleForeignKeyNotFound(
+      () => this.schoolService.findById(schoolId),
+      'School not found',
+    );
   }
 
   // Jobs the employer doesn't own are reported as not found so ids don't leak.
@@ -290,10 +350,12 @@ export class JobsService {
 
   // Same rule as the repository's employer scope: a job of the employer's
   // school, or a school-less job the employer posted.
+  // Same ownership as EMPLOYER_JOB_SCOPE.
   isEmployerJob(employer: ContactEntity, job: JobEntity) {
-    return job.schoolId
-      ? job.schoolId === employer.schoolId
-      : job.managerId === employer.contactId;
+    return (
+      job.managerId === employer.contactId ||
+      (!!job.schoolId && job.schoolId === employer.schoolId)
+    );
   }
 
   checkPayRange(minPay?: number | null, maxPay?: number | null) {
