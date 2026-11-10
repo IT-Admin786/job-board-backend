@@ -951,6 +951,7 @@ describe('JobApplicationsService', () => {
           jobApplicationId: JOB_APPLICATION_ID,
           activityType: JobApplicationActivityTypeEnum.REVIEWED,
           description: 'Application reviewed',
+          performedBy: null,
         },
       );
       expect(jobApplicationActivitiesService.record).toHaveBeenNthCalledWith(
@@ -959,6 +960,7 @@ describe('JobApplicationsService', () => {
           jobApplicationId: JOB_APPLICATION_ID,
           activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
           description: 'Moved to Shortlisted',
+          performedBy: null,
         },
       );
     });

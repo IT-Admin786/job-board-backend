@@ -1,15 +1,24 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsOptional, IsString, Length } from 'class-validator';
+import {
+  IsEnum,
+  IsOptional,
+  IsString,
+  Length,
+  NotEquals,
+} from 'class-validator';
 
 import { JobApplicationStatusEnum } from '@/job/types';
 
 export class UpdateJobApplicationStatusDto {
   @ApiProperty({
-    description: 'job application status',
+    description: 'job application status; draft is not accepted',
     enum: JobApplicationStatusEnum,
     example: JobApplicationStatusEnum.SHORTLISTED,
   })
   @IsEnum(JobApplicationStatusEnum)
+  @NotEquals(JobApplicationStatusEnum.DRAFT, {
+    message: 'status must be one of: applied, shortlisted, hired, rejected',
+  })
   status: JobApplicationStatusEnum;
 
   @ApiPropertyOptional({
