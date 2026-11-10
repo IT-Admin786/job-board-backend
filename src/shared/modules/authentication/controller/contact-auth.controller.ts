@@ -129,10 +129,6 @@ export class ContactAuthController {
 
   // Shared by contacts and employers; accepts either token.
   @Get('me')
-  @ClearAuthCookiesOnUnauthorized(
-    [AuthSubjectEnum.CONTACT, AuthSubjectEnum.EMPLOYER],
-    AuthCookieScopeEnum.ACCESS,
-  )
   @ContactOrEmployerAuth()
   @ApiOperation({ summary: 'Get the authenticated contact or employer' })
   @ApiSuccessResponse(ContactResponseDto, 'Contact verified successfully')

@@ -96,10 +96,6 @@ export class StaffAuthController {
   }
 
   @Get('me')
-  @ClearAuthCookiesOnUnauthorized(
-    AuthSubjectEnum.STAFF,
-    AuthCookieScopeEnum.ACCESS,
-  )
   @StaffAuth()
   @ApiOperation({ summary: 'Get the authenticated staff member' })
   @ApiSuccessResponse(StaffResponseDto, 'Staff verified successfully')

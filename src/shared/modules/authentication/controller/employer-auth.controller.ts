@@ -180,10 +180,6 @@ export class EmployerAuthController {
   }
 
   @Get('me')
-  @ClearAuthCookiesOnUnauthorized(
-    AuthSubjectEnum.EMPLOYER,
-    AuthCookieScopeEnum.ACCESS,
-  )
   @EmployerAuth()
   @ApiOperation({ summary: 'Get the authenticated employer' })
   @ApiSuccessResponse(ContactResponseDto, 'Employer verified successfully')
