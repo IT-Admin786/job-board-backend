@@ -1,7 +1,7 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { StringField } from '@/shared/decorators';
 
 export class AccessTokenResponseDto {
-  @ApiProperty({
+  @StringField({
     example: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjMifQ.abc123',
   })
   accessToken: string;
