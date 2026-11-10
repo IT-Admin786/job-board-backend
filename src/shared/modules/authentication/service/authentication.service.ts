@@ -29,6 +29,7 @@ import {
   VerifyEmailLoginDto,
 } from '@/shared/modules/authentication/dto';
 import {
+  AccessTokenOnly,
   AccessTokenPayload,
   AuthSubjectEnum,
   AuthTokens,
@@ -102,7 +103,12 @@ export class AuthService {
     );
   }
 
-  async staffRefresh(refreshToken: string | undefined): Promise<AuthTokens> {
+  // Staff refresh issues only a new access token. The refresh token is not
+  // rotated, so a staff session ends JWT_REFRESH_EXPIRES_IN after login no
+  // matter how active it is.
+  async staffRefresh(
+    refreshToken: string | undefined,
+  ): Promise<AccessTokenOnly> {
     const payload = await this.verifyRefreshToken(
       refreshToken,
       AuthSubjectEnum.STAFF,
@@ -118,10 +124,12 @@ export class AuthService {
       throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
     }
 
-    return this.signTokens(
-      { sub: staff.staffId, type: AuthSubjectEnum.STAFF },
-      {},
-    );
+    return {
+      accessToken: await this.signAccessToken({
+        sub: staff.staffId,
+        type: AuthSubjectEnum.STAFF,
+      }),
+    };
   }
 
   // Contacts — JWT + OAuth (Google, LinkedIn). Each login creates a row in
@@ -137,7 +145,9 @@ export class AuthService {
     );
   }
 
-  async contactRefresh(refreshToken: string | undefined): Promise<AuthTokens> {
+  async contactRefresh(
+    refreshToken: string | undefined,
+  ): Promise<AccessTokenOnly> {
     return this.refreshSession(refreshToken, AuthSubjectEnum.CONTACT);
   }
 
@@ -259,7 +269,9 @@ export class AuthService {
     return this.createContactSession(contactId, AuthSubjectEnum.EMPLOYER);
   }
 
-  async employerRefresh(refreshToken: string | undefined): Promise<AuthTokens> {
+  async employerRefresh(
+    refreshToken: string | undefined,
+  ): Promise<AccessTokenOnly> {
     return this.refreshSession(refreshToken, AuthSubjectEnum.EMPLOYER);
   }
 
@@ -421,17 +433,19 @@ export class AuthService {
     return contact;
   }
 
+  // Issues only a new access token. The refresh token is not rotated and the
+  // session's expiry is not extended, so a session ends JWT_REFRESH_EXPIRES_IN
+  // after login no matter how active it is.
   private async refreshSession(
     refreshToken: string | undefined,
     subject: SessionSubject,
-  ): Promise<AuthTokens> {
+  ): Promise<AccessTokenOnly> {
     const payload = await this.verifyRefreshToken(refreshToken, subject);
     const session = await this.findActiveSession(payload);
 
     if (session.refreshTokenHash !== this.hashTokenId(payload.jti!)) {
-      // A validly signed token for this session that is no longer the
-      // current one: it was already rotated, so someone is replaying it.
-      // Revoke the whole session so neither copy can be used again.
+      // A validly signed token for this session that is not the one issued
+      // with it. Revoke the whole session so it cannot be used again.
       await this.revokeSession(session);
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
     }
@@ -452,17 +466,12 @@ export class AuthService {
       throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
     }
 
-    const tokenId = this.createTokenId();
-
-    await this.sessionsService.update(session.sessionId, {
-      refreshTokenHash: this.hashTokenId(tokenId),
-      expiresAt: this.refreshExpiresAt(),
-    });
-
-    return this.signTokens(
-      { sub: contact.contactId, type: subject },
-      { sid: session.sessionId, jti: tokenId },
-    );
+    return {
+      accessToken: await this.signAccessToken({
+        sub: contact.contactId,
+        type: subject,
+      }),
+    };
   }
 
   // Always succeeds — an invalid/expired token just means there is nothing
@@ -552,10 +561,7 @@ export class AuthService {
     };
 
     const [accessToken, refreshToken] = await Promise.all([
-      this.jwtService.signAsync(accessPayload, {
-        secret: env.JWT_ACCESS_SECRET,
-        expiresIn: env.JWT_ACCESS_EXPIRES_IN,
-      }),
+      this.signAccessToken(accessPayload),
       this.jwtService.signAsync(refreshPayload, {
         secret: env.JWT_REFRESH_SECRET,
         expiresIn: env.JWT_REFRESH_EXPIRES_IN,
@@ -563,6 +569,13 @@ export class AuthService {
     ]);
 
     return { accessToken, refreshToken };
+  }
+
+  private signAccessToken(accessPayload: AccessTokenPayload): Promise<string> {
+    return this.jwtService.signAsync(accessPayload, {
+      secret: env.JWT_ACCESS_SECRET,
+      expiresIn: env.JWT_ACCESS_EXPIRES_IN,
+    });
   }
 
   private async verifyRefreshToken(
