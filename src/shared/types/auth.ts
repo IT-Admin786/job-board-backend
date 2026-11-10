@@ -23,3 +23,9 @@ export enum VerificationTokenPurposeEnum {
   PASSWORD_RESET = 'password_reset',
   EMPLOYER_LOGIN = 'employer_login',
 }
+
+// Which auth cookies to clear: only the access token, or access and refresh.
+export enum AuthCookieScopeEnum {
+  ACCESS = 'access',
+  ALL = 'all',
+}

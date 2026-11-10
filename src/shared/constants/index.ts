@@ -7,3 +7,4 @@ export * from './email';
 export * from './location';
 export * from './excel';
 export * from './job';
+export * from './auth';

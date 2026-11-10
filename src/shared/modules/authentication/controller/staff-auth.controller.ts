@@ -4,26 +4,34 @@ import type { Request, Response } from 'express';
 
 import { StaffResponseDto } from '@/auth/staffs/dto';
 import { StaffEntity } from '@/auth/staffs/entity';
-import { COOKIES } from '@/shared/constants';
+import { AUTH_ROUTE_PREFIX, COOKIES } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
+  ClearAuthCookiesOnUnauthorized,
   CurrentStaff,
   StaffAuth,
 } from '@/shared/modules/authentication/decorator';
 import {
+  AccessTokenResponseDto,
   AuthTokensResponseDto,
   LoginDto,
   RefreshTokenDto,
 } from '@/shared/modules/authentication/dto';
 import { AuthService } from '@/shared/modules/authentication/service';
 import { AuthSubjectEnum } from '@/shared/modules/authentication/type';
-import { clearAuthCookies, getCookie, setAuthCookies } from '@/shared/utils';
+import { AuthCookieScopeEnum } from '@/shared/types';
+import {
+  clearAuthCookies,
+  getCookie,
+  setAccessCookie,
+  setAuthCookies,
+} from '@/shared/utils';
 
-@Controller('admin/auth/staff')
+@Controller(AUTH_ROUTE_PREFIX.STAFF)
 @ApiTags('Staff Auth')
 export class StaffAuthController {
   constructor(private readonly authService: AuthService) {}
@@ -47,21 +55,26 @@ export class StaffAuthController {
   }
 
   @Post('refresh')
+  @ClearAuthCookiesOnUnauthorized(
+    AuthSubjectEnum.STAFF,
+    AuthCookieScopeEnum.ALL,
+  )
   @ApiOperation({
-    summary: 'Get new staff tokens using a refresh token (cookie or body)',
+    summary:
+      'Get a new staff access token using the refresh token (cookie or body); the refresh token is not rotated',
   })
-  @ApiSuccessResponse(AuthTokensResponseDto, 'Token refreshed successfully')
+  @ApiSuccessResponse(AccessTokenResponseDto, 'Token refreshed successfully')
   async refresh(
     @Body() refreshTokenDto: RefreshTokenDto,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+  ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.staffRefresh(
       refreshTokenDto.refreshToken ||
         getCookie(request, COOKIES.STAFF_REFRESH_TOKEN_COOKIE),
     );
 
-    setAuthCookies(response, AuthSubjectEnum.STAFF, data);
+    setAccessCookie(response, AuthSubjectEnum.STAFF, data.accessToken);
 
     return {
       success: true,
