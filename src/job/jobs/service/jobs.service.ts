@@ -31,6 +31,7 @@ import {
   JobEmployer,
   JobPerformance,
 } from '@/job/jobs/types';
+import { getEmployerJobOwner } from '@/job/jobs/utils';
 import { JobStatusEnum } from '@/job/types';
 import { CreateAddressDto } from '@/school/addresses/dto';
 import { AddressesService } from '@/school/addresses/service';
@@ -188,6 +189,7 @@ export class JobsService {
 
     const data: Omit<CreateJobData, 'addressId'> = {
       ...rest,
+      jobCategoryId: await this.findProfileCategoryId(rest.jobProfileId),
       status,
       schoolId: employer.schoolId ?? schoolId ?? null,
       managerId: employer.contactId,
@@ -238,6 +240,9 @@ export class JobsService {
         : undefined;
     const data: UpdateJobDto = {
       ...rest,
+      jobCategoryId: rest.jobProfileId
+        ? await this.findProfileCategoryId(rest.jobProfileId)
+        : undefined,
       postedOn,
       expiresAt: rest.expiresAt ?? safeDateFormat(job.expiresAt) ?? undefined,
     };
@@ -274,6 +279,16 @@ export class JobsService {
     await this.jobRepository.update(job, data);
 
     return await this.findEmployerJob(jobId);
+  }
+
+  // Employer jobs take their category from the job profile.
+  async findProfileCategoryId(jobProfileId: string) {
+    const jobProfile = await handleForeignKeyNotFound(
+      () => this.jobProfileService.findById(jobProfileId),
+      'Job Profile not found',
+    );
+
+    return jobProfile.jobCategoryId;
   }
 
   // The job is either at a school's address or at its own, never both.
@@ -345,7 +360,7 @@ export class JobsService {
   }
 
   getEmployerJobOwner(employer: ContactEntity): EmployerJobOwner {
-    return { schoolId: employer.schoolId, managerId: employer.contactId };
+    return getEmployerJobOwner(employer);
   }
 
   // Same rule as the repository's employer scope: a job of the employer's

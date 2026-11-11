@@ -38,13 +38,8 @@ const EMPLOYER_CREATE_JOB_STATUSES = [
 // logged in employer, and the slug is generated from the title.
 export class CreatePublicJobDto {
   @UuidField({
-    description: 'job category id the job belongs to',
-    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
-  })
-  jobCategoryId: string;
-
-  @UuidField({
-    description: 'job profile id the job belongs to',
+    description:
+      "job profile id the job belongs to; the job takes the profile's category",
     example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
   })
   jobProfileId: string;
