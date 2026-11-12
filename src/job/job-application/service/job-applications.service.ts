@@ -339,11 +339,38 @@ export class JobApplicationsService {
     return this.findById(jobApplicationId);
   }
 
-  // Status updates come from the admin API, which has no logged-in contact,
-  // so performedBy is left null.
+  // Employer side of updateStatus: same logic, scoped to the employer's
+  // school (404 otherwise) and the activities are attributed to the employer.
+  async updateApplicantStatus(
+    employer: ContactEntity,
+    jobApplicationId: string,
+    dto: UpdateJobApplicationStatusDto,
+  ) {
+    const jobApplication = await this.findEmployerApplicationOrFail(
+      employer,
+      jobApplicationId,
+    );
+
+    await this.jobApplicationRepository.updateStatus(jobApplicationId, {
+      status: dto.status,
+      remark: dto.remark ?? jobApplication.remark,
+      reviewedAt: jobApplication.reviewedAt ?? new Date(),
+    });
+
+    await this.recordStatusUpdateActivities(
+      jobApplication,
+      dto,
+      employer.contactId,
+    );
+
+    return this.findById(jobApplicationId);
+  }
+
+  // performedBy is null for the admin API, which has no logged-in contact.
   private async recordStatusUpdateActivities(
     jobApplication: JobApplicationEntity,
     dto: UpdateJobApplicationStatusDto,
+    performedBy: string | null = null,
   ) {
     const { jobApplicationId } = jobApplication;
 
@@ -352,6 +379,7 @@ export class JobApplicationsService {
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.REVIEWED,
         description: 'Application reviewed',
+        performedBy,
       });
     }
 
@@ -360,6 +388,7 @@ export class JobApplicationsService {
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
         description: `Moved to ${capitalize(dto.status)}`,
+        performedBy,
       });
     }
   }
