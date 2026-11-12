@@ -1,16 +1,22 @@
-import { Controller, Get } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  CreateEmployerSchoolDto,
+  FindSchoolDto,
   ProfileCompletionResponseDto,
   SchoolResponseDto,
 } from '@/school/schools/dto';
 import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolsService } from '@/school/schools/service';
 import { ProfileCompletion } from '@/school/schools/types';
-import { ApiSuccessResponse } from '@/shared/decorators';
-import { ApiResponseDto } from '@/shared/dto';
+import {
+  ApiCreatedSuccessResponse,
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import {
   CurrentContact,
   EmployerAuth,
@@ -21,6 +27,43 @@ import {
 @EmployerAuth()
 export class SchoolsEmployerController {
   constructor(private readonly schoolsService: SchoolsService) {}
+
+  @Get()
+  @ApiOperation({
+    summary:
+      'Search verified schools, for an employer without a school to pick one for a job',
+  })
+  @ApiPaginationResponse(SchoolResponseDto, 'Schools fetched successfully')
+  async findAll(
+    @Query() dto: FindSchoolDto,
+  ): Promise<ApiPaginationResponseDto<SchoolEntity>> {
+    const { data, total } = await this.schoolsService.findAll(dto, true);
+
+    return {
+      success: true,
+      message: 'Schools fetched successfully',
+      data,
+      total,
+    };
+  }
+
+  @Post()
+  @ApiOperation({
+    summary:
+      "Add a school that isn't listed yet, for a job. It stays unverified until staff review it",
+  })
+  @ApiCreatedSuccessResponse(SchoolResponseDto, 'School added successfully')
+  async create(
+    @Body() dto: CreateEmployerSchoolDto,
+  ): Promise<ApiResponseDto<SchoolEntity>> {
+    const school = await this.schoolsService.createForEmployer(dto);
+
+    return {
+      success: true,
+      message: 'School added successfully',
+      data: school,
+    };
+  }
 
   @Get('me')
   @ApiOperation({

@@ -11,6 +11,7 @@ import {
   JobScreeningQuestionOptionFindOne,
   JobScreeningQuestionOptionUpdate,
 } from '@/job/job-screening-question-options/types';
+import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -22,13 +23,13 @@ export class JobScreeningQuestionOptionRepository {
 
   async findAll(
     dto: FindJobScreeningQuestionOptionDto,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     const queryBuilder = this.repository.createQueryBuilder(
       'jobScreeningQuestionOption',
     );
 
-    this.scopeToSchool(queryBuilder, schoolId);
+    this.scopeToEmployer(queryBuilder, owner);
 
     if (dto.jobScreeningQuestionId) {
       queryBuilder.andWhere(
@@ -72,7 +73,7 @@ export class JobScreeningQuestionOptionRepository {
 
   async findById(
     jobScreeningQuestionOptionId: string,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
     withDeleted: boolean = false,
   ) {
     const queryBuilder = this.repository
@@ -82,7 +83,7 @@ export class JobScreeningQuestionOptionRepository {
         { jobScreeningQuestionOptionId },
       );
 
-    this.scopeToSchool(queryBuilder, schoolId);
+    this.scopeToEmployer(queryBuilder, owner);
 
     if (withDeleted) {
       queryBuilder.withDeleted();
@@ -114,19 +115,18 @@ export class JobScreeningQuestionOptionRepository {
 
   // ====== Helper functions ======
 
-  // undefined means no scoping (admin). null is an employer without a school,
-  // which matches no jobs.
-  private scopeToSchool(
+  // undefined means no scoping (admin).
+  private scopeToEmployer(
     queryBuilder: SelectQueryBuilder<JobScreeningQuestionOptionEntity>,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
-    if (schoolId === undefined) {
+    if (owner === undefined) {
       return;
     }
 
     queryBuilder
       .innerJoin('jobScreeningQuestionOption.jobScreeningQuestion', 'question')
       .innerJoin('question.job', 'job')
-      .andWhere('job.schoolId = :schoolId', { schoolId });
+      .andWhere(EMPLOYER_JOB_SCOPE, owner);
   }
 }

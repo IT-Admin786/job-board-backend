@@ -23,10 +23,11 @@ import {
 } from '@/job/job-screening-questions/types';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
+import { EmployerJobOwner } from '@/job/jobs/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
-// Every method takes an optional schoolId. Admin calls leave it undefined to
-// reach all jobs; employer calls pass their school (or null) to stay scoped.
+// Every method takes an optional owner. Admin calls leave it undefined to
+// reach all jobs; employer calls pass it to stay on the employer's jobs.
 @Injectable()
 export class JobScreeningQuestionsService {
   constructor(
@@ -35,18 +36,18 @@ export class JobScreeningQuestionsService {
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
   ) {}
 
-  async findAll(dto: FindJobScreeningQuestionDto, schoolId?: string | null) {
+  async findAll(dto: FindJobScreeningQuestionDto, owner?: EmployerJobOwner) {
     const [jobScreeningQuestions, total] =
-      await this.jobScreeningQuestionRepository.findAll(dto, schoolId);
+      await this.jobScreeningQuestionRepository.findAll(dto, owner);
 
     return { data: jobScreeningQuestions, total };
   }
 
-  async findOneById(jobScreeningQuestionId: string, schoolId?: string | null) {
+  async findOneById(jobScreeningQuestionId: string, owner?: EmployerJobOwner) {
     const jobScreeningQuestion =
       await this.jobScreeningQuestionRepository.findOneById(
         jobScreeningQuestionId,
-        schoolId,
+        owner,
       );
 
     if (!jobScreeningQuestion) {
@@ -60,11 +61,11 @@ export class JobScreeningQuestionsService {
     return this.jobScreeningQuestionRepository.findByJobId(jobId);
   }
 
-  async findById(jobScreeningQuestionId: string, schoolId?: string | null) {
+  async findById(jobScreeningQuestionId: string, owner?: EmployerJobOwner) {
     const jobScreeningQuestion =
       await this.jobScreeningQuestionRepository.findById(
         jobScreeningQuestionId,
-        schoolId,
+        owner,
       );
 
     if (!jobScreeningQuestion) {
@@ -74,8 +75,8 @@ export class JobScreeningQuestionsService {
     return jobScreeningQuestion;
   }
 
-  async create(dto: CreateJobScreeningQuestionDto, schoolId?: string | null) {
-    await this.checkJobAccess(dto.jobId, schoolId);
+  async create(dto: CreateJobScreeningQuestionDto, owner?: EmployerJobOwner) {
+    await this.checkJobAccess(dto.jobId, owner);
 
     if (dto.jobScreeningQuestionTypeId) {
       await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
@@ -106,11 +107,11 @@ export class JobScreeningQuestionsService {
   async update(
     jobScreeningQuestionId: string,
     dto: UpdateJobScreeningQuestionDto,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     const jobScreeningQuestion = await this.findById(
       jobScreeningQuestionId,
-      schoolId,
+      owner,
     );
 
     if (
@@ -202,8 +203,8 @@ export class JobScreeningQuestionsService {
     );
   }
 
-  async delete(jobScreeningQuestionId: string, schoolId?: string | null) {
-    await this.findById(jobScreeningQuestionId, schoolId);
+  async delete(jobScreeningQuestionId: string, owner?: EmployerJobOwner) {
+    await this.findById(jobScreeningQuestionId, owner);
     return this.jobScreeningQuestionRepository.delete(jobScreeningQuestionId);
   }
 
@@ -224,15 +225,21 @@ export class JobScreeningQuestionsService {
 
   // ====== Helper functions ======
 
-  async checkJobAccess(jobId: string, schoolId?: string | null) {
+  async checkJobAccess(jobId: string, owner?: EmployerJobOwner) {
     let job: JobEntity | undefined;
 
     await handleForeignKeyNotFound(async () => {
       job = await this.jobsService.findById(jobId);
     }, 'Job not found');
 
-    // Employers get the same message for other schools' jobs so ids don't leak.
-    if (schoolId !== undefined && job?.schoolId !== schoolId) {
+    // Same ownership as EMPLOYER_JOB_SCOPE. Employers get the same message for
+    // jobs they don't own so ids don't leak.
+    const isOwnJob =
+      !!job &&
+      (job.managerId === owner?.managerId ||
+        (!!job.schoolId && job.schoolId === owner?.schoolId));
+
+    if (owner !== undefined && !isOwnJob) {
       throw new BadRequestException('Job not found');
     }
   }

@@ -3,13 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
-import {
-  CreateSchoolDto,
-  FindSchoolDto,
-  UpdateSchoolDto,
-} from '@/school/schools/dto';
+import { FindSchoolDto, UpdateSchoolDto } from '@/school/schools/dto';
 import { SchoolEntity } from '@/school/schools/entity';
-import { SchoolFindOne, SchoolWithTeamCount } from '@/school/schools/types';
+import {
+  SchoolCreate,
+  SchoolFindOne,
+  SchoolWithTeamCount,
+} from '@/school/schools/types';
 import { EMPLOYER_ROLE } from '@/shared/constants/role';
 import { paginate } from '@/shared/utils';
 
@@ -32,11 +32,16 @@ export class SchoolRepository {
     return queryBuilder.getCount();
   }
 
-  async findAll(dto: FindSchoolDto) {
+  // onlyVerified leaves out the schools employers added.
+  async findAll(dto: FindSchoolDto, onlyVerified: boolean = false) {
     const queryBuilder = this.repository
       .createQueryBuilder('school')
       .leftJoinAndSelect('school.address', 'address')
       .leftJoinAndSelect('school.district', 'district');
+
+    if (onlyVerified) {
+      queryBuilder.andWhere('school.verifiedAt IS NOT NULL');
+    }
 
     if (dto.search) {
       queryBuilder.andWhere('school.name ILIKE :search', {
@@ -163,7 +168,7 @@ export class SchoolRepository {
     });
   }
 
-  async create(dto: CreateSchoolDto) {
+  async create(dto: SchoolCreate) {
     const newSchool = this.repository.create(dto);
     return this.repository.save(newSchool);
   }

@@ -2,14 +2,17 @@ import {
   Column,
   Entity,
   Index,
+  JoinColumn,
+  ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobProfileTemplateEntity } from '@/job/job-profile-templates/entity';
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobEntity } from '@/job/jobs/entity';
-import { NameColumn } from '@/shared/decorators';
+import { NameColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_profiles' })
@@ -21,10 +24,19 @@ export class JobProfileEntity extends BaseEntity {
   @NameColumn({ name: 'name', unique: true })
   name: string;
 
+  @UuidColumn({ name: 'job_category_id' })
+  jobCategoryId: string;
+
   @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
   deactivatedAt: Date | null;
 
   // Relations
+
+  @ManyToOne(() => JobCategoryEntity, (category) => category.profiles, {
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'job_category_id' })
+  category: JobCategoryEntity;
 
   @OneToMany(() => JobProfileTemplateEntity, (template) => template.profile)
   templates: JobProfileTemplateEntity[];

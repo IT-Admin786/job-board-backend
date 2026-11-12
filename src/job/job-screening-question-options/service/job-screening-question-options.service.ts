@@ -15,10 +15,11 @@ import { JobScreeningQuestionOptionFindOne } from '@/job/job-screening-question-
 import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
+import { EmployerJobOwner } from '@/job/jobs/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
-// Every method takes an optional schoolId. Admin calls leave it undefined to
-// reach all jobs; employer calls pass their school (or null) to stay scoped.
+// Every method takes an optional owner. Admin calls leave it undefined to
+// reach all jobs; employer calls pass it to stay on the employer's jobs.
 @Injectable()
 export class JobScreeningQuestionOptionsService {
   constructor(
@@ -28,22 +29,22 @@ export class JobScreeningQuestionOptionsService {
 
   async findAll(
     dto: FindJobScreeningQuestionOptionDto,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     const [jobScreeningQuestionOptions, total] =
-      await this.jobScreeningQuestionOptionRepository.findAll(dto, schoolId);
+      await this.jobScreeningQuestionOptionRepository.findAll(dto, owner);
 
     return { data: jobScreeningQuestionOptions, total };
   }
 
   async findById(
     jobScreeningQuestionOptionId: string,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     const jobScreeningQuestionOption =
       await this.jobScreeningQuestionOptionRepository.findById(
         jobScreeningQuestionOptionId,
-        schoolId,
+        owner,
       );
 
     if (!jobScreeningQuestionOption) {
@@ -55,9 +56,9 @@ export class JobScreeningQuestionOptionsService {
 
   async create(
     dto: CreateJobScreeningQuestionOptionDto,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
-    await this.checkQuestion(dto.jobScreeningQuestionId, schoolId);
+    await this.checkQuestion(dto.jobScreeningQuestionId, owner);
     await this.checkExistingJobScreeningQuestionOption({
       jobScreeningQuestionId: dto.jobScreeningQuestionId,
       value: dto.value,
@@ -69,11 +70,11 @@ export class JobScreeningQuestionOptionsService {
   async update(
     jobScreeningQuestionOptionId: string,
     dto: UpdateJobScreeningQuestionOptionDto,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     const jobScreeningQuestionOption = await this.findById(
       jobScreeningQuestionOptionId,
-      schoolId,
+      owner,
     );
 
     if (dto.value) {
@@ -93,8 +94,8 @@ export class JobScreeningQuestionOptionsService {
     );
   }
 
-  async delete(jobScreeningQuestionOptionId: string, schoolId?: string | null) {
-    await this.findById(jobScreeningQuestionOptionId, schoolId);
+  async delete(jobScreeningQuestionOptionId: string, owner?: EmployerJobOwner) {
+    await this.findById(jobScreeningQuestionOptionId, owner);
     return this.jobScreeningQuestionOptionRepository.delete(
       jobScreeningQuestionOptionId,
     );
@@ -137,14 +138,14 @@ export class JobScreeningQuestionOptionsService {
   // Only radio and checkbox questions have options.
   async checkQuestion(
     jobScreeningQuestionId: string,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     let jobScreeningQuestion: JobScreeningQuestionEntity | undefined;
 
     await handleForeignKeyNotFound(async () => {
       jobScreeningQuestion = await this.jobScreeningQuestionsService.findById(
         jobScreeningQuestionId,
-        schoolId,
+        owner,
       );
     }, 'Screening question not found');
 

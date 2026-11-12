@@ -36,7 +36,19 @@ export class JobProfileRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          category: true,
+        },
+        select: {
+          category: {
+            jobCategoryId: true,
+            name: true,
+          },
+        },
+      })
+      .getManyAndCount();
   }
 
   async findOne(dto: JobProfileFindOne, ignoreId?: string) {
@@ -60,6 +72,7 @@ export class JobProfileRepository {
       where: {
         jobProfileId,
       },
+      relations: { category: true },
       withDeleted,
     });
   }

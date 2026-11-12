@@ -12,10 +12,11 @@ import {
 import { JobScreeningIdealAnswerRepository } from '@/job/job-screening-ideal-answers/repository';
 import { JobScreeningIdealAnswerFindOne } from '@/job/job-screening-ideal-answers/types';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
+import { EmployerJobOwner } from '@/job/jobs/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
-// Every method takes an optional schoolId. Admin calls leave it undefined to
-// reach all jobs; employer calls pass their school (or null) to stay scoped.
+// Every method takes an optional owner. Admin calls leave it undefined to
+// reach all jobs; employer calls pass it to stay on the employer's jobs.
 @Injectable()
 export class JobScreeningIdealAnswersService {
   constructor(
@@ -23,18 +24,18 @@ export class JobScreeningIdealAnswersService {
     private readonly jobScreeningQuestionsService: JobScreeningQuestionsService,
   ) {}
 
-  async findAll(dto: FindJobScreeningIdealAnswerDto, schoolId?: string | null) {
+  async findAll(dto: FindJobScreeningIdealAnswerDto, owner?: EmployerJobOwner) {
     const [jobScreeningIdealAnswers, total] =
-      await this.jobScreeningIdealAnswerRepository.findAll(dto, schoolId);
+      await this.jobScreeningIdealAnswerRepository.findAll(dto, owner);
 
     return { data: jobScreeningIdealAnswers, total };
   }
 
-  async findById(jobScreeningIdealAnswerId: string, schoolId?: string | null) {
+  async findById(jobScreeningIdealAnswerId: string, owner?: EmployerJobOwner) {
     const jobScreeningIdealAnswer =
       await this.jobScreeningIdealAnswerRepository.findById(
         jobScreeningIdealAnswerId,
-        schoolId,
+        owner,
       );
 
     if (!jobScreeningIdealAnswer) {
@@ -46,14 +47,14 @@ export class JobScreeningIdealAnswersService {
 
   async create(
     dto: CreateJobScreeningIdealAnswerDto,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     // findById is scoped too, so employers can only answer their own questions.
     await handleForeignKeyNotFound(
       async () =>
         await this.jobScreeningQuestionsService.findById(
           dto.jobScreeningQuestionId,
-          schoolId,
+          owner,
         ),
       'Screening question not found',
     );
@@ -69,11 +70,11 @@ export class JobScreeningIdealAnswersService {
   async update(
     jobScreeningIdealAnswerId: string,
     dto: UpdateJobScreeningIdealAnswerDto,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
     const jobScreeningIdealAnswer = await this.findById(
       jobScreeningIdealAnswerId,
-      schoolId,
+      owner,
     );
 
     if (dto.idealAnswer) {
@@ -93,8 +94,8 @@ export class JobScreeningIdealAnswersService {
     );
   }
 
-  async delete(jobScreeningIdealAnswerId: string, schoolId?: string | null) {
-    await this.findById(jobScreeningIdealAnswerId, schoolId);
+  async delete(jobScreeningIdealAnswerId: string, owner?: EmployerJobOwner) {
+    await this.findById(jobScreeningIdealAnswerId, owner);
     return this.jobScreeningIdealAnswerRepository.delete(
       jobScreeningIdealAnswerId,
     );

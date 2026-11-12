@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -13,7 +13,9 @@ import {
   ApplicantScreeningAnswersResponseDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
+  JobApplicationResponseDto,
   RecentApplicantResponseDto,
+  UpdateJobApplicationStatusDto,
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
@@ -163,6 +165,34 @@ export class JobApplicationsEmployerController {
       message: 'Applicant activity history fetched successfully',
       data,
       total,
+    };
+  }
+
+  // Same request/response as PATCH admin/job-applications/:id/status.
+  @Patch(':jobApplicationId/status')
+  @ApiOperation({
+    summary: "Update an applicant's status (Move to stage)",
+  })
+  @ApiSuccessResponse(
+    JobApplicationResponseDto,
+    'Job-application status updated successfully',
+  )
+  async updateStatus(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Body() dto: UpdateJobApplicationStatusDto,
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
+    const jobApplication =
+      await this.jobApplicationsService.updateApplicantStatus(
+        currentEmployer,
+        jobApplicationId,
+        dto,
+      );
+
+    return {
+      success: true,
+      message: 'Job-application status updated successfully',
+      data: jobApplication,
     };
   }
 }

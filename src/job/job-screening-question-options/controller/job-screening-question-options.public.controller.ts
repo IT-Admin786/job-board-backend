@@ -17,6 +17,7 @@ import {
   UpdateJobScreeningQuestionOptionDto,
 } from '@/job/job-screening-question-options/dto';
 import { JobScreeningQuestionOptionsService } from '@/job/job-screening-question-options/service';
+import { getEmployerJobOwner } from '@/job/jobs/utils';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -54,7 +55,7 @@ export class JobScreeningQuestionOptionsPublicController {
     const { data, total } =
       await this.jobScreeningQuestionOptionsService.findAll(
         dto,
-        currentEmployer.schoolId,
+        getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -81,7 +82,7 @@ export class JobScreeningQuestionOptionsPublicController {
     const jobScreeningQuestionOption =
       await this.jobScreeningQuestionOptionsService.findById(
         jobScreeningQuestionOptionId,
-        currentEmployer.schoolId,
+        getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -106,7 +107,7 @@ export class JobScreeningQuestionOptionsPublicController {
     const jobScreeningQuestionOption =
       await this.jobScreeningQuestionOptionsService.create(
         dto,
-        currentEmployer.schoolId,
+        getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -134,7 +135,7 @@ export class JobScreeningQuestionOptionsPublicController {
       await this.jobScreeningQuestionOptionsService.update(
         jobScreeningQuestionOptionId,
         dto,
-        currentEmployer.schoolId,
+        getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -156,7 +157,7 @@ export class JobScreeningQuestionOptionsPublicController {
   ): Promise<ApiResponseDto> {
     await this.jobScreeningQuestionOptionsService.delete(
       jobScreeningQuestionOptionId,
-      currentEmployer.schoolId,
+      getEmployerJobOwner(currentEmployer),
     );
 
     return {

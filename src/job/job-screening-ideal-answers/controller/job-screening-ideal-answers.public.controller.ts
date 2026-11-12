@@ -17,6 +17,7 @@ import {
   UpdateJobScreeningIdealAnswerDto,
 } from '@/job/job-screening-ideal-answers/dto';
 import { JobScreeningIdealAnswersService } from '@/job/job-screening-ideal-answers/service';
+import { getEmployerJobOwner } from '@/job/jobs/utils';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -53,7 +54,7 @@ export class JobScreeningIdealAnswersPublicController {
   ): Promise<ApiPaginationResponseDto<JobScreeningIdealAnswerResponseDto>> {
     const { data, total } = await this.jobScreeningIdealAnswersService.findAll(
       dto,
-      currentEmployer.schoolId,
+      getEmployerJobOwner(currentEmployer),
     );
 
     return {
@@ -79,7 +80,7 @@ export class JobScreeningIdealAnswersPublicController {
     const jobScreeningIdealAnswer =
       await this.jobScreeningIdealAnswersService.findById(
         jobScreeningIdealAnswerId,
-        currentEmployer.schoolId,
+        getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -104,7 +105,7 @@ export class JobScreeningIdealAnswersPublicController {
     const jobScreeningIdealAnswer =
       await this.jobScreeningIdealAnswersService.create(
         dto,
-        currentEmployer.schoolId,
+        getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -131,7 +132,7 @@ export class JobScreeningIdealAnswersPublicController {
       await this.jobScreeningIdealAnswersService.update(
         jobScreeningIdealAnswerId,
         dto,
-        currentEmployer.schoolId,
+        getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -152,7 +153,7 @@ export class JobScreeningIdealAnswersPublicController {
   ): Promise<ApiResponseDto> {
     await this.jobScreeningIdealAnswersService.delete(
       jobScreeningIdealAnswerId,
-      currentEmployer.schoolId,
+      getEmployerJobOwner(currentEmployer),
     );
 
     return {

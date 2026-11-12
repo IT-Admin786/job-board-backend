@@ -1,3 +1,5 @@
+import { IsNotEmpty, MaxLength } from 'class-validator';
+
 import { BooleanField, NameField, StringField } from '@/shared/decorators';
 
 export class CreateJobBenefitTemplateDto {
@@ -6,6 +8,14 @@ export class CreateJobBenefitTemplateDto {
     example: 'Health Insurance',
   })
   name: string;
+
+  @StringField({
+    description: 'Short summary shown when employers choose a template',
+    example: 'Full medical, dental and vision coverage.',
+  })
+  @IsNotEmpty()
+  @MaxLength(255)
+  description: string;
 
   @StringField({
     description: 'Content of the job benefit template',

@@ -7,6 +7,7 @@ import {
   IsDateString,
   IsEmail,
   IsEnum,
+  IsNotEmpty,
   IsNumber,
   IsString,
   IsUrl,
@@ -120,6 +121,10 @@ export function StringField(options: FieldOptions) {
     nullable: options.nullable,
     ...options,
   });
+
+  if (!options.optional) {
+    decorators.push(IsNotEmpty());
+  }
 
   return applyDecorators(
     ...decorators,

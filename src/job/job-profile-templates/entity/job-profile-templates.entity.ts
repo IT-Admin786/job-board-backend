@@ -9,7 +9,7 @@ import {
 
 import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobProfileTemplateTypeEnum } from '@/job/types';
-import { NameColumn } from '@/shared/decorators';
+import { NameColumn, StringColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_profile_templates' })
@@ -32,6 +32,10 @@ export class JobProfileTemplateEntity extends BaseEntity {
 
   @NameColumn({ name: 'name' })
   name: string;
+
+  // A short summary shown when employers choose between templates.
+  @StringColumn({ name: 'description' })
+  description: string;
 
   @Column({
     name: 'type',
