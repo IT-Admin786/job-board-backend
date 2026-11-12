@@ -17,6 +17,11 @@ export class JobProfileTemplateResponseDto extends BaseResponseDto {
   })
   name: string;
 
+  @StringField({
+    example: 'A warm, concise overview for a classroom teaching role.',
+  })
+  description: string;
+
   @ApiPropertyOptional({ type: JobProfileResponseDto })
   jobProfile?: JobProfileResponseDto;
 

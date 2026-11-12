@@ -6,7 +6,11 @@ import {
 import { isURL } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { slugify } from '@/database/utils/slugify';
+import { AddressesService } from '@/school/addresses/service';
+import { DistrictsService } from '@/school/districts/service';
 import {
+  CreateEmployerSchoolDto,
   CreateSchoolDto,
   FindSchoolDto,
   UpdateSchoolDto,
@@ -19,6 +23,7 @@ import {
   ProfileSectionEnum,
   SchoolFindOne,
 } from '@/school/schools/types';
+import { handleForeignKeyNotFound } from '@/shared/utils';
 
 const isFilled = (value: string | null | undefined) =>
   typeof value === 'string' && value.trim().length > 0;
@@ -98,14 +103,21 @@ const PROFILE_SECTIONS: ProfileSectionDefinition[] = [
 
 @Injectable()
 export class SchoolsService {
-  constructor(private readonly schoolRepository: SchoolRepository) {}
+  constructor(
+    private readonly schoolRepository: SchoolRepository,
+    private readonly addressService: AddressesService,
+    private readonly districtService: DistrictsService,
+  ) {}
 
   async count(dto: FindSchoolDto) {
     return await this.schoolRepository.count(dto);
   }
 
-  async findAll(dto: FindSchoolDto) {
-    const [schools, total] = await this.schoolRepository.findAll(dto);
+  async findAll(dto: FindSchoolDto, onlyVerified: boolean = false) {
+    const [schools, total] = await this.schoolRepository.findAll(
+      dto,
+      onlyVerified,
+    );
 
     return { data: schools, total };
   }
@@ -170,10 +182,34 @@ export class SchoolsService {
     return schools;
   }
 
+  // Schools staff add are verified straight away.
   async create(dto: CreateSchoolDto) {
     await this.checkExistingSchool({ name: dto.name });
 
-    return await this.schoolRepository.create(dto);
+    return await this.schoolRepository.create({
+      ...dto,
+      verifiedAt: new Date(),
+    });
+  }
+
+  // Unverified until staff review it. Many schools share a name, so only the
+  // slug has to be unique.
+  async createForEmployer(dto: CreateEmployerSchoolDto) {
+    await handleForeignKeyNotFound(
+      () => this.districtService.findById(dto.districtId),
+      'District not found',
+    );
+
+    const slug = await this.generateUniqueSlug(dto.name);
+    const address = await this.addressService.create(dto.address);
+    const school = await this.schoolRepository.create({
+      name: dto.name,
+      slug,
+      addressId: address.addressId,
+      districtId: dto.districtId,
+    });
+
+    return this.findById(school.schoolId);
   }
 
   async update(schoolId: string, dto: UpdateSchoolDto) {
@@ -225,6 +261,19 @@ export class SchoolsService {
       completedSections: sections.filter((section) => section.isComplete),
       pendingSections: sections.filter((section) => !section.isComplete),
     };
+  }
+
+  async generateUniqueSlug(name: string) {
+    const baseSlug = slugify(name) || 'school';
+    let slug = baseSlug;
+    let suffix = 1;
+
+    while (await this.schoolRepository.exists({ slug })) {
+      suffix += 1;
+      slug = `${baseSlug}-${suffix}`;
+    }
+
+    return slug;
   }
 
   async checkExistingSchool(dto: SchoolFindOne, ignoreId?: string) {

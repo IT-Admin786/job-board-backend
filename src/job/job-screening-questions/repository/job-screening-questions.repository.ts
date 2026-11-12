@@ -11,6 +11,7 @@ import {
   JobScreeningQuestionFindOne,
   JobScreeningQuestionUpdate,
 } from '@/job/job-screening-questions/types';
+import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -20,12 +21,12 @@ export class JobScreeningQuestionRepository {
     private readonly repository: Repository<JobScreeningQuestionEntity>,
   ) {}
 
-  async findAll(dto: FindJobScreeningQuestionDto, schoolId?: string | null) {
+  async findAll(dto: FindJobScreeningQuestionDto, owner?: EmployerJobOwner) {
     const queryBuilder = this.repository.createQueryBuilder(
       'jobScreeningQuestion',
     );
 
-    this.scopeToSchool(queryBuilder, schoolId);
+    this.scopeToEmployer(queryBuilder, owner);
 
     if (dto.jobId) {
       queryBuilder.andWhere('jobScreeningQuestion.jobId = :jobId', {
@@ -71,7 +72,7 @@ export class JobScreeningQuestionRepository {
 
   // Used by the find-one endpoints only. update saves the entity it loads,
   // and a loaded type relation would override a changed type id.
-  async findOneById(jobScreeningQuestionId: string, schoolId?: string | null) {
+  async findOneById(jobScreeningQuestionId: string, owner?: EmployerJobOwner) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobScreeningQuestion')
       .andWhere(
@@ -79,7 +80,7 @@ export class JobScreeningQuestionRepository {
         { jobScreeningQuestionId },
       );
 
-    this.scopeToSchool(queryBuilder, schoolId);
+    this.scopeToEmployer(queryBuilder, owner);
 
     return queryBuilder
       .setFindOptions({
@@ -96,7 +97,7 @@ export class JobScreeningQuestionRepository {
 
   async findById(
     jobScreeningQuestionId: string,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
     withDeleted: boolean = false,
   ) {
     const queryBuilder = this.repository
@@ -106,7 +107,7 @@ export class JobScreeningQuestionRepository {
         { jobScreeningQuestionId },
       );
 
-    this.scopeToSchool(queryBuilder, schoolId);
+    this.scopeToEmployer(queryBuilder, owner);
 
     if (withDeleted) {
       queryBuilder.withDeleted();
@@ -189,18 +190,17 @@ export class JobScreeningQuestionRepository {
 
   // ====== Helper functions ======
 
-  // undefined means no scoping (admin). null is an employer without a school,
-  // which matches no jobs.
-  private scopeToSchool(
+  // undefined means no scoping (admin).
+  private scopeToEmployer(
     queryBuilder: SelectQueryBuilder<JobScreeningQuestionEntity>,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
-    if (schoolId === undefined) {
+    if (owner === undefined) {
       return;
     }
 
     queryBuilder
       .innerJoin('jobScreeningQuestion.job', 'job')
-      .andWhere('job.schoolId = :schoolId', { schoolId });
+      .andWhere(EMPLOYER_JOB_SCOPE, owner);
   }
 }

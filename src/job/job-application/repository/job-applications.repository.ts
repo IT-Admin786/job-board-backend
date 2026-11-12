@@ -23,6 +23,7 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { createLocation, paginate } from '@/shared/utils';
 
@@ -111,13 +112,16 @@ export class JobApplicationRepository {
     return queryBuilder.getOne();
   }
 
-  // Submitted applications for one school's jobs. The job join is
+  // Submitted applications for the employer's jobs. The job join is
   // many-to-one, so rows can't multiply.
-  async findRecentApplicants(schoolId: string, dto: FindRecentApplicantsDto) {
+  async findRecentApplicants(
+    owner: EmployerJobOwner,
+    dto: FindRecentApplicantsDto,
+  ) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobApplication')
       .innerJoinAndSelect('jobApplication.job', 'job')
-      .where('job.schoolId = :schoolId', { schoolId })
+      .where(EMPLOYER_JOB_SCOPE, owner)
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
@@ -174,16 +178,16 @@ export class JobApplicationRepository {
     return queryBuilder.getManyAndCount();
   }
 
-  // Submitted applications for one school's jobs. The job join is
+  // Submitted applications for the employer's jobs. The job join is
   // many-to-one, so rows can't multiply.
   async findApplicants(
-    schoolId: string,
+    owner: EmployerJobOwner,
     dto: FindApplicantsDto,
   ): Promise<[JobApplicationEntity[], number]> {
     const queryBuilder = this.repository
       .createQueryBuilder('jobApplication')
       .innerJoinAndSelect('jobApplication.job', 'job')
-      .where('job.schoolId = :schoolId', { schoolId })
+      .where(EMPLOYER_JOB_SCOPE, owner)
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
@@ -394,7 +398,10 @@ export class JobApplicationRepository {
     return await this.repository.save(jobApplication, { reload: true });
   }
 
-  async findApplicantDetails(schoolId: string, jobApplicationId: string) {
+  async findApplicantDetails(
+    owner: EmployerJobOwner,
+    jobApplicationId: string,
+  ) {
     return this.repository
       .createQueryBuilder('jobApplication')
       .innerJoinAndSelect('jobApplication.job', 'job')
@@ -405,7 +412,7 @@ export class JobApplicationRepository {
       .where('jobApplication.jobApplicationId = :jobApplicationId', {
         jobApplicationId,
       })
-      .andWhere('job.schoolId = :schoolId', { schoolId })
+      .andWhere(EMPLOYER_JOB_SCOPE, owner)
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       })

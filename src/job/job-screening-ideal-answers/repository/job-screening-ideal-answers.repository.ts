@@ -9,6 +9,7 @@ import {
 } from '@/job/job-screening-ideal-answers/dto';
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningIdealAnswerFindOne } from '@/job/job-screening-ideal-answers/types';
+import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -18,12 +19,12 @@ export class JobScreeningIdealAnswerRepository {
     private readonly repository: Repository<JobScreeningIdealAnswerEntity>,
   ) {}
 
-  async findAll(dto: FindJobScreeningIdealAnswerDto, schoolId?: string | null) {
+  async findAll(dto: FindJobScreeningIdealAnswerDto, owner?: EmployerJobOwner) {
     const queryBuilder = this.repository.createQueryBuilder(
       'jobScreeningIdealAnswer',
     );
 
-    this.scopeToSchool(queryBuilder, schoolId);
+    this.scopeToEmployer(queryBuilder, owner);
 
     if (dto.jobScreeningQuestionId) {
       queryBuilder.andWhere(
@@ -69,7 +70,7 @@ export class JobScreeningIdealAnswerRepository {
 
   async findById(
     jobScreeningIdealAnswerId: string,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
     withDeleted: boolean = false,
   ) {
     const queryBuilder = this.repository
@@ -79,7 +80,7 @@ export class JobScreeningIdealAnswerRepository {
         { jobScreeningIdealAnswerId },
       );
 
-    this.scopeToSchool(queryBuilder, schoolId);
+    this.scopeToEmployer(queryBuilder, owner);
 
     if (withDeleted) {
       queryBuilder.withDeleted();
@@ -107,19 +108,18 @@ export class JobScreeningIdealAnswerRepository {
 
   // ====== Helper functions ======
 
-  // undefined means no scoping (admin). null is an employer without a school,
-  // which matches no jobs.
-  private scopeToSchool(
+  // undefined means no scoping (admin).
+  private scopeToEmployer(
     queryBuilder: SelectQueryBuilder<JobScreeningIdealAnswerEntity>,
-    schoolId?: string | null,
+    owner?: EmployerJobOwner,
   ) {
-    if (schoolId === undefined) {
+    if (owner === undefined) {
       return;
     }
 
     queryBuilder
       .innerJoin('jobScreeningIdealAnswer.jobScreeningQuestion', 'question')
       .innerJoin('question.job', 'job')
-      .andWhere('job.schoolId = :schoolId', { schoolId });
+      .andWhere(EMPLOYER_JOB_SCOPE, owner);
   }
 }

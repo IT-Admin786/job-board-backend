@@ -57,6 +57,11 @@ export class SchoolEntity extends BaseEntity {
   @Column('uuid', { name: 'address_id', nullable: true })
   addressId: string | null;
 
+  // Set for schools staff add. null for ones an employer adds while posting a
+  // job, which stay out of school searches until staff verify them.
+  @Column({ name: 'verified_at', type: 'timestamp', nullable: true })
+  verifiedAt: Date | null;
+
   // Relations
 
   @ManyToOne(() => AddressEntity, (address) => address.schools, {

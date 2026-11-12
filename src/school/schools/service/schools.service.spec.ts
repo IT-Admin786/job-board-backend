@@ -3,6 +3,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { AddressEntity } from '@/school/addresses/entity';
+import { AddressesService } from '@/school/addresses/service';
+import { DistrictsService } from '@/school/districts/service';
 import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolRepository } from '@/school/schools/repository';
 import { ProfileCompletion, ProfileSectionEnum } from '@/school/schools/types';
@@ -67,6 +69,14 @@ describe('SchoolsService', () => {
       providers: [
         SchoolsService,
         { provide: SchoolRepository, useValue: schoolRepository },
+        {
+          provide: AddressesService,
+          useValue: createMock<AddressesService>(),
+        },
+        {
+          provide: DistrictsService,
+          useValue: createMock<DistrictsService>(),
+        },
       ],
     }).compile();
 

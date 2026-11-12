@@ -4,7 +4,7 @@ import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
 import { JobEntity } from '@/job/jobs/entity';
-import { JobPerformanceSortByEnum } from '@/job/jobs/types';
+import { EMPLOYER_JOB_SCOPE, JobPerformanceSortByEnum } from '@/job/jobs/types';
 import { JobStatusEnum } from '@/job/types';
 import { JobRepository } from './jobs.repository';
 
@@ -136,7 +136,7 @@ describe('JobRepository Integration Test', () => {
       );
 
       expect(queryBuilder.where).toHaveBeenCalledWith(
-        '(job.schoolId = :schoolId OR (job.schoolId IS NULL AND job.managerId = :managerId))',
+        EMPLOYER_JOB_SCOPE,
         owner,
       );
       expect(total).toBe(1);

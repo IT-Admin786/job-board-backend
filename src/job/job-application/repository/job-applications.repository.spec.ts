@@ -9,6 +9,7 @@ import {
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
+import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { JobApplicationRepository } from './job-applications.repository';
 
@@ -38,7 +39,10 @@ describe('JobApplicationRepository', () => {
   });
 
   describe('findRecentApplicants', () => {
-    const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
+    const owner: EmployerJobOwner = {
+      schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+      managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
+    };
 
     const jobApplication = {
       jobApplicationId: 'application-1',
@@ -92,28 +96,28 @@ describe('JobApplicationRepository', () => {
     it('returns entities with the total count from getManyAndCount', async () => {
       const queryBuilder = mockQueryBuilder([jobApplication], 7);
 
-      await expect(
-        repository.findRecentApplicants(schoolId, {}),
-      ).resolves.toEqual([[jobApplication], 7]);
+      await expect(repository.findRecentApplicants(owner, {})).resolves.toEqual(
+        [[jobApplication], 7],
+      );
       expect(queryBuilder.getManyAndCount).toHaveBeenCalledTimes(1);
     });
 
     it('returns an empty page when there are no applicants', async () => {
       mockQueryBuilder();
 
-      await expect(
-        repository.findRecentApplicants(schoolId, {}),
-      ).resolves.toEqual([[], 0]);
+      await expect(repository.findRecentApplicants(owner, {})).resolves.toEqual(
+        [[], 0],
+      );
     });
 
-    it('scopes to the school and excludes draft applications', async () => {
+    it("scopes to the employer's jobs and excludes draft applications", async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, {});
+      await repository.findRecentApplicants(owner, {});
 
       expect(queryBuilder.where).toHaveBeenCalledWith(
-        'job.schoolId = :schoolId',
-        { schoolId },
+        EMPLOYER_JOB_SCOPE,
+        owner,
       );
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
         'jobApplication.status != :draftStatus',
@@ -124,7 +128,7 @@ describe('JobApplicationRepository', () => {
     it('loads the full application with its job, like other repositories', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, {});
+      await repository.findRecentApplicants(owner, {});
 
       expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledTimes(1);
       expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
@@ -140,7 +144,7 @@ describe('JobApplicationRepository', () => {
     it('applies search, job and stage filters', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, {
+      await repository.findRecentApplicants(owner, {
         search: 'jane',
         jobId: 'job-1',
         status: JobApplicationStatusEnum.HIRED,
@@ -163,7 +167,7 @@ describe('JobApplicationRepository', () => {
     it('adds no optional filters when none are requested', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, {});
+      await repository.findRecentApplicants(owner, {});
 
       // Only the draft exclusion.
       expect(queryBuilder.andWhere).toHaveBeenCalledTimes(1);
@@ -178,7 +182,7 @@ describe('JobApplicationRepository', () => {
       async (page, limit, skip) => {
         const queryBuilder = mockQueryBuilder();
 
-        await repository.findRecentApplicants(schoolId, { page, limit });
+        await repository.findRecentApplicants(owner, { page, limit });
 
         expect(queryBuilder.skip).toHaveBeenCalledWith(skip);
         expect(queryBuilder.take).toHaveBeenCalledWith(limit);
@@ -190,7 +194,7 @@ describe('JobApplicationRepository', () => {
     it('defaults to the first page with the default limit', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, {});
+      await repository.findRecentApplicants(owner, {});
 
       expect(queryBuilder.skip).toHaveBeenCalledWith(0);
       expect(queryBuilder.take).toHaveBeenCalledWith(10);
@@ -202,7 +206,7 @@ describe('JobApplicationRepository', () => {
     ])('clamps out-of-range pagination %o', async (query, skip, take) => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, query);
+      await repository.findRecentApplicants(owner, query);
 
       expect(queryBuilder.skip).toHaveBeenCalledWith(skip);
       expect(queryBuilder.take).toHaveBeenCalledWith(take);
@@ -211,7 +215,7 @@ describe('JobApplicationRepository', () => {
     it('caps the limit at the maximum page size', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, { limit: 500 });
+      await repository.findRecentApplicants(owner, { limit: 500 });
 
       expect(queryBuilder.take).toHaveBeenCalledWith(100);
     });
@@ -219,7 +223,7 @@ describe('JobApplicationRepository', () => {
     it('sorts by application date, newest first, by default', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, {});
+      await repository.findRecentApplicants(owner, {});
 
       expect(orderByCalls(queryBuilder)).toEqual([
         ['jobApplication.appliedAt', 'DESC', 'NULLS LAST'],
@@ -246,7 +250,7 @@ describe('JobApplicationRepository', () => {
       for (const sortOrder of Object.values(SortOrderEnum)) {
         const queryBuilder = mockQueryBuilder();
 
-        await repository.findRecentApplicants(schoolId, { sortBy, sortOrder });
+        await repository.findRecentApplicants(owner, { sortBy, sortOrder });
 
         // Requested direction applies to every sort column, nulls always
         // last, then the unique id breaks ties between equal values.
@@ -260,7 +264,7 @@ describe('JobApplicationRepository', () => {
     it('sets the order before paginating', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findRecentApplicants(schoolId, {});
+      await repository.findRecentApplicants(owner, {});
 
       expect(
         Math.max(...queryBuilder.addOrderBy.mock.invocationCallOrder),
@@ -270,7 +274,10 @@ describe('JobApplicationRepository', () => {
   });
 
   describe('findApplicants', () => {
-    const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
+    const owner: EmployerJobOwner = {
+      schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+      managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
+    };
 
     const mockQueryBuilder = (
       entities: JobApplicationEntity[] = [],
@@ -307,20 +314,20 @@ describe('JobApplicationRepository', () => {
     it('returns an empty page when there are no applicants', async () => {
       mockQueryBuilder();
 
-      await expect(repository.findApplicants(schoolId, {})).resolves.toEqual([
+      await expect(repository.findApplicants(owner, {})).resolves.toEqual([
         [],
         0,
       ]);
     });
 
-    it("scopes to the employer's school and excludes drafts", async () => {
+    it("scopes to the employer's jobs and excludes drafts", async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicants(schoolId, {});
+      await repository.findApplicants(owner, {});
 
       expect(queryBuilder.where).toHaveBeenCalledWith(
-        'job.schoolId = :schoolId',
-        { schoolId },
+        EMPLOYER_JOB_SCOPE,
+        owner,
       );
       expect(andWhereSql(queryBuilder)).toEqual([
         'jobApplication.status != :draftStatus',
@@ -330,7 +337,7 @@ describe('JobApplicationRepository', () => {
     it('loads the job with each applicant', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicants(schoolId, {});
+      await repository.findApplicants(owner, {});
 
       expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
         'jobApplication.job',
@@ -342,7 +349,7 @@ describe('JobApplicationRepository', () => {
     it('applies job, stage, location, search and date filters', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicants(schoolId, {
+      await repository.findApplicants(owner, {
         jobId: 'job-1',
         stage: JobApplicationStatusEnum.SHORTLISTED,
         search: 'jane',
@@ -376,7 +383,7 @@ describe('JobApplicationRepository', () => {
     it('defaults to newest applications first on the first page', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicants(schoolId, {});
+      await repository.findApplicants(owner, {});
 
       expect(queryBuilder.addOrderBy.mock.calls).toEqual([
         ['jobApplication.appliedAt', 'DESC', 'NULLS LAST'],
@@ -402,7 +409,7 @@ describe('JobApplicationRepository', () => {
       for (const sortOrder of Object.values(SortOrderEnum)) {
         const queryBuilder = mockQueryBuilder();
 
-        await repository.findApplicants(schoolId, { sortBy, sortOrder });
+        await repository.findApplicants(owner, { sortBy, sortOrder });
 
         expect(queryBuilder.addOrderBy.mock.calls).toEqual([
           ...columns.map((column) => [column, sortOrder, 'NULLS LAST']),
@@ -413,7 +420,10 @@ describe('JobApplicationRepository', () => {
   });
 
   describe('findApplicantDetails', () => {
-    const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
+    const owner: EmployerJobOwner = {
+      schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+      managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
+    };
     const jobApplicationId = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
 
     const mockQueryBuilder = (entity: JobApplicationEntity | null = null) => {
@@ -441,21 +451,21 @@ describe('JobApplicationRepository', () => {
       mockQueryBuilder();
 
       await expect(
-        repository.findApplicantDetails(schoolId, jobApplicationId),
+        repository.findApplicantDetails(owner, jobApplicationId),
       ).resolves.toBeNull();
     });
 
-    it("scopes to the id, the employer's school and excludes drafts", async () => {
+    it("scopes to the id, the employer's jobs and excludes drafts", async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicantDetails(schoolId, jobApplicationId);
+      await repository.findApplicantDetails(owner, jobApplicationId);
 
       expect(queryBuilder.where).toHaveBeenCalledWith(
         'jobApplication.jobApplicationId = :jobApplicationId',
         { jobApplicationId },
       );
       expect(queryBuilder.andWhere.mock.calls).toEqual([
-        ['job.schoolId = :schoolId', { schoolId }],
+        [EMPLOYER_JOB_SCOPE, owner],
         [
           'jobApplication.status != :draftStatus',
           { draftStatus: JobApplicationStatusEnum.DRAFT },
@@ -466,7 +476,7 @@ describe('JobApplicationRepository', () => {
     it('joins the job, contact, reviewer and attachments in one query', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicantDetails(schoolId, jobApplicationId);
+      await repository.findApplicantDetails(owner, jobApplicationId);
 
       expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
         'jobApplication.job',
@@ -483,7 +493,7 @@ describe('JobApplicationRepository', () => {
     it('does not select sensitive applicant columns', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicantDetails(schoolId, jobApplicationId);
+      await repository.findApplicantDetails(owner, jobApplicationId);
 
       const selected = [
         ...(queryBuilder.select.mock.calls as [string[]][]),

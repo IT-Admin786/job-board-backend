@@ -99,7 +99,11 @@ describe('JobsService', () => {
       contactId: 'contact-1',
       schoolId: 'school-1',
     } as ContactEntity;
-    const dto = { jobCategoryId: 'category-1', title: 'Math Teacher' };
+    const dto = {
+      jobCategoryId: 'category-1',
+      jobProfileId: 'profile-1',
+      title: 'Math Teacher',
+    };
 
     beforeEach(() => {
       jest
@@ -232,6 +236,38 @@ describe('JobsService', () => {
         );
       });
 
+      it("posts a job at a picked school's address", async () => {
+        jest.spyOn(schoolsService, 'findById').mockResolvedValue({
+          schoolId: 'school-2',
+          addressId: 'school-2-address',
+        } as SchoolEntity);
+        const createSpy = jest.spyOn(jobRepository, 'create');
+
+        await service.createForEmployer(schoolLessEmployer, {
+          ...dto,
+          schoolId: 'school-2',
+          useSchoolAddress: true,
+        });
+
+        expect(createSpy).toHaveBeenCalledWith(
+          expect.objectContaining({
+            schoolId: 'school-2',
+            managerId: 'contact-1',
+            addressId: 'school-2-address',
+          }),
+        );
+      });
+
+      it('rejects a picked school together with an address', async () => {
+        await expect(
+          service.createForEmployer(schoolLessEmployer, {
+            ...dto,
+            schoolId: 'school-2',
+            address,
+          }),
+        ).rejects.toThrow('Send either an address or a school, not both');
+      });
+
       it('rejects a school-less job without a location', async () => {
         await expect(
           service.createForEmployer(schoolLessEmployer, dto),
@@ -250,6 +286,12 @@ describe('JobsService', () => {
           }),
         );
       });
+    });
+
+    it("rejects a school other than the employer's own", async () => {
+      await expect(
+        service.createForEmployer(employer, { ...dto, schoolId: 'school-2' }),
+      ).rejects.toThrow('Jobs can only be posted at your school');
     });
 
     it('rejects a job without a location when the school has no address', async () => {
@@ -384,6 +426,56 @@ describe('JobsService', () => {
       );
 
       expect(updateSpy).toHaveBeenCalled();
+    });
+
+    it('updates a job the employer posted at a school they picked', async () => {
+      jest.spyOn(jobRepository, 'findById').mockResolvedValue({
+        jobId: 'job-1',
+        schoolId: 'school-2',
+        managerId: 'contact-1',
+      } as JobEntity);
+      jest
+        .spyOn(jobRepository, 'findEmployerJobById')
+        .mockResolvedValue({ jobId: 'job-1' } as JobEntity);
+      const updateSpy = jest.spyOn(jobRepository, 'update');
+
+      await service.updateForEmployer(
+        { contactId: 'contact-1', schoolId: null } as ContactEntity,
+        'job-1',
+        { title: 'New' },
+      );
+
+      expect(updateSpy).toHaveBeenCalled();
+    });
+
+    it("moves a school-less employer's job to a picked school's address", async () => {
+      const job = {
+        jobId: 'job-1',
+        schoolId: null,
+        managerId: 'contact-1',
+      } as JobEntity;
+      const school = {
+        schoolId: 'school-2',
+        address: { addressId: 'school-2-address' },
+      } as SchoolEntity;
+      jest.spyOn(jobRepository, 'findById').mockResolvedValue(job);
+      jest.spyOn(schoolsService, 'findById').mockResolvedValue(school);
+      jest
+        .spyOn(jobRepository, 'findEmployerJobById')
+        .mockResolvedValue({ jobId: 'job-1' } as JobEntity);
+      const updateSpy = jest.spyOn(jobRepository, 'update');
+
+      await service.updateForEmployer(
+        { contactId: 'contact-1', schoolId: null } as ContactEntity,
+        'job-1',
+        { schoolId: 'school-2', useSchoolAddress: true },
+      );
+
+      expect(job.schoolId).toBe('school-2');
+      expect(updateSpy).toHaveBeenCalledWith(
+        job,
+        expect.objectContaining({ addressId: 'school-2-address' }),
+      );
     });
 
     it("rejects another school's job as not found", async () => {

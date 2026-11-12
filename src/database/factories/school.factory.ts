@@ -31,6 +31,7 @@ setSeederFactory(SchoolEntity, (meta) => {
   school.contactMobile = seed.contactMobile;
   school.districtId = districtId;
   school.addressId = addressId;
+  school.verifiedAt = new Date();
 
   return school;
 });

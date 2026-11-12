@@ -42,6 +42,13 @@ export class SchoolResponseDto extends BaseResponseDto {
   @StringField({ description: 'address id', nullable: true })
   addressId: string | null;
 
+  @DateField({
+    description:
+      'when staff verified the school; null for one an employer added',
+    nullable: true,
+  })
+  verifiedAt: Date | null;
+
   @ApiProperty({ type: AddressResponseDto })
   address: AddressResponseDto;
 
