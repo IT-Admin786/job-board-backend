@@ -6,3 +6,4 @@ export * from './base-languages.entity';
 export * from './base-references.entity';
 export * from './base-certifications.entity';
 export * from './base-option.entity';
+export * from './base-job-screening-question.entity';
