@@ -1,0 +1,158 @@
+import {
+  BadRequestException,
+  ConflictException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+
+import { JobProfilesService } from '@/job/job-profiles/service';
+import {
+  CreateJobScreeningQuestionTemplateDto,
+  FindJobScreeningQuestionTemplateDto,
+  UpdateJobScreeningQuestionTemplateDto,
+} from '@/job/job-screening-question-templates/dto';
+import { JobScreeningQuestionTemplateRepository } from '@/job/job-screening-question-templates/repository';
+import { JobScreeningQuestionTemplateFindOne } from '@/job/job-screening-question-templates/types';
+import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
+import { handleForeignKeyNotFound } from '@/shared/utils';
+
+@Injectable()
+export class JobScreeningQuestionTemplatesService {
+  constructor(
+    private readonly jobScreeningQuestionTemplateRepository: JobScreeningQuestionTemplateRepository,
+    private readonly jobProfilesService: JobProfilesService,
+    private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
+  ) {}
+
+  async findAll(dto: FindJobScreeningQuestionTemplateDto) {
+    const [jobScreeningQuestionTemplates, total] =
+      await this.jobScreeningQuestionTemplateRepository.findAll(dto);
+
+    return { data: jobScreeningQuestionTemplates, total };
+  }
+
+  async findById(jobScreeningQuestionTemplateId: string) {
+    const jobScreeningQuestionTemplate =
+      await this.jobScreeningQuestionTemplateRepository.findById(
+        jobScreeningQuestionTemplateId,
+      );
+
+    if (!jobScreeningQuestionTemplate) {
+      throw new NotFoundException('Screening question template not found');
+    }
+
+    return jobScreeningQuestionTemplate;
+  }
+
+  async create(dto: CreateJobScreeningQuestionTemplateDto) {
+    await handleForeignKeyNotFound(
+      () => this.jobProfilesService.findById(dto.jobProfileId),
+      'Job profile not found',
+    );
+
+    if (dto.jobScreeningQuestionTypeId) {
+      await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+    }
+
+    await this.checkExistingJobScreeningQuestionTemplate({
+      jobProfileId: dto.jobProfileId,
+      question: dto.question,
+    });
+
+    return this.jobScreeningQuestionTemplateRepository.create(dto);
+  }
+
+  async update(
+    jobScreeningQuestionTemplateId: string,
+    dto: UpdateJobScreeningQuestionTemplateDto,
+  ) {
+    const jobScreeningQuestionTemplate = await this.findById(
+      jobScreeningQuestionTemplateId,
+    );
+
+    if (
+      dto.jobScreeningQuestionTypeId &&
+      dto.jobScreeningQuestionTypeId !==
+        jobScreeningQuestionTemplate.jobScreeningQuestionTypeId
+    ) {
+      // findById loads the type relation, and on save TypeORM takes the
+      // foreign key from the relation, so it is swapped for the new type.
+      jobScreeningQuestionTemplate.jobScreeningQuestionType =
+        await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+    }
+
+    if (dto.question) {
+      await this.checkExistingJobScreeningQuestionTemplate(
+        {
+          jobProfileId: jobScreeningQuestionTemplate.jobProfileId,
+          question: dto.question,
+        },
+        jobScreeningQuestionTemplateId,
+      );
+    }
+
+    return this.jobScreeningQuestionTemplateRepository.update(
+      jobScreeningQuestionTemplate,
+      dto,
+    );
+  }
+
+  async delete(jobScreeningQuestionTemplateId: string) {
+    await this.findById(jobScreeningQuestionTemplateId);
+    return this.jobScreeningQuestionTemplateRepository.delete(
+      jobScreeningQuestionTemplateId,
+    );
+  }
+
+  async restore(jobScreeningQuestionTemplateId: string) {
+    const jobScreeningQuestionTemplate =
+      await this.jobScreeningQuestionTemplateRepository.findById(
+        jobScreeningQuestionTemplateId,
+        true,
+      );
+
+    if (!jobScreeningQuestionTemplate) {
+      throw new NotFoundException('Screening question template not found');
+    }
+
+    return this.jobScreeningQuestionTemplateRepository.restore(
+      jobScreeningQuestionTemplateId,
+    );
+  }
+
+  // ====== Helper functions ======
+
+  // Templates can't point at an inactive question type.
+  async checkQuestionType(
+    jobScreeningQuestionTypeId: string,
+  ): Promise<JobScreeningQuestionTypeEntity> {
+    const jobScreeningQuestionType = await handleForeignKeyNotFound(
+      () =>
+        this.jobScreeningQuestionTypesService.findById(
+          jobScreeningQuestionTypeId,
+        ),
+      'Screening question type not found',
+    );
+
+    if (jobScreeningQuestionType.deactivatedAt) {
+      throw new BadRequestException('Screening question type is inactive');
+    }
+
+    return jobScreeningQuestionType;
+  }
+
+  async checkExistingJobScreeningQuestionTemplate(
+    dto: JobScreeningQuestionTemplateFindOne,
+    ignoreId?: string,
+  ) {
+    const existingJobScreeningQuestionTemplate =
+      await this.jobScreeningQuestionTemplateRepository.findOne(dto, ignoreId);
+
+    if (existingJobScreeningQuestionTemplate !== null) {
+      throw new ConflictException(
+        'This question is already added to the job profile',
+      );
+    }
+  }
+}
