@@ -3,11 +3,14 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
 import { JobProfileEntity } from '@/job/job-profiles/entity';
+import { JobScreeningQuestionOptionTemplateEntity } from '@/job/job-screening-question-option-templates/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { JobScreeningTemplateIdealAnswerEntity } from '@/job/job-screening-template-ideal-answers/entity';
 import { UuidColumn } from '@/shared/decorators';
 import { BaseJobScreeningQuestionEntity } from '@/shared/entity';
 
@@ -48,4 +51,16 @@ export class JobScreeningQuestionTemplateEntity extends BaseJobScreeningQuestion
   )
   @JoinColumn({ name: 'job_screening_question_type_id' })
   jobScreeningQuestionType: JobScreeningQuestionTypeEntity | null;
+
+  @OneToMany(
+    () => JobScreeningQuestionOptionTemplateEntity,
+    (option) => option.jobScreeningQuestionTemplate,
+  )
+  options: JobScreeningQuestionOptionTemplateEntity[];
+
+  @OneToMany(
+    () => JobScreeningTemplateIdealAnswerEntity,
+    (idealAnswer) => idealAnswer.jobScreeningQuestionTemplate,
+  )
+  idealAnswers: JobScreeningTemplateIdealAnswerEntity[];
 }
