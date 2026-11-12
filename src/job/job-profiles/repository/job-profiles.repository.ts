@@ -20,10 +20,7 @@ export class JobProfileRepository {
   ) {}
 
   async findAll(dto: FindJobProfileDto) {
-    const queryBuilder = this.repository
-      .createQueryBuilder('jobProfile')
-      .leftJoin('jobProfile.category', 'category')
-      .addSelect(['category.jobCategoryId', 'category.name']);
+    const queryBuilder = this.repository.createQueryBuilder('jobProfile');
 
     if (dto.search) {
       queryBuilder.andWhere('jobProfile.name ILIKE :search', {
@@ -39,7 +36,19 @@ export class JobProfileRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    return queryBuilder
+      .setFindOptions({
+        relations: {
+          category: true,
+        },
+        select: {
+          category: {
+            jobCategoryId: true,
+            name: true,
+          },
+        },
+      })
+      .getManyAndCount();
   }
 
   async findOne(dto: JobProfileFindOne, ignoreId?: string) {

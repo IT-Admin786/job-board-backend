@@ -182,10 +182,14 @@ export class SchoolsService {
     return schools;
   }
 
+  // Schools staff add are verified straight away.
   async create(dto: CreateSchoolDto) {
     await this.checkExistingSchool({ name: dto.name });
 
-    return await this.schoolRepository.create(dto);
+    return await this.schoolRepository.create({
+      ...dto,
+      verifiedAt: new Date(),
+    });
   }
 
   // Unverified until staff review it. Many schools share a name, so only the
@@ -203,7 +207,6 @@ export class SchoolsService {
       slug,
       addressId: address.addressId,
       districtId: dto.districtId,
-      verifiedAt: null,
     });
 
     return this.findById(school.schoolId);

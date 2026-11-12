@@ -1,17 +1,17 @@
 import { ApiProperty } from '@nestjs/swagger';
 
 import { PublicJobCategoryResponseDto } from '@/job/job-categories/dto';
-import { DateField } from '@/shared/decorators';
+import { DateField, StringField, UuidField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobProfileResponseDto extends BaseResponseDto {
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @StringField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobProfileId: string;
 
-  @ApiProperty({ example: 'Software Engineer' })
+  @StringField({ example: 'Software Engineer' })
   name: string;
 
-  @ApiProperty({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
+  @UuidField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
   jobCategoryId: string;
 
   // Joined by the job profile endpoints, not where a profile is embedded in a job.

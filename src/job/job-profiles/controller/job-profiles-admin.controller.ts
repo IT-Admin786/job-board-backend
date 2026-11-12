@@ -44,7 +44,7 @@ export class JobProfilesController {
   )
   async findAll(
     @Query() dto: FindJobProfileDto,
-  ): Promise<ApiPaginationResponseDto<JobProfileEntity>> {
+  ): Promise<ApiPaginationResponseDto<JobProfileResponseDto>> {
     const { data, total } = await this.jobProfilesService.findAll(dto);
 
     return {

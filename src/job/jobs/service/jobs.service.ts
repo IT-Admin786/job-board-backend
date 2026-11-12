@@ -263,7 +263,7 @@ export class JobsService {
     } else if (useSchoolAddress) {
       const school = await this.findJobSchool(
         employer,
-        employer.schoolId ? schoolId : (schoolId ?? job.schoolId ?? undefined),
+        schoolId ?? job.schoolId ?? undefined,
       );
 
       if (!school?.address) {
