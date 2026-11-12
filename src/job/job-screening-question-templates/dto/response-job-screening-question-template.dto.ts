@@ -1,7 +1,9 @@
 import { ApiProperty, IntersectionType } from '@nestjs/swagger';
 
+import { PublicJobScreeningQuestionOptionTemplateResponseDto } from '@/job/job-screening-question-option-templates/dto';
 import { PublicJobScreeningQuestionTypeResponseDto } from '@/job/job-screening-question-types/dto';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import { PublicJobScreeningTemplateIdealAnswerResponseDto } from '@/job/job-screening-template-ideal-answers/dto';
 import { BooleanField, StringField, UuidField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
@@ -36,7 +38,22 @@ export class JobScreeningQuestionTemplateResponseDto extends IntersectionType(
   PublicJobScreeningQuestionTemplateResponseDto,
 ) {}
 
-export class JobScreeningQuestionTemplateDetailResponseDto extends JobScreeningQuestionTemplateResponseDto {
+export class JobScreeningQuestionTemplateListResponseDto extends JobScreeningQuestionTemplateResponseDto {
+  @ApiProperty({
+    type: [PublicJobScreeningQuestionOptionTemplateResponseDto],
+    description:
+      'Options of the template. Empty unless the input is radio or checkbox',
+  })
+  options: PublicJobScreeningQuestionOptionTemplateResponseDto[];
+
+  @ApiProperty({
+    type: [PublicJobScreeningTemplateIdealAnswerResponseDto],
+    description: 'Ideal answers of the template',
+  })
+  idealAnswers: PublicJobScreeningTemplateIdealAnswerResponseDto[];
+}
+
+export class JobScreeningQuestionTemplateDetailResponseDto extends JobScreeningQuestionTemplateListResponseDto {
   @ApiProperty({
     type: PublicJobScreeningQuestionTypeResponseDto,
     nullable: true,

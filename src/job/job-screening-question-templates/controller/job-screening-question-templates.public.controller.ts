@@ -4,7 +4,7 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import {
   FindJobScreeningQuestionTemplateDto,
   JobScreeningQuestionTemplateDetailResponseDto,
-  JobScreeningQuestionTemplateResponseDto,
+  JobScreeningQuestionTemplateListResponseDto,
 } from '@/job/job-screening-question-templates/dto';
 import { JobScreeningQuestionTemplatesService } from '@/job/job-screening-question-templates/service';
 import {
@@ -30,13 +30,13 @@ export class JobScreeningQuestionTemplatesPublicController {
     summary: 'Find job screening question templates based on filters',
   })
   @ApiPaginationResponse(
-    JobScreeningQuestionTemplateResponseDto,
+    JobScreeningQuestionTemplateListResponseDto,
     'Screening question templates retrieved',
   )
   async findAll(
     @Query() dto: FindJobScreeningQuestionTemplateDto,
   ): Promise<
-    ApiPaginationResponseDto<JobScreeningQuestionTemplateResponseDto>
+    ApiPaginationResponseDto<JobScreeningQuestionTemplateListResponseDto>
   > {
     const { data, total } =
       await this.jobScreeningQuestionTemplatesService.findAll(dto);

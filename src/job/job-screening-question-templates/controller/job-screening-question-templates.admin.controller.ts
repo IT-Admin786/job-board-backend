@@ -14,6 +14,7 @@ import {
   CreateJobScreeningQuestionTemplateDto,
   FindJobScreeningQuestionTemplateDto,
   JobScreeningQuestionTemplateDetailResponseDto,
+  JobScreeningQuestionTemplateListResponseDto,
   JobScreeningQuestionTemplateResponseDto,
   UpdateJobScreeningQuestionTemplateDto,
 } from '@/job/job-screening-question-templates/dto';
@@ -41,13 +42,13 @@ export class JobScreeningQuestionTemplatesAdminController {
     summary: 'Find job screening question templates based on filters',
   })
   @ApiPaginationResponse(
-    JobScreeningQuestionTemplateResponseDto,
+    JobScreeningQuestionTemplateListResponseDto,
     'Screening question templates retrieved',
   )
   async findAll(
     @Query() dto: FindJobScreeningQuestionTemplateDto,
   ): Promise<
-    ApiPaginationResponseDto<JobScreeningQuestionTemplateResponseDto>
+    ApiPaginationResponseDto<JobScreeningQuestionTemplateListResponseDto>
   > {
     const { data, total } =
       await this.jobScreeningQuestionTemplatesService.findAll(dto);

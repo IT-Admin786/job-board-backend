@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { FindJobScreeningQuestionTemplateDto } from '@/job/job-screening-question-templates/dto';
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import {
   JobScreeningQuestionTemplateCreate,
+  JobScreeningQuestionTemplateExistsOptions,
   JobScreeningQuestionTemplateFindOne,
   JobScreeningQuestionTemplateUpdate,
 } from '@/job/job-screening-question-templates/types';
@@ -19,9 +20,13 @@ export class JobScreeningQuestionTemplateRepository {
   ) {}
 
   async findAll(dto: FindJobScreeningQuestionTemplateDto) {
-    const queryBuilder = this.repository.createQueryBuilder(
-      'jobScreeningQuestionTemplate',
-    );
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobScreeningQuestionTemplate')
+      .leftJoinAndSelect('jobScreeningQuestionTemplate.options', 'option')
+      .leftJoinAndSelect(
+        'jobScreeningQuestionTemplate.idealAnswers',
+        'idealAnswer',
+      );
 
     if (dto.jobProfileId) {
       queryBuilder.andWhere(
@@ -49,7 +54,29 @@ export class JobScreeningQuestionTemplateRepository {
     return queryBuilder.getManyAndCount();
   }
 
-  async findOne(dto: JobScreeningQuestionTemplateFindOne, ignoreId?: string) {
+  // Existence checks only, so no relations are loaded.
+  async exists(
+    jobScreeningQuestionTemplateId: string,
+    {
+      withDeleted = false,
+      questionInputTypes,
+    }: JobScreeningQuestionTemplateExistsOptions = {},
+  ) {
+    return this.repository.exists({
+      where: {
+        jobScreeningQuestionTemplateId,
+        ...(questionInputTypes && {
+          questionInputType: In(questionInputTypes),
+        }),
+      },
+      withDeleted,
+    });
+  }
+
+  async existsByQuestion(
+    dto: JobScreeningQuestionTemplateFindOne,
+    ignoreId?: string,
+  ) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobScreeningQuestionTemplate')
       .andWhere('jobScreeningQuestionTemplate.jobProfileId = :jobProfileId', {
@@ -66,7 +93,7 @@ export class JobScreeningQuestionTemplateRepository {
       );
     }
 
-    return queryBuilder.getOne();
+    return queryBuilder.getExists();
   }
 
   async findById(
@@ -75,7 +102,11 @@ export class JobScreeningQuestionTemplateRepository {
   ) {
     return this.repository.findOne({
       where: { jobScreeningQuestionTemplateId },
-      relations: { jobScreeningQuestionType: true },
+      relations: {
+        jobScreeningQuestionType: true,
+        options: true,
+        idealAnswers: true,
+      },
       withDeleted,
     });
   }

@@ -12,7 +12,10 @@ import {
   UpdateJobScreeningQuestionTemplateDto,
 } from '@/job/job-screening-question-templates/dto';
 import { JobScreeningQuestionTemplateRepository } from '@/job/job-screening-question-templates/repository';
-import { JobScreeningQuestionTemplateFindOne } from '@/job/job-screening-question-templates/types';
+import {
+  JobScreeningQuestionTemplateExistsOptions,
+  JobScreeningQuestionTemplateFindOne,
+} from '@/job/job-screening-question-templates/types';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -43,6 +46,17 @@ export class JobScreeningQuestionTemplatesService {
     }
 
     return jobScreeningQuestionTemplate;
+  }
+
+  // For other modules that only need to know the template is there.
+  async exists(
+    jobScreeningQuestionTemplateId: string,
+    options?: JobScreeningQuestionTemplateExistsOptions,
+  ) {
+    return this.jobScreeningQuestionTemplateRepository.exists(
+      jobScreeningQuestionTemplateId,
+      options,
+    );
   }
 
   async create(dto: CreateJobScreeningQuestionTemplateDto) {
@@ -99,22 +113,16 @@ export class JobScreeningQuestionTemplatesService {
   }
 
   async delete(jobScreeningQuestionTemplateId: string) {
-    await this.findById(jobScreeningQuestionTemplateId);
+    await this.checkExists(jobScreeningQuestionTemplateId);
     return this.jobScreeningQuestionTemplateRepository.delete(
       jobScreeningQuestionTemplateId,
     );
   }
 
   async restore(jobScreeningQuestionTemplateId: string) {
-    const jobScreeningQuestionTemplate =
-      await this.jobScreeningQuestionTemplateRepository.findById(
-        jobScreeningQuestionTemplateId,
-        true,
-      );
-
-    if (!jobScreeningQuestionTemplate) {
-      throw new NotFoundException('Screening question template not found');
-    }
+    await this.checkExists(jobScreeningQuestionTemplateId, {
+      withDeleted: true,
+    });
 
     return this.jobScreeningQuestionTemplateRepository.restore(
       jobScreeningQuestionTemplateId,
@@ -122,6 +130,17 @@ export class JobScreeningQuestionTemplatesService {
   }
 
   // ====== Helper functions ======
+
+  async checkExists(
+    jobScreeningQuestionTemplateId: string,
+    options?: JobScreeningQuestionTemplateExistsOptions,
+  ) {
+    const isExists = await this.exists(jobScreeningQuestionTemplateId, options);
+
+    if (!isExists) {
+      throw new NotFoundException('Screening question template not found');
+    }
+  }
 
   // Templates can't point at an inactive question type.
   async checkQuestionType(
@@ -146,10 +165,13 @@ export class JobScreeningQuestionTemplatesService {
     dto: JobScreeningQuestionTemplateFindOne,
     ignoreId?: string,
   ) {
-    const existingJobScreeningQuestionTemplate =
-      await this.jobScreeningQuestionTemplateRepository.findOne(dto, ignoreId);
+    const isExists =
+      await this.jobScreeningQuestionTemplateRepository.existsByQuestion(
+        dto,
+        ignoreId,
+      );
 
-    if (existingJobScreeningQuestionTemplate !== null) {
+    if (isExists) {
       throw new ConflictException(
         'This question is already added to the job profile',
       );
