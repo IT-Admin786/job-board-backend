@@ -9,7 +9,12 @@ import { GlobalModule } from './global/global.module';
 import { JobModule } from './job/job.module';
 import { PaymentModule } from './payment/payment.module';
 import { SchoolModule } from './school/school.module';
-import { EmailModule, FileUploadModule } from './shared/modules';
+import {
+  EmailModule,
+  FileUploadModule,
+  NotificationModule,
+  QueueModule,
+} from './shared/modules';
 import { AuthenticationModule } from './shared/modules/authentication';
 import { LoggingModule } from './shared/modules/logging/logging.module';
 import { SubscriptionModule } from './subscription/subscription.module';
@@ -40,6 +45,8 @@ import { SubscriptionModule } from './subscription/subscription.module';
     GlobalModule,
     FileUploadModule,
     EmailModule,
+    QueueModule,
+    NotificationModule,
     BlogModule,
     LoggingModule,
   ],

@@ -221,6 +221,14 @@ export class ContactsService {
     await this.contactRepository.update(contact, { roleId: role.roleId });
   }
 
+  // Everyone who should hear about the school's job applications.
+  async findActiveEmployersBySchool(schoolId: string) {
+    return this.contactRepository.findActiveEmployersBySchool(
+      schoolId,
+      EMPLOYER_ROLE,
+    );
+  }
+
   // Expects the contact to be loaded with its role (e.g. findOneById()).
   isEmployer(contact: ContactEntity) {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;

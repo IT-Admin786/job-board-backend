@@ -149,6 +149,24 @@ export class ContactRepository {
     return queryBuilder;
   }
 
+  // Active employers of a school, each with only their primary email (if
+  // any) loaded into emails.
+  findActiveEmployersBySchool(schoolId: string, employerRole: string) {
+    return this.repository
+      .createQueryBuilder('contact')
+      .innerJoin('contact.role', 'role', 'LOWER(role.name) = :employerRole', {
+        employerRole,
+      })
+      .leftJoinAndSelect(
+        'contact.emails',
+        'email',
+        'email.isPrimary = TRUE AND email.deletedAt IS NULL',
+      )
+      .where('contact.schoolId = :schoolId', { schoolId })
+      .andWhere('contact.deactivatedAt IS NULL')
+      .getMany();
+  }
+
   findOneById(id: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: {

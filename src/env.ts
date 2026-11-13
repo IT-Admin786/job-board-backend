@@ -176,6 +176,12 @@ export const serverSchema = {
   SERVICE_NAME: stringSchema.min(1).default('job-board-api'),
   LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.DEBUG),
   LOG_DIR: stringSchema.min(1).default('./logs'),
+
+  // Redis - backs the BullMQ queues (see src/shared/modules/queue).
+  REDIS_HOST: stringSchema.min(1).default('localhost'),
+  REDIS_PORT: z.coerce.number().int().positive().default(6379),
+  REDIS_PASSWORD: z.string().optional(),
+  REDIS_DB: z.coerce.number().int().min(0).default(0),
 };
 
 export const env = createEnv({

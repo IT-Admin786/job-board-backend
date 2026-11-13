@@ -1,0 +1,77 @@
+import type { MailCategoryEnum, MailTemplateVariables } from './email';
+
+// Where a notification is delivered. Every value needs a channel class in
+// NotificationModule's channel map - TypeScript enforces it.
+export enum NotificationChannelEnum {
+  DATABASE = 'database',
+  MAIL = 'mail',
+}
+
+// What happened. The single notification enum for every module: stored on
+// common.notifications.type (so the frontend can pick an icon/link per type)
+// and also used as the name of the common.email_templates row a
+// notification's email is rendered from.
+export enum NotificationEnum {
+  // To the employers of the job's school when a candidate applies.
+  JOB_APPLICATION_RECEIVED = 'job_application_received',
+  // To the candidate when their application is submitted.
+  JOB_APPLICATION_CONFIRMATION = 'job_application_confirmation',
+  // To the candidate when the application is shortlisted, hired or rejected.
+  JOB_APPLICATION_STATUS_CHANGED = 'job_application_status_changed',
+}
+
+// Who a notification goes to. The database channel needs contactId or
+// staffId (an account to show it to), the mail channel needs email - a
+// recipient without them is skipped by that channel.
+export type NotificationRecipient = {
+  contactId?: string;
+  staffId?: string;
+  email?: string;
+  name?: string;
+};
+
+// Plain JSON only - it is stored in Redis and in the data jsonb column.
+export type NotificationData = Record<string, string | number | boolean | null>;
+
+export type DatabaseNotificationMessage = {
+  title: string;
+  body?: string;
+  data?: NotificationData;
+};
+
+export type MailNotificationMessage = {
+  category: MailCategoryEnum;
+  // Unique name of an active row in common.email_templates.
+  template: string;
+  variables?: MailTemplateVariables;
+};
+
+// Messages per channel, rendered before the job is queued.
+export type NotificationMessageMap = {
+  [NotificationChannelEnum.DATABASE]: DatabaseNotificationMessage;
+  [NotificationChannelEnum.MAIL]: MailNotificationMessage;
+};
+
+// Payload of one queued job: one recipient on one channel.
+export type NotificationJobData<
+  TChannel extends NotificationChannelEnum = NotificationChannelEnum,
+> = {
+  type: NotificationEnum;
+  channel: TChannel;
+  recipient: NotificationRecipient;
+  message: NotificationMessageMap[TChannel];
+};
+
+export interface NotificationChannel<
+  TChannel extends NotificationChannelEnum = NotificationChannelEnum,
+> {
+  // Throws to let the queue retry. Throw UnrecoverableError (bullmq) for a
+  // failure that a retry can't fix.
+  send(job: NotificationJobData<TChannel>): Promise<void>;
+}
+
+// The channel instances the processor dispatches to, one per channel.
+export type NotificationChannels = Record<
+  NotificationChannelEnum,
+  NotificationChannel
+>;

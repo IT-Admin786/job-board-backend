@@ -10,6 +10,7 @@ import {
   EducationLevel,
   InputTypesEnum,
   LanguageAbilityEnum,
+  MailTemplateVariableTypeEnum,
 } from '@/shared/types';
 import { GenderEnum } from '@/shared/types/contact';
 
@@ -202,4 +203,17 @@ export type SystemConfigSeed = {
   configValue: string;
   inputType: InputTypesEnum;
   description: string;
+};
+
+export type EmailTemplateSeed = {
+  name: string;
+  description: string;
+  subject: string;
+  html: string;
+  text: string;
+  variables: {
+    name: string;
+    type: MailTemplateVariableTypeEnum;
+    isRequired: boolean;
+  }[];
 };

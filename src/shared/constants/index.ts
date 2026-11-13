@@ -8,3 +8,4 @@ export * from './location';
 export * from './excel';
 export * from './job';
 export * from './auth';
+export * from './notification';

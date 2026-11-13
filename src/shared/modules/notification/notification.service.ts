@@ -1,0 +1,118 @@
+import { InjectQueue } from '@nestjs/bullmq';
+import { Injectable } from '@nestjs/common';
+import { Queue } from 'bullmq';
+import { PinoLogger } from 'nestjs-pino';
+
+import { NOTIFICATION_QUEUE } from '@/shared/constants';
+import {
+  NotificationChannelEnum,
+  type NotificationJobData,
+  type NotificationMessageMap,
+  type NotificationRecipient,
+} from '@/shared/types';
+import { Notification } from './notification';
+
+@Injectable()
+export class NotificationService {
+  constructor(
+    @InjectQueue(NOTIFICATION_QUEUE)
+    private readonly queue: Queue<NotificationJobData>,
+    private readonly logger: PinoLogger,
+  ) {
+    this.logger.setContext(NotificationService.name);
+  }
+
+  // Queues one job per recipient and channel; the processor delivers them.
+  // Never throws: a notification that can't be queued is logged, so the
+  // action that triggered it (e.g. applying for a job) still succeeds.
+  async send(
+    recipients: NotificationRecipient | NotificationRecipient[],
+    notification: Notification,
+  ): Promise<void> {
+    try {
+      const jobs: { name: string; data: NotificationJobData }[] = [];
+
+      for (const recipient of Array.isArray(recipients)
+        ? recipients
+        : [recipients]) {
+        for (const data of this.buildJobs(recipient, notification)) {
+          jobs.push({ name: data.type, data });
+        }
+      }
+
+      if (jobs.length === 0) {
+        return;
+      }
+
+      await this.queue.addBulk(jobs);
+
+      this.logger.info({
+        event: 'notification_queued',
+        type: notification.type,
+        jobs: jobs.length,
+      });
+    } catch (error) {
+      this.logger.error({
+        event: 'notification_enqueue_failed',
+        type: notification.type,
+        reason: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  private buildJobs(
+    recipient: NotificationRecipient,
+    notification: Notification,
+  ): NotificationJobData[] {
+    return notification
+      .via(recipient)
+      .filter((channel) => this.canReceive(channel, recipient))
+      .map((channel) => ({
+        type: notification.type,
+        channel,
+        recipient,
+        message: this.render(channel, recipient, notification),
+      }));
+  }
+
+  // A guest candidate has no account for an in-app notification, and an
+  // account may have no email address.
+  private canReceive(
+    channel: NotificationChannelEnum,
+    recipient: NotificationRecipient,
+  ) {
+    switch (channel) {
+      case NotificationChannelEnum.DATABASE:
+        return Boolean(recipient.contactId || recipient.staffId);
+      case NotificationChannelEnum.MAIL:
+        return Boolean(recipient.email);
+    }
+  }
+
+  private render(
+    channel: NotificationChannelEnum,
+    recipient: NotificationRecipient,
+    notification: Notification,
+  ): NotificationMessageMap[NotificationChannelEnum] {
+    const renderers: {
+      [TChannel in NotificationChannelEnum]:
+        | ((
+            recipient: NotificationRecipient,
+          ) => NotificationMessageMap[TChannel])
+        | undefined;
+    } = {
+      [NotificationChannelEnum.DATABASE]:
+        notification.toDatabase?.bind(notification),
+      [NotificationChannelEnum.MAIL]: notification.toMail?.bind(notification),
+    };
+    const renderer = renderers[channel];
+
+    if (!renderer) {
+      throw new Error(
+        `${notification.constructor.name} lists the "${channel}" channel but has no renderer for it`,
+      );
+    }
+
+    return renderer(recipient);
+  }
+}
