@@ -12,6 +12,7 @@ import {
 export const JOB_PROFILES: JobProfileSeed[] = [
   {
     name: 'Special Education Teacher',
+    jobCategory: 'Teacher',
     templates: {
       description:
         '{{school}} is hiring a {{title}} to lead instruction for students with mild to moderate support needs. You will design individualized instruction, write and implement IEPs, and partner with families and general education teachers so every student can access grade-level learning.',
@@ -37,6 +38,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Speech Language Pathologist',
+    jobCategory: 'Nursing / Health',
     templates: {
       description:
         'Join {{school}} as a {{title}} supporting students with communication disorders from preschool through high school. You will assess, plan and deliver speech and language services in individual, small-group and push-in settings.',
@@ -61,9 +63,10 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Paraprofessional Aide',
+    jobCategory: 'Paraprofessional / Aide',
     templates: {
       description:
-        '{{school}} is looking for a caring {{title}} to support students with disabilities in the classroom and on campus. This is a {{contractType}} position working about {{expectedHours}} hours per week alongside a credentialed special education teacher.',
+        '{{school}} is looking for a caring {{title}} to support students with disabilities in the classroom and on campus. You will work alongside a credentialed special education teacher to help every student take part in classroom learning.',
       responsibilities: [
         'Support students one-to-one or in small groups under teacher direction',
         'Implement behavior support plans and collect behavior data',
@@ -84,6 +87,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'School Psychologist',
+    jobCategory: 'Counselor',
     templates: {
       description:
         '{{school}} seeks a {{title}} to provide psychoeducational assessment, counseling and consultation that help students succeed academically, socially and emotionally.',
@@ -108,6 +112,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'School Counselor',
+    jobCategory: 'Counselor',
     templates: {
       description:
         'As a {{title}} at {{school}} you will deliver a comprehensive school counseling program that supports the academic, college and career, and social-emotional development of every student, including students with IEPs and 504 plans.',
@@ -129,6 +134,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'School Nurse',
+    jobCategory: 'Nursing / Health',
     templates: {
       description:
         '{{school}} is hiring a {{title}} to manage student health services, including students with complex medical needs, and to keep the campus healthy and compliant with state health mandates.',
@@ -153,6 +159,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Occupational Therapist',
+    jobCategory: 'Nursing / Health',
     templates: {
       description:
         'Support student independence as an {{title}} at {{school}}. You will evaluate and treat students whose fine motor, sensory processing and self-care needs affect their access to education.',
@@ -175,6 +182,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Board Certified Behavior Analyst',
+    jobCategory: 'Counselor',
     templates: {
       description:
         "{{school}} is seeking a {{title}} to lead the district's applied behavior analysis services, design behavior intervention plans and coach staff to implement them with fidelity.",
@@ -198,6 +206,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Registered Behavior Technician',
+    jobCategory: 'Paraprofessional / Aide',
     templates: {
       description:
         'Work directly with students as a {{title}} at {{school}}, implementing behavior plans designed by our BCBA team in classrooms and on campus.',
@@ -220,6 +229,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Adapted Physical Education Teacher',
+    jobCategory: 'Teacher',
     templates: {
       description:
         '{{school}} is hiring an {{title}} to design and deliver physical education programs for students whose disabilities require modified instruction and equipment.',
@@ -242,6 +252,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Special Education Program Administrator',
+    jobCategory: 'Management',
     templates: {
       description:
         '{{school}} is seeking a {{title}} to oversee special education programs, ensure IDEA compliance and lead a team of teachers, specialists and paraprofessionals.',
@@ -265,6 +276,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Assistive Technology Specialist',
+    jobCategory: 'IT / Technology',
     templates: {
       description:
         'As an {{title}} at {{school}} you will evaluate, configure and train students and staff on assistive technology and AAC devices that give students with disabilities access to the curriculum.',
@@ -286,6 +298,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Special Education Office Coordinator',
+    jobCategory: 'Clerical',
     templates: {
       description:
         '{{school}} is hiring a {{title}} to keep the special education department running smoothly: scheduling IEP meetings, managing records and supporting families.',
@@ -308,6 +321,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'School Custodian',
+    jobCategory: 'Facilities / Maintenance',
     templates: {
       description:
         '{{school}} is hiring a {{title}} to keep classrooms, therapy rooms and common areas clean, safe and accessible for every student.',
@@ -328,6 +342,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Nutrition Services Assistant',
+    jobCategory: 'Food Service',
     templates: {
       description:
         'Help students start the day right as a {{title}} at {{school}}. You will prepare and serve meals, including modified-texture and allergy-safe meals for students with special diets.',
@@ -346,6 +361,7 @@ export const JOB_PROFILES: JobProfileSeed[] = [
   },
   {
     name: 'Teacher of the Deaf and Hard of Hearing',
+    jobCategory: 'Teacher',
     deactivated: true,
     templates: {
       description:
@@ -367,6 +383,8 @@ export const JOB_PROFILES: JobProfileSeed[] = [
 export const JOB_BENEFIT_TEMPLATES: JobBenefitTemplateSeed[] = [
   {
     name: 'Full-Time Certificated Benefits',
+    description:
+      'Benefits for full-time credentialed staff: health coverage, STRS pension, retirement plans, paid leave and professional development.',
     items: [
       'Medical, dental and vision insurance for employee and dependents',
       'State Teachers Retirement System (STRS) pension',
@@ -379,6 +397,8 @@ export const JOB_BENEFIT_TEMPLATES: JobBenefitTemplateSeed[] = [
   },
   {
     name: 'Full-Time Classified Benefits',
+    description:
+      'Benefits for full-time classified staff: health coverage, PERS pension, paid leave, tuition reimbursement and life insurance.',
     items: [
       'Medical, dental and vision insurance',
       'Public Employees Retirement System (PERS) pension',
@@ -389,6 +409,8 @@ export const JOB_BENEFIT_TEMPLATES: JobBenefitTemplateSeed[] = [
   },
   {
     name: 'Part-Time / Hourly Benefits',
+    description:
+      'Benefits for part-time and hourly staff: paid sick leave, a school-day schedule, paid training and wellness programs.',
     items: [
       'Paid sick leave accrual',
       'Flexible schedule aligned to the school day',
@@ -398,6 +420,8 @@ export const JOB_BENEFIT_TEMPLATES: JobBenefitTemplateSeed[] = [
   },
   {
     name: 'Contract Placement Benefits (Every Special Child)',
+    description:
+      'Benefits for contract placements through Every Special Child: weekly pay, day-one health coverage, 401(k) match and CEU support.',
     items: [
       'Weekly pay with direct deposit',
       'Medical, dental and vision insurance from day one',
@@ -410,6 +434,8 @@ export const JOB_BENEFIT_TEMPLATES: JobBenefitTemplateSeed[] = [
   },
   {
     name: 'Summer Extended School Year (ESY) Benefits',
+    description:
+      'Pay details for the four-week summer Extended School Year session, including a paid planning day.',
     deactivated: true,
     items: [
       'Daily rate pay for the 4-week ESY session',

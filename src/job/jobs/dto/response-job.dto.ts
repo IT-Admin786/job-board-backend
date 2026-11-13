@@ -71,36 +71,6 @@ export class JobResponseDto extends BaseResponseDto {
   })
   description: string | null;
 
-  @StringField({
-    example: 'Assist students with individualized education plans.',
-    nullable: true,
-  })
-  responsibilities: string | null;
-
-  @StringField({
-    example: '4+ years of experience in special education.',
-    nullable: true,
-  })
-  requirements: string | null;
-
-  @StringField({
-    example: 'Experience with IEP software is a plus.',
-    nullable: true,
-  })
-  preferredQualifications: string | null;
-
-  @StringField({
-    example: 'Monday to Friday, 8 AM to 3 PM.',
-    nullable: true,
-  })
-  workSchedule: string | null;
-
-  @StringField({
-    example: 'Health insurance, paid time off, and retirement plan.',
-    nullable: true,
-  })
-  benefits: string | null;
-
   @NumberField({ example: 2, nullable: true })
   noOfPositions: number | null;
 

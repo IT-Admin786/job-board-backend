@@ -64,21 +64,6 @@ export class JobEntity extends BaseEntity {
   @Column({ name: 'description', type: 'text', nullable: true })
   description: string | null;
 
-  @Column({ name: 'responsibilities', type: 'text', nullable: true })
-  responsibilities: string | null;
-
-  @Column({ name: 'requirements', type: 'text', nullable: true })
-  requirements: string | null;
-
-  @Column({ name: 'preferred_qualifications', type: 'text', nullable: true })
-  preferredQualifications: string | null;
-
-  @Column({ name: 'work_schedule', type: 'text', nullable: true })
-  workSchedule: string | null;
-
-  @Column({ name: 'benefits', type: 'text', nullable: true })
-  benefits: string | null;
-
   @Column({ name: 'no_of_positions', type: 'int', nullable: true })
   noOfPositions: number | null;
 

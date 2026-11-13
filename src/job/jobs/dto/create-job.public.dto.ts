@@ -77,46 +77,11 @@ export class CreatePublicJobDto {
   schoolId?: string;
 
   @StringField({
-    description: 'job summary',
+    description: 'job description',
     example: 'We are looking for a passionate special education teacher.',
     optional: true,
   })
   description?: string;
-
-  @StringField({
-    description: 'job responsibilities',
-    example: 'Assist students with individualized education plans.',
-    optional: true,
-  })
-  responsibilities?: string;
-
-  @StringField({
-    description: 'job requirements',
-    example: 'Bachelors degree in Education',
-    optional: true,
-  })
-  requirements?: string;
-
-  @StringField({
-    description: 'preferred qualifications',
-    example: 'Experience with IEP software is a plus.',
-    optional: true,
-  })
-  preferredQualifications?: string;
-
-  @StringField({
-    description: 'benefits',
-    example: 'Health insurance, paid time off',
-    optional: true,
-  })
-  benefits?: string;
-
-  @StringField({
-    description: 'work schedule',
-    example: 'Monday to Friday, 9:00 am to 5:00 pm',
-    optional: true,
-  })
-  workSchedule?: string;
 
   @NumberField({
     description: 'number of openings',

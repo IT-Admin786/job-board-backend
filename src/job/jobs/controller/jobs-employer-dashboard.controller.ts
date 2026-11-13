@@ -137,11 +137,14 @@ export class JobsEmployerController {
     @CurrentContact() currentEmployer: ContactEntity,
     @Body() dto: CreatePublicJobDto,
   ): Promise<ApiResponseDto<JobEmployerResponseDto>> {
-    const job = await this.jobsService.createForEmployer(currentEmployer, dto);
+    const { message, job } = await this.jobsService.createForEmployer(
+      currentEmployer,
+      dto,
+    );
 
     return {
       success: true,
-      message: 'Job posted',
+      message: message,
       data: job,
     };
   }
