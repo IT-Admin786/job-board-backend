@@ -163,7 +163,8 @@ export class JobsService {
   async createForEmployer(
     employer: ContactEntity,
     dto: CreatePublicJobDto,
-  ): Promise<JobEmployer> {
+  ): Promise<{ message: string; job: JobEmployer }> {
+    let message = `${dto.title} has been published and is live`;
     if (!employer.schoolId && (await this.isSchoolRequiredToPostJob())) {
       throw new BadRequestException(
         'Set up your school profile before posting a job',
@@ -185,6 +186,9 @@ export class JobsService {
 
     if (!address && !school?.addressId) {
       throw new BadRequestException('Add a location for the job');
+    }
+    if (!school?.verifiedAt) {
+      message = `${dto.title} is awaiting verification, before going live`;
     }
 
     const data: Omit<CreateJobData, 'addressId'> = {
@@ -211,7 +215,7 @@ export class JobsService {
 
     const job = await this.jobRepository.create({ ...data, addressId });
 
-    return await this.findEmployerJob(job.jobId);
+    return { message, job: await this.findEmployerJob(job.jobId) };
   }
 
   // Jobs the employer doesn't own are reported as not found so ids don't leak.

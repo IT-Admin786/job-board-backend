@@ -57,12 +57,15 @@ export type JobProfileTemplatesSeed = {
 
 export type JobProfileSeed = {
   name: string;
+  // Name of a JOB_CATEGORIES entry.
+  jobCategory: string;
   deactivated?: boolean;
   templates: JobProfileTemplatesSeed;
 };
 
 export type JobBenefitTemplateSeed = {
   name: string;
+  description: string;
   items: string[];
   deactivated?: boolean;
 };

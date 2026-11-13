@@ -123,7 +123,7 @@ describe('JobsService', () => {
     it("saves a draft at the school's address, managed by the employer", async () => {
       const createSpy = jest.spyOn(jobRepository, 'create');
 
-      const job = await service.createForEmployer(employer, dto);
+      const { job } = await service.createForEmployer(employer, dto);
 
       expect(createSpy).toHaveBeenCalledWith(
         expect.objectContaining({

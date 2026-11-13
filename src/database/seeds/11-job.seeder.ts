@@ -19,6 +19,7 @@ import {
   resolveFieldTokens,
   toListHtml,
   toParagraphHtml,
+  toSectionsHtml,
 } from '@/database/utils/seed-html';
 import { findDistrictAnchorSchool } from '@/database/utils/seed-queries';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
@@ -135,13 +136,20 @@ export class JobSeeder implements Seeder {
       job.jobProfileId = profile.jobProfileId;
       job.title = row.title;
       job.slug = await buildUniqueSlug(jobRepository, row.title);
-      job.description = toParagraphHtml(escapeHtml(row.description));
-      job.responsibilities = linesToListHtml(row.responsibilities);
-      job.requirements = toListHtml(
-        [row.qualification, `Experience: ${row.experience}`].map(escapeHtml),
-      );
-      job.workSchedule = linesToListHtml(row.workSchedule);
-      job.benefits = linesToListHtml(row.benefits);
+      job.description = toSectionsHtml([
+        ['', toParagraphHtml(escapeHtml(row.description))],
+        ['Responsibilities', linesToListHtml(row.responsibilities)],
+        [
+          'Requirements',
+          toListHtml(
+            [row.qualification, `Experience: ${row.experience}`].map(
+              escapeHtml,
+            ),
+          ),
+        ],
+        ['Work Schedule', linesToListHtml(row.workSchedule)],
+        ['Benefits', linesToListHtml(row.benefits)],
+      ]);
       job.noOfPositions = 1;
       job.locationType = JobLocationTypeEnum.ON_SITE;
       job.contractType =
@@ -285,20 +293,33 @@ export class JobSeeder implements Seeder {
     const resolve = (text: string) => resolveFieldTokens(text, values);
 
     return {
-      description: templates
-        ? toParagraphHtml(resolve(templates.description))
-        : null,
-      responsibilities: templates
-        ? toListHtml(templates.responsibilities.map(resolve))
-        : null,
-      requirements: templates
-        ? toListHtml(templates.requirements.map(resolve))
-        : null,
-      preferredQualifications: templates
-        ? toListHtml(templates.preferredQualifications.map(resolve))
-        : null,
-      benefits: benefits ? toListHtml(benefits.items.map(escapeHtml)) : null,
-      workSchedule: linesToListHtml(seed.workSchedule),
+      description: toSectionsHtml([
+        [
+          '',
+          templates ? toParagraphHtml(resolve(templates.description)) : null,
+        ],
+        [
+          'Responsibilities',
+          templates
+            ? toListHtml(templates.responsibilities.map(resolve))
+            : null,
+        ],
+        [
+          'Requirements',
+          templates ? toListHtml(templates.requirements.map(resolve)) : null,
+        ],
+        [
+          'Preferred Qualifications',
+          templates
+            ? toListHtml(templates.preferredQualifications.map(resolve))
+            : null,
+        ],
+        ['Work Schedule', linesToListHtml(seed.workSchedule)],
+        [
+          'Benefits',
+          benefits ? toListHtml(benefits.items.map(escapeHtml)) : null,
+        ],
+      ]),
     };
   }
 

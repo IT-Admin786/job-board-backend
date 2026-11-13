@@ -35,12 +35,6 @@ export class JobProfileTemplateRepository {
       });
     }
 
-    if (dto.type) {
-      queryBuilder.andWhere('jobProfileTemplate.type = :type', {
-        type: dto.type,
-      });
-    }
-
     if (dto.status === ActiveStatusEnum.INACTIVE) {
       queryBuilder.andWhere('jobProfileTemplate.deactivatedAt IS NOT NULL');
     } else if (dto.status !== ActiveStatusEnum.ALL) {
@@ -66,7 +60,6 @@ export class JobProfileTemplateRepository {
       .andWhere('jobProfileTemplate.jobProfileId = :jobProfileId', {
         jobProfileId: dto.jobProfileId,
       })
-      .andWhere('jobProfileTemplate.type = :type', { type: dto.type })
       .andWhere('jobProfileTemplate.name = :name', { name: dto.name });
 
     if (dto.ignoreId) {

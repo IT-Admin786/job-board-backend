@@ -1,7 +1,5 @@
-import { ApiProperty } from '@nestjs/swagger';
-import { IsEnum, IsNotEmpty, MaxLength } from 'class-validator';
+import { IsNotEmpty, MaxLength } from 'class-validator';
 
-import { JobProfileTemplateTypeEnum } from '@/job/types';
 import { BooleanField, StringField, UuidField } from '@/shared/decorators';
 
 export class CreateJobProfileTemplateDto {
@@ -24,14 +22,6 @@ export class CreateJobProfileTemplateDto {
   @IsNotEmpty()
   @MaxLength(255)
   description: string;
-
-  @ApiProperty({
-    description: 'Type of the job profile template',
-    example: JobProfileTemplateTypeEnum.DESCRIPTION,
-    enum: JobProfileTemplateTypeEnum,
-  })
-  @IsEnum(JobProfileTemplateTypeEnum)
-  type: JobProfileTemplateTypeEnum;
 
   @StringField({
     description: 'Content of the job profile template',
