@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { FindOptionsWhere, Not, Repository } from 'typeorm';
+import { FindOptionsWhere, IsNull, Not, Repository } from 'typeorm';
 
 import { FindStaffDto } from '@/auth/staffs/dto';
 import { StaffEntity } from '@/auth/staffs/entity';
@@ -80,6 +80,16 @@ export class StaffRepository {
         staffId: id,
       },
       withDeleted,
+    });
+  }
+
+  // Null when the staff member is missing, deleted or deactivated.
+  findOneActiveById(id: string) {
+    return this.repository.findOne({
+      where: {
+        staffId: id,
+        deactivatedAt: IsNull(),
+      },
     });
   }
 
