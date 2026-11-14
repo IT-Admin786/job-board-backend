@@ -10,6 +10,7 @@ import {
 
 import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobProfileTemplateEntity } from '@/job/job-profile-templates/entity';
+import { JobScreeningQuestionTemplateGroupEntity } from '@/job/job-screening-question-template-groups/entity';
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { NameColumn, UuidColumn } from '@/shared/decorators';
@@ -49,4 +50,10 @@ export class JobProfileEntity extends BaseEntity {
     (template) => template.profile,
   )
   screeningQuestionTemplates: JobScreeningQuestionTemplateEntity[];
+
+  @OneToMany(
+    () => JobScreeningQuestionTemplateGroupEntity,
+    (group) => group.profile,
+  )
+  screeningQuestionTemplateGroups: JobScreeningQuestionTemplateGroupEntity[];
 }

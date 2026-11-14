@@ -59,6 +59,13 @@ export class JobScreeningQuestionTemplatesService {
     );
   }
 
+  // For other modules that check templates by id; deleted ones are left out.
+  async findAllByIds(jobScreeningQuestionTemplateIds: string[]) {
+    return this.jobScreeningQuestionTemplateRepository.findAllByIds(
+      jobScreeningQuestionTemplateIds,
+    );
+  }
+
   async create(dto: CreateJobScreeningQuestionTemplateDto) {
     await handleForeignKeyNotFound(
       () => this.jobProfilesService.findById(dto.jobProfileId),
