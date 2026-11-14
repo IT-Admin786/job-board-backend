@@ -178,17 +178,20 @@ export class JobScreeningQuestionTemplateGroupRepository {
 
   // ====== Helper functions ======
 
-  // A group with its non-deleted templates (through non-deleted links), and
-  // their non-deleted options and ideal answers. Links are not ordered here:
-  // ordering by a joined column breaks TypeORM's pagination, so the service
-  // sorts the templates by item.createdAt.
+  // A group with its non-deleted links (items), each with its template and
+  // the template's non-deleted options and ideal answers. A link to a deleted
+  // template is left out, so item.jobScreeningQuestionTemplate is never null.
   private withTemplates() {
     return this.repository
       .createQueryBuilder('templateGroup')
       .leftJoinAndSelect(
         'templateGroup.items',
         'item',
-        'item.deletedAt IS NULL',
+        `item.deletedAt IS NULL AND EXISTS (
+          SELECT 1 FROM job.job_screening_question_templates linkedTemplate
+          WHERE linkedTemplate.job_screening_question_template_id = item.job_screening_question_template_id
+            AND linkedTemplate.deleted_at IS NULL
+        )`,
       )
       .leftJoinAndSelect(
         'item.jobScreeningQuestionTemplate',
@@ -205,7 +208,6 @@ export class JobScreeningQuestionTemplateGroupRepository {
         'idealAnswer',
         'idealAnswer.deletedAt IS NULL',
       )
-      .addSelect('item.createdAt')
       .orderBy('templateGroup.name', 'ASC');
   }
 

@@ -21,11 +21,29 @@ export class JobScreeningQuestionTemplateGroupResponseDto extends BaseResponseDt
   description: string | null;
 }
 
+// A link between the group and one of its templates.
+export class JobScreeningQuestionTemplateGroupItemResponseDto {
+  @UuidField({})
+  jobScreeningQuestionTemplateGroupItemId: string;
+
+  @UuidField({})
+  jobScreeningQuestionTemplateGroupId: string;
+
+  @UuidField({})
+  jobScreeningQuestionTemplateId: string;
+
+  @ApiProperty({
+    type: JobScreeningQuestionTemplateListResponseDto,
+    description: 'The template, with its options and ideal answers',
+  })
+  jobScreeningQuestionTemplate: JobScreeningQuestionTemplateListResponseDto;
+}
+
 export class JobScreeningQuestionTemplateGroupDetailResponseDto extends JobScreeningQuestionTemplateGroupResponseDto {
   @ApiProperty({
-    type: [JobScreeningQuestionTemplateListResponseDto],
+    type: [JobScreeningQuestionTemplateGroupItemResponseDto],
     description:
-      'Templates in the group, with their options and ideal answers. Deleted templates are left out',
+      'Links to the templates in the group. Links to deleted templates are left out',
   })
-  templates: JobScreeningQuestionTemplateListResponseDto[];
+  items: JobScreeningQuestionTemplateGroupItemResponseDto[];
 }

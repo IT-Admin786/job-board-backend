@@ -61,25 +61,10 @@ describe('JobScreeningQuestionTemplateGroupsService', () => {
 
   const itemWithTemplate1: JobScreeningQuestionTemplateGroupItemEntity = {
     ...createMock<JobScreeningQuestionTemplateGroupItemEntity>(),
+    jobScreeningQuestionTemplateGroupId: GROUP_ID,
     jobScreeningQuestionTemplateId: TEMPLATE_ID_1,
     jobScreeningQuestionTemplate: template1,
-    createdAt: new Date('2026-11-01T10:00:00Z'),
   };
-
-  const itemWithTemplate2: JobScreeningQuestionTemplateGroupItemEntity = {
-    ...createMock<JobScreeningQuestionTemplateGroupItemEntity>(),
-    jobScreeningQuestionTemplateId: TEMPLATE_ID_2,
-    jobScreeningQuestionTemplate: template2,
-    createdAt: new Date('2026-11-02T10:00:00Z'),
-  };
-
-  // The join condition leaves the template out when it is deleted.
-  const itemWithDeletedTemplate = {
-    ...createMock<JobScreeningQuestionTemplateGroupItemEntity>(),
-    jobScreeningQuestionTemplateId: TEMPLATE_ID_2,
-    jobScreeningQuestionTemplate: null,
-    createdAt: new Date('2026-11-03T10:00:00Z'),
-  } as unknown as JobScreeningQuestionTemplateGroupItemEntity;
 
   beforeEach(async () => {
     const module = await Test.createTestingModule({
@@ -112,25 +97,13 @@ describe('JobScreeningQuestionTemplateGroupsService', () => {
   });
 
   describe('findById', () => {
-    it('returns the templates of the group instead of the join rows', async () => {
-      repository.findById.mockResolvedValue(
-        createGroup({ items: [itemWithTemplate1, itemWithDeletedTemplate] }),
-      );
+    it('returns the group as the repository loaded it', async () => {
+      const loadedGroup = createGroup({ items: [itemWithTemplate1] });
+      repository.findById.mockResolvedValue(loadedGroup);
 
       const group = await service.findById(GROUP_ID);
 
-      expect(group.templates).toEqual([template1]);
-      expect(group).not.toHaveProperty('items');
-    });
-
-    it('returns the templates in the order they were added', async () => {
-      repository.findById.mockResolvedValue(
-        createGroup({ items: [itemWithTemplate2, itemWithTemplate1] }),
-      );
-
-      const group = await service.findById(GROUP_ID);
-
-      expect(group.templates).toEqual([template1, template2]);
+      expect(group).toBe(loadedGroup);
     });
 
     it('throws when the group does not exist', async () => {

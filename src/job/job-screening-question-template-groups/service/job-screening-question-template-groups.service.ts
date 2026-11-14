@@ -11,14 +11,11 @@ import {
   FindJobScreeningQuestionTemplateGroupDto,
   UpdateJobScreeningQuestionTemplateGroupDto,
 } from '@/job/job-screening-question-template-groups/dto';
-import { JobScreeningQuestionTemplateGroupEntity } from '@/job/job-screening-question-template-groups/entity';
 import { JobScreeningQuestionTemplateGroupRepository } from '@/job/job-screening-question-template-groups/repository';
 import {
   JobScreeningQuestionTemplateGroupExistsOptions,
   JobScreeningQuestionTemplateGroupFindOne,
-  JobScreeningQuestionTemplateGroupWithTemplates,
 } from '@/job/job-screening-question-template-groups/types';
-import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobScreeningQuestionTemplatesService } from '@/job/job-screening-question-templates/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
@@ -34,17 +31,10 @@ export class JobScreeningQuestionTemplateGroupsService {
     const [jobScreeningQuestionTemplateGroups, total] =
       await this.jobScreeningQuestionTemplateGroupRepository.findAll(dto);
 
-    return {
-      data: jobScreeningQuestionTemplateGroups.map((group) =>
-        this.toGroupWithTemplates(group),
-      ),
-      total,
-    };
+    return { data: jobScreeningQuestionTemplateGroups, total };
   }
 
-  async findById(
-    jobScreeningQuestionTemplateGroupId: string,
-  ): Promise<JobScreeningQuestionTemplateGroupWithTemplates> {
+  async findById(jobScreeningQuestionTemplateGroupId: string) {
     const jobScreeningQuestionTemplateGroup =
       await this.jobScreeningQuestionTemplateGroupRepository.findById(
         jobScreeningQuestionTemplateGroupId,
@@ -56,7 +46,7 @@ export class JobScreeningQuestionTemplateGroupsService {
       );
     }
 
-    return this.toGroupWithTemplates(jobScreeningQuestionTemplateGroup);
+    return jobScreeningQuestionTemplateGroup;
   }
 
   async create(dto: CreateJobScreeningQuestionTemplateGroupDto) {
@@ -231,26 +221,5 @@ export class JobScreeningQuestionTemplateGroupsService {
     }
 
     return jobScreeningQuestionTemplateGroup;
-  }
-
-  // Replaces the join rows with the templates they point at, in the order
-  // they were added. A link whose template is deleted has no template and is
-  // left out.
-  private toGroupWithTemplates(
-    jobScreeningQuestionTemplateGroup: JobScreeningQuestionTemplateGroupEntity,
-  ): JobScreeningQuestionTemplateGroupWithTemplates {
-    const { items, ...group } = jobScreeningQuestionTemplateGroup;
-    const templates: JobScreeningQuestionTemplateEntity[] = [];
-    const sortedItems = [...(items ?? [])].sort(
-      (first, second) => first.createdAt.getTime() - second.createdAt.getTime(),
-    );
-
-    for (const item of sortedItems) {
-      if (item.jobScreeningQuestionTemplate) {
-        templates.push(item.jobScreeningQuestionTemplate);
-      }
-    }
-
-    return { ...group, templates };
   }
 }
