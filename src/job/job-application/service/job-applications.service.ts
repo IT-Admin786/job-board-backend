@@ -12,8 +12,11 @@ import { JobApplicationActivitiesService } from '@/job/job-application-activitie
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import {
   ApplicantDetailsResponseDto,
+  ApplicantDocumentResponseDto,
   ApplicantScreeningAnswersResponseDto,
+  ApplicantWithDocumentsResponseDto,
   CreateJobApplicationDto,
+  FindApplicantDocumentsDto,
   FindApplicantsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
@@ -26,6 +29,7 @@ import {
   JobApplicationConflictInput,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
@@ -243,6 +247,60 @@ export class JobApplicationsService {
         totalApplicableQuestions,
       },
       questions,
+    };
+  }
+
+  // Every applicant of the employer's jobs (same job scoping as
+  // findApplicants) with their current resume, cover letter and
+  // certifications.
+  async findApplicantsWithDocuments(
+    employer: ContactEntity,
+    dto: FindApplicantDocumentsDto,
+  ): Promise<{ data: ApplicantWithDocumentsResponseDto[]; total: number }> {
+    const [applications, total] =
+      await this.jobApplicationRepository.findApplicantsWithDocuments(
+        this.jobsService.getEmployerJobOwner(employer),
+        dto,
+      );
+
+    const data = applications.map((application) => ({
+      jobApplicationId: application.jobApplicationId,
+      firstName: application.firstName,
+      lastName: application.lastName,
+      email: application.email,
+      appliedAt: application.appliedAt,
+      job: { jobId: application.job.jobId, title: application.job.title },
+      resume: this.toApplicantDocument(application.resume),
+      coverLetter: this.toApplicantDocument(application.coverLetter),
+      certifications: (application.certifications ?? []).map(
+        (certification) => ({
+          jobCertificationId: certification.jobCertificationId,
+          certificationArea: certification.certificationArea,
+          certificationAreaType: certification.areaType?.name ?? null,
+          certificateId: certification.certificateId ?? null,
+          issueDate: certification.issueDate,
+          expirationDate: certification.expirationDate,
+          doesNotExpire: certification.doesNotExpire,
+        }),
+      ),
+    }));
+
+    return { data, total };
+  }
+
+  // Only the file details; the attachment id and resume parse fields stay
+  // internal.
+  private toApplicantDocument(
+    attachment: JobAttachmentEntity | null,
+  ): ApplicantDocumentResponseDto | null {
+    if (!attachment) {
+      return null;
+    }
+
+    return {
+      name: attachment.name,
+      attachmentUrl: attachment.attachmentUrl,
+      createdAt: attachment.createdAt,
     };
   }
 

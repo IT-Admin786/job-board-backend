@@ -7,6 +7,8 @@ import {
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
+import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import {
@@ -922,6 +924,131 @@ describe('JobApplicationsService', () => {
         ),
       ).rejects.toThrow(NotFoundException);
       expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findApplicantsWithDocuments', () => {
+    const employer = {
+      contactId: 'employer-1',
+      schoolId: 'school-1',
+    } as ContactEntity;
+    const owner = { managerId: 'employer-1', schoolId: 'school-1' };
+    const dto = { page: 1, limit: 10 };
+    const attachment = (jobAttachmentId: string): JobAttachmentEntity => ({
+      ...createMock<JobAttachmentEntity>(),
+      jobAttachmentId,
+      name: `${jobAttachmentId}.pdf`,
+      attachmentUrl: `https://cdn.test/${jobAttachmentId}.pdf`,
+      mimeType: 'application/pdf',
+      size: 100,
+      createdAt: new Date('2026-11-14T10:30:00.000Z'),
+    });
+
+    it("returns every applicant of the employer's jobs with their resume, cover letter and certifications", async () => {
+      jobsService.getEmployerJobOwner.mockReturnValue(owner);
+      jobApplicationRepository.findApplicantsWithDocuments.mockResolvedValue([
+        [
+          createJobApplication({
+            firstName: 'Jordan',
+            lastName: 'Taylor',
+            email: 'jordan@example.com',
+            appliedAt: new Date('2026-11-01T00:00:00.000Z'),
+            job: { ...mockJob, title: 'Teacher' },
+            resume: attachment('resume-1'),
+            coverLetter: attachment('cover-1'),
+            certifications: [
+              {
+                ...createMock<JobCertificationEntity>(),
+                jobCertificationId: 'certification-1',
+                certificationArea: 'Special Education',
+                areaType: {
+                  ...createMock<CertificationAreaTypeEntity>(),
+                  name: 'Standard',
+                },
+                certificateId: 'CERT-1',
+                issueDate: null,
+                expirationDate: null,
+                doesNotExpire: true,
+              },
+            ],
+          }),
+          createJobApplication({
+            jobApplicationId: 'application-2',
+            job: { ...mockJob, title: 'Teacher' },
+            resume: attachment('resume-2'),
+            coverLetter: null,
+            certifications: null,
+          }),
+        ],
+        2,
+      ]);
+
+      const { data, total } = await service.findApplicantsWithDocuments(
+        employer,
+        dto,
+      );
+
+      expect(
+        jobApplicationRepository.findApplicantsWithDocuments,
+      ).toHaveBeenCalledWith(owner, dto);
+      expect(total).toBe(2);
+      expect(data[0]).toMatchObject({
+        jobApplicationId: JOB_APPLICATION_ID,
+        firstName: 'Jordan',
+        lastName: 'Taylor',
+        email: 'jordan@example.com',
+        job: { jobId: JOB_ID, title: 'Teacher' },
+        certifications: [
+          {
+            jobCertificationId: 'certification-1',
+            certificationArea: 'Special Education',
+            certificationAreaType: 'Standard',
+            certificateId: 'CERT-1',
+            issueDate: null,
+            expirationDate: null,
+            doesNotExpire: true,
+          },
+        ],
+      });
+      expect(data[0].resume).toEqual({
+        name: 'resume-1.pdf',
+        attachmentUrl: 'https://cdn.test/resume-1.pdf',
+        createdAt: new Date('2026-11-14T10:30:00.000Z'),
+      });
+      expect(data[0].coverLetter?.name).toBe('cover-1.pdf');
+      expect(data[1].resume?.name).toBe('resume-2.pdf');
+      expect(data[1].coverLetter).toBeNull();
+      expect(data[1].certifications).toEqual([]);
+    });
+
+    it('returns a cover letter without a resume', async () => {
+      jobApplicationRepository.findApplicantsWithDocuments.mockResolvedValue([
+        [
+          createJobApplication({
+            job: mockJob,
+            resume: null,
+            coverLetter: attachment('cover-1'),
+            certifications: [],
+          }),
+        ],
+        1,
+      ]);
+
+      const { data } = await service.findApplicantsWithDocuments(employer, dto);
+
+      expect(data[0].resume).toBeNull();
+      expect(data[0].coverLetter?.name).toBe('cover-1.pdf');
+    });
+
+    it('returns an empty page when the employer has no applicants', async () => {
+      jobApplicationRepository.findApplicantsWithDocuments.mockResolvedValue([
+        [],
+        0,
+      ]);
+
+      await expect(
+        service.findApplicantsWithDocuments(employer, dto),
+      ).resolves.toEqual({ data: [], total: 0 });
     });
   });
 

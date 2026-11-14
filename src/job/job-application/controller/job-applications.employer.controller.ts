@@ -11,6 +11,8 @@ import {
   ApplicantDetailsResponseDto,
   ApplicantResponseDto,
   ApplicantScreeningAnswersResponseDto,
+  ApplicantWithDocumentsResponseDto,
+  FindApplicantDocumentsDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
   JobApplicationResponseDto,
@@ -84,6 +86,34 @@ export class JobApplicationsEmployerController {
     return {
       success: true,
       message: 'Recent applicants fetched successfully',
+      data,
+      total,
+    };
+  }
+
+  // Declared before ':jobApplicationId' so 'documents' isn't captured as an id.
+  @Get('documents')
+  @ApiOperation({
+    summary:
+      "List the applicants of the logged in employer's jobs with their resume, cover letter and certifications",
+  })
+  @ApiPaginationResponse(
+    ApplicantWithDocumentsResponseDto,
+    'Applicant documents fetched successfully',
+  )
+  async findAllApplicantDocuments(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Query() dto: FindApplicantDocumentsDto,
+  ): Promise<ApiPaginationResponseDto<ApplicantWithDocumentsResponseDto>> {
+    const { data, total } =
+      await this.jobApplicationsService.findApplicantsWithDocuments(
+        currentEmployer,
+        dto,
+      );
+
+    return {
+      success: true,
+      message: 'Applicant documents fetched successfully',
       data,
       total,
     };
