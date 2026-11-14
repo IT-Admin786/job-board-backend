@@ -9,6 +9,7 @@ import {
 
 import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobScreeningQuestionOptionTemplateEntity } from '@/job/job-screening-question-option-templates/entity';
+import { JobScreeningQuestionTemplateGroupItemEntity } from '@/job/job-screening-question-template-group-items/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningTemplateIdealAnswerEntity } from '@/job/job-screening-template-ideal-answers/entity';
 import { UuidColumn } from '@/shared/decorators';
@@ -63,4 +64,10 @@ export class JobScreeningQuestionTemplateEntity extends BaseJobScreeningQuestion
     (idealAnswer) => idealAnswer.jobScreeningQuestionTemplate,
   )
   idealAnswers: JobScreeningTemplateIdealAnswerEntity[];
+
+  @OneToMany(
+    () => JobScreeningQuestionTemplateGroupItemEntity,
+    (item) => item.jobScreeningQuestionTemplate,
+  )
+  groupItems: JobScreeningQuestionTemplateGroupItemEntity[];
 }
