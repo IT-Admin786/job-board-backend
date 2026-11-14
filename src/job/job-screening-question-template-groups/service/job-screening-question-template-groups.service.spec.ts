@@ -11,41 +11,16 @@ import { JobProfilesService } from '@/job/job-profiles/service';
 import { JobScreeningQuestionTemplateGroupItemEntity } from '@/job/job-screening-question-template-group-items/entity';
 import { JobScreeningQuestionTemplateGroupEntity } from '@/job/job-screening-question-template-groups/entity';
 import { JobScreeningQuestionTemplateGroupRepository } from '@/job/job-screening-question-template-groups/repository';
-import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
-import { JobScreeningQuestionTemplatesService } from '@/job/job-screening-question-templates/service';
 import { JobScreeningQuestionTemplateGroupsService } from './job-screening-question-template-groups.service';
 
 const JOB_PROFILE_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
-const OTHER_JOB_PROFILE_ID = '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a';
 const GROUP_ID = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
-const TEMPLATE_ID_1 = 'b7e2c1d4-5f6a-4b3c-8d9e-0a1b2c3d4e5f';
-const TEMPLATE_ID_2 = 'c8f3d2e5-6a7b-4c4d-9e0f-1b2c3d4e5f6a';
+const TEMPLATE_ID = 'b7e2c1d4-5f6a-4b3c-8d9e-0a1b2c3d4e5f';
 
 describe('JobScreeningQuestionTemplateGroupsService', () => {
   let service: JobScreeningQuestionTemplateGroupsService;
   let repository: DeepMocked<JobScreeningQuestionTemplateGroupRepository>;
   let jobProfilesService: DeepMocked<JobProfilesService>;
-  let templatesService: DeepMocked<JobScreeningQuestionTemplatesService>;
-
-  const template1: JobScreeningQuestionTemplateEntity = {
-    ...createMock<JobScreeningQuestionTemplateEntity>(),
-    jobScreeningQuestionTemplateId: TEMPLATE_ID_1,
-    jobProfileId: JOB_PROFILE_ID,
-    question: 'Can you work weekends?',
-  };
-
-  const template2: JobScreeningQuestionTemplateEntity = {
-    ...createMock<JobScreeningQuestionTemplateEntity>(),
-    jobScreeningQuestionTemplateId: TEMPLATE_ID_2,
-    jobProfileId: JOB_PROFILE_ID,
-    question: 'Are you available on Saturdays?',
-  };
-
-  const templateOfOtherProfile: JobScreeningQuestionTemplateEntity = {
-    ...createMock<JobScreeningQuestionTemplateEntity>(),
-    jobScreeningQuestionTemplateId: TEMPLATE_ID_2,
-    jobProfileId: OTHER_JOB_PROFILE_ID,
-  };
 
   const createGroup = (
     overrides: Partial<JobScreeningQuestionTemplateGroupEntity> = {},
@@ -59,11 +34,10 @@ describe('JobScreeningQuestionTemplateGroupsService', () => {
     ...overrides,
   });
 
-  const itemWithTemplate1: JobScreeningQuestionTemplateGroupItemEntity = {
+  const item: JobScreeningQuestionTemplateGroupItemEntity = {
     ...createMock<JobScreeningQuestionTemplateGroupItemEntity>(),
     jobScreeningQuestionTemplateGroupId: GROUP_ID,
-    jobScreeningQuestionTemplateId: TEMPLATE_ID_1,
-    jobScreeningQuestionTemplate: template1,
+    jobScreeningQuestionTemplateId: TEMPLATE_ID,
   };
 
   beforeEach(async () => {
@@ -78,17 +52,12 @@ describe('JobScreeningQuestionTemplateGroupsService', () => {
           provide: JobProfilesService,
           useValue: createMock<JobProfilesService>(),
         },
-        {
-          provide: JobScreeningQuestionTemplatesService,
-          useValue: createMock<JobScreeningQuestionTemplatesService>(),
-        },
       ],
     }).compile();
 
     service = module.get(JobScreeningQuestionTemplateGroupsService);
     repository = module.get(JobScreeningQuestionTemplateGroupRepository);
     jobProfilesService = module.get(JobProfilesService);
-    templatesService = module.get(JobScreeningQuestionTemplatesService);
 
     jobProfilesService.findById.mockResolvedValue(
       createMock<JobProfileEntity>(),
@@ -98,7 +67,7 @@ describe('JobScreeningQuestionTemplateGroupsService', () => {
 
   describe('findById', () => {
     it('returns the group as the repository loaded it', async () => {
-      const loadedGroup = createGroup({ items: [itemWithTemplate1] });
+      const loadedGroup = createGroup({ items: [item] });
       repository.findById.mockResolvedValue(loadedGroup);
 
       const group = await service.findById(GROUP_ID);
@@ -115,38 +84,27 @@ describe('JobScreeningQuestionTemplateGroupsService', () => {
     });
   });
 
-  describe('create', () => {
-    it('creates the group with its templates', async () => {
-      templatesService.findAllByIds.mockResolvedValue([template1, template2]);
-      repository.create.mockResolvedValue(createGroup());
-      repository.findById.mockResolvedValue(createGroup());
+  describe('findOneById', () => {
+    it('throws when the group does not exist', async () => {
+      repository.findOneById.mockResolvedValue(null);
 
-      await service.create({
-        jobProfileId: JOB_PROFILE_ID,
-        name: 'Weekend availability',
-        jobScreeningQuestionTemplateIds: [TEMPLATE_ID_1, TEMPLATE_ID_2],
-      });
-
-      expect(repository.create).toHaveBeenCalledWith(
-        { jobProfileId: JOB_PROFILE_ID, name: 'Weekend availability' },
-        [TEMPLATE_ID_1, TEMPLATE_ID_2],
+      await expect(service.findOneById(GROUP_ID)).rejects.toThrow(
+        NotFoundException,
       );
     });
+  });
 
-    it('creates an empty group without looking up templates', async () => {
-      repository.create.mockResolvedValue(createGroup());
-      repository.findById.mockResolvedValue(createGroup());
-
-      await service.create({
+  describe('create', () => {
+    it('creates the group', async () => {
+      const dto = {
         jobProfileId: JOB_PROFILE_ID,
         name: 'Weekend availability',
-      });
+      };
+      repository.create.mockResolvedValue(createGroup());
 
-      expect(templatesService.findAllByIds).not.toHaveBeenCalled();
-      expect(repository.create).toHaveBeenCalledWith(
-        { jobProfileId: JOB_PROFILE_ID, name: 'Weekend availability' },
-        [],
-      );
+      await service.create(dto);
+
+      expect(repository.create).toHaveBeenCalledWith(dto);
     });
 
     it('rejects a job profile that does not exist', async () => {
@@ -172,72 +130,22 @@ describe('JobScreeningQuestionTemplateGroupsService', () => {
       ).rejects.toThrow(ConflictException);
       expect(repository.create).not.toHaveBeenCalled();
     });
-
-    it('rejects a template that does not exist', async () => {
-      templatesService.findAllByIds.mockResolvedValue([template1]);
-
-      await expect(
-        service.create({
-          jobProfileId: JOB_PROFILE_ID,
-          name: 'Weekend availability',
-          jobScreeningQuestionTemplateIds: [TEMPLATE_ID_1, TEMPLATE_ID_2],
-        }),
-      ).rejects.toThrow(BadRequestException);
-      expect(repository.create).not.toHaveBeenCalled();
-    });
-
-    it('rejects a template of another job profile', async () => {
-      templatesService.findAllByIds.mockResolvedValue([
-        template1,
-        templateOfOtherProfile,
-      ]);
-
-      await expect(
-        service.create({
-          jobProfileId: JOB_PROFILE_ID,
-          name: 'Weekend availability',
-          jobScreeningQuestionTemplateIds: [TEMPLATE_ID_1, TEMPLATE_ID_2],
-        }),
-      ).rejects.toThrow(BadRequestException);
-      expect(repository.create).not.toHaveBeenCalled();
-    });
   });
 
   describe('update', () => {
-    it('replaces the templates when template ids are sent', async () => {
+    it('updates the group', async () => {
       const group = createGroup();
       repository.findOneById.mockResolvedValue(group);
-      repository.findById.mockResolvedValue(group);
-      templatesService.findAllByIds.mockResolvedValue([template2]);
-
-      await service.update(GROUP_ID, {
-        jobScreeningQuestionTemplateIds: [TEMPLATE_ID_2],
-      });
-
-      expect(repository.update).toHaveBeenCalledWith(group, {}, [
-        TEMPLATE_ID_2,
-      ]);
-    });
-
-    it('keeps the templates when template ids are left out', async () => {
-      const group = createGroup();
-      repository.findOneById.mockResolvedValue(group);
-      repository.findById.mockResolvedValue(group);
 
       await service.update(GROUP_ID, { name: 'Availability' });
 
-      expect(templatesService.findAllByIds).not.toHaveBeenCalled();
-      expect(repository.update).toHaveBeenCalledWith(
-        group,
-        { name: 'Availability' },
-        undefined,
-      );
+      expect(repository.update).toHaveBeenCalledWith(group, {
+        name: 'Availability',
+      });
     });
 
     it('checks the new name against the other groups of the profile', async () => {
-      const group = createGroup();
-      repository.findOneById.mockResolvedValue(group);
-      repository.findById.mockResolvedValue(group);
+      repository.findOneById.mockResolvedValue(createGroup());
 
       await service.update(GROUP_ID, { name: 'Availability' });
 

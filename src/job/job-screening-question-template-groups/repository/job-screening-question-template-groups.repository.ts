@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, In, Not, Repository } from 'typeorm';
+import { Not, Repository } from 'typeorm';
 
 import { JobScreeningQuestionTemplateGroupItemEntity } from '@/job/job-screening-question-template-group-items/entity';
 import { FindJobScreeningQuestionTemplateGroupDto } from '@/job/job-screening-question-template-groups/dto';
@@ -103,69 +103,17 @@ export class JobScreeningQuestionTemplateGroupRepository {
     });
   }
 
-  // The group and its template links are saved in one transaction.
-  async create(
-    data: JobScreeningQuestionTemplateGroupCreate,
-    jobScreeningQuestionTemplateIds: string[],
-  ) {
-    return this.repository.manager.transaction(async (manager) => {
-      const jobScreeningQuestionTemplateGroup = await manager.save(
-        manager.create(JobScreeningQuestionTemplateGroupEntity, data),
-      );
-
-      await this.addTemplates(
-        manager,
-        jobScreeningQuestionTemplateGroup.jobScreeningQuestionTemplateGroupId,
-        jobScreeningQuestionTemplateIds,
-      );
-
-      return jobScreeningQuestionTemplateGroup;
-    });
+  async create(data: JobScreeningQuestionTemplateGroupCreate) {
+    const newJobScreeningQuestionTemplateGroup = this.repository.create(data);
+    return this.repository.save(newJobScreeningQuestionTemplateGroup);
   }
 
-  // With jobScreeningQuestionTemplateIds, the group's templates become
-  // exactly that list: links left out are soft deleted, new ones are added.
   async update(
     jobScreeningQuestionTemplateGroup: JobScreeningQuestionTemplateGroupEntity,
-    data: JobScreeningQuestionTemplateGroupUpdate,
-    jobScreeningQuestionTemplateIds?: string[],
+    dto: JobScreeningQuestionTemplateGroupUpdate,
   ) {
-    this.repository.merge(jobScreeningQuestionTemplateGroup, data);
-
-    return this.repository.manager.transaction(async (manager) => {
-      const savedGroup = await manager.save(jobScreeningQuestionTemplateGroup);
-
-      if (jobScreeningQuestionTemplateIds) {
-        const { jobScreeningQuestionTemplateGroupId } = savedGroup;
-        const itemRepository = manager.getRepository(
-          JobScreeningQuestionTemplateGroupItemEntity,
-        );
-
-        await itemRepository.softDelete({
-          jobScreeningQuestionTemplateGroupId,
-          jobScreeningQuestionTemplateId: Not(
-            In(jobScreeningQuestionTemplateIds),
-          ),
-        });
-
-        const existingItems = await itemRepository.find({
-          where: { jobScreeningQuestionTemplateGroupId },
-        });
-        const existingTemplateIds = new Set(
-          existingItems.map((item) => item.jobScreeningQuestionTemplateId),
-        );
-
-        await this.addTemplates(
-          manager,
-          jobScreeningQuestionTemplateGroupId,
-          jobScreeningQuestionTemplateIds.filter(
-            (templateId) => !existingTemplateIds.has(templateId),
-          ),
-        );
-      }
-
-      return savedGroup;
-    });
+    this.repository.merge(jobScreeningQuestionTemplateGroup, dto);
+    return this.repository.save(jobScreeningQuestionTemplateGroup);
   }
 
   async delete(jobScreeningQuestionTemplateGroupId: string) {
@@ -209,28 +157,5 @@ export class JobScreeningQuestionTemplateGroupRepository {
         'idealAnswer.deletedAt IS NULL',
       )
       .orderBy('templateGroup.name', 'ASC');
-  }
-
-  private async addTemplates(
-    manager: EntityManager,
-    jobScreeningQuestionTemplateGroupId: string,
-    jobScreeningQuestionTemplateIds: string[],
-  ) {
-    if (jobScreeningQuestionTemplateIds.length === 0) {
-      return;
-    }
-
-    const itemRepository = manager.getRepository(
-      JobScreeningQuestionTemplateGroupItemEntity,
-    );
-
-    await itemRepository.save(
-      jobScreeningQuestionTemplateIds.map((jobScreeningQuestionTemplateId) =>
-        itemRepository.create({
-          jobScreeningQuestionTemplateGroupId,
-          jobScreeningQuestionTemplateId,
-        }),
-      ),
-    );
   }
 }

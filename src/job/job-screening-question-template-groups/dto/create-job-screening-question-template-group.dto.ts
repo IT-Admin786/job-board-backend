@@ -1,9 +1,4 @@
-import {
-  NameField,
-  StringField,
-  UuidArrayField,
-  UuidField,
-} from '@/shared/decorators';
+import { NameField, StringField, UuidField } from '@/shared/decorators';
 
 export class CreateJobScreeningQuestionTemplateGroupDto {
   @UuidField({
@@ -24,12 +19,4 @@ export class CreateJobScreeningQuestionTemplateGroupDto {
     optional: true,
   })
   description?: string;
-
-  @UuidArrayField({
-    description:
-      'Ids of the screening question templates in the group. They must belong to the same job profile; a template can be in several groups',
-    example: ['123e4567-e89b-12d3-a456-426614174000'],
-    optional: true,
-  })
-  jobScreeningQuestionTemplateIds?: string[];
 }

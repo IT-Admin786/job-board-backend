@@ -1,5 +1,4 @@
 import {
-  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -16,7 +15,6 @@ import {
   JobScreeningQuestionTemplateGroupExistsOptions,
   JobScreeningQuestionTemplateGroupFindOne,
 } from '@/job/job-screening-question-template-groups/types';
-import { JobScreeningQuestionTemplatesService } from '@/job/job-screening-question-templates/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 @Injectable()
@@ -24,7 +22,6 @@ export class JobScreeningQuestionTemplateGroupsService {
   constructor(
     private readonly jobScreeningQuestionTemplateGroupRepository: JobScreeningQuestionTemplateGroupRepository,
     private readonly jobProfilesService: JobProfilesService,
-    private readonly jobScreeningQuestionTemplatesService: JobScreeningQuestionTemplatesService,
   ) {}
 
   async findAll(dto: FindJobScreeningQuestionTemplateGroupDto) {
@@ -49,69 +46,43 @@ export class JobScreeningQuestionTemplateGroupsService {
     return jobScreeningQuestionTemplateGroup;
   }
 
+  // Templates are added to the group through the group items endpoints.
   async create(dto: CreateJobScreeningQuestionTemplateGroupDto) {
-    const { jobScreeningQuestionTemplateIds = [], ...data } = dto;
-
     await handleForeignKeyNotFound(
-      () => this.jobProfilesService.findById(data.jobProfileId),
+      () => this.jobProfilesService.findById(dto.jobProfileId),
       'Job profile not found',
     );
 
     await this.checkExistingJobScreeningQuestionTemplateGroup({
-      jobProfileId: data.jobProfileId,
-      name: data.name,
+      jobProfileId: dto.jobProfileId,
+      name: dto.name,
     });
 
-    await this.checkTemplates(
-      data.jobProfileId,
-      jobScreeningQuestionTemplateIds,
-    );
-
-    const jobScreeningQuestionTemplateGroup =
-      await this.jobScreeningQuestionTemplateGroupRepository.create(
-        data,
-        jobScreeningQuestionTemplateIds,
-      );
-
-    return this.findById(
-      jobScreeningQuestionTemplateGroup.jobScreeningQuestionTemplateGroupId,
-    );
+    return this.jobScreeningQuestionTemplateGroupRepository.create(dto);
   }
 
   async update(
     jobScreeningQuestionTemplateGroupId: string,
     dto: UpdateJobScreeningQuestionTemplateGroupDto,
   ) {
-    const { jobScreeningQuestionTemplateIds, ...data } = dto;
-
     const jobScreeningQuestionTemplateGroup = await this.findOneById(
       jobScreeningQuestionTemplateGroupId,
     );
 
-    if (data.name) {
+    if (dto.name) {
       await this.checkExistingJobScreeningQuestionTemplateGroup(
         {
           jobProfileId: jobScreeningQuestionTemplateGroup.jobProfileId,
-          name: data.name,
+          name: dto.name,
         },
         jobScreeningQuestionTemplateGroupId,
       );
     }
 
-    if (jobScreeningQuestionTemplateIds) {
-      await this.checkTemplates(
-        jobScreeningQuestionTemplateGroup.jobProfileId,
-        jobScreeningQuestionTemplateIds,
-      );
-    }
-
-    await this.jobScreeningQuestionTemplateGroupRepository.update(
+    return this.jobScreeningQuestionTemplateGroupRepository.update(
       jobScreeningQuestionTemplateGroup,
-      data,
-      jobScreeningQuestionTemplateIds,
+      dto,
     );
-
-    return this.findById(jobScreeningQuestionTemplateGroupId);
   }
 
   async delete(jobScreeningQuestionTemplateGroupId: string) {
@@ -178,33 +149,9 @@ export class JobScreeningQuestionTemplateGroupsService {
     }
   }
 
-  // Every template must exist and belong to the group's job profile.
-  async checkTemplates(
-    jobProfileId: string,
-    jobScreeningQuestionTemplateIds: string[],
-  ) {
-    if (jobScreeningQuestionTemplateIds.length === 0) {
-      return;
-    }
-
-    const templates =
-      await this.jobScreeningQuestionTemplatesService.findAllByIds(
-        jobScreeningQuestionTemplateIds,
-      );
-
-    if (templates.length !== jobScreeningQuestionTemplateIds.length) {
-      throw new BadRequestException('Screening question template not found');
-    }
-
-    if (templates.some((template) => template.jobProfileId !== jobProfileId)) {
-      throw new BadRequestException(
-        'Screening question templates must belong to the job profile of the group',
-      );
-    }
-  }
-
-  // The group row without its templates.
-  private async findOneById(
+  // The group row without its templates. Also used by the group items
+  // module to check a group and read its job profile.
+  async findOneById(
     jobScreeningQuestionTemplateGroupId: string,
     withDeleted: boolean = false,
   ) {

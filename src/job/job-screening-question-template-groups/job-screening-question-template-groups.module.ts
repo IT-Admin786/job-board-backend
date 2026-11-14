@@ -2,8 +2,6 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { JobProfilesModule } from '@/job/job-profiles/job-profiles.module';
-import { JobScreeningQuestionTemplateGroupItemEntity } from '@/job/job-screening-question-template-group-items/entity';
-import { JobScreeningQuestionTemplatesModule } from '@/job/job-screening-question-templates/job-screening-question-templates.module';
 import {
   JobScreeningQuestionTemplateGroupsAdminController,
   JobScreeningQuestionTemplateGroupsPublicController,
@@ -15,14 +13,10 @@ import { JobScreeningQuestionTemplateGroupsService } from './service';
 @Module({
   imports: [
     TypeOrmModule.forFeature(
-      [
-        JobScreeningQuestionTemplateGroupEntity,
-        JobScreeningQuestionTemplateGroupItemEntity,
-      ],
+      [JobScreeningQuestionTemplateGroupEntity],
       'postgres',
     ),
     JobProfilesModule,
-    JobScreeningQuestionTemplatesModule,
   ],
   controllers: [
     JobScreeningQuestionTemplateGroupsAdminController,

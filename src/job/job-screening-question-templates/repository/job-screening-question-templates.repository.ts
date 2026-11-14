@@ -73,16 +73,6 @@ export class JobScreeningQuestionTemplateRepository {
     });
   }
 
-  // Non-deleted templates among the ids, with only their id and job profile.
-  async findAllByIds(jobScreeningQuestionTemplateIds: string[]) {
-    return this.repository.find({
-      select: { jobScreeningQuestionTemplateId: true, jobProfileId: true },
-      where: {
-        jobScreeningQuestionTemplateId: In(jobScreeningQuestionTemplateIds),
-      },
-    });
-  }
-
   async existsByQuestion(
     dto: JobScreeningQuestionTemplateFindOne,
     ignoreId?: string,
