@@ -6,12 +6,6 @@ import { BooleanField, StringField, UuidField } from '@/shared/decorators';
 // Options, ideal answers and min/max come later.
 export class CreateJobScreeningQuestionTemplateDto {
   @UuidField({
-    description: 'Id of the job profile the template belongs to',
-    example: '123e4567-e89b-12d3-a456-426614174000',
-  })
-  jobProfileId: string;
-
-  @UuidField({
     description:
       'Id of the screening question type the template was created from. Kept for reference only',
     example: '123e4567-e89b-12d3-a456-426614174000',

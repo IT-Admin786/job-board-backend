@@ -11,9 +11,6 @@ export class PublicJobScreeningQuestionTemplateResponseDto {
   @UuidField({})
   jobScreeningQuestionTemplateId: string;
 
-  @UuidField({})
-  jobProfileId: string;
-
   @UuidField({ nullable: true })
   jobScreeningQuestionTypeId: string | null;
 

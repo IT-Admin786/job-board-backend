@@ -11,7 +11,6 @@ import {
 import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobProfileTemplateEntity } from '@/job/job-profile-templates/entity';
 import { JobScreeningQuestionTemplateGroupEntity } from '@/job/job-screening-question-template-groups/entity';
-import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { NameColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
@@ -44,12 +43,6 @@ export class JobProfileEntity extends BaseEntity {
 
   @OneToMany(() => JobEntity, (job) => job.profile)
   jobs: JobEntity[];
-
-  @OneToMany(
-    () => JobScreeningQuestionTemplateEntity,
-    (template) => template.profile,
-  )
-  screeningQuestionTemplates: JobScreeningQuestionTemplateEntity[];
 
   @OneToMany(
     () => JobScreeningQuestionTemplateGroupEntity,

@@ -3,6 +3,5 @@ import { CreateJobScreeningQuestionTemplateDto } from '@/job/job-screening-quest
 export type JobScreeningQuestionTemplateCreate =
   CreateJobScreeningQuestionTemplateDto;
 
-export type JobScreeningQuestionTemplateUpdate = Partial<
-  Omit<JobScreeningQuestionTemplateCreate, 'jobProfileId'>
->;
+export type JobScreeningQuestionTemplateUpdate =
+  Partial<JobScreeningQuestionTemplateCreate>;

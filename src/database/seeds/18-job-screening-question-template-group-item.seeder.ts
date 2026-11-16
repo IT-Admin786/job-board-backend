@@ -9,8 +9,8 @@ import { JobScreeningQuestionTemplateGroupEntity } from '@/job/job-screening-que
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 
 /**
- * Links the seeded screening question template groups to the templates of
- * their job profile. Runs after JobScreeningQuestionTemplateSeeder and
+ * Links the seeded screening question template groups to the templates they
+ * list. Runs after JobScreeningQuestionTemplateSeeder and
  * JobScreeningQuestionTemplateGroupSeeder.
  * Re-runnable: items are matched by group + template.
  */
@@ -64,7 +64,7 @@ export class JobScreeningQuestionTemplateGroupItemSeeder implements Seeder {
 
     for (const question of groupSeed.questions) {
       const template = await templateRepository.findOne({
-        where: { jobProfileId: profile.jobProfileId, question },
+        where: { question },
       });
 
       // A typo in the seed data would otherwise leave the group short.

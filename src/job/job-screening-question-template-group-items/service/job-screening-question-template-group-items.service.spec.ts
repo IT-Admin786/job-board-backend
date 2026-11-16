@@ -10,12 +10,10 @@ import { JobScreeningQuestionTemplateGroupItemEntity } from '@/job/job-screening
 import { JobScreeningQuestionTemplateGroupItemRepository } from '@/job/job-screening-question-template-group-items/repository';
 import { JobScreeningQuestionTemplateGroupEntity } from '@/job/job-screening-question-template-groups/entity';
 import { JobScreeningQuestionTemplateGroupsService } from '@/job/job-screening-question-template-groups/service';
-import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobScreeningQuestionTemplatesService } from '@/job/job-screening-question-templates/service';
 import { JobScreeningQuestionTemplateGroupItemsService } from './job-screening-question-template-group-items.service';
 
 const JOB_PROFILE_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
-const OTHER_JOB_PROFILE_ID = '9d8c7b6a-5f4e-4d3c-8b2a-1f0e9d8c7b6a';
 const GROUP_ID = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
 const TEMPLATE_ID = 'b7e2c1d4-5f6a-4b3c-8d9e-0a1b2c3d4e5f';
 const OTHER_TEMPLATE_ID = 'c8f3d2e5-6a7b-4c4d-9e0f-1b2c3d4e5f6a';
@@ -31,18 +29,6 @@ describe('JobScreeningQuestionTemplateGroupItemsService', () => {
     ...createMock<JobScreeningQuestionTemplateGroupEntity>(),
     jobScreeningQuestionTemplateGroupId: GROUP_ID,
     jobProfileId: JOB_PROFILE_ID,
-  };
-
-  const template: JobScreeningQuestionTemplateEntity = {
-    ...createMock<JobScreeningQuestionTemplateEntity>(),
-    jobScreeningQuestionTemplateId: TEMPLATE_ID,
-    jobProfileId: JOB_PROFILE_ID,
-  };
-
-  const templateOfOtherProfile: JobScreeningQuestionTemplateEntity = {
-    ...createMock<JobScreeningQuestionTemplateEntity>(),
-    jobScreeningQuestionTemplateId: OTHER_TEMPLATE_ID,
-    jobProfileId: OTHER_JOB_PROFILE_ID,
   };
 
   const item: JobScreeningQuestionTemplateGroupItemEntity = {
@@ -83,7 +69,7 @@ describe('JobScreeningQuestionTemplateGroupItemsService', () => {
     templatesService = module.get(JobScreeningQuestionTemplatesService);
 
     groupsService.findOneById.mockResolvedValue(group);
-    templatesService.findById.mockResolvedValue(template);
+    templatesService.exists.mockResolvedValue(true);
     repository.findOne.mockResolvedValue(null);
   });
 
@@ -117,23 +103,11 @@ describe('JobScreeningQuestionTemplateGroupItemsService', () => {
     });
 
     it('rejects a template that does not exist', async () => {
-      templatesService.findById.mockRejectedValue(new NotFoundException());
+      templatesService.exists.mockResolvedValue(false);
 
       await expect(service.create(createDto)).rejects.toThrow(
         BadRequestException,
       );
-      expect(repository.create).not.toHaveBeenCalled();
-    });
-
-    it('rejects a template of another job profile', async () => {
-      templatesService.findById.mockResolvedValue(templateOfOtherProfile);
-
-      await expect(
-        service.create({
-          jobScreeningQuestionTemplateGroupId: GROUP_ID,
-          jobScreeningQuestionTemplateId: OTHER_TEMPLATE_ID,
-        }),
-      ).rejects.toThrow(BadRequestException);
       expect(repository.create).not.toHaveBeenCalled();
     });
 
@@ -165,18 +139,6 @@ describe('JobScreeningQuestionTemplateGroupItemsService', () => {
       expect(repository.update).toHaveBeenCalledWith(item, {
         jobScreeningQuestionTemplateId: OTHER_TEMPLATE_ID,
       });
-    });
-
-    it('rejects a template of another job profile', async () => {
-      repository.findById.mockResolvedValue(item);
-      templatesService.findById.mockResolvedValue(templateOfOtherProfile);
-
-      await expect(
-        service.update(ITEM_ID, {
-          jobScreeningQuestionTemplateId: OTHER_TEMPLATE_ID,
-        }),
-      ).rejects.toThrow(BadRequestException);
-      expect(repository.update).not.toHaveBeenCalled();
     });
   });
 
