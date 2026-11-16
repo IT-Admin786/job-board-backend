@@ -12,3 +12,5 @@ export * from './find-applicants.dto';
 export * from './response-applicant.dto';
 export * from './response-applicant-details.dto';
 export * from './response-applicant-screening-answers.dto';
+export * from './response-applicant-documents.dto';
+export * from './find-applicant-documents.dto';

@@ -3,41 +3,29 @@ import type { Seeder } from 'typeorm-extension';
 
 import { JOB_PROFILE_SCREENING_QUESTIONS } from '@/database/data/job-screening-question-templates.data';
 import { JobScreeningQuestionTemplateSeed } from '@/database/types/seed-data';
-import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobScreeningQuestionOptionTemplateEntity } from '@/job/job-screening-question-option-templates/entity';
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningTemplateIdealAnswerEntity } from '@/job/job-screening-template-ideal-answers/entity';
 
 /**
- * Creates the screening question templates of the seeded job profiles, with
- * their options and ideal answers. Runs after the job profile and screening
- * question type seeders.
- * Re-runnable: templates are matched by profile + question, options by
+ * Creates the screening question templates listed in the seed data, with
+ * their options and ideal answers. Runs after the screening question type
+ * seeder. A question listed under several profiles is created once.
+ * Re-runnable: templates are matched by question, options by
  * template + value, ideal answers by template + answer.
  */
 export class JobScreeningQuestionTemplateSeeder implements Seeder {
   async run(dataSource: DataSource) {
-    const profileRepository = dataSource.getRepository(JobProfileEntity);
-
     for (const profileSeed of JOB_PROFILE_SCREENING_QUESTIONS) {
-      const profile = await profileRepository.findOne({
-        where: { name: profileSeed.profile },
-      });
-
-      if (!profile) {
-        continue;
-      }
-
       for (const templateSeed of profileSeed.templates) {
-        await this.createTemplate(dataSource, profile, templateSeed);
+        await this.createTemplate(dataSource, templateSeed);
       }
     }
   }
 
   private async createTemplate(
     dataSource: DataSource,
-    profile: JobProfileEntity,
     templateSeed: JobScreeningQuestionTemplateSeed,
   ) {
     const templateRepository = dataSource.getRepository(
@@ -58,14 +46,10 @@ export class JobScreeningQuestionTemplateSeeder implements Seeder {
 
     const template =
       (await templateRepository.findOne({
-        where: {
-          jobProfileId: profile.jobProfileId,
-          question: templateSeed.question,
-        },
+        where: { question: templateSeed.question },
       })) ??
       (await templateRepository.save(
         templateRepository.create({
-          jobProfileId: profile.jobProfileId,
           jobScreeningQuestionTypeId: type?.jobScreeningQuestionTypeId ?? null,
           question: templateSeed.question,
           questionInputType: templateSeed.inputType,

@@ -10,6 +10,7 @@ import { JobApplicationActivityEntity } from '@/job/job-application-activities/e
 import {
   ApplicantDetailsResponseDto,
   ApplicantScreeningAnswersResponseDto,
+  ApplicantWithDocumentsResponseDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
 } from '@/job/job-application/dto';
@@ -297,5 +298,31 @@ describe('JobApplicationsEmployerController', () => {
     );
 
     expect(errors.map((error) => error.property)).toEqual(['sortOrder']);
+  });
+
+  it("returns all applicants' documents in the pagination response", async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const dto = { page: 1, limit: 10 };
+    const data = [
+      {
+        jobApplicationId: 'application-1',
+        resume: null,
+        coverLetter: null,
+        certifications: [],
+      },
+    ] as unknown as ApplicantWithDocumentsResponseDto[];
+    const findSpy = jest
+      .spyOn(jobApplicationsService, 'findApplicantsWithDocuments')
+      .mockResolvedValue({ data, total: 1 });
+
+    await expect(
+      controller.findAllApplicantDocuments(employer, dto),
+    ).resolves.toEqual({
+      success: true,
+      message: 'Applicant documents fetched successfully',
+      data,
+      total: 1,
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, dto);
   });
 });

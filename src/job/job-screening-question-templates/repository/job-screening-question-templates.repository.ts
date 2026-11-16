@@ -28,13 +28,6 @@ export class JobScreeningQuestionTemplateRepository {
         'idealAnswer',
       );
 
-    if (dto.jobProfileId) {
-      queryBuilder.andWhere(
-        'jobScreeningQuestionTemplate.jobProfileId = :jobProfileId',
-        { jobProfileId: dto.jobProfileId },
-      );
-    }
-
     if (dto.jobScreeningQuestionTypeId) {
       queryBuilder.andWhere(
         'jobScreeningQuestionTemplate.jobScreeningQuestionTypeId = :jobScreeningQuestionTypeId',
@@ -79,10 +72,7 @@ export class JobScreeningQuestionTemplateRepository {
   ) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobScreeningQuestionTemplate')
-      .andWhere('jobScreeningQuestionTemplate.jobProfileId = :jobProfileId', {
-        jobProfileId: dto.jobProfileId,
-      })
-      .andWhere('jobScreeningQuestionTemplate.question = :question', {
+      .where('jobScreeningQuestionTemplate.question = :question', {
         question: dto.question,
       });
 

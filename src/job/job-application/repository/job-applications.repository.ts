@@ -5,6 +5,7 @@ import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import {
   CreateJobApplicationDto,
+  FindApplicantDocumentsDto,
   FindApplicantsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
@@ -265,6 +266,58 @@ export class JobApplicationRepository {
     }
     // Unique tie-breaker so pages stay stable.
     queryBuilder.addOrderBy('jobApplication.jobApplicationId', 'ASC');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
+  // Same job scope as findApplicants, with the current resume, cover letter
+  // and certifications of each application.
+  async findApplicantsWithDocuments(
+    owner: EmployerJobOwner,
+    dto: FindApplicantDocumentsDto,
+  ): Promise<[JobApplicationEntity[], number]> {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobApplication')
+      .innerJoinAndSelect('jobApplication.job', 'job')
+      // Only the current resume and cover letter; replaced uploads stay in
+      // job_attachments but aren't the application's documents.
+      .leftJoinAndSelect('jobApplication.resume', 'resume')
+      .leftJoinAndSelect('jobApplication.coverLetter', 'coverLetter')
+      // createdAt is select: false on BaseEntity; needed for uploadedAt.
+      .addSelect(['resume.createdAt', 'coverLetter.createdAt'])
+      .leftJoinAndSelect('jobApplication.certifications', 'certification')
+      .leftJoinAndSelect('certification.areaType', 'certificationAreaType')
+      .where(EMPLOYER_JOB_SCOPE, owner)
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      });
+
+    if (dto.search) {
+      const search = `%${dto.search}%`;
+
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.orWhere(
+            `CONCAT_WS(' ', jobApplication.firstName, jobApplication.middleName, jobApplication.lastName) ILIKE :search`,
+            { search },
+          ).orWhere('jobApplication.email ILIKE :search', { search });
+        }),
+      );
+    }
+
+    if (dto.jobId) {
+      queryBuilder.andWhere('jobApplication.jobId = :jobId', {
+        jobId: dto.jobId,
+      });
+    }
+
+    queryBuilder
+      .orderBy('jobApplication.appliedAt', 'DESC', 'NULLS LAST')
+      // Unique tie-breaker so pages stay stable.
+      .addOrderBy('jobApplication.jobApplicationId', 'ASC')
+      .addOrderBy('certification.certificationArea', 'ASC');
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 

@@ -118,11 +118,11 @@ export class JobScreeningQuestionTemplateGroupItemsService {
 
   // ====== Helper functions ======
 
-  // Both must exist, and the template must belong to the group's job profile.
+  // Both the group and the template must exist.
   async checkGroupAndTemplate(
     dto: JobScreeningQuestionTemplateGroupItemFindOne,
   ) {
-    const jobScreeningQuestionTemplateGroup = await handleForeignKeyNotFound(
+    await handleForeignKeyNotFound(
       () =>
         this.jobScreeningQuestionTemplateGroupsService.findOneById(
           dto.jobScreeningQuestionTemplateGroupId,
@@ -130,21 +130,13 @@ export class JobScreeningQuestionTemplateGroupItemsService {
       'Screening question template group not found',
     );
 
-    const jobScreeningQuestionTemplate = await handleForeignKeyNotFound(
-      () =>
-        this.jobScreeningQuestionTemplatesService.findById(
-          dto.jobScreeningQuestionTemplateId,
-        ),
-      'Screening question template not found',
-    );
-
-    if (
-      jobScreeningQuestionTemplate.jobProfileId !==
-      jobScreeningQuestionTemplateGroup.jobProfileId
-    ) {
-      throw new BadRequestException(
-        'The screening question template must belong to the job profile of the group',
+    const isTemplateExists =
+      await this.jobScreeningQuestionTemplatesService.exists(
+        dto.jobScreeningQuestionTemplateId,
       );
+
+    if (!isTemplateExists) {
+      throw new BadRequestException('Screening question template not found');
     }
   }
 
