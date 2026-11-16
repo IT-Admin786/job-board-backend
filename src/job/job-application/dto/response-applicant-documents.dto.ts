@@ -71,15 +71,15 @@ export class ApplicantWithDocumentsResponseDto {
   @Expose()
   jobApplicationId: string;
 
-  @ApiProperty({ example: 'Jordan', nullable: true })
+  @StringField({ example: 'Jordan', nullable: true })
   @Expose()
   firstName: string | null;
 
-  @ApiProperty({ example: 'Taylor', nullable: true })
+  @StringField({ example: 'Taylor', nullable: true })
   @Expose()
   lastName: string | null;
 
-  @ApiProperty({ example: 'jordan@example.com', nullable: true })
+  @StringField({ example: 'jordan@example.com', nullable: true })
   @Expose()
   email: string | null;
 
