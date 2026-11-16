@@ -37,6 +37,7 @@ import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 import { capitalize } from '@/shared/utils';
+import { JobApplicationNotificationsService } from './job-application-notifications.service';
 
 @Injectable()
 export class JobApplicationsService {
@@ -49,6 +50,7 @@ export class JobApplicationsService {
     private readonly jobAttachmentsService: JobAttachmentsService,
     private readonly jobScreeningQuestionsService: JobScreeningQuestionsService,
     private readonly jobApplicationActivitiesService: JobApplicationActivitiesService,
+    private readonly jobApplicationNotificationsService: JobApplicationNotificationsService,
   ) {}
 
   /**
@@ -122,6 +124,12 @@ export class JobApplicationsService {
     if (!jobApplication) {
       throw new NotFoundException('Job-application not found');
     }
+
+    // The application already exists from the resume upload (autofill), so
+    // this update is the candidate submitting it.
+    await this.jobApplicationNotificationsService.notifySubmitted(
+      await this.findOneOrFail(jobApplicationId),
+    );
 
     return jobApplication;
   }
@@ -351,6 +359,10 @@ export class JobApplicationsService {
     });
 
     await this.recordStatusUpdateActivities(jobApplication, dto);
+    await this.jobApplicationNotificationsService.notifyStatusChanged(
+      jobApplication,
+      dto.status,
+    );
 
     return this.findById(jobApplicationId);
   }
@@ -377,6 +389,10 @@ export class JobApplicationsService {
       jobApplication,
       dto,
       employer.contactId,
+    );
+    await this.jobApplicationNotificationsService.notifyStatusChanged(
+      jobApplication,
+      dto.status,
     );
 
     return this.findById(jobApplicationId);

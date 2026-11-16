@@ -32,7 +32,6 @@ import {
   buildPersonEmail,
   daysFromNow,
   DEMO_CONTACT_PASSWORD,
-  fullName,
   toTenDigitMobile,
   yearsAgo,
 } from '@/database/utils/seed-helpers';
@@ -43,6 +42,7 @@ import {
 import { SchoolEntity } from '@/school/schools/entity';
 import { APPLICANT_ROLE_NAME, EMPLOYER_ROLE } from '@/shared/constants/role';
 import { EmailTypeEnum, MobileTypeEnum } from '@/shared/types';
+import { fullName } from '@/shared/utils';
 
 const REASONS_FOR_LEAVING = [
   'Relocated closer to family',
@@ -338,7 +338,10 @@ export class ContactSeeder implements Seeder {
           employerZipcode: stint.school.address?.zipCode ?? null,
           employerMobile: toTenDigitMobile(stint.school.contactMobile),
           employerEmail: null,
-          supervisorName: fullName(stint.supervisor),
+          supervisorName: fullName(
+            stint.supervisor.firstName,
+            stint.supervisor.lastName,
+          ),
           supervisorEmail: buildPersonEmail(stint.supervisor),
           supervisorMobile: this.referenceMobile(areaCode, stint.supervisor),
           fromDate: stint.fromDate,
