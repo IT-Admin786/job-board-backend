@@ -1,41 +1,45 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { Expose, Transform, Type } from 'class-transformer';
 
+import {
+  BooleanField,
+  DateField,
+  StringField,
+  UrlField,
+  UuidField,
+} from '@/shared/decorators';
 import { ApplicantJobResponseDto } from './response-applicant-details.dto';
 
-// Response-only DTOs, built with plainToInstance + excludeExtraneousValues.
-// They deliberately avoid the shared *Field decorators (and PickType, which
-// inherits their @Transform metadata): those carry request-side transforms
-// (trim, toLowerCase) that would alter response values or throw on null.
+// Response-only DTOs, built with plainToInstance + excludeExtraneousValues,
+// so every field needs @Expose. StringField trims string values. NameField,
+// EmailField and PickType are avoided: EmailField's toLowerCase throws on null,
+// NameField drops `nullable` from Swagger, and PickType would inherit
+// request-side transforms from the parent DTOs.
 
 export class ApplicantDocumentResponseDto {
-  @ApiProperty({ example: 'resume.pdf' })
+  @StringField({ example: 'resume.pdf' })
   @Expose()
   name: string;
 
-  @ApiProperty({ example: 'https://example.com/resume.pdf' })
+  @UrlField({ example: 'https://example.com/resume.pdf' })
   @Expose()
   attachmentUrl: string;
 
-  @ApiProperty({
-    example: '2026-11-14T10:30:00.000Z',
-    type: 'string',
-    format: 'date-time',
-  })
+  @DateField({ example: '2026-11-14T10:30:00.000Z' })
   @Expose()
   createdAt: Date;
 }
 
 export class ApplicantCertificationResponseDto {
-  @ApiProperty({ example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590' })
+  @UuidField({})
   @Expose()
   jobCertificationId: string;
 
-  @ApiProperty({ example: 'Special Education' })
+  @StringField({ example: 'Special Education' })
   @Expose()
   certificationArea: string;
 
-  @ApiProperty({ example: 'Standard', nullable: true })
+  @StringField({ example: 'Standard', nullable: true })
   @Expose()
   @Transform(
     ({ obj }: { obj: { areaType?: { name?: string } | null } }) =>
@@ -44,57 +48,42 @@ export class ApplicantCertificationResponseDto {
   )
   certificationAreaType: string | null;
 
-  @ApiProperty({ example: 'CERT-12345', nullable: true })
+  @StringField({ example: 'CERT-12345', nullable: true })
   @Expose()
   @Transform(({ value }: { value?: string | null }) => value ?? null)
   certificateId: string | null;
 
-  @ApiProperty({
-    example: '2020-05-30',
-    nullable: true,
-    type: 'string',
-    format: 'date-time',
-  })
+  @DateField({ example: '2020-05-30', nullable: true })
   @Expose()
   issueDate: Date | null;
 
-  @ApiProperty({
-    example: '2025-05-30',
-    nullable: true,
-    type: 'string',
-    format: 'date-time',
-  })
+  @DateField({ example: '2025-05-30', nullable: true })
   @Expose()
   expirationDate: Date | null;
 
-  @ApiProperty({ example: false })
+  @BooleanField({ example: false, nullable: true })
   @Expose()
   doesNotExpire: boolean | null;
 }
 
 export class ApplicantWithDocumentsResponseDto {
-  @ApiProperty({ example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590' })
+  @UuidField({ example: 'f759f5f3-8e13-4ca1-8555-7c3386db6590' })
   @Expose()
   jobApplicationId: string;
 
-  @ApiProperty({ example: 'Jordan' })
+  @ApiProperty({ example: 'Jordan', nullable: true })
   @Expose()
   firstName: string | null;
 
-  @ApiProperty({ example: 'Taylor' })
+  @ApiProperty({ example: 'Taylor', nullable: true })
   @Expose()
   lastName: string | null;
 
-  @ApiProperty({ example: 'jordan@example.com' })
+  @ApiProperty({ example: 'jordan@example.com', nullable: true })
   @Expose()
   email: string | null;
 
-  @ApiProperty({
-    example: '2026-11-14T10:30:00.000Z',
-    nullable: true,
-    type: 'string',
-    format: 'date-time',
-  })
+  @DateField({ example: '2026-11-14T10:30:00.000Z', nullable: true })
   @Expose()
   appliedAt: Date | null;
 
