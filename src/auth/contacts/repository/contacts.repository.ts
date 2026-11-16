@@ -32,31 +32,30 @@ export class ContactRepository {
   ) {}
 
   async findConflict(fields: ContactUniqueFields, ignoreId?: string) {
-    if (
-      !fields.emails?.length &&
-      !fields.mobiles?.length &&
-      !fields.linkedinUrl
-    ) {
+    const emailCount = fields.emails?.length;
+    const mobileCount = fields.mobiles?.length;
+
+    if (!emailCount && !mobileCount && !fields.linkedinUrl) {
       return false;
     }
 
     const queryBuilder = this.repository.createQueryBuilder('contact');
 
-    if (fields.emails?.length) {
+    if (emailCount) {
       queryBuilder.leftJoin('contact.emails', 'emails');
     }
 
-    if (fields.mobiles?.length) {
+    if (mobileCount) {
       queryBuilder.leftJoin('contact.mobiles', 'mobiles');
     }
 
     queryBuilder.andWhere(
       new Brackets((qb) => {
-        if (fields.emails?.length) {
+        if (emailCount) {
           qb.orWhere('emails.email IN (:...emails)', { emails: fields.emails });
         }
 
-        if (fields.mobiles?.length) {
+        if (mobileCount) {
           qb.orWhere('mobiles.mobile IN (:...mobiles)', {
             mobiles: fields.mobiles,
           });
@@ -147,6 +146,21 @@ export class ContactRepository {
     }
 
     return queryBuilder;
+  }
+
+  // An active contact with only their primary email (if any) loaded into
+  // emails. Null when the contact is missing, deleted or deactivated.
+  findActiveWithPrimaryEmail(contactId: string) {
+    return this.repository
+      .createQueryBuilder('contact')
+      .leftJoinAndSelect(
+        'contact.emails',
+        'email',
+        'email.isPrimary = TRUE AND email.deletedAt IS NULL',
+      )
+      .where('contact.contactId = :contactId', { contactId })
+      .andWhere('contact.deactivatedAt IS NULL')
+      .getOne();
   }
 
   findOneById(id: string, withDeleted: boolean = false) {

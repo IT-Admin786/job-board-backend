@@ -1,0 +1,75 @@
+import {
+  Check,
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+import { ContactEntity } from '@/auth/contacts/entity';
+import { StaffEntity } from '@/auth/staffs/entity';
+import {
+  DateColumn,
+  EnumColumn,
+  StringColumn,
+  TextColumn,
+  UuidColumn,
+} from '@/shared/decorators';
+import { BaseEntity } from '@/shared/entity';
+import { NotificationEnum, type NotificationData } from '@/shared/types';
+
+// In-app notifications. Written by DatabaseChannel (see
+// src/shared/modules/notification), read through the inbox endpoints.
+@Entity({ schema: 'common', name: 'notifications' })
+@Index('IDX_NOTIFICATIONS_DELETED_AT', ['deletedAt'])
+@Index('IDX_NOTIFICATIONS_CONTACT_ID_READ_AT', ['contactId', 'readAt'])
+@Index('IDX_NOTIFICATIONS_STAFF_ID_READ_AT', ['staffId', 'readAt'])
+// Belongs to exactly one account - a contact or a staff member.
+@Check(
+  'CHK_NOTIFICATIONS_RECIPIENT',
+  `("contact_id" IS NOT NULL) <> ("staff_id" IS NOT NULL)`,
+)
+export class NotificationEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'notification_id' })
+  notificationId: string;
+
+  @EnumColumn({ name: 'type', enum: NotificationEnum })
+  type: NotificationEnum;
+
+  @UuidColumn({ name: 'contact_id', nullable: true })
+  contactId: string | null;
+
+  @UuidColumn({ name: 'staff_id', nullable: true })
+  staffId: string | null;
+
+  @StringColumn({ name: 'title' })
+  title: string;
+
+  @TextColumn({ name: 'body', nullable: true })
+  body: string | null;
+
+  // Ids/links the frontend needs to open the related record.
+  @Column({ name: 'data', type: 'jsonb', nullable: true })
+  data: NotificationData | null;
+
+  @DateColumn({ name: 'read_at', nullable: true })
+  readAt: Date | null;
+
+  // Relations
+
+  @ManyToOne(() => ContactEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'contact_id' })
+  contact: ContactEntity | null;
+
+  @ManyToOne(() => StaffEntity, {
+    nullable: true,
+    onDelete: 'CASCADE',
+  })
+  @JoinColumn({ name: 'staff_id' })
+  staff: StaffEntity | null;
+}

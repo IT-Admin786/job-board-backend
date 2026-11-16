@@ -1,0 +1,123 @@
+import { Controller, Delete, Get, Patch, Query } from '@nestjs/common';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { StaffEntity } from '@/auth/staffs/entity';
+import {
+  FindNotificationDto,
+  NotificationResponseDto,
+  NotificationUnreadCountResponseDto,
+} from '@/common/notifications/dto';
+import { NotificationsService } from '@/common/notifications/service';
+import { NotificationOwner } from '@/common/notifications/types';
+import {
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  ApiSuccessResponseNoData,
+  UuidParam,
+} from '@/shared/decorators';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import {
+  CurrentStaff,
+  StaffAuth,
+} from '@/shared/modules/authentication/decorator';
+
+// Inbox of the logged-in staff member. Every route only sees their own notifications.
+@Controller('admin/notifications')
+@ApiTags('Notifications Admin')
+@StaffAuth()
+export class NotificationsAdminController {
+  constructor(private readonly notificationsService: NotificationsService) {}
+
+  @Get()
+  @ApiOperation({ summary: 'Find my notifications, newest first' })
+  @ApiPaginationResponse(NotificationResponseDto, 'Notifications retrieved')
+  async findAll(
+    @CurrentStaff() user: StaffEntity,
+    @Query() dto: FindNotificationDto,
+  ): Promise<ApiPaginationResponseDto<NotificationResponseDto>> {
+    const { data, total } = await this.notificationsService.findAll(
+      this.owner(user),
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Notifications retrieved',
+      data,
+      total,
+    };
+  }
+
+  @Get('unread-count')
+  @ApiOperation({ summary: 'Count my unread notifications' })
+  @ApiSuccessResponse(
+    NotificationUnreadCountResponseDto,
+    'Unread notifications counted',
+  )
+  async countUnread(
+    @CurrentStaff() user: StaffEntity,
+  ): Promise<ApiResponseDto<NotificationUnreadCountResponseDto>> {
+    const count = await this.notificationsService.countUnread(this.owner(user));
+
+    return {
+      success: true,
+      message: 'Unread notifications counted',
+      data: { count },
+    };
+  }
+
+  // Declared before ':notificationId/read' so "read-all" is not taken as an id.
+  @Patch('read-all')
+  @ApiOperation({ summary: 'Mark all my notifications as read' })
+  @ApiSuccessResponseNoData('All notifications marked as read')
+  async markAllAsRead(
+    @CurrentStaff() user: StaffEntity,
+  ): Promise<ApiResponseDto> {
+    await this.notificationsService.markAllAsRead(this.owner(user));
+
+    return {
+      success: true,
+      message: 'All notifications marked as read',
+    };
+  }
+
+  @Patch(':notificationId/read')
+  @ApiOperation({ summary: 'Mark one of my notifications as read' })
+  @ApiSuccessResponse(NotificationResponseDto, 'Notification marked as read')
+  async markAsRead(
+    @CurrentStaff() user: StaffEntity,
+    @UuidParam('notificationId') notificationId: string,
+  ): Promise<ApiResponseDto<NotificationResponseDto>> {
+    const notification = await this.notificationsService.markAsRead(
+      this.owner(user),
+      notificationId,
+    );
+
+    return {
+      success: true,
+      message: 'Notification marked as read',
+      data: notification,
+    };
+  }
+
+  @Delete(':notificationId')
+  @ApiOperation({ summary: 'Delete one of my notifications' })
+  @ApiSuccessResponseNoData('Notification deleted')
+  async remove(
+    @CurrentStaff() user: StaffEntity,
+    @UuidParam('notificationId') notificationId: string,
+  ): Promise<ApiResponseDto> {
+    await this.notificationsService.delete(this.owner(user), notificationId);
+
+    return {
+      success: true,
+      message: 'Notification deleted',
+    };
+  }
+
+  // helper functions
+
+  private owner(user: StaffEntity): NotificationOwner {
+    return { staffId: user.staffId };
+  }
+}

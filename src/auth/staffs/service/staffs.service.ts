@@ -69,6 +69,11 @@ export class StaffsService {
     return this.staffRepository.findOneByEmailWithPassword(email);
   }
 
+  // Null when the staff member is missing, deleted or deactivated.
+  findOneActiveById(id: string): Promise<StaffEntity | null> {
+    return this.staffRepository.findOneActiveById(id);
+  }
+
   // For StaffJwtStrategy — see StaffRepository.findOneByIdWithRole.
   findOneByIdForAuth(id: string): Promise<StaffEntity | null> {
     return this.staffRepository.findOneByIdWithRole(id);
