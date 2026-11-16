@@ -5,6 +5,7 @@ import {
   Logger,
   NotFoundException,
 } from '@nestjs/common';
+import { plainToInstance } from 'class-transformer';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
@@ -13,7 +14,9 @@ import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities
 import {
   ApplicantDetailsResponseDto,
   ApplicantScreeningAnswersResponseDto,
+  ApplicantWithDocumentsResponseDto,
   CreateJobApplicationDto,
+  FindApplicantDocumentsDto,
   FindApplicantsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
@@ -244,6 +247,28 @@ export class JobApplicationsService {
       },
       questions,
     };
+  }
+
+  // Every applicant of the employer's jobs (same job scoping as
+  // findApplicants) with their current resume, cover letter and
+  // certifications.
+  async findApplicantsWithDocuments(
+    employer: ContactEntity,
+    dto: FindApplicantDocumentsDto,
+  ): Promise<{ data: ApplicantWithDocumentsResponseDto[]; total: number }> {
+    const [applications, total] =
+      await this.jobApplicationRepository.findApplicantsWithDocuments(
+        this.jobsService.getEmployerJobOwner(employer),
+        dto,
+      );
+
+    const data = plainToInstance(
+      ApplicantWithDocumentsResponseDto,
+      applications,
+      { excludeExtraneousValues: true },
+    );
+
+    return { data, total };
   }
 
   // Same school scoping as findApplicantDetails.
