@@ -66,7 +66,7 @@ export class EmployerAuthController {
 
     return {
       success: true,
-      message: 'Otp sent to email, please verify',
+      message: 'If email exists, an otp has been sent to it, please verify',
     };
   }
 

@@ -14,6 +14,7 @@ import { ApplicationLanguageEntity } from '@/job/entity/application-languages.en
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
+import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobEducationEntity } from '@/job/job-educations/entity';
@@ -267,6 +268,12 @@ export class JobApplicationEntity extends BaseEntity {
     },
   )
   references: JobReferenceEntity[] | null;
+
+  @OneToMany(
+    () => JobApplicationQuestionAnswerEntity,
+    (questionAnswer) => questionAnswer.jobApplication,
+  )
+  questionAnswers: JobApplicationQuestionAnswerEntity[];
 
   @ManyToOne(() => JobEntity, (job) => job.applications, {
     nullable: false,
