@@ -77,41 +77,6 @@ export class CreateJobDto {
   })
   description?: string;
 
-  @StringField({
-    description: 'job responsibilities',
-    example: 'We are looking for a passionate special education teacher.',
-    optional: true,
-  })
-  responsibilities?: string;
-
-  @StringField({
-    description: 'job requirements',
-    example: 'Bachelors degree in Education',
-    optional: true,
-  })
-  requirements?: string;
-
-  @StringField({
-    description: 'job qualification',
-    example: 'Bachelors degree in Education',
-    optional: true,
-  })
-  preferredQualifications?: string;
-
-  @StringField({
-    description: 'benefits',
-    example: 'Travel reimbursement',
-    optional: true,
-  })
-  benefits?: string;
-
-  @StringField({
-    description: 'work schedule',
-    example: '9:00 am to 5:00 pm',
-    optional: true,
-  })
-  workSchedule?: string;
-
   @NumberField({
     description: 'number of open positions',
     example: 2,

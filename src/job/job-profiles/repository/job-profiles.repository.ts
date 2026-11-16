@@ -34,6 +34,11 @@ export class JobProfileRepository {
       queryBuilder.andWhere('jobProfile.deactivatedAt IS NULL');
     }
 
+    // A stable order keeps pages from repeating or skipping profiles
+    queryBuilder
+      .orderBy('jobProfile.name', 'ASC')
+      .addOrderBy('jobProfile.jobProfileId', 'ASC');
+
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder

@@ -69,7 +69,6 @@ export class JobProfileTemplatesService {
     await this.checkExistingTemplate({
       name: dto.name ?? jobProfileTemplate.name,
       jobProfileId: dto.jobProfileId ?? jobProfileTemplate.jobProfileId,
-      type: dto.type ?? jobProfileTemplate.type,
       ignoreId: jobProfileTemplateId,
     });
 

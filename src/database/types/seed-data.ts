@@ -58,12 +58,15 @@ export type JobProfileTemplatesSeed = {
 
 export type JobProfileSeed = {
   name: string;
+  // Name of a JOB_CATEGORIES entry.
+  jobCategory: string;
   deactivated?: boolean;
   templates: JobProfileTemplatesSeed;
 };
 
 export type JobBenefitTemplateSeed = {
   name: string;
+  description: string;
   items: string[];
   deactivated?: boolean;
 };
@@ -79,6 +82,31 @@ export type JobScreeningQuestionTypeSeed = {
   inputType: JobScreeningQuestionInputType;
   options?: JobScreeningOptionSeed[];
   deactivated?: boolean;
+};
+
+export type JobScreeningQuestionTemplateSeed = {
+  question: string;
+  inputType: JobScreeningQuestionInputType;
+  // Name of the JobScreeningQuestionTypeSeed the template was created from.
+  type?: string;
+  options?: JobScreeningOptionSeed[];
+  idealAnswers?: string[];
+  dealBreaker?: boolean;
+  required?: boolean;
+};
+
+export type JobScreeningQuestionTemplateGroupSeed = {
+  name: string;
+  description?: string;
+  // Questions of the profile's templates. A question can be in several groups.
+  questions: string[];
+};
+
+export type JobProfileScreeningQuestionsSeed = {
+  // Name of a JobProfileSeed.
+  profile: string;
+  templates: JobScreeningQuestionTemplateSeed[];
+  groups: JobScreeningQuestionTemplateGroupSeed[];
 };
 
 export type JobScreeningSeed = {

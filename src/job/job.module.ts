@@ -21,6 +21,8 @@ import { JobProfilesModule } from './job-profiles/job-profiles.module';
 import { JobScreeningIdealAnswersModule } from './job-screening-ideal-answers/job-screening-ideal-answers.module';
 import { JobScreeningQuestionOptionTemplatesModule } from './job-screening-question-option-templates/job-screening-question-option-templates.module';
 import { JobScreeningQuestionOptionsModule } from './job-screening-question-options/job-screening-question-options.module';
+import { JobScreeningQuestionTemplateGroupItemsModule } from './job-screening-question-template-group-items/job-screening-question-template-group-items.module';
+import { JobScreeningQuestionTemplateGroupsModule } from './job-screening-question-template-groups/job-screening-question-template-groups.module';
 import { JobScreeningQuestionTemplatesModule } from './job-screening-question-templates/job-screening-question-templates.module';
 import { JobScreeningQuestionTypeOptionsModule } from './job-screening-question-type-options/job-screening-question-type-options.module';
 import { JobScreeningQuestionTypesModule } from './job-screening-question-types/job-screening-question-types.module';
@@ -59,6 +61,8 @@ import { JobsModule } from './jobs/jobs.module';
     JobScreeningQuestionsModule,
     JobScreeningIdealAnswersModule,
     JobScreeningQuestionTemplatesModule,
+    JobScreeningQuestionTemplateGroupsModule,
+    JobScreeningQuestionTemplateGroupItemsModule,
     JobScreeningQuestionOptionTemplatesModule,
     JobScreeningTemplateIdealAnswersModule,
   ],

@@ -69,3 +69,11 @@ export function linesToListHtml(text: string) {
 
   return toListHtml(items);
 }
+
+/** Joins titled HTML sections into one description, skipping empty ones. */
+export function toSectionsHtml(sections: [string, string | null][]) {
+  return sections
+    .filter(([, html]) => html)
+    .map(([heading, html]) => (heading ? `<h3>${heading}</h3>${html}` : html))
+    .join('');
+}

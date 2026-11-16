@@ -1,7 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
 import { JobProfileResponseDto } from '@/job/job-profiles/dto';
-import { JobProfileTemplateTypeEnum } from '@/job/types';
 import { StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
@@ -24,12 +23,6 @@ export class JobProfileTemplateResponseDto extends BaseResponseDto {
 
   @ApiPropertyOptional({ type: JobProfileResponseDto })
   jobProfile?: JobProfileResponseDto;
-
-  @ApiProperty({
-    example: JobProfileTemplateTypeEnum.DESCRIPTION,
-    enum: JobProfileTemplateTypeEnum,
-  })
-  type: JobProfileTemplateTypeEnum;
 
   @ApiProperty({
     example: 'We are looking for a passionate software engineer...',
