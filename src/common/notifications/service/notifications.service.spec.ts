@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 
 import { NotificationEntity } from '@/common/notifications/entity';
 import { NotificationRepository } from '@/common/notifications/repository';
-import { NotificationTypeEnum } from '@/shared/types';
+import { NotificationEnum } from '@/shared/types';
 import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService', () => {
@@ -17,7 +17,7 @@ describe('NotificationsService', () => {
   const unreadNotification: NotificationEntity = {
     ...createMock<NotificationEntity>(),
     notificationId,
-    type: NotificationTypeEnum.JOB_APPLICATION_RECEIVED,
+    type: NotificationEnum.JOB_APPLICATION_RECEIVED,
     contactId: 'contact-1',
     staffId: null,
     readAt: null,

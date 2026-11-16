@@ -180,7 +180,7 @@ export const serverSchema = {
   // Redis - backs the BullMQ queues (see src/shared/modules/queue).
   REDIS_HOST: stringSchema.min(1).default('localhost'),
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
-  REDIS_PASSWORD: z.string().optional(),
+  REDIS_PASSWORD: stringSchema.optional(),
   REDIS_DB: z.coerce.number().int().min(0).default(0),
 };
 

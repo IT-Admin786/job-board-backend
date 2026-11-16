@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { IsEnum } from 'class-validator';
 
 import {
   DateField,
@@ -16,6 +17,7 @@ export class NotificationResponseDto {
     example: NotificationEnum.JOB_APPLICATION_RECEIVED,
     enum: NotificationEnum,
   })
+  @IsEnum(NotificationEnum)
   type: NotificationEnum;
 
   @StringField({ example: 'New application received' })
