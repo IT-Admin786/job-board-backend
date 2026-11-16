@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { JobProfilesService } from '@/job/job-profiles/service';
 import {
   CreateJobScreeningQuestionTemplateDto,
   FindJobScreeningQuestionTemplateDto,
@@ -24,7 +23,6 @@ import { handleForeignKeyNotFound } from '@/shared/utils';
 export class JobScreeningQuestionTemplatesService {
   constructor(
     private readonly jobScreeningQuestionTemplateRepository: JobScreeningQuestionTemplateRepository,
-    private readonly jobProfilesService: JobProfilesService,
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
   ) {}
 
@@ -60,17 +58,11 @@ export class JobScreeningQuestionTemplatesService {
   }
 
   async create(dto: CreateJobScreeningQuestionTemplateDto) {
-    await handleForeignKeyNotFound(
-      () => this.jobProfilesService.findById(dto.jobProfileId),
-      'Job profile not found',
-    );
-
     if (dto.jobScreeningQuestionTypeId) {
       await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
     }
 
     await this.checkExistingJobScreeningQuestionTemplate({
-      jobProfileId: dto.jobProfileId,
       question: dto.question,
     });
 
@@ -98,10 +90,7 @@ export class JobScreeningQuestionTemplatesService {
 
     if (dto.question) {
       await this.checkExistingJobScreeningQuestionTemplate(
-        {
-          jobProfileId: jobScreeningQuestionTemplate.jobProfileId,
-          question: dto.question,
-        },
+        { question: dto.question },
         jobScreeningQuestionTemplateId,
       );
     }
@@ -173,7 +162,7 @@ export class JobScreeningQuestionTemplatesService {
 
     if (isExists) {
       throw new ConflictException(
-        'This question is already added to the job profile',
+        'A screening question template with this question already exists',
       );
     }
   }

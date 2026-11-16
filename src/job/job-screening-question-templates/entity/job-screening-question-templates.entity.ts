@@ -7,7 +7,6 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { JobScreeningQuestionOptionTemplateEntity } from '@/job/job-screening-question-option-templates/entity';
 import { JobScreeningQuestionTemplateGroupItemEntity } from '@/job/job-screening-question-template-group-items/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
@@ -23,24 +22,10 @@ export class JobScreeningQuestionTemplateEntity extends BaseJobScreeningQuestion
   })
   jobScreeningQuestionTemplateId: string;
 
-  @UuidColumn({ name: 'job_profile_id' })
-  jobProfileId: string;
-
   @UuidColumn({ name: 'job_screening_question_type_id', nullable: true })
   jobScreeningQuestionTypeId: string | null;
 
   // Relations
-
-  @ManyToOne(
-    () => JobProfileEntity,
-    (profile) => profile.screeningQuestionTemplates,
-    {
-      nullable: false,
-      onDelete: 'CASCADE',
-    },
-  )
-  @JoinColumn({ name: 'job_profile_id' })
-  profile: JobProfileEntity;
 
   @ManyToOne(
     () => JobScreeningQuestionTypeEntity,
