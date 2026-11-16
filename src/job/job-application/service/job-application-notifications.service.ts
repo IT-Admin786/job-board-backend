@@ -14,6 +14,7 @@ import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { NotificationService } from '@/shared/modules/notification/notification.service';
 import type { NotificationRecipient } from '@/shared/types';
+import { fullName } from '@/shared/utils';
 
 // Sends the job application notifications. Never throws - a failed
 // notification is logged and must not fail the application itself.
@@ -133,7 +134,7 @@ export class JobApplicationNotificationsService {
     return {
       contactId: manager.contactId,
       email: manager.emails?.[0]?.email,
-      name: this.fullName(manager.firstName, manager.lastName),
+      name: fullName(manager.firstName, manager.lastName) || undefined,
     };
   }
 
@@ -153,7 +154,7 @@ export class JobApplicationNotificationsService {
     return {
       staffId: staff.staffId,
       email: staff.email,
-      name: this.fullName(staff.firstName, staff.lastName),
+      name: fullName(staff.firstName, staff.lastName) || undefined,
     };
   }
 
@@ -181,14 +182,10 @@ export class JobApplicationNotificationsService {
 
   private candidateName(jobApplication: JobApplicationEntity) {
     return (
-      this.fullName(jobApplication.firstName, jobApplication.lastName) ??
-      jobApplication.email ??
+      fullName(jobApplication.firstName, jobApplication.lastName) ||
+      jobApplication.email ||
       'A candidate'
     );
-  }
-
-  private fullName(firstName: string | null, lastName: string | null) {
-    return [firstName, lastName].filter(Boolean).join(' ') || undefined;
   }
 
   private logFailure(

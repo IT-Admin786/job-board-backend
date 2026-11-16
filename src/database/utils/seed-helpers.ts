@@ -30,10 +30,6 @@ export function yearsAgo(years: number, month = 8, day = 15) {
   return new Date(new Date().getFullYear() - years, month - 1, day);
 }
 
-export function fullName(person: { firstName: string; lastName: string }) {
-  return `${person.firstName} ${person.lastName}`;
-}
-
 function emailLocalPart(firstName: string, lastName: string) {
   return `${firstName}.${lastName}`.toLowerCase().replace(/[^a-z.]/g, '');
 }

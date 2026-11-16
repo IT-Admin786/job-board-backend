@@ -8,7 +8,6 @@ import { JobApplicationSeed } from '@/database/types/seed-data';
 import {
   addDays,
   buildCandidateEmail,
-  fullName,
   PLACEHOLDER_PDF_URL,
 } from '@/database/utils/seed-helpers';
 import { ApplicationLanguageEntity } from '@/job/entity/application-languages.entity';
@@ -25,6 +24,7 @@ import { JobEducationEntity } from '@/job/job-educations/entity';
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
+import { fullName } from '@/shared/utils';
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -53,7 +53,7 @@ export class JobApplicationSeeder implements Seeder {
   async run(dataSource: DataSource) {
     const emailByCandidate = new Map(
       CANDIDATES.map((candidate, index) => [
-        fullName(candidate),
+        fullName(candidate.firstName, candidate.lastName),
         buildCandidateEmail(candidate, index),
       ]),
     );
@@ -118,10 +118,7 @@ export class JobApplicationSeeder implements Seeder {
     const currentJob = contact.employmentHistories?.find(
       (history) => history.currentlyWorking,
     );
-    const name = fullName({
-      firstName: contact.firstName,
-      lastName: contact.lastName ?? '',
-    });
+    const name = fullName(contact.firstName, contact.lastName);
 
     const application = await manager.save(
       manager.create(JobApplicationEntity, {
