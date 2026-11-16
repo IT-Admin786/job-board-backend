@@ -165,7 +165,7 @@ export class AuthService {
     const contact = await this.contactsService.findByEmail(dto.email);
 
     if (!contact) {
-      throw new UnauthorizedException(INVALID_CREDENTIALS);
+      return;
     }
 
     this.assertActiveEmployer(contact);

@@ -11,6 +11,7 @@ import { JobCertificationEntity } from './entity/job-certifications.entity';
 import { JobApplicationActivitiesModule } from './job-application-activities/job-application-activities.module';
 import { JobApplicationAddressesModule } from './job-application-addresses/job-application-addresses.module';
 import { JobApplicationNotesModule } from './job-application-notes/job-application-notes.module';
+import { JobApplicationQuestionAnswersModule } from './job-application-question-answers/job-application-question-answers.module';
 import { JobApplicationsModule } from './job-application/job-applications.module';
 import { JobBenefitTemplatesModule } from './job-benefit-templates/job-benefit-templates.module';
 import { JobCategoriesModule } from './job-categories/job-categories.module';
@@ -49,6 +50,7 @@ import { JobsModule } from './jobs/jobs.module';
     JobApplicationsModule,
     JobApplicationActivitiesModule,
     JobApplicationNotesModule,
+    JobApplicationQuestionAnswersModule,
     JobProfilesModule,
     JobProfileTemplatesModule,
     JobBenefitTemplatesModule,

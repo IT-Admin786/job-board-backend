@@ -8,6 +8,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
@@ -69,4 +70,10 @@ export class JobScreeningQuestionEntity extends BaseJobScreeningQuestionEntity {
     },
   )
   idealAnswers: JobScreeningIdealAnswerEntity[];
+
+  @OneToMany(
+    () => JobApplicationQuestionAnswerEntity,
+    (answer) => answer.jobScreeningQuestion,
+  )
+  applicationAnswers: JobApplicationQuestionAnswerEntity[];
 }
