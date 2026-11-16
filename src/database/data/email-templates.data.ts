@@ -9,7 +9,7 @@ import { MailTemplateVariableTypeEnum, NotificationEnum } from '@/shared/types';
 export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
   {
     name: NotificationEnum.JOB_APPLICATION_RECEIVED,
-    description: 'To the employers of a school when a candidate applies',
+    description: "To the job's managers when a candidate applies",
     subject: 'New application for {{jobTitle}}',
     html: '<p>Hello,</p><p><strong>{{candidateName}}</strong> has applied for <strong>{{jobTitle}}</strong>.</p><p>Sign in to your dashboard to review the application.</p>',
     text: 'Hello,\n\n{{candidateName}} has applied for {{jobTitle}}.\n\nSign in to your dashboard to review the application.',

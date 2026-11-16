@@ -15,7 +15,10 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
-import { JobApplicationsService } from '@/job/job-application/service';
+import {
+  JobApplicationNotificationsService,
+  JobApplicationsService,
+} from '@/job/job-application/service';
 import { AttachFilesFunction } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
@@ -61,6 +64,8 @@ describe('JobApplicationsService', () => {
     createMock<JobScreeningQuestionsService>();
   const jobApplicationActivitiesService =
     createMock<JobApplicationActivitiesService>();
+  const jobApplicationNotificationsService =
+    createMock<JobApplicationNotificationsService>();
 
   const createDto: CreateJobApplicationDto = {
     jobId: JOB_ID,
@@ -151,6 +156,10 @@ describe('JobApplicationsService', () => {
         {
           provide: JobApplicationActivitiesService,
           useValue: jobApplicationActivitiesService,
+        },
+        {
+          provide: JobApplicationNotificationsService,
+          useValue: jobApplicationNotificationsService,
         },
       ],
     }).compile();
@@ -417,6 +426,44 @@ describe('JobApplicationsService', () => {
       expect(fileUploadService.upload).not.toHaveBeenCalled();
       expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
       expect(result.resumeId).toBe('existing-resume');
+    });
+
+    it('notifies with the submitted application loaded after the update', async () => {
+      const submittedApplication = createJobApplication({
+        firstName: 'Irshad',
+      });
+      jobApplicationRepository.findById
+        .mockResolvedValueOnce(existingApplication())
+        .mockResolvedValueOnce(submittedApplication);
+      mockUpdatePublic(submittedApplication);
+
+      await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        updateDto,
+        undefined as unknown as Express.Multer.File,
+      );
+
+      expect(
+        jobApplicationNotificationsService.notifySubmitted,
+      ).toHaveBeenCalledWith(submittedApplication);
+    });
+
+    it('does not notify when the application is removed before saving', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        existingApplication(),
+      );
+      jobApplicationRepository.updatePublic.mockResolvedValue(undefined);
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          undefined as unknown as Express.Multer.File,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(
+        jobApplicationNotificationsService.notifySubmitted,
+      ).not.toHaveBeenCalled();
     });
 
     it('soft deletes the previous resume and cover letter when replaced', async () => {
@@ -964,6 +1011,23 @@ describe('JobApplicationsService', () => {
   });
 
   describe('updateStatus', () => {
+    it('notifies the candidate with the application as it was before the update', async () => {
+      const jobApplication = createJobApplication({
+        status: JobApplicationStatusEnum.APPLIED,
+        reviewedAt: null,
+        remark: null,
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+
+      await service.updateStatus(JOB_APPLICATION_ID, {
+        status: JobApplicationStatusEnum.REJECTED,
+      });
+
+      expect(
+        jobApplicationNotificationsService.notifyStatusChanged,
+      ).toHaveBeenCalledWith(jobApplication, JobApplicationStatusEnum.REJECTED);
+    });
+
     it('records a review and a status change on the first review', async () => {
       jobApplicationRepository.findById.mockResolvedValue(
         createJobApplication({
