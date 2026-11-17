@@ -5,12 +5,14 @@ import { ContactAddressesModule } from '@/auth/contact-addresses/contact-address
 import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-histories/contact-employment-histories.module';
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
+import { StaffsModule } from '@/auth/staffs/staffs.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
 import { JobApplicationActivitiesModule } from '@/job/job-application-activities/job-application-activities.module';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
+  JobApplicationNotificationsService,
   ResumeService,
 } from '@/job/job-application/service';
 import { JobAttachmentsModule } from '@/job/job-attachments/job-attachments.module';
@@ -28,6 +30,7 @@ import { JobApplicationsService } from './service';
   imports: [
     TypeOrmModule.forFeature([JobApplicationEntity], 'postgres'),
     ContactsModule,
+    StaffsModule,
     ContactAddressesModule,
     ContactEmploymentHistoriesModule,
     ContactLanguagesModule,
@@ -48,6 +51,7 @@ import { JobApplicationsService } from './service';
     JobApplicationRepository,
     ResumeService,
     AffindaResumeParserService,
+    JobApplicationNotificationsService,
   ],
   exports: [JobApplicationsService],
 })

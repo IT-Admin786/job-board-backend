@@ -244,6 +244,15 @@ export function capitalizeWords(str: string, separator = ' ') {
   return str.split(separator).map(capitalize).join(separator);
 }
 
+// Joins name parts with a space, skipping missing or blank ones, so no stray
+// spaces are left. Returns '' when every part is missing.
+export function fullName(...names: (string | null | undefined)[]) {
+  return names
+    .map((name) => name?.trim())
+    .filter(Boolean)
+    .join(' ');
+}
+
 export function capitalize(str: string) {
   return str.charAt(0).toUpperCase() + str.slice(1);
 }
