@@ -1,4 +1,4 @@
-import { BooleanField, StringField, UuidField } from '@/shared/decorators';
+import { StringField, UuidField } from '@/shared/decorators';
 
 export class CreateJobApplicationQuestionAnswerDto {
   @UuidField({
@@ -20,15 +20,9 @@ export class CreateJobApplicationQuestionAnswerDto {
   answerLabel: string;
 
   @StringField({
-    description: 'Stored value of the answer',
+    description:
+      'Stored value of the answer. For radio and checkbox questions it must be one of the option values. Send one answer per checked option',
     example: '5',
   })
   answerValue: string;
-
-  @BooleanField({
-    description: 'Whether the answer matches the ideal answer',
-    example: true,
-    optional: true,
-  })
-  isIdeal?: boolean;
 }
