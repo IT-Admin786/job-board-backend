@@ -13,6 +13,7 @@ import { JwtService } from '@nestjs/jwt';
 import argon2 from 'argon2';
 import { addMinutes } from 'date-fns';
 
+import { SignupContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
 import { EmailsService } from '@/auth/emails/service';
@@ -23,22 +24,29 @@ import { StaffsService } from '@/auth/staffs/service';
 import { VerificationTokensService } from '@/auth/verification-tokens/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
 import { env } from '@/env';
+import { EMAIL_VERIFICATION_LINK_EXPIRES_IN } from '@/shared/constants';
 import {
   EmailLoginDto,
   LoginDto,
+  ResendEmailVerificationDto,
+  VerifyEmailDto,
   VerifyEmailLoginDto,
 } from '@/shared/modules/authentication/dto';
+import {
+  ContactEmailVerificationNotification,
+  EmployerLoginOtpNotification,
+} from '@/shared/modules/authentication/notifications';
 import {
   AccessTokenOnly,
   AccessTokenPayload,
   AuthSubjectEnum,
   AuthTokens,
+  EmailVerificationTokenPayload,
   OauthProfile,
   RefreshTokenPayload,
 } from '@/shared/modules/authentication/type';
-import { EmailService } from '@/shared/modules/email';
+import { NotificationService } from '@/shared/modules/notification';
 import {
-  MailCategoryEnum,
   OauthProviderEnum,
   VerificationTokenPurposeEnum,
 } from '@/shared/types';
@@ -52,6 +60,9 @@ const MAX_OTP_ATTEMPTS = 5;
 const INCORRECT_OTP = 'Incorrect email or otp';
 const FAILED_OTP_ATTEMPTS =
   'Too many incorrect attempts, please request a new otp';
+const INVALID_VERIFICATION_LINK =
+  'This verification link is invalid or has expired, please request a new one';
+const EMAIL_ALREADY_VERIFIED = 'Email is already verified';
 
 // Subjects whose tokens are backed by a row in auth.sessions.
 type SessionSubject = AuthSubjectEnum.CONTACT | AuthSubjectEnum.EMPLOYER;
@@ -72,7 +83,7 @@ export class AuthService {
     private readonly sessionsService: SessionsService,
     private readonly oauthAccountsService: OauthAccountsService,
     private readonly verificationTokensService: VerificationTokensService,
-    private readonly emailSendingService: EmailService,
+    private readonly notificationService: NotificationService,
     private readonly systemConfigService: SystemConfigsService,
     private readonly emailService: EmailsService,
   ) {}
@@ -145,6 +156,88 @@ export class AuthService {
     );
   }
 
+  // Candidate sign-up: creates the contact, emails it a verification link and
+  // logs it in. A link that can't be sent doesn't undo the sign-up - the
+  // account already exists, so the error is logged and the candidate can ask
+  // for a new link with contactResendEmailVerification().
+  async contactSignup(dto: SignupContactDto): Promise<AuthTokens> {
+    const contact = await this.contactsService.signupCandidate(dto);
+
+    try {
+      await this.sendEmailVerificationLink(contact, dto.email);
+    } catch (error) {
+      this.logger.error(
+        `Verification link not sent for contact ${contact.contactId}`,
+        error instanceof Error ? error.stack : error,
+      );
+    }
+
+    return this.createContactSession(
+      contact.contactId,
+      AuthSubjectEnum.CONTACT,
+    );
+  }
+
+  // Verifies the email inside the link's signed token. No login is needed:
+  // the token itself says which contact and which email it was issued for.
+  // The email must still belong to that contact, and each link works once.
+  async contactVerifyEmail(dto: VerifyEmailDto) {
+    const payload = await this.verifyEmailVerificationToken(dto.token);
+
+    const contact = await this.contactsService.findOneByIdForAuth(payload.sub);
+    if (!contact || contact.deactivatedAt !== null) {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    const email = this.findContactEmail(contact, payload.email);
+    if (!email) {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    if (email.verifiedAt) {
+      throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
+    }
+
+    const isConsumed = await this.verificationTokensService.consume(
+      this.hashTokenId(payload.jti),
+      VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+    );
+    if (!isConsumed) {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    await this.emailService.update(email.emailId, { verified: true });
+  }
+
+  // Emails a new verification link to the given email, which must be one of
+  // the logged in contact's unverified emails. At most one link every
+  // OTP_RESEND_COOLDOWN_MINUTES per contact. Earlier links stay valid until
+  // they expire - each one can only verify its own email.
+  async contactResendEmailVerification(
+    contactId: string,
+    dto: ResendEmailVerificationDto,
+  ) {
+    const contact = await this.contactsService.findOneByIdForAuth(contactId);
+    const email = contact && this.findContactEmail(contact, dto.email);
+
+    if (!contact || !email) {
+      throw new BadRequestException(
+        'This email does not belong to your account',
+      );
+    }
+
+    if (email.verifiedAt) {
+      throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
+    }
+
+    await this.assertResendCooldown(
+      contactId,
+      VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+    );
+
+    await this.sendEmailVerificationLink(contact, email.email);
+  }
+
   async contactRefresh(
     refreshToken: string | undefined,
   ): Promise<AccessTokenOnly> {
@@ -170,22 +263,12 @@ export class AuthService {
 
     this.assertActiveEmployer(contact);
 
-    const lastToken = await this.verificationTokensService.findLatest(
+    await this.assertResendCooldown(
       contact.contactId,
       VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
     );
 
-    if (
-      lastToken &&
-      new Date() < addMinutes(lastToken.createdAt, OTP_RESEND_COOLDOWN_MINUTES)
-    ) {
-      throw new HttpException(
-        `Please wait ${OTP_RESEND_COOLDOWN_MINUTES} minute before requesting a new otp`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-
-    await this.sendEmailLoginOtp(contact.contactId, dto.email);
+    await this.sendEmployerLoginOtp(contact.contactId, dto.email);
   }
 
   // Same as employerEmailLogin(), which already enforces the cooldown.
@@ -203,54 +286,14 @@ export class AuthService {
 
     this.assertActiveEmployer(contact);
 
-    const verificationToken = await this.verificationTokensService.findLatest(
+    await this.verifyOtp(
       contact.contactId,
       VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+      dto.otp,
     );
-
-    if (!verificationToken) {
-      throw new BadRequestException(INCORRECT_OTP);
-    }
-
-    if (verificationToken.failedAttempts >= MAX_OTP_ATTEMPTS) {
-      throw new BadRequestException(FAILED_OTP_ATTEMPTS);
-    }
-
-    if (new Date() > verificationToken.expiresAt) {
-      throw new BadRequestException(
-        'Otp has expired, please request a new one.',
-      );
-    }
-
-    const isHashValid = await argon2.verify(
-      verificationToken.tokenHash,
-      dto.otp.toString(),
-    );
-
-    if (!isHashValid) {
-      const failedAttempts =
-        await this.verificationTokensService.incrementFailedAttempts(
-          verificationToken,
-        );
-
-      if (failedAttempts >= MAX_OTP_ATTEMPTS) {
-        await this.verificationTokensService.deleteAllForContact(
-          contact.contactId,
-          VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
-        );
-        throw new BadRequestException(FAILED_OTP_ATTEMPTS);
-      }
-
-      throw new BadRequestException(INCORRECT_OTP);
-    }
 
     const email = await this.emailService.findOneByEmail(dto.email);
     await this.emailService.update(email.emailId, { verified: true });
-
-    await this.verificationTokensService.deleteAllForContact(
-      contact.contactId,
-      VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
-    );
 
     return this.createContactSession(
       contact.contactId,
@@ -346,10 +389,94 @@ export class AuthService {
     }
   }
 
-  private async sendEmailLoginOtp(contactId: string, email: string) {
-    const otp = randomInt(100000, 999999);
-    const otpHash = await argon2.hash(otp.toString());
+  // Case-insensitive, like the email uniqueness and login checks. Expects the
+  // contact to be loaded with its emails (e.g. findOneByIdForAuth()).
+  private findContactEmail(contact: ContactEntity, email: string) {
+    const normalizedEmail = email.toLowerCase();
 
+    return contact.emails?.find(
+      (contactEmail) => contactEmail.email.toLowerCase() === normalizedEmail,
+    );
+  }
+
+  private async assertResendCooldown(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+  ) {
+    const lastToken = await this.verificationTokensService.findLatest(
+      contactId,
+      purpose,
+    );
+
+    if (
+      lastToken &&
+      new Date() < addMinutes(lastToken.createdAt, OTP_RESEND_COOLDOWN_MINUTES)
+    ) {
+      throw new HttpException(
+        `Please wait ${OTP_RESEND_COOLDOWN_MINUTES} minute before requesting a new otp`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+  }
+
+  // Checks the latest code for the purpose. It is invalidated after
+  // MAX_OTP_ATTEMPTS wrong guesses, and deleted once it is used.
+  private async verifyOtp(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+    otp: number,
+  ) {
+    const verificationToken = await this.verificationTokensService.findLatest(
+      contactId,
+      purpose,
+    );
+
+    if (!verificationToken) {
+      throw new BadRequestException(INCORRECT_OTP);
+    }
+
+    if (verificationToken.failedAttempts >= MAX_OTP_ATTEMPTS) {
+      throw new BadRequestException(FAILED_OTP_ATTEMPTS);
+    }
+
+    if (new Date() > verificationToken.expiresAt) {
+      throw new BadRequestException(
+        'Otp has expired, please request a new one.',
+      );
+    }
+
+    const isHashValid = await argon2.verify(
+      verificationToken.tokenHash,
+      otp.toString(),
+    );
+
+    if (!isHashValid) {
+      const failedAttempts =
+        await this.verificationTokensService.incrementFailedAttempts(
+          verificationToken,
+        );
+
+      if (failedAttempts >= MAX_OTP_ATTEMPTS) {
+        await this.verificationTokensService.deleteAllForContact(
+          contactId,
+          purpose,
+        );
+        throw new BadRequestException(FAILED_OTP_ATTEMPTS);
+      }
+
+      throw new BadRequestException(INCORRECT_OTP);
+    }
+
+    await this.verificationTokensService.deleteAllForContact(
+      contactId,
+      purpose,
+    );
+  }
+
+  // Replaces any earlier unused code. Queued through the notification module,
+  // so a mail provider failure is retried there instead of failing the login.
+  private async sendEmployerLoginOtp(contactId: string, email: string) {
+    const otp = randomInt(100000, 999999).toString();
     const expiresAt = await this.getExpiresAt();
 
     await this.verificationTokensService.deleteAllForContact(
@@ -357,31 +484,99 @@ export class AuthService {
       VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
     );
 
-    const verificationToken = await this.verificationTokensService.create({
+    await this.verificationTokensService.create({
       contactId,
-      tokenHash: otpHash,
+      tokenHash: await argon2.hash(otp),
       purpose: VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
       used: false,
       expiresAt: expiresAt.toISOString(),
     });
 
-    if (verificationToken) {
-      const result = await this.emailSendingService.send({
-        category: MailCategoryEnum.TRANSACTIONAL,
-        to: [
-          {
-            email,
-          },
-        ],
-        subject: 'Otp for verification',
-        text: `Otp for verification: ${otp}`,
-      });
-      if (!result.messageId) {
-        throw new InternalServerErrorException('Email not sent');
-      }
-    } else {
-      throw new InternalServerErrorException('Verification token not created');
+    await this.notificationService.send(
+      { contactId, email },
+      new EmployerLoginOtpNotification(otp),
+    );
+  }
+
+  // The link carries a signed token holding the contact id and the email, so
+  // it can only verify that email. Only the hash of its jti is stored.
+  private async sendEmailVerificationLink(
+    contact: ContactEntity,
+    email: string,
+  ) {
+    const { secret, url } = this.getEmailVerificationConfig();
+    const tokenId = this.createTokenId();
+
+    await this.verificationTokensService.create({
+      contactId: contact.contactId,
+      tokenHash: this.hashTokenId(tokenId),
+      purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+      used: false,
+      expiresAt: new Date(
+        Date.now() + EMAIL_VERIFICATION_LINK_EXPIRES_IN * 1000,
+      ).toISOString(),
+    });
+
+    const payload: EmailVerificationTokenPayload = {
+      sub: contact.contactId,
+      email,
+      purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+      jti: tokenId,
+    };
+    const token = await this.jwtService.signAsync(payload, {
+      secret,
+      expiresIn: EMAIL_VERIFICATION_LINK_EXPIRES_IN,
+    });
+
+    const verifyUrl = new URL(url);
+    verifyUrl.searchParams.set('token', token);
+
+    await this.notificationService.send(
+      { contactId: contact.contactId, email, name: contact.firstName },
+      new ContactEmailVerificationNotification(verifyUrl.toString()),
+    );
+  }
+
+  private async verifyEmailVerificationToken(
+    token: string,
+  ): Promise<EmailVerificationTokenPayload> {
+    const { secret } = this.getEmailVerificationConfig();
+    let payload: EmailVerificationTokenPayload;
+
+    try {
+      payload =
+        await this.jwtService.verifyAsync<EmailVerificationTokenPayload>(
+          token,
+          { secret },
+        );
+    } catch {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
     }
+
+    if (
+      payload.purpose !== VerificationTokenPurposeEnum.EMAIL_VERIFICATION ||
+      !payload.sub ||
+      !payload.email ||
+      !payload.jti
+    ) {
+      throw new BadRequestException(INVALID_VERIFICATION_LINK);
+    }
+
+    return payload;
+  }
+
+  private getEmailVerificationConfig() {
+    const secret = env.EMAIL_VERIFICATION_SECRET;
+    const url = env.CANDIDATE_VERIFY_EMAIL_URL;
+
+    if (!secret || !url) {
+      this.logger.error(
+        'Set EMAIL_VERIFICATION_SECRET and CANDIDATE_VERIFY_EMAIL_URL to send and verify email verification links',
+      );
+      throw new InternalServerErrorException();
+    }
+
+    return { secret, url };
   }
 
   private async getExpiresAt(): Promise<Date> {

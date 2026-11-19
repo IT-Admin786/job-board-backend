@@ -70,4 +70,37 @@ export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
       },
     ],
   },
+  {
+    name: NotificationEnum.CONTACT_EMAIL_VERIFICATION,
+    description: 'To a contact, with the link that verifies their email',
+    subject: 'Verify your email address',
+    html: '<p>Hi {{name}},</p><p>Please confirm your email address by clicking the link below. The link expires in 24 hours.</p><p><a href="{{verifyUrl}}">Verify email</a></p><p>If you did not create an account, you can ignore this email.</p>',
+    text: 'Hi {{name}},\n\nPlease confirm your email address by opening the link below. The link expires in 24 hours.\n\n{{verifyUrl}}\n\nIf you did not create an account, you can ignore this email.',
+    variables: [
+      {
+        name: 'name',
+        type: MailTemplateVariableTypeEnum.TEXT,
+        isRequired: true,
+      },
+      {
+        name: 'verifyUrl',
+        type: MailTemplateVariableTypeEnum.URL,
+        isRequired: true,
+      },
+    ],
+  },
+  {
+    name: NotificationEnum.EMPLOYER_LOGIN_OTP,
+    description: 'To an employer, with the one-time code that logs them in',
+    subject: 'Your login code',
+    html: '<p>Your login code is <strong>{{otp}}</strong>.</p><p>If you did not try to log in, you can ignore this email.</p>',
+    text: 'Your login code is {{otp}}.\n\nIf you did not try to log in, you can ignore this email.',
+    variables: [
+      {
+        name: 'otp',
+        type: MailTemplateVariableTypeEnum.TEXT,
+        isRequired: true,
+      },
+    ],
+  },
 ];

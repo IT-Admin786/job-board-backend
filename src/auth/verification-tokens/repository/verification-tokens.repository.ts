@@ -1,6 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 import z from 'zod';
 
 import { FindVerificationTokenDto } from '@/auth/verification-tokens/dto';
@@ -108,6 +108,18 @@ export class VerificationTokenRepository {
     purpose: VerificationTokenPurposeEnum,
   ) {
     return this.repository.softDelete({ contactId, purpose });
+  }
+
+  // Soft-deletes the live token with this hash and purpose in one statement,
+  // so two concurrent requests can't both use it. True when it was live.
+  async consume(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
+    const result = await this.repository.softDelete({
+      tokenHash,
+      purpose,
+      deletedAt: IsNull(),
+    });
+
+    return (result.affected ?? 0) > 0;
   }
 
   async exists(tokenHash: string, ignoreId?: string) {

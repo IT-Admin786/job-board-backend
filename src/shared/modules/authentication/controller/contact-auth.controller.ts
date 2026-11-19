@@ -11,17 +11,19 @@ import {
 import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
-import { ContactResponseDto } from '@/auth/contacts/dto';
+import { ContactResponseDto, SignupContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { env } from '@/env';
 import { AUTH_ROUTE_PREFIX, COOKIES } from '@/shared/constants';
 import {
+  ApiCreatedSuccessResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
   ClearAuthCookiesOnUnauthorized,
+  ContactAuth,
   ContactOrEmployerAuth,
   CurrentContact,
 } from '@/shared/modules/authentication/decorator';
@@ -30,6 +32,8 @@ import {
   AuthTokensResponseDto,
   LoginDto,
   RefreshTokenDto,
+  ResendEmailVerificationDto,
+  VerifyEmailDto,
 } from '@/shared/modules/authentication/dto';
 import {
   GoogleAuthGuard,
@@ -52,6 +56,68 @@ import {
 @ApiTags('Contact Auth')
 export class ContactAuthController {
   constructor(private readonly authService: AuthService) {}
+
+  @Post('signup')
+  @ApiOperation({
+    summary:
+      'Sign up as a candidate with email and password; emails a verification link and logs in',
+  })
+  @ApiCreatedSuccessResponse(AuthTokensResponseDto, 'Signed up successfully')
+  async signup(
+    @Body() signupDto: SignupContactDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+    const data = await this.authService.contactSignup(signupDto);
+
+    setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
+
+    return {
+      success: true,
+      message:
+        'Signed up successfully, a verification link has been sent to your email',
+      data,
+    };
+  }
+
+  // Public: the token in the link already says which contact and email it is
+  // for, so the link works on any device without logging in.
+  @Post('verify-email')
+  @ApiOperation({
+    summary: 'Verify an email with the token from the verification link',
+  })
+  @ApiSuccessResponseNoData('Email verified successfully')
+  async verifyEmail(
+    @Body() verifyEmailDto: VerifyEmailDto,
+  ): Promise<ApiResponseDto> {
+    await this.authService.contactVerifyEmail(verifyEmailDto);
+
+    return {
+      success: true,
+      message: 'Email verified successfully',
+    };
+  }
+
+  @Post('resend-verification-email')
+  @ContactAuth()
+  @ApiOperation({
+    summary:
+      "Email a new verification link to one of the logged in contact's unverified emails (at most once per minute)",
+  })
+  @ApiSuccessResponseNoData('Verification link sent to email')
+  async resendVerificationEmail(
+    @CurrentContact() contact: ContactEntity,
+    @Body() resendEmailVerificationDto: ResendEmailVerificationDto,
+  ): Promise<ApiResponseDto> {
+    await this.authService.contactResendEmailVerification(
+      contact.contactId,
+      resendEmailVerificationDto,
+    );
+
+    return {
+      success: true,
+      message: 'Verification link sent to email',
+    };
+  }
 
   @Post('login')
   @ApiOperation({ summary: 'Log in as a contact with email and password' })
