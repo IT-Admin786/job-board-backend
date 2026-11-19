@@ -33,6 +33,7 @@ import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobsService } from '@/job/jobs/service';
+import { isEmployerJobOwner } from '@/job/jobs/utils';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
@@ -152,7 +153,7 @@ export class JobApplicationsService {
   ) {
     const [data, total] =
       await this.jobApplicationRepository.findRecentApplicants(
-        this.jobsService.getEmployerJobOwner(employer),
+        await this.jobsService.getEmployerJobOwner(employer),
         dto,
       );
 
@@ -166,7 +167,7 @@ export class JobApplicationsService {
     }
 
     const [data, total] = await this.jobApplicationRepository.findApplicants(
-      this.jobsService.getEmployerJobOwner(employer),
+      await this.jobsService.getEmployerJobOwner(employer),
       dto,
     );
 
@@ -182,7 +183,7 @@ export class JobApplicationsService {
   ): Promise<ApplicantDetailsResponseDto> {
     const jobApplication =
       await this.jobApplicationRepository.findApplicantDetails(
-        this.jobsService.getEmployerJobOwner(employer),
+        await this.jobsService.getEmployerJobOwner(employer),
         jobApplicationId,
       );
 
@@ -266,7 +267,7 @@ export class JobApplicationsService {
   ): Promise<{ data: ApplicantWithDocumentsResponseDto[]; total: number }> {
     const [applications, total] =
       await this.jobApplicationRepository.findApplicantsWithDocuments(
-        this.jobsService.getEmployerJobOwner(employer),
+        await this.jobsService.getEmployerJobOwner(employer),
         dto,
       );
 
@@ -290,20 +291,24 @@ export class JobApplicationsService {
     return this.jobApplicationActivitiesService.findAll(jobApplicationId, dto);
   }
 
-  // An application from another school (or a draft) is reported as not
-  // found rather than forbidden, so its existence isn't revealed. Also used
-  // by JobApplicationNotesService to scope notes.
+  // Same scope as findApplicantDetails (EMPLOYER_JOB_SCOPE): the job is at
+  // the employer's school, or the employer posted it, which covers an
+  // employer without a school. An application outside it (or a draft) is
+  // reported as not found rather than forbidden, so its existence isn't
+  // revealed. Also used by JobApplicationNotesService to scope notes.
   async findEmployerApplicationOrFail(
     employer: ContactEntity,
     jobApplicationId: string,
   ) {
-    const jobApplication = employer.schoolId
-      ? await this.jobApplicationRepository.findById(jobApplicationId)
-      : null;
+    const owner = await this.jobsService.getEmployerJobOwner(employer);
+    const jobApplication =
+      await this.jobApplicationRepository.findById(jobApplicationId);
+    const isEmployerJob =
+      !!jobApplication && isEmployerJobOwner(owner, jobApplication.job);
 
     if (
       !jobApplication ||
-      jobApplication.job.schoolId !== employer.schoolId ||
+      !isEmployerJob ||
       jobApplication.status === JobApplicationStatusEnum.DRAFT
     ) {
       throw new NotFoundException('Job-application not found');

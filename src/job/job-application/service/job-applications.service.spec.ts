@@ -537,10 +537,12 @@ describe('JobApplicationsService', () => {
 
   // The real owner shape, so each test can assert what reaches the repository.
   const useEmployerJobOwner = () =>
-    jobsService.getEmployerJobOwner.mockImplementation((employer) => ({
-      schoolId: employer.schoolId,
-      managerId: employer.contactId,
-    }));
+    jobsService.getEmployerJobOwner.mockImplementation((employer) =>
+      Promise.resolve({
+        schoolId: employer.schoolId,
+        managerId: employer.contactId,
+      }),
+    );
 
   describe('findRecentApplicants', () => {
     beforeEach(useEmployerJobOwner);
@@ -765,6 +767,8 @@ describe('JobApplicationsService', () => {
   });
 
   describe('findApplicantScreeningAnswers', () => {
+    beforeEach(useEmployerJobOwner);
+
     const employer = { schoolId: 'school-1' } as ContactEntity;
 
     const jobApplication = {
@@ -913,18 +917,25 @@ describe('JobApplicationsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws NotFoundException without querying when the employer has no school', async () => {
+    it("throws NotFoundException when an employer without a school didn't post the job", async () => {
+      jobApplicationRepository.findById.mockResolvedValue({
+        ...jobApplication,
+        job: { jobId: JOB_ID, schoolId: 'school-2', managerId: 'contact-2' },
+      } as JobApplicationEntity);
+
       await expect(
         service.findApplicantScreeningAnswers(
-          { schoolId: null } as ContactEntity,
+          { schoolId: null, contactId: 'contact-1' } as ContactEntity,
           JOB_APPLICATION_ID,
         ),
       ).rejects.toThrow(NotFoundException);
-      expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
+      expect(jobScreeningQuestionsService.findByJobId).not.toHaveBeenCalled();
     });
   });
 
   describe('findEmployerApplicationOrFail', () => {
+    beforeEach(useEmployerJobOwner);
+
     const employer = { schoolId: 'school-1' } as ContactEntity;
 
     it('returns an application of the employer school', async () => {
@@ -963,14 +974,55 @@ describe('JobApplicationsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws NotFoundException without querying when the employer has no school', async () => {
+    it('throws NotFoundException for a job the employer posted at another school when a school is required', async () => {
+      jobsService.getEmployerJobOwner.mockResolvedValue({
+        schoolId: 'school-1',
+        managerId: null,
+      });
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({
+          status: JobApplicationStatusEnum.APPLIED,
+          job: { ...mockJob, schoolId: 'school-2', managerId: 'contact-1' },
+        }),
+      );
+
       await expect(
         service.findEmployerApplicationOrFail(
-          { schoolId: null } as ContactEntity,
+          { schoolId: 'school-1', contactId: 'contact-1' } as ContactEntity,
           JOB_APPLICATION_ID,
         ),
       ).rejects.toThrow(NotFoundException);
-      expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
+    });
+
+    it('returns an application of a job the employer posted at another school', async () => {
+      const jobApplication = createJobApplication({
+        status: JobApplicationStatusEnum.APPLIED,
+        job: { ...mockJob, schoolId: 'school-2', managerId: 'contact-1' },
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+
+      await expect(
+        service.findEmployerApplicationOrFail(
+          { schoolId: null, contactId: 'contact-1' } as ContactEntity,
+          JOB_APPLICATION_ID,
+        ),
+      ).resolves.toBe(jobApplication);
+    });
+
+    it("throws NotFoundException when an employer without a school didn't post the job", async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({
+          status: JobApplicationStatusEnum.APPLIED,
+          job: { ...mockJob, schoolId: 'school-2', managerId: 'contact-2' },
+        }),
+      );
+
+      await expect(
+        service.findEmployerApplicationOrFail(
+          { schoolId: null, contactId: 'contact-1' } as ContactEntity,
+          JOB_APPLICATION_ID,
+        ),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -992,7 +1044,7 @@ describe('JobApplicationsService', () => {
     });
 
     it("returns every applicant of the employer's jobs with their resume, cover letter and certifications", async () => {
-      jobsService.getEmployerJobOwner.mockReturnValue(owner);
+      jobsService.getEmployerJobOwner.mockResolvedValue(owner);
       jobApplicationRepository.findApplicantsWithDocuments.mockResolvedValue([
         [
           createJobApplication({
@@ -1100,6 +1152,8 @@ describe('JobApplicationsService', () => {
   });
 
   describe('findApplicantActivities', () => {
+    beforeEach(useEmployerJobOwner);
+
     const employer = { schoolId: 'school-1' } as ContactEntity;
     const dto = { page: 1, limit: 10 };
 

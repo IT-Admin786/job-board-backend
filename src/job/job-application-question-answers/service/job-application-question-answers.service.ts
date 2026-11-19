@@ -18,6 +18,7 @@ import {
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { EmployerJobOwner } from '@/job/jobs/types';
+import { validateIdealAnswer } from '@/shared/modules/job/job-screening-ideal-answers';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 // Read methods take an optional owner. Admin calls leave it undefined to
@@ -104,27 +105,7 @@ export class JobApplicationQuestionAnswersService {
       return;
     }
 
-    if (
-      questionInputType === JobScreeningQuestionInputType.NUMERIC &&
-      (value.trim() === '' || !Number.isFinite(Number(value)))
-    ) {
-      throw new BadRequestException('Answer must be a number');
-    }
-
-    if (
-      questionInputType === JobScreeningQuestionInputType.BOOLEAN &&
-      value !== 'true' &&
-      value !== 'false'
-    ) {
-      throw new BadRequestException('Answer must be true or false');
-    }
-
-    if (
-      questionInputType === JobScreeningQuestionInputType.DATE &&
-      Number.isNaN(Date.parse(value))
-    ) {
-      throw new BadRequestException('Answer must be a valid date');
-    }
+    validateIdealAnswer(questionInputType, value);
   }
 
   // A numeric question with a min or max is ideal when the answer is in
