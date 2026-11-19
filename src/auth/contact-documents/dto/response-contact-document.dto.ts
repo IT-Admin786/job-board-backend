@@ -9,8 +9,8 @@ import {
 } from '@/shared/decorators';
 import { ContactDocumentTypeEnum, MediaTypeEnum } from '@/shared/types';
 
-// No fileUrl: documents are private (it holds a storage key) and are only
-// fetched through the download route.
+// No fileUrl: documents are private (it holds a storage key); downloadUrl
+// points at the authenticated download route instead.
 export class ContactDocumentResponseDto {
   @UuidField({})
   contactDocumentId: string;
@@ -46,4 +46,12 @@ export class ContactDocumentResponseDto {
     description: 'upload date',
   })
   createdAt: Date;
+
+  @StringField({
+    example:
+      '/api/v1/contact-documents/f759f5f3-8e13-4ca1-8555-7c3386db6590/download',
+    description:
+      'Authenticated download link - send the same login token/cookie to open it. Files are private and have no public URL.',
+  })
+  downloadUrl: string;
 }

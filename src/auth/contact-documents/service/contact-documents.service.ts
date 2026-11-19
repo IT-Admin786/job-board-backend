@@ -14,6 +14,7 @@ import {
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
+import { env } from '@/env';
 import {
   FileUploadService,
   PrivateFileNotFoundError,
@@ -55,7 +56,7 @@ export class ContactDocumentsService {
       dto,
     );
 
-    return { data, total };
+    return { data: data.map((document) => this.toResponse(document)), total };
   }
 
   async findById(contactId: string, contactDocumentId: string) {
@@ -259,8 +260,9 @@ export class ContactDocumentsService {
     );
   }
 
-  // Freshly saved entities carry every column, fileKey included - only the
-  // response fields may leave the API.
+  // Freshly saved entities carry every column, fileUrl included - only the
+  // response fields may leave the API. downloadUrl is the authenticated
+  // download route, never the private storage location.
   private toResponse(
     document: ContactDocumentEntity,
   ): ContactDocumentResponseDto {
@@ -273,6 +275,7 @@ export class ContactDocumentsService {
       fileSize: document.fileSize,
       isActive: document.isActive,
       createdAt: document.createdAt,
+      downloadUrl: `/api/${env.API_VERSION}/contact-documents/${document.contactDocumentId}/download`,
     };
   }
 

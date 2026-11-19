@@ -33,3 +33,12 @@ export enum ContactDocumentTypeEnum {
   CERTIFICATE = 'CERTIFICATE',
   OTHER = 'OTHER',
 }
+
+// Document types the candidate's document list can filter by, plus ALL.
+export enum ContactDocumentFilterTypeEnum {
+  ALL = 'ALL',
+  RESUME = ContactDocumentTypeEnum.RESUME,
+  COVER_LETTER = ContactDocumentTypeEnum.COVER_LETTER,
+  CERTIFICATE = ContactDocumentTypeEnum.CERTIFICATE,
+  OTHER = ContactDocumentTypeEnum.OTHER,
+}

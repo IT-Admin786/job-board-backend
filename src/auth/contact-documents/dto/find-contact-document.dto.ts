@@ -2,16 +2,17 @@ import { IsEnum } from 'class-validator';
 
 import { StringField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
-import { ContactDocumentTypeEnum } from '@/shared/types';
+import { ContactDocumentFilterTypeEnum } from '@/shared/types';
 
 // search (inherited) matches the file name.
 export class FindContactDocumentDto extends BaseFilterRequestDto {
   @StringField({
-    description: 'document type; defaults to all',
+    description: 'document type; ALL (default) returns every type',
     optional: true,
-    example: ContactDocumentTypeEnum.RESUME,
-    enum: ContactDocumentTypeEnum,
+    example: ContactDocumentFilterTypeEnum.ALL,
+    enum: ContactDocumentFilterTypeEnum,
+    default: ContactDocumentFilterTypeEnum.ALL,
   })
-  @IsEnum(ContactDocumentTypeEnum)
-  type?: ContactDocumentTypeEnum;
+  @IsEnum(ContactDocumentFilterTypeEnum)
+  type?: ContactDocumentFilterTypeEnum = ContactDocumentFilterTypeEnum.ALL;
 }
