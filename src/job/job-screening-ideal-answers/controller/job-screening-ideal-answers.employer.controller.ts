@@ -17,7 +17,7 @@ import {
   UpdateJobScreeningIdealAnswerDto,
 } from '@/job/job-screening-ideal-answers/dto';
 import { JobScreeningIdealAnswersService } from '@/job/job-screening-ideal-answers/service';
-import { getEmployerJobOwner } from '@/job/jobs/utils';
+import { JobsService } from '@/job/jobs/service';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -38,6 +38,7 @@ import {
 export class JobScreeningIdealAnswersPublicController {
   constructor(
     private readonly jobScreeningIdealAnswersService: JobScreeningIdealAnswersService,
+    private readonly jobsService: JobsService,
   ) {}
 
   @Get()
@@ -54,7 +55,7 @@ export class JobScreeningIdealAnswersPublicController {
   ): Promise<ApiPaginationResponseDto<JobScreeningIdealAnswerResponseDto>> {
     const { data, total } = await this.jobScreeningIdealAnswersService.findAll(
       dto,
-      getEmployerJobOwner(currentEmployer),
+      await this.jobsService.getEmployerJobOwner(currentEmployer),
     );
 
     return {
@@ -80,7 +81,7 @@ export class JobScreeningIdealAnswersPublicController {
     const jobScreeningIdealAnswer =
       await this.jobScreeningIdealAnswersService.findById(
         jobScreeningIdealAnswerId,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -105,7 +106,7 @@ export class JobScreeningIdealAnswersPublicController {
     const jobScreeningIdealAnswer =
       await this.jobScreeningIdealAnswersService.create(
         dto,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -132,7 +133,7 @@ export class JobScreeningIdealAnswersPublicController {
       await this.jobScreeningIdealAnswersService.update(
         jobScreeningIdealAnswerId,
         dto,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -153,7 +154,7 @@ export class JobScreeningIdealAnswersPublicController {
   ): Promise<ApiResponseDto> {
     await this.jobScreeningIdealAnswersService.delete(
       jobScreeningIdealAnswerId,
-      getEmployerJobOwner(currentEmployer),
+      await this.jobsService.getEmployerJobOwner(currentEmployer),
     );
 
     return {

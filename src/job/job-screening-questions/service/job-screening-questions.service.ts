@@ -24,6 +24,7 @@ import {
 import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
 import { EmployerJobOwner } from '@/job/jobs/types';
+import { isEmployerJobOwner } from '@/job/jobs/utils';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 // Every method takes an optional owner. Admin calls leave it undefined to
@@ -59,6 +60,10 @@ export class JobScreeningQuestionsService {
 
   async findByJobId(jobId: string) {
     return this.jobScreeningQuestionRepository.findByJobId(jobId);
+  }
+
+  async findForApplicant(jobId: string) {
+    return this.jobScreeningQuestionRepository.findForApplicant(jobId);
   }
 
   async findById(jobScreeningQuestionId: string, owner?: EmployerJobOwner) {
@@ -232,14 +237,8 @@ export class JobScreeningQuestionsService {
       job = await this.jobsService.findById(jobId);
     }, 'Job not found');
 
-    // Same ownership as EMPLOYER_JOB_SCOPE. Employers get the same message for
-    // jobs they don't own so ids don't leak.
-    const isOwnJob =
-      !!job &&
-      (job.managerId === owner?.managerId ||
-        (!!job.schoolId && job.schoolId === owner?.schoolId));
-
-    if (owner !== undefined && !isOwnJob) {
+    // Employers get the same message for jobs they don't own so ids don't leak.
+    if (owner !== undefined && (!job || !isEmployerJobOwner(owner, job))) {
       throw new BadRequestException('Job not found');
     }
   }

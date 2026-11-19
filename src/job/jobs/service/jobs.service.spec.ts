@@ -55,12 +55,47 @@ describe('JobsService', () => {
       module.get<SystemConfigsService>(SystemConfigsService);
   });
 
+  const setSchoolRequired = (value: 'true' | 'false') =>
+    jest
+      .spyOn(systemConfigsService, 'findActiveValueByKey')
+      .mockResolvedValue(value);
+
   it('should be defined', () => {
     expect(service).toBeDefined();
   });
 
   describe('findEmployerJobPerformance', () => {
-    it("queries only the employer's own jobs", async () => {
+    it("queries only the jobs of the employer's school when a school is required", async () => {
+      setSchoolRequired('true');
+      const dto = { page: 1, limit: 10 };
+      const findSpy = jest
+        .spyOn(jobRepository, 'findEmployerJobPerformance')
+        .mockResolvedValue([[], 0]);
+
+      await service.findEmployerJobPerformance(
+        { contactId: 'contact-1', schoolId: 'school-1' } as ContactEntity,
+        dto,
+      );
+
+      expect(findSpy).toHaveBeenCalledWith(
+        { schoolId: 'school-1', managerId: null },
+        dto,
+      );
+    });
+
+    it('rejects an employer without a school when a school is required', async () => {
+      setSchoolRequired('true');
+
+      await expect(
+        service.findEmployerJobPerformance(
+          { contactId: 'contact-1', schoolId: null } as ContactEntity,
+          {},
+        ),
+      ).rejects.toThrow('Set up your school profile first');
+    });
+
+    it("queries the employer's school and posted jobs when a school is not required", async () => {
+      setSchoolRequired('false');
       const dto = { page: 1, limit: 10 };
       const findSpy = jest
         .spyOn(jobRepository, 'findEmployerJobPerformance')
@@ -78,6 +113,7 @@ describe('JobsService', () => {
     });
 
     it('queries the school-less jobs of an employer without a school', async () => {
+      setSchoolRequired('false');
       const findSpy = jest
         .spyOn(jobRepository, 'findEmployerJobPerformance')
         .mockResolvedValue([[], 0]);
@@ -408,7 +444,27 @@ describe('JobsService', () => {
       expect(updateSpy).not.toHaveBeenCalled();
     });
 
+    it('rejects a job the employer posted at another school when a school is required', async () => {
+      setSchoolRequired('true');
+      jest.spyOn(jobRepository, 'findById').mockResolvedValue({
+        jobId: 'job-1',
+        schoolId: 'school-2',
+        managerId: 'contact-1',
+      } as JobEntity);
+      const updateSpy = jest.spyOn(jobRepository, 'update');
+
+      await expect(
+        service.updateForEmployer(
+          { contactId: 'contact-1', schoolId: 'school-1' } as ContactEntity,
+          'job-1',
+          { title: 'New' },
+        ),
+      ).rejects.toThrow('Job not found');
+      expect(updateSpy).not.toHaveBeenCalled();
+    });
+
     it('updates a school-less job the employer posted', async () => {
+      setSchoolRequired('false');
       jest.spyOn(jobRepository, 'findById').mockResolvedValue({
         jobId: 'job-1',
         schoolId: null,
@@ -429,6 +485,7 @@ describe('JobsService', () => {
     });
 
     it('updates a job the employer posted at a school they picked', async () => {
+      setSchoolRequired('false');
       jest.spyOn(jobRepository, 'findById').mockResolvedValue({
         jobId: 'job-1',
         schoolId: 'school-2',
@@ -449,6 +506,7 @@ describe('JobsService', () => {
     });
 
     it("moves a school-less employer's job to a picked school's address", async () => {
+      setSchoolRequired('false');
       const job = {
         jobId: 'job-1',
         schoolId: null,

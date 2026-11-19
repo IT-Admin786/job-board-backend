@@ -13,6 +13,7 @@ import { JobScreeningIdealAnswerRepository } from '@/job/job-screening-ideal-ans
 import { JobScreeningIdealAnswerFindOne } from '@/job/job-screening-ideal-answers/types';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { EmployerJobOwner } from '@/job/jobs/types';
+import { validateIdealAnswer } from '@/shared/modules/job/job-screening-ideal-answers';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 // Every method takes an optional owner. Admin calls leave it undefined to
@@ -50,13 +51,19 @@ export class JobScreeningIdealAnswersService {
     owner?: EmployerJobOwner,
   ) {
     // findById is scoped too, so employers can only answer their own questions.
-    await handleForeignKeyNotFound(
+
+    const jobScreeningQuestion = await handleForeignKeyNotFound(
       async () =>
         await this.jobScreeningQuestionsService.findById(
           dto.jobScreeningQuestionId,
           owner,
         ),
       'Screening question not found',
+    );
+
+    validateIdealAnswer(
+      jobScreeningQuestion.questionInputType,
+      dto.idealAnswer,
     );
 
     await this.checkExistingJobScreeningIdealAnswer({
@@ -102,6 +109,7 @@ export class JobScreeningIdealAnswersService {
   }
 
   // ====== Helper functions ======
+  //
 
   async checkExistingJobScreeningIdealAnswer(
     dto: JobScreeningIdealAnswerFindOne,

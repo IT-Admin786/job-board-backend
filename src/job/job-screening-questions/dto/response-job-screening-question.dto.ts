@@ -1,4 +1,4 @@
-import { ApiProperty, IntersectionType } from '@nestjs/swagger';
+import { ApiProperty, IntersectionType, OmitType } from '@nestjs/swagger';
 
 import { JobScreeningIdealAnswerResponseDto } from '@/job/job-screening-ideal-answers/dto';
 import {
@@ -91,4 +91,18 @@ export class JobScreeningQuestionSingleResponseDto extends JobScreeningQuestionR
     description: 'Ideal answers used to screen the applicant',
   })
   idealAnswers: JobScreeningIdealAnswerResponseDto[];
+}
+
+// Returned to applicants. minValue, maxValue and idealAnswers are left out so
+// the applicant can't work out the ideal answers.
+export class ApplicantJobScreeningQuestionResponseDto extends OmitType(
+  PublicJobScreeningQuestionResponseDto,
+  ['minValue', 'maxValue'],
+) {
+  @ApiProperty({
+    type: [PublicJobScreeningQuestionOptionResponseDto],
+    description:
+      'Options of the question. Empty unless the input is radio or checkbox',
+  })
+  options: PublicJobScreeningQuestionOptionResponseDto[];
 }

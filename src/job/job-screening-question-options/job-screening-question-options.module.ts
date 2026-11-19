@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { JobScreeningQuestionsModule } from '@/job/job-screening-questions/job-screening-questions.module';
+import { JobsModule } from '@/job/jobs/jobs.module';
 import {
   JobScreeningQuestionOptionsAdminController,
   JobScreeningQuestionOptionsPublicController,
@@ -14,6 +15,7 @@ import { JobScreeningQuestionOptionsService } from './service';
   imports: [
     TypeOrmModule.forFeature([JobScreeningQuestionOptionEntity], 'postgres'),
     JobScreeningQuestionsModule,
+    JobsModule,
   ],
   controllers: [
     JobScreeningQuestionOptionsAdminController,

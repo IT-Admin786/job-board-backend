@@ -12,6 +12,7 @@ import {
   JobScreeningQuestionUpdate,
 } from '@/job/job-screening-questions/types';
 import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
+import { JobStatusEnum } from '@/job/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -125,6 +126,29 @@ export class JobScreeningQuestionRepository {
       .leftJoinAndSelect('jobScreeningQuestion.idealAnswers', 'idealAnswer')
       .where('jobScreeningQuestion.jobId = :jobId', { jobId })
       .orderBy('jobScreeningQuestion.createdAt', 'ASC')
+      .getMany();
+  }
+
+  // Questions an applicant answers, only on open jobs. Ideal answers and the
+  // numeric range are not selected so they never reach the applicant.
+  async findForApplicant(jobId: string) {
+    return this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .select([
+        'jobScreeningQuestion.jobScreeningQuestionId',
+        'jobScreeningQuestion.jobId',
+        'jobScreeningQuestion.jobScreeningQuestionTypeId',
+        'jobScreeningQuestion.question',
+        'jobScreeningQuestion.questionInputType',
+        'jobScreeningQuestion.dealBreaker',
+        'jobScreeningQuestion.isRequired',
+      ])
+      .innerJoin('jobScreeningQuestion.job', 'job')
+      .leftJoinAndSelect('jobScreeningQuestion.options', 'option')
+      .where('jobScreeningQuestion.jobId = :jobId', { jobId })
+      .andWhere('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
+      .orderBy('jobScreeningQuestion.createdAt', 'ASC')
+      .addOrderBy('option.createdAt', 'ASC')
       .getMany();
   }
 
