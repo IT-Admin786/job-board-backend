@@ -5,7 +5,7 @@ import { JobScreeningQuestionTypesModule } from '@/job/job-screening-question-ty
 import { JobsModule } from '@/job/jobs/jobs.module';
 import {
   JobScreeningQuestionsAdminController,
-  JobScreeningQuestionsApplicantController,
+  JobScreeningQuestionsEmployerController,
   JobScreeningQuestionsPublicController,
 } from './controller';
 import { JobScreeningQuestionEntity } from './entity';
@@ -20,7 +20,7 @@ import { JobScreeningQuestionsService } from './service';
   ],
   controllers: [
     JobScreeningQuestionsAdminController,
-    JobScreeningQuestionsApplicantController,
+    JobScreeningQuestionsEmployerController,
     JobScreeningQuestionsPublicController,
   ],
   providers: [JobScreeningQuestionsService, JobScreeningQuestionRepository],

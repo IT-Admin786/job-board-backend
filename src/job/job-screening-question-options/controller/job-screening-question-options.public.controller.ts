@@ -17,7 +17,7 @@ import {
   UpdateJobScreeningQuestionOptionDto,
 } from '@/job/job-screening-question-options/dto';
 import { JobScreeningQuestionOptionsService } from '@/job/job-screening-question-options/service';
-import { getEmployerJobOwner } from '@/job/jobs/utils';
+import { JobsService } from '@/job/jobs/service';
 import {
   ApiCreatedSuccessResponse,
   ApiPaginationResponse,
@@ -38,6 +38,7 @@ import {
 export class JobScreeningQuestionOptionsPublicController {
   constructor(
     private readonly jobScreeningQuestionOptionsService: JobScreeningQuestionOptionsService,
+    private readonly jobsService: JobsService,
   ) {}
 
   @Get()
@@ -55,7 +56,7 @@ export class JobScreeningQuestionOptionsPublicController {
     const { data, total } =
       await this.jobScreeningQuestionOptionsService.findAll(
         dto,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -82,7 +83,7 @@ export class JobScreeningQuestionOptionsPublicController {
     const jobScreeningQuestionOption =
       await this.jobScreeningQuestionOptionsService.findById(
         jobScreeningQuestionOptionId,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -107,7 +108,7 @@ export class JobScreeningQuestionOptionsPublicController {
     const jobScreeningQuestionOption =
       await this.jobScreeningQuestionOptionsService.create(
         dto,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -135,7 +136,7 @@ export class JobScreeningQuestionOptionsPublicController {
       await this.jobScreeningQuestionOptionsService.update(
         jobScreeningQuestionOptionId,
         dto,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -157,7 +158,7 @@ export class JobScreeningQuestionOptionsPublicController {
   ): Promise<ApiResponseDto> {
     await this.jobScreeningQuestionOptionsService.delete(
       jobScreeningQuestionOptionId,
-      getEmployerJobOwner(currentEmployer),
+      await this.jobsService.getEmployerJobOwner(currentEmployer),
     );
 
     return {

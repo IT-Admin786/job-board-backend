@@ -7,7 +7,7 @@ import {
   JobApplicationQuestionAnswerResponseDto,
 } from '@/job/job-application-question-answers/dto';
 import { JobApplicationQuestionAnswersService } from '@/job/job-application-question-answers/service';
-import { getEmployerJobOwner } from '@/job/jobs/utils';
+import { JobsService } from '@/job/jobs/service';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
@@ -27,6 +27,7 @@ import {
 export class JobApplicationQuestionAnswersEmployerController {
   constructor(
     private readonly jobApplicationQuestionAnswersService: JobApplicationQuestionAnswersService,
+    private readonly jobsService: JobsService,
   ) {}
 
   @Get()
@@ -46,7 +47,7 @@ export class JobApplicationQuestionAnswersEmployerController {
     const { data, total } =
       await this.jobApplicationQuestionAnswersService.findAll(
         dto,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {
@@ -74,7 +75,7 @@ export class JobApplicationQuestionAnswersEmployerController {
     const jobApplicationQuestionAnswer =
       await this.jobApplicationQuestionAnswersService.findById(
         jobApplicationQuestionAnswerId,
-        getEmployerJobOwner(currentEmployer),
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
       );
 
     return {

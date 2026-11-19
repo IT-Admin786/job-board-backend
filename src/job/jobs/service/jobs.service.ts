@@ -31,7 +31,7 @@ import {
   JobEmployer,
   JobPerformance,
 } from '@/job/jobs/types';
-import { getEmployerJobOwner } from '@/job/jobs/utils';
+import { getEmployerJobOwner, isEmployerJobOwner } from '@/job/jobs/utils';
 import { JobStatusEnum } from '@/job/types';
 import { CreateAddressDto } from '@/school/addresses/dto';
 import { AddressesService } from '@/school/addresses/service';
@@ -67,7 +67,7 @@ export class JobsService {
     const expiringSoonDays = await this.getExpiringSoonDays();
 
     return await this.jobRepository.getEmployerDashboardSummary(
-      this.getEmployerJobOwner(employer),
+      await this.getEmployerJobOwner(employer),
       expiringSoonDays,
     );
   }
@@ -78,7 +78,7 @@ export class JobsService {
     dto: FindJobPerformanceDto,
   ): Promise<{ data: JobPerformance[]; total: number }> {
     const [data, total] = await this.jobRepository.findEmployerJobPerformance(
-      this.getEmployerJobOwner(employer),
+      await this.getEmployerJobOwner(employer),
       dto,
     );
 
@@ -126,7 +126,7 @@ export class JobsService {
   ): Promise<JobDetail> {
     const job = await this.jobRepository.findDetailById(jobId);
 
-    if (!job || !this.isEmployerJob(employer, job)) {
+    if (!job || !(await this.isEmployerJob(employer, job))) {
       throw new NotFoundException('Job not found');
     }
 
@@ -165,11 +165,10 @@ export class JobsService {
     dto: CreatePublicJobDto,
   ): Promise<{ message: string; job: JobEmployer }> {
     let message = `${dto.title} has been published and is live`;
-    if (!employer.schoolId && (await this.isSchoolRequiredToPostJob())) {
-      throw new BadRequestException(
-        'Set up your school profile before posting a job',
-      );
-    }
+    await this.checkEmployerSchool(
+      employer,
+      'Set up your school profile before posting a job',
+    );
 
     const {
       address,
@@ -226,7 +225,7 @@ export class JobsService {
   ): Promise<JobEmployer> {
     const job = await this.jobRepository.findById(jobId);
 
-    if (!job || !this.isEmployerJob(employer, job)) {
+    if (!job || !(await this.isEmployerJob(employer, job))) {
       throw new NotFoundException('Job not found');
     }
 
@@ -334,7 +333,7 @@ export class JobsService {
   ): Promise<JobEmployer> {
     const job = await this.jobRepository.findEmployerJobById(jobId);
 
-    if (!job || !this.isEmployerJob(employer, job)) {
+    if (!job || !(await this.isEmployerJob(employer, job))) {
       throw new NotFoundException('Job not found');
     }
 
@@ -363,18 +362,33 @@ export class JobsService {
     return jobForEmployer;
   }
 
-  getEmployerJobOwner(employer: ContactEntity): EmployerJobOwner {
-    return getEmployerJobOwner(employer);
+  // When IS_SCHOOL_REQUIRED_TO_POST_JOB is on, the employer needs a school
+  // and owns only the jobs of that school.
+  async getEmployerJobOwner(
+    employer: ContactEntity,
+  ): Promise<EmployerJobOwner> {
+    const isSchoolRequired = await this.checkEmployerSchool(employer);
+
+    return getEmployerJobOwner(employer, isSchoolRequired);
   }
 
-  // Same rule as the repository's employer scope: a job of the employer's
-  // school, or a school-less job the employer posted.
-  // Same ownership as EMPLOYER_JOB_SCOPE.
-  isEmployerJob(employer: ContactEntity, job: JobEntity) {
-    return (
-      job.managerId === employer.contactId ||
-      (!!job.schoolId && job.schoolId === employer.schoolId)
-    );
+  // Same ownership as EMPLOYER_JOB_SCOPE, for a job already loaded.
+  async isEmployerJob(employer: ContactEntity, job: JobEntity) {
+    return isEmployerJobOwner(await this.getEmployerJobOwner(employer), job);
+  }
+
+  // Returns whether a school is required, so callers don't read it again.
+  async checkEmployerSchool(
+    employer: ContactEntity,
+    message = 'Set up your school profile first',
+  ) {
+    const isSchoolRequired = await this.isSchoolRequiredToPostJob();
+
+    if (isSchoolRequired && !employer.schoolId) {
+      throw new BadRequestException(message);
+    }
+
+    return isSchoolRequired;
   }
 
   checkPayRange(minPay?: number | null, maxPay?: number | null) {
