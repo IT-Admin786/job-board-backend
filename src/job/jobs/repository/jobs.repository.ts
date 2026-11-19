@@ -248,7 +248,10 @@ export class JobRepository {
         category: true,
         profile: true,
         address: true,
-        manager: true,
+        manager: {
+          emails: true,
+          mobiles: true,
+        },
         staffManager: true,
         screeningQuestions: {
           jobScreeningQuestionType: true,
@@ -384,15 +387,22 @@ export class JobRepository {
   }
 
   // Without the manager relations, which are admin-only.
+  // Query builder + getOne() instead of findOne(): findOne adds LIMIT 1, which makes
+  // TypeORM wrap the query in a distinctAlias subquery that breaks when ordering by
+  // columns of a joined one-to-many relation.
   async findEmployerJobById(jobId: string) {
-    return this.repository.findOne({
-      where: { jobId },
-      relations: {
-        category: true,
-        profile: true,
-        address: true,
-      },
-    });
+    return this.repository
+      .createQueryBuilder('job')
+      .leftJoinAndSelect('job.category', 'category')
+      .leftJoinAndSelect('job.profile', 'profile')
+      .leftJoinAndSelect('job.address', 'address')
+      .leftJoinAndSelect('job.screeningQuestions', 'screeningQuestion')
+      .leftJoinAndSelect('screeningQuestion.options', 'option')
+      .leftJoinAndSelect('screeningQuestion.idealAnswers', 'idealAnswer')
+      .where('job.jobId = :jobId', { jobId })
+      .orderBy('screeningQuestion.createdAt', 'ASC')
+      .addOrderBy('option.createdAt', 'ASC')
+      .getOne();
   }
 
   // Soft-deleted jobs are ignored, matching the partial unique slug index.

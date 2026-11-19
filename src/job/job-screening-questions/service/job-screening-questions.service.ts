@@ -61,6 +61,10 @@ export class JobScreeningQuestionsService {
     return this.jobScreeningQuestionRepository.findByJobId(jobId);
   }
 
+  async findForApplicant(jobId: string) {
+    return this.jobScreeningQuestionRepository.findForApplicant(jobId);
+  }
+
   async findById(jobScreeningQuestionId: string, owner?: EmployerJobOwner) {
     const jobScreeningQuestion =
       await this.jobScreeningQuestionRepository.findById(

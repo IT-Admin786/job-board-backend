@@ -913,14 +913,19 @@ describe('JobApplicationsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws NotFoundException without querying when the employer has no school', async () => {
+    it("throws NotFoundException when an employer without a school didn't post the job", async () => {
+      jobApplicationRepository.findById.mockResolvedValue({
+        ...jobApplication,
+        job: { jobId: JOB_ID, schoolId: 'school-2', managerId: 'contact-2' },
+      } as JobApplicationEntity);
+
       await expect(
         service.findApplicantScreeningAnswers(
-          { schoolId: null } as ContactEntity,
+          { schoolId: null, contactId: 'contact-1' } as ContactEntity,
           JOB_APPLICATION_ID,
         ),
       ).rejects.toThrow(NotFoundException);
-      expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
+      expect(jobScreeningQuestionsService.findByJobId).not.toHaveBeenCalled();
     });
   });
 
@@ -963,14 +968,35 @@ describe('JobApplicationsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
-    it('throws NotFoundException without querying when the employer has no school', async () => {
+    it('returns an application of a job the employer posted at another school', async () => {
+      const jobApplication = createJobApplication({
+        status: JobApplicationStatusEnum.APPLIED,
+        job: { ...mockJob, schoolId: 'school-2', managerId: 'contact-1' },
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+
       await expect(
         service.findEmployerApplicationOrFail(
-          { schoolId: null } as ContactEntity,
+          { schoolId: null, contactId: 'contact-1' } as ContactEntity,
+          JOB_APPLICATION_ID,
+        ),
+      ).resolves.toBe(jobApplication);
+    });
+
+    it("throws NotFoundException when an employer without a school didn't post the job", async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({
+          status: JobApplicationStatusEnum.APPLIED,
+          job: { ...mockJob, schoolId: 'school-2', managerId: 'contact-2' },
+        }),
+      );
+
+      await expect(
+        service.findEmployerApplicationOrFail(
+          { schoolId: null, contactId: 'contact-1' } as ContactEntity,
           JOB_APPLICATION_ID,
         ),
       ).rejects.toThrow(NotFoundException);
-      expect(jobApplicationRepository.findById).not.toHaveBeenCalled();
     });
   });
 
