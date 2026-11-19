@@ -33,6 +33,8 @@ export type UpdateCandidateFieldsInput = Partial<
 // UpdateCandidateFieldsInput, not supplied at creation.
 export interface CreateJobApplicationInput {
   jobId: string;
+  // The logged-in candidate, when there is one.
+  contactId?: string;
   status: JobApplicationStatusEnum;
   appliedAt: Date;
 }

@@ -8,7 +8,6 @@ import {
 
 import { CreateMediaDto, FindMediaDto, UpdateMediaDto } from '@/blog/media/dto';
 import { MediaRepository } from '@/blog/media/repository';
-import { MediaTypeEnum } from '@/blog/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 
@@ -69,19 +68,12 @@ export class MediaService {
     dto: CreateMediaDto,
     folder: FileUploadFolderEnum = FileUploadFolderEnum.BLOG_MEDIA,
   ) {
-    const { url, mimeType, size } = await this.fileUploadService.upload(
+    const metadata = await this.fileUploadService.uploadWithMetadata(
       file,
       folder,
     );
 
-    const media = await this.mediaRepository.create({
-      ...dto,
-      fileName: file.originalname.slice(0, 255),
-      fileUrl: url,
-      mediaType: this.mediaTypeFromMimeType(mimeType),
-      mimeType,
-      fileSize: size,
-    });
+    const media = await this.mediaRepository.create({ ...dto, ...metadata });
 
     return this.findDetailById(media.mediaId);
   }
@@ -103,19 +95,12 @@ export class MediaService {
     }
 
     const oldFileUrl = media.fileUrl;
-    const { url, mimeType, size } = await this.fileUploadService.upload(
+    const metadata = await this.fileUploadService.uploadWithMetadata(
       file,
       folder,
     );
 
-    await this.mediaRepository.update(media, {
-      ...dto,
-      fileName: file.originalname.slice(0, 255),
-      fileUrl: url,
-      mediaType: this.mediaTypeFromMimeType(mimeType),
-      mimeType,
-      fileSize: size,
-    });
+    await this.mediaRepository.update(media, { ...dto, ...metadata });
 
     // The media already points at the new file, so failing to remove the old
     // one must not fail the request - it only leaves an orphaned file.
@@ -149,21 +134,5 @@ export class MediaService {
     }
 
     return this.mediaRepository.restore(mediaId);
-  }
-
-  private mediaTypeFromMimeType(mimeType: string): MediaTypeEnum {
-    if (mimeType.startsWith('image/')) {
-      return MediaTypeEnum.IMAGE;
-    }
-
-    if (mimeType.startsWith('video/')) {
-      return MediaTypeEnum.VIDEO;
-    }
-
-    if (mimeType.startsWith('text/')) {
-      return MediaTypeEnum.TEXT;
-    }
-
-    return MediaTypeEnum.DOCUMENT;
   }
 }

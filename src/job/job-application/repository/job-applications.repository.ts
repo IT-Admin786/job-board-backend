@@ -44,6 +44,14 @@ export class JobApplicationRepository {
     });
   }
 
+  // For the public apply responses, which return the attachment URLs.
+  async findByIdWithAttachments(jobApplicationId: string) {
+    return this.repository.findOne({
+      where: { jobApplicationId },
+      relations: { resume: true, coverLetter: true },
+    });
+  }
+
   async findOne(input: FindOneJobApplication) {
     const queryBuilder = this.repository.createQueryBuilder('jobApplication');
 
@@ -379,8 +387,10 @@ export class JobApplicationRepository {
     return this.repository.save(jobApplication);
   }
 
+  // contactId: the logged-in candidate, set by the service - never from the
+  // request body.
   async createPublic(
-    createDto: CreateJobApplicationDto,
+    createDto: CreateJobApplicationDto & { contactId?: string },
     attachFiles: AttachFilesFunction,
     resume: Express.Multer.File,
     coverLetter?: Express.Multer.File,
@@ -399,7 +409,7 @@ export class JobApplicationRepository {
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
     attachFiles: AttachFilesFunction,
-    resume: Express.Multer.File,
+    resume?: Express.Multer.File,
     coverLetter?: Express.Multer.File,
   ): Promise<JobApplicationEntity | undefined> {
     const { address, ...restOfDto } = dto;

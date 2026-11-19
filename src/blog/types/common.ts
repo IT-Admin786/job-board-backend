@@ -24,12 +24,8 @@ export enum BlogCommentStatusEnum {
   REJECTED = 'rejected',
 }
 
-export enum MediaTypeEnum {
-  IMAGE = 'image',
-  VIDEO = 'video',
-  DOCUMENT = 'document',
-  TEXT = 'text',
-}
+// Moved to shared types so every module uses the same media types.
+export { MediaTypeEnum } from '@/shared/types';
 
 // Sort orders for blog listings; popular ranks by like count.
 export enum BlogSortByEnum {

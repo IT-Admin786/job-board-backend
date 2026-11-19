@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import { Logger } from 'nestjs-pino';
 
 import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
+import { setPublicUploadHeaders } from '@/shared/utils';
 import { AppModule } from './app.module';
 import { env } from './env';
 import { HttpExceptionFilter } from './global-exception.filter';
@@ -18,8 +19,11 @@ async function bootstrap() {
 
   app.useLogger(app.get(Logger));
 
-  app.useStaticAssets(join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH), {
+  const uploadsPath = join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH);
+
+  app.useStaticAssets(uploadsPath, {
     prefix: FILE_UPLOAD_LOCAL_STATIC_PATH,
+    setHeaders: setPublicUploadHeaders(uploadsPath),
   });
 
   // Populates req.cookies — read by the staff/contact JWT strategies

@@ -34,6 +34,14 @@ class MagicNumberFileTypeValidator extends FileTypeValidator {
   });
 
   async isValid(file?: Express.Multer.File): Promise<boolean> {
+    // The declared type is what gets stored and decides the stored file's
+    // extension, so it must be allowed too - not just the magic bytes.
+    // Otherwise a PDF sent as "text/html" passes the text fallback and is
+    // saved as HTML.
+    if (file && !this.isAllowedType(file.mimetype)) {
+      return false;
+    }
+
     if (file?.mimetype?.startsWith('text/')) {
       return this.textFallback.isValid(file);
     }
@@ -42,15 +50,21 @@ class MagicNumberFileTypeValidator extends FileTypeValidator {
     // a real .xls (compound file) or a signature-less text file is accepted.
     if (file?.mimetype === LEGACY_EXCEL_MIME_TYPE) {
       if (file.buffer?.subarray(0, 8).equals(COMPOUND_FILE_SIGNATURE)) {
-        return this.validationOptions.fileType instanceof RegExp
-          ? this.validationOptions.fileType.test(file.mimetype)
-          : file.mimetype === this.validationOptions.fileType;
+        return true;
       }
 
       return this.textFallback.isValid(file);
     }
 
     return super.isValid(file);
+  }
+
+  private isAllowedType(mimeType: string | undefined): boolean {
+    const { fileType } = this.validationOptions;
+
+    return fileType instanceof RegExp
+      ? fileType.test(mimeType ?? '')
+      : mimeType === fileType;
   }
 }
 

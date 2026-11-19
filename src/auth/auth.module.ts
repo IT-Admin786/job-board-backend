@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { ContactAddressesModule } from '@/auth/contact-addresses/contact-addresses.module';
 import { ContactCertificationsModule } from '@/auth/contact-certifications/contact-certifications.module';
+import { ContactDocumentsModule } from '@/auth/contact-documents/contact-documents.module';
 import { ContactEducationsModule } from '@/auth/contact-educations/contact-educations.module';
 import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-histories/contact-employment-histories.module';
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
@@ -26,6 +27,7 @@ import { VerificationTokensModule } from './verification-tokens/verification-tok
     ContactPermissionsModule,
     ContactLanguagesModule,
     ContactCertificationsModule,
+    ContactDocumentsModule,
     ContactReferencesModule,
     ContactEmploymentHistoriesModule,
     RolePermissionsModule,

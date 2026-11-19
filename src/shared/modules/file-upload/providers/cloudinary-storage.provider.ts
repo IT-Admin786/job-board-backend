@@ -2,13 +2,26 @@ import { Injectable } from '@nestjs/common';
 import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 
 import { env } from '@/env';
+import { PRIVATE_FILE_URL_TTL_SECONDS } from '@/shared/constants';
 import { cloudinaryResourceUrl, fileExtension } from '@/shared/constants/regex';
-import { FileStorageProvider, UploadResult } from '@/shared/types';
+import {
+  FileStorageProvider,
+  PrivateFileAccess,
+  UploadResult,
+} from '@/shared/types';
 
 type CloudinaryKey = {
   resourceType: string;
   publicId: string;
 };
+
+type CloudinaryPrivateKey = CloudinaryKey & {
+  format: string;
+};
+
+// 'authenticated' assets have no public delivery URL - they can only be
+// fetched through a signed URL generated with the API secret.
+const PRIVATE_DELIVERY_TYPE = 'authenticated';
 
 @Injectable()
 export class CloudinaryStorageProvider implements FileStorageProvider {
@@ -52,6 +65,51 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     folder: string,
   ): Promise<UploadResult[]> {
     return Promise.all(files.map((file) => this.upload(file, folder)));
+  }
+
+  async uploadPrivate(
+    file: Express.Multer.File,
+    folder: string,
+  ): Promise<UploadResult> {
+    const response = await this.uploadBuffer(
+      file,
+      folder,
+      PRIVATE_DELIVERY_TYPE,
+    );
+
+    return {
+      key: this.buildPrivateKey({
+        resourceType: response.resource_type,
+        // raw files keep their extension in public_id and have no format.
+        format: response.format ?? '',
+        publicId: response.public_id,
+      }),
+      url: '',
+      mimeType: file.mimetype,
+      size: file.size,
+    };
+  }
+
+  getPrivateFile(key: string): Promise<PrivateFileAccess> {
+    const { resourceType, format, publicId } = this.parsePrivateKey(key);
+
+    const url = cloudinary.utils.private_download_url(publicId, format, {
+      resource_type: resourceType,
+      type: PRIVATE_DELIVERY_TYPE,
+      expires_at: Math.floor(Date.now() / 1000) + PRIVATE_FILE_URL_TTL_SECONDS,
+      attachment: true,
+    });
+
+    return Promise.resolve({ url });
+  }
+
+  async deletePrivate(key: string): Promise<void> {
+    const { resourceType, publicId } = this.parsePrivateKey(key);
+
+    await cloudinary.uploader.destroy(publicId, {
+      resource_type: resourceType,
+      type: PRIVATE_DELIVERY_TYPE,
+    });
   }
 
   async delete(key: string): Promise<void> {
@@ -113,10 +171,11 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
   private uploadBuffer(
     file: Express.Multer.File,
     folder: string,
+    type: 'upload' | typeof PRIVATE_DELIVERY_TYPE = 'upload',
   ): Promise<UploadApiResponse> {
     return new Promise((resolve, reject) => {
       const uploadStream = cloudinary.uploader.upload_stream(
-        { folder, resource_type: 'auto' },
+        { folder, resource_type: 'auto', type },
         (error, result) => {
           if (error || !result) {
             const defaultErrorMessage =
@@ -154,5 +213,26 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
       resourceType: key.slice(0, separatorIndex),
       publicId: key.slice(separatorIndex + 1),
     };
+  }
+
+  // Private keys also carry the format, which private_download_url needs
+  // separately from public_id: "<resourceType>:<format>:<publicId>".
+  private buildPrivateKey({
+    resourceType,
+    format,
+    publicId,
+  }: CloudinaryPrivateKey): string {
+    return `${resourceType}:${format}:${publicId}`;
+  }
+
+  private parsePrivateKey(key: string): CloudinaryPrivateKey {
+    const [resourceType, format, ...publicIdParts] = key.split(':');
+    const publicId = publicIdParts.join(':');
+
+    if (!resourceType || !publicId) {
+      throw new Error(`"${key}" is not a private Cloudinary key`);
+    }
+
+    return { resourceType, format, publicId };
   }
 }

@@ -10,6 +10,7 @@ import {
 
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
+import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
@@ -176,6 +177,13 @@ export class ContactEntity extends BaseEntity {
     { nullable: true },
   )
   certifications: ContactCertificationEntity[] | null;
+
+  @OneToMany(
+    () => ContactDocumentEntity,
+    (contactDocument) => contactDocument.contact,
+    { nullable: true },
+  )
+  documents: ContactDocumentEntity[] | null;
 
   @OneToMany(() => EmailEntity, (email) => email.contact, {
     nullable: true,

@@ -92,6 +92,48 @@ await this.emailService.sendTemplate({
 
 If a provider fails, the client gets a generic `503 Failed to send email`. The sanitized reason is logged on the server.
 
+## Candidate documents storage
+
+Candidate resumes, cover letters, certificates and other documents (`/contact-documents`) are **private**. They are stored separately from the public `/uploads` files and are only downloadable by their owner through `GET /contact-documents/:id/download`.
+
+### Local storage (`FILE_UPLOAD_PROVIDER=local`)
+
+Files are written to `FILE_UPLOAD_LOCAL_PRIVATE_PATH` (default `./private-uploads`):
+
+```text
+private-uploads/candidates/{contactId}/{resumes|cover-letters|certificates|documents}/{uuid}.{ext}
+```
+
+- The app refuses to start if this path is `FILE_UPLOAD_LOCAL_PATH` or inside it (that folder is served publicly).
+- Folders are created as needed with mode `0700`, files with `0600`.
+- **Production:** set an absolute path on a **persistent volume** and include it in backups. A container's own filesystem loses every candidate document on redeploy. With more than one app instance, local storage is not shared between them; use a shared store instead.
+- `/private-uploads/` is git-ignored. Never commit it.
+
+### Cloudinary (`FILE_UPLOAD_PROVIDER=cloudinary`)
+
+Files are uploaded as `authenticated` assets under `candidates/{contactId}/...` and downloaded through a signed URL that expires after 5 minutes.
+
+> **Not yet verified against a real Cloudinary account.** Before enabling it in production, test private upload, download, delete and copy-into-application for PDF, DOCX and PNG with sandbox credentials.
+
+### Cleanup
+
+Nothing is deleted automatically:
+
+- Deleting a document is a soft delete (`auth.contact_documents.deleted_at`). The file stays in storage.
+- Replacing a resume keeps the previous one as an inactive record.
+- Applying with a profile document copies it into public `/uploads` as the application's own attachment, so later profile changes never affect submitted applications.
+- Hard-deleting a contact cascades its `contact_documents` rows, but not their files.
+
+To find files that are safe to remove, list the soft-deleted records (`SELECT file_url FROM auth.contact_documents WHERE deleted_at IS NOT NULL`) and delete those keys from storage. Then compare the remaining `file_url` values with the files under `private-uploads/candidates/` to find orphans left by deleted contacts.
+
+### Migration rollback
+
+`1794900000000-contact-documents` creates `auth.contact_documents`. Reverting it **drops the table and all document records**; the stored files are left orphaned. Back up the table first:
+
+```bash
+pg_dump --table=auth.contact_documents --data-only <database> > contact_documents.sql
+```
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

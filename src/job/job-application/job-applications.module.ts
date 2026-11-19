@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ContactAddressesModule } from '@/auth/contact-addresses/contact-addresses.module';
+import { ContactDocumentsModule } from '@/auth/contact-documents/contact-documents.module';
 import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-histories/contact-employment-histories.module';
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
@@ -21,6 +22,7 @@ import { JobsModule } from '@/job/jobs/jobs.module';
 import { FileUploadModule } from '@/shared/modules';
 import {
   JobApplicationsAdminController,
+  JobApplicationsCandidateController,
   JobApplicationsEmployerController,
   JobApplicationsPublicController,
 } from './controller';
@@ -32,6 +34,7 @@ import { JobApplicationsService } from './service';
     ContactsModule,
     StaffsModule,
     ContactAddressesModule,
+    ContactDocumentsModule,
     ContactEmploymentHistoriesModule,
     ContactLanguagesModule,
     LanguagesModule,
@@ -43,6 +46,7 @@ import { JobApplicationsService } from './service';
   ],
   controllers: [
     JobApplicationsAdminController,
+    JobApplicationsCandidateController,
     JobApplicationsPublicController,
     JobApplicationsEmployerController,
   ],

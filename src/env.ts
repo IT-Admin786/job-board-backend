@@ -44,6 +44,11 @@ export const serverSchema = {
   // Only required when FILE_UPLOAD_PROVIDER=local - LocalStorageProvider
   // asserts these are set at startup instead of forcing them on every environment.
   FILE_UPLOAD_LOCAL_PATH: stringSchema.optional().default('./uploads'),
+  // Private files (candidate documents) - must stay outside
+  // FILE_UPLOAD_LOCAL_PATH, which is served publicly under /uploads.
+  FILE_UPLOAD_LOCAL_PRIVATE_PATH: stringSchema
+    .optional()
+    .default('./private-uploads'),
   FILE_UPLOAD_LOCAL_BASE_URL: z
     .url()
     .optional()
