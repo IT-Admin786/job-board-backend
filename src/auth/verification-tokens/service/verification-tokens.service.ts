@@ -53,6 +53,12 @@ export class VerificationTokensService {
     );
   }
 
+  // Single-use tokens (e.g. email verification links). False when the token
+  // was already used, replaced or never existed.
+  async consume(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
+    return await this.verificationTokenRepository.consume(tokenHash, purpose);
+  }
+
   async findById(verificationTokenId: string) {
     const verificationToken =
       await this.verificationTokenRepository.findById(verificationTokenId);
