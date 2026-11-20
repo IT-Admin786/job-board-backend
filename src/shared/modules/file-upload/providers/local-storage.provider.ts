@@ -2,17 +2,17 @@ import { randomUUID } from 'crypto';
 import { createReadStream } from 'fs';
 import { access, mkdir, unlink, writeFile } from 'fs/promises';
 import { join, relative, resolve } from 'path';
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { env } from '@/env';
 import {
   FILE_EXTENSION_BY_MIME_TYPE,
   FILE_UPLOAD_LOCAL_STATIC_PATH,
 } from '@/shared/constants';
-import { PrivateFileNotFoundError } from '@/shared/modules/file-upload/file-upload.errors';
 import {
+  FileAccess,
   FileStorageProvider,
-  PrivateFileAccess,
+  StorageOptions,
   UploadResult,
 } from '@/shared/types';
 
@@ -47,7 +47,20 @@ export class LocalStorageProvider implements FileStorageProvider {
   async upload(
     file: Express.Multer.File,
     folder: string,
+    options: StorageOptions = {},
   ): Promise<UploadResult> {
+    if (options.isPrivate) {
+      // Owner-only permissions (instead of the umask default, usually
+      // world-readable 0644/0755): candidate documents must not be readable
+      // by other OS users or processes on the same host.
+      const key = await this.write(this.privateBasePath, file, folder, {
+        dirMode: 0o700,
+        fileMode: 0o600,
+      });
+
+      return { key, url: '', mimeType: file.mimetype, size: file.size };
+    }
+
     // The key uses the OS separator for filesystem calls; getUrl() turns it
     // into "/" for the URL.
     const key = await this.write(this.basePath, file, folder);
@@ -60,33 +73,23 @@ export class LocalStorageProvider implements FileStorageProvider {
     };
   }
 
-  async uploadPrivate(
-    file: Express.Multer.File,
-    folder: string,
-  ): Promise<UploadResult> {
-    // Owner-only permissions: private files are read only by this process.
-    const key = await this.write(this.privateBasePath, file, folder, {
-      dirMode: 0o700,
-      fileMode: 0o600,
-    });
+  async getFile(
+    key: string,
+    options: StorageOptions = {},
+  ): Promise<FileAccess> {
+    if (!options.isPrivate) {
+      return { url: await this.getUrl(key) };
+    }
 
-    return { key, url: '', mimeType: file.mimetype, size: file.size };
-  }
-
-  async getPrivateFile(key: string): Promise<PrivateFileAccess> {
     const path = join(this.privateBasePath, key);
 
     try {
       await access(path);
     } catch {
-      throw new PrivateFileNotFoundError(key);
+      throw new NotFoundException('File not found');
     }
 
     return { stream: createReadStream(path) };
-  }
-
-  deletePrivate(key: string): Promise<void> {
-    return this.unlinkIfExists(join(this.privateBasePath, key));
   }
 
   uploadMany(
@@ -96,8 +99,10 @@ export class LocalStorageProvider implements FileStorageProvider {
     return Promise.all(files.map((file) => this.upload(file, folder)));
   }
 
-  delete(key: string): Promise<void> {
-    return this.unlinkIfExists(join(this.basePath, key));
+  delete(key: string, options: StorageOptions = {}): Promise<void> {
+    const basePath = options.isPrivate ? this.privateBasePath : this.basePath;
+
+    return this.unlinkIfExists(join(basePath, key));
   }
 
   // Creates any missing folders (recursive mkdir is a no-op when they exist).

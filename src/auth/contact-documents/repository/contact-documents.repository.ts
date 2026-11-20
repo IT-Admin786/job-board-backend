@@ -5,10 +5,7 @@ import { Repository, type SelectQueryBuilder } from 'typeorm';
 import { FindContactDocumentDto } from '@/auth/contact-documents/dto';
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
-import {
-  ContactDocumentFilterTypeEnum,
-  ContactDocumentTypeEnum,
-} from '@/shared/types';
+import { ContactDocumentTypeEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 @Injectable()
@@ -23,7 +20,7 @@ export class ContactDocumentRepository {
       .orderBy('document.type', 'ASC')
       .addOrderBy('document.createdAt', 'DESC');
 
-    if (dto.type && dto.type !== ContactDocumentFilterTypeEnum.ALL) {
+    if (dto.type) {
       queryBuilder.andWhere('document.type = :type', { type: dto.type });
     }
 

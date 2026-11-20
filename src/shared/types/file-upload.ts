@@ -1,6 +1,8 @@
 import { Readable } from 'stream';
 import { Type } from '@nestjs/common';
 
+import { MediaTypeEnum } from './common';
+
 export enum FileUploadProviderEnum {
   LOCAL = 'local',
   CLOUDINARY = 'cloudinary',
@@ -40,20 +42,12 @@ export type UploadOptions = {
   fileIsRequired?: boolean;
 };
 
-// Media category of a stored file, derived from its mime type.
-export enum MediaTypeEnum {
-  IMAGE = 'image',
-  VIDEO = 'video',
-  DOCUMENT = 'document',
-  TEXT = 'text',
-}
-
 // The one metadata shape every module stores for an uploaded file. Built
 // only by toFileMetadata() - see FileUploadService.uploadWithMetadata().
 export type FileMetadata = {
   fileName: string;
-  // Public URL, or for private files (uploadPrivateWithMetadata) the storage
-  // key - private files have no URL and are read via getPrivateFile().
+  // Public URL, or for private files (isPrivate) the storage key - private
+  // files have no URL and are read via getFile().
   fileUrl: string;
   mediaType: MediaTypeEnum;
   mimeType: string;
@@ -67,28 +61,31 @@ export type UploadResult = {
   size: number;
 };
 
+// isPrivate files are stored outside the public location and never get a
+// public URL: their UploadResult.url is empty, callers keep UploadResult.key
+// and read them back through getFile() after an ownership check.
+export type StorageOptions = {
+  isPrivate?: boolean;
+};
+
 export interface FileStorageProvider {
-  upload(file: Express.Multer.File, folder: string): Promise<UploadResult>;
+  upload(
+    file: Express.Multer.File,
+    folder: string,
+    options?: StorageOptions,
+  ): Promise<UploadResult>;
   uploadMany(
     files: Express.Multer.File[],
     folder: string,
   ): Promise<UploadResult[]>;
-  delete(key: string): Promise<void>;
+  delete(key: string, options?: StorageOptions): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
   getUrl(key: string): Promise<string>;
+  // Public files resolve to their URL; private ones to a stream (local) or a
+  // short-lived signed URL (Cloudinary).
+  getFile(key: string, options?: StorageOptions): Promise<FileAccess>;
   // Reverses getUrl() - turns a stored URL back into the key needed to delete it.
   keyFromUrl(url: string): string;
-  // Private files are never reachable through a public URL - they're stored
-  // outside the public location and only read back through getPrivateFile().
-  // Their UploadResult.url is empty; callers keep UploadResult.key instead.
-  uploadPrivate(
-    file: Express.Multer.File,
-    folder: string,
-  ): Promise<UploadResult>;
-  getPrivateFile(key: string): Promise<PrivateFileAccess>;
-  deletePrivate(key: string): Promise<void>;
 }
 
-// How a private file is handed to its owner: streamed by the API (local
-// storage) or through a short-lived signed URL (Cloudinary).
-export type PrivateFileAccess = { stream: Readable } | { url: string };
+export type FileAccess = { stream: Readable } | { url: string };

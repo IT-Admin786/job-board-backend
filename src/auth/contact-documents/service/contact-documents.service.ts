@@ -14,15 +14,11 @@ import {
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
-import {
-  FileUploadService,
-  PrivateFileNotFoundError,
-  PrivateFileTooLargeError,
-} from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules';
 import {
   ContactDocumentTypeEnum,
+  FileAccess,
   FileUploadFolderEnum,
-  PrivateFileAccess,
 } from '@/shared/types';
 import { candidateFolder } from '@/shared/utils';
 
@@ -126,7 +122,7 @@ export class ContactDocumentsService {
   async download(
     contactId: string,
     contactDocumentId: string,
-  ): Promise<{ document: ContactDocumentEntity; file: PrivateFileAccess }> {
+  ): Promise<{ document: ContactDocumentEntity; file: FileAccess }> {
     const document = await this.contactDocumentRepository.findById(
       contactId,
       contactDocumentId,
@@ -137,19 +133,11 @@ export class ContactDocumentsService {
       throw new NotFoundException('Document not found');
     }
 
-    try {
-      const file = await this.fileUploadService.getPrivateFile(
-        document.fileUrl,
-      );
+    const file = await this.fileUploadService.getFile(document.fileUrl, {
+      isPrivate: true,
+    });
 
-      return { document, file };
-    } catch (error) {
-      if (error instanceof PrivateFileNotFoundError) {
-        throw new NotFoundException('File not found');
-      }
-
-      throw error;
-    }
+    return { document, file };
   }
 
   // The candidate's primary resume as an uploaded file, so the job
@@ -198,23 +186,9 @@ export class ContactDocumentsService {
   private async toUpload(
     document: ContactDocumentEntity,
   ): Promise<Express.Multer.File> {
-    let buffer: Buffer;
-
-    try {
-      buffer = await this.fileUploadService.readPrivateFile(document.fileUrl);
-    } catch (error) {
-      if (error instanceof PrivateFileNotFoundError) {
-        throw new NotFoundException('File not found');
-      }
-
-      if (error instanceof PrivateFileTooLargeError) {
-        throw new BadRequestException(
-          'This document is larger than the maximum allowed upload size',
-        );
-      }
-
-      throw error;
-    }
+    const buffer = await this.fileUploadService.readPrivateFile(
+      document.fileUrl,
+    );
 
     return {
       originalname: document.fileName,
@@ -287,9 +261,10 @@ export class ContactDocumentsService {
 
     try {
       for (const file of files) {
-        const metadata = await this.fileUploadService.uploadPrivateWithMetadata(
+        const metadata = await this.fileUploadService.uploadWithMetadata(
           file,
           folder,
+          { isPrivate: true },
         );
 
         inputs.push({ contactId, type, isPrimary: false, ...metadata });
@@ -319,12 +294,14 @@ export class ContactDocumentsService {
   private async removeFiles(inputs: ContactDocumentCreate[]) {
     await Promise.all(
       inputs.map((input) =>
-        this.fileUploadService.deletePrivate(input.fileUrl).catch((error) => {
-          this.logger.error(
-            `Could not remove uploaded file ${input.fileUrl}`,
-            error,
-          );
-        }),
+        this.fileUploadService
+          .delete(input.fileUrl, { isPrivate: true })
+          .catch((error) => {
+            this.logger.error(
+              `Could not remove uploaded file ${input.fileUrl}`,
+              error,
+            );
+          }),
       ),
     );
   }

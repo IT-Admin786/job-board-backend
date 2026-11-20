@@ -8,9 +8,8 @@ import {
   BlogMediaSync,
 } from '@/blog/blog-media/types';
 import { MediaService } from '@/blog/media/service';
-import { MediaTypeEnum } from '@/blog/types';
 import { FileUploadService } from '@/shared/modules';
-import { FileUploadFolderEnum } from '@/shared/types';
+import { FileUploadFolderEnum, MediaTypeEnum } from '@/shared/types';
 
 @Injectable()
 export class BlogMediaService {

@@ -5,7 +5,7 @@ import { QueryFailedError } from 'typeorm';
 
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
-import { FileUploadService, PrivateFileNotFoundError } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules';
 import {
   ContactDocumentTypeEnum,
   FileUploadFolderEnum,
@@ -61,7 +61,7 @@ describe('ContactDocumentsService', () => {
     repository = module.get(ContactDocumentRepository);
     fileUploadService = module.get(FileUploadService);
 
-    fileUploadService.uploadPrivateWithMetadata.mockResolvedValue({
+    fileUploadService.uploadWithMetadata.mockResolvedValue({
       fileName: 'resume.pdf',
       fileUrl: 'resumes/key.pdf',
       mediaType: MediaTypeEnum.DOCUMENT,
@@ -76,9 +76,10 @@ describe('ContactDocumentsService', () => {
 
       await service.uploadResume(contactId, file);
 
-      expect(fileUploadService.uploadPrivateWithMetadata).toHaveBeenCalledWith(
+      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
         file,
         `candidates/${contactId}/${FileUploadFolderEnum.RESUMES}`,
+        { isPrivate: true },
       );
       expect(repository.replacePrimaryResume).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -96,9 +97,9 @@ describe('ContactDocumentsService', () => {
       await expect(service.uploadResume(contactId, file)).rejects.toThrow(
         'db down',
       );
-      expect(fileUploadService.deletePrivate).toHaveBeenCalledWith(
-        'resumes/key.pdf',
-      );
+      expect(fileUploadService.delete).toHaveBeenCalledWith('resumes/key.pdf', {
+        isPrivate: true,
+      });
     });
 
     it('returns 409 and removes the file when another upload won the primary resume', async () => {
@@ -107,9 +108,9 @@ describe('ContactDocumentsService', () => {
       await expect(service.uploadResume(contactId, file)).rejects.toThrow(
         ConflictException,
       );
-      expect(fileUploadService.deletePrivate).toHaveBeenCalledWith(
-        'resumes/key.pdf',
-      );
+      expect(fileUploadService.delete).toHaveBeenCalledWith('resumes/key.pdf', {
+        isPrivate: true,
+      });
     });
   });
 
@@ -122,9 +123,10 @@ describe('ContactDocumentsService', () => {
         file,
       ]);
 
-      expect(fileUploadService.uploadPrivateWithMetadata).toHaveBeenCalledWith(
+      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
         file,
         `candidates/${contactId}/${FileUploadFolderEnum.DOCUMENTS}`,
+        { isPrivate: true },
       );
       expect(repository.createMany.mock.calls[0][0]).toHaveLength(2);
     });
@@ -204,13 +206,13 @@ describe('ContactDocumentsService', () => {
         contactDocumentId,
         true,
       );
-      expect(fileUploadService.getPrivateFile).not.toHaveBeenCalled();
+      expect(fileUploadService.getFile).not.toHaveBeenCalled();
     });
 
     it('returns 404 when the stored file is missing', async () => {
       repository.findById.mockResolvedValue(resume);
-      fileUploadService.getPrivateFile.mockRejectedValue(
-        new PrivateFileNotFoundError('resumes/key.pdf'),
+      fileUploadService.getFile.mockRejectedValue(
+        new NotFoundException('File not found'),
       );
 
       await expect(
@@ -226,7 +228,7 @@ describe('ContactDocumentsService', () => {
       await service.delete(contactId, contactDocumentId);
 
       expect(repository.softDelete).toHaveBeenCalledWith(contactDocumentId);
-      expect(fileUploadService.deletePrivate).not.toHaveBeenCalled();
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
     });
 
     it("throws NotFoundException for another candidate's document", async () => {

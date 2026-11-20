@@ -5,8 +5,9 @@ import { env } from '@/env';
 import { PRIVATE_FILE_URL_TTL_SECONDS } from '@/shared/constants';
 import { cloudinaryResourceUrl, fileExtension } from '@/shared/constants/regex';
 import {
+  FileAccess,
   FileStorageProvider,
-  PrivateFileAccess,
+  StorageOptions,
   UploadResult,
 } from '@/shared/types';
 
@@ -46,7 +47,28 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
   async upload(
     file: Express.Multer.File,
     folder: string,
+    options: StorageOptions = {},
   ): Promise<UploadResult> {
+    if (options.isPrivate) {
+      const response = await this.uploadBuffer(
+        file,
+        folder,
+        PRIVATE_DELIVERY_TYPE,
+      );
+
+      return {
+        key: this.buildPrivateKey({
+          resourceType: response.resource_type,
+          // raw files keep their extension in public_id and have no format.
+          format: response.format ?? '',
+          publicId: response.public_id,
+        }),
+        url: '',
+        mimeType: file.mimetype,
+        size: file.size,
+      };
+    }
+
     const response = await this.uploadBuffer(file, folder);
 
     return {
@@ -67,30 +89,14 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     return Promise.all(files.map((file) => this.upload(file, folder)));
   }
 
-  async uploadPrivate(
-    file: Express.Multer.File,
-    folder: string,
-  ): Promise<UploadResult> {
-    const response = await this.uploadBuffer(
-      file,
-      folder,
-      PRIVATE_DELIVERY_TYPE,
-    );
+  async getFile(
+    key: string,
+    options: StorageOptions = {},
+  ): Promise<FileAccess> {
+    if (!options.isPrivate) {
+      return { url: await this.getUrl(key) };
+    }
 
-    return {
-      key: this.buildPrivateKey({
-        resourceType: response.resource_type,
-        // raw files keep their extension in public_id and have no format.
-        format: response.format ?? '',
-        publicId: response.public_id,
-      }),
-      url: '',
-      mimeType: file.mimetype,
-      size: file.size,
-    };
-  }
-
-  getPrivateFile(key: string): Promise<PrivateFileAccess> {
     const { resourceType, format, publicId } = this.parsePrivateKey(key);
 
     const url = cloudinary.utils.private_download_url(publicId, format, {
@@ -100,19 +106,20 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
       attachment: true,
     });
 
-    return Promise.resolve({ url });
+    return { url };
   }
 
-  async deletePrivate(key: string): Promise<void> {
-    const { resourceType, publicId } = this.parsePrivateKey(key);
+  async delete(key: string, options: StorageOptions = {}): Promise<void> {
+    if (options.isPrivate) {
+      const { resourceType, publicId } = this.parsePrivateKey(key);
 
-    await cloudinary.uploader.destroy(publicId, {
-      resource_type: resourceType,
-      type: PRIVATE_DELIVERY_TYPE,
-    });
-  }
+      await cloudinary.uploader.destroy(publicId, {
+        resource_type: resourceType,
+        type: PRIVATE_DELIVERY_TYPE,
+      });
+      return;
+    }
 
-  async delete(key: string): Promise<void> {
     const { resourceType, publicId } = this.parseKey(key);
 
     await cloudinary.uploader.destroy(publicId, {

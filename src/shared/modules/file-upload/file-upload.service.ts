@@ -1,6 +1,6 @@
 import { Readable } from 'stream';
 import type { ReadableStream as WebReadableStream } from 'stream/web';
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
 import {
@@ -8,14 +8,14 @@ import {
   PRIVATE_FILE_READ_TIMEOUT_MS,
 } from '@/shared/constants';
 import type {
+  FileAccess,
   FileMetadata,
   FileStorageProvider,
   FileUploadFolderEnum,
-  PrivateFileAccess,
+  StorageOptions,
   UploadResult,
 } from '@/shared/types';
 import { toFileMetadata } from '@/shared/utils';
-import { PrivateFileTooLargeError } from './file-upload.errors';
 
 @Injectable()
 export class FileUploadService {
@@ -24,19 +24,29 @@ export class FileUploadService {
     private readonly provider: FileStorageProvider,
   ) {}
 
+  // folder may be nested (see candidateFolder); providers create it as needed.
   upload(
     file: Express.Multer.File,
-    folder: FileUploadFolderEnum,
+    folder: FileUploadFolderEnum | string,
+    options?: StorageOptions,
   ): Promise<UploadResult> {
-    return this.provider.upload(file, folder);
+    return this.provider.upload(file, folder, options);
   }
 
-  // Upload + the standard metadata to persist (see FileMetadata).
+  // Upload + the standard metadata to persist (see FileMetadata). Private
+  // files have no URL, so their fileUrl is the storage key.
   async uploadWithMetadata(
     file: Express.Multer.File,
-    folder: FileUploadFolderEnum,
+    folder: FileUploadFolderEnum | string,
+    options: StorageOptions = {},
   ): Promise<FileMetadata> {
-    return toFileMetadata(file, await this.provider.upload(file, folder));
+    const result = await this.provider.upload(file, folder, options);
+
+    return toFileMetadata(
+      file,
+      result,
+      options.isPrivate ? result.key : undefined,
+    );
   }
 
   uploadMany(
@@ -46,9 +56,11 @@ export class FileUploadService {
     return this.provider.uploadMany(files, folder);
   }
 
-  delete(url: string): Promise<void> {
-    const key = this.provider.keyFromUrl(url);
-    return this.provider.delete(key);
+  // Public files are stored by URL, private ones by key (see FileMetadata).
+  delete(fileUrl: string, options: StorageOptions = {}): Promise<void> {
+    const key = options.isPrivate ? fileUrl : this.provider.keyFromUrl(fileUrl);
+
+    return this.provider.delete(key, options);
   }
 
   deleteMany(urls: string[]): Promise<void> {
@@ -65,24 +77,8 @@ export class FileUploadService {
     return this.provider.getUrl(key);
   }
 
-  // Private files have no public URL: the returned fileUrl is the storage
-  // key, read back only through getPrivateFile() after an ownership check.
-  // folder may be nested (see candidateFolder); providers create it as needed.
-  async uploadPrivateWithMetadata(
-    file: Express.Multer.File,
-    folder: string,
-  ): Promise<FileMetadata> {
-    const result = await this.provider.uploadPrivate(file, folder);
-
-    return toFileMetadata(file, result, result.key);
-  }
-
-  getPrivateFile(key: string): Promise<PrivateFileAccess> {
-    return this.provider.getPrivateFile(key);
-  }
-
-  deletePrivate(key: string): Promise<void> {
-    return this.provider.deletePrivate(key);
+  getFile(key: string, options?: StorageOptions): Promise<FileAccess> {
+    return this.provider.getFile(key, options);
   }
 
   // Whole private file in memory - for copying it elsewhere (e.g. a profile
@@ -93,7 +89,7 @@ export class FileUploadService {
     key: string,
     maxSize: number = env.FILE_UPLOAD_MAX_SIZE,
   ): Promise<Buffer> {
-    const access = await this.provider.getPrivateFile(key);
+    const access = await this.provider.getFile(key, { isPrivate: true });
     const stream =
       'url' in access
         ? await this.fetchPrivateFile(key, access.url, maxSize)
@@ -109,7 +105,9 @@ export class FileUploadService {
 
       if (size > maxSize) {
         stream.destroy();
-        throw new PrivateFileTooLargeError(key, maxSize);
+        throw new BadRequestException(
+          'This document is larger than the maximum allowed upload size',
+        );
       }
 
       chunks.push(buffer);
@@ -135,7 +133,9 @@ export class FileUploadService {
 
     if (Number(response.headers.get('content-length')) > maxSize) {
       await response.body.cancel();
-      throw new PrivateFileTooLargeError(key, maxSize);
+      throw new BadRequestException(
+        'This document is larger than the maximum allowed upload size',
+      );
     }
 
     return Readable.fromWeb(response.body as WebReadableStream);

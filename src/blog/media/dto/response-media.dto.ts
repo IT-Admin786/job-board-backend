@@ -1,7 +1,7 @@
 import { ApiProperty, IntersectionType } from '@nestjs/swagger';
 
-import { MediaTypeEnum } from '@/blog/types';
 import { BaseResponseDto } from '@/shared/dto';
+import { MediaTypeEnum } from '@/shared/types';
 
 // The media fields shown wherever media is embedded in another resource's
 // response, such as a blog's media.
