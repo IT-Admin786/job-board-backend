@@ -90,8 +90,9 @@ export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
     ],
   },
   {
-    name: NotificationEnum.EMPLOYER_LOGIN_OTP,
-    description: 'To an employer, with the one-time code that logs them in',
+    name: NotificationEnum.LOGIN_OTP,
+    description:
+      'To a contact or employer, with the one-time code that logs them in',
     subject: 'Your login code',
     html: '<p>Your login code is <strong>{{otp}}</strong>.</p><p>If you did not try to log in, you can ignore this email.</p>',
     text: 'Your login code is {{otp}}.\n\nIf you did not try to log in, you can ignore this email.',
