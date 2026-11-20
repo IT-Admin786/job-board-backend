@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Brackets, In, Repository } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { FindSchoolDto, UpdateSchoolDto } from '@/school/schools/dto';
 import { SchoolEntity } from '@/school/schools/entity';
 import {
+  FindSchoolParams,
   SchoolCreate,
   SchoolFindOne,
   SchoolWithTeamCount,
@@ -33,23 +34,30 @@ export class SchoolRepository {
   }
 
   // onlyVerified leaves out the schools employers added.
-  async findAll(dto: FindSchoolDto, onlyVerified: boolean = false) {
+  async findAll(params: FindSchoolParams) {
     const queryBuilder = this.repository
       .createQueryBuilder('school')
       .leftJoinAndSelect('school.address', 'address')
       .leftJoinAndSelect('school.district', 'district');
 
-    if (onlyVerified) {
-      queryBuilder.andWhere('school.verifiedAt IS NOT NULL');
-    }
-
-    if (dto.search) {
+    if (params.search) {
       queryBuilder.andWhere('school.name ILIKE :search', {
-        search: `%${dto.search}%`,
+        search: `%${params.search}%`,
       });
     }
 
-    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+    if (params.employerId) {
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.where(
+            'school.verifiedAt IS NOT NULL OR school.createdBy = :employerId',
+            { employerId: params.employerId },
+          );
+        }),
+      );
+    }
+
+    paginate(queryBuilder, { reqPage: params.page, reqLimit: params.limit });
 
     return queryBuilder
       .setFindOptions({

@@ -6,6 +6,7 @@ import {
 import { isURL } from 'class-validator';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { StaffEntity } from '@/auth/staffs/entity';
 import { slugify } from '@/database/utils/slugify';
 import { AddressesService } from '@/school/addresses/service';
 import { DistrictsService } from '@/school/districts/service';
@@ -113,11 +114,17 @@ export class SchoolsService {
     return await this.schoolRepository.count(dto);
   }
 
-  async findAll(dto: FindSchoolDto, onlyVerified: boolean = false) {
-    const [schools, total] = await this.schoolRepository.findAll(
-      dto,
-      onlyVerified,
-    );
+  async findAll(dto: FindSchoolDto) {
+    const [schools, total] = await this.schoolRepository.findAll(dto);
+
+    return { data: schools, total };
+  }
+
+  async findAllForEmployers(dto: FindSchoolDto, employerId: string) {
+    const [schools, total] = await this.schoolRepository.findAll({
+      ...dto,
+      employerId,
+    });
 
     return { data: schools, total };
   }
@@ -183,18 +190,22 @@ export class SchoolsService {
   }
 
   // Schools staff add are verified straight away.
-  async create(dto: CreateSchoolDto) {
+  async create(dto: CreateSchoolDto, staff: StaffEntity) {
     await this.checkExistingSchool({ name: dto.name });
 
     return await this.schoolRepository.create({
       ...dto,
       verifiedAt: new Date(),
+      createdBy: staff.staffId,
     });
   }
 
   // Unverified until staff review it. Many schools share a name, so only the
   // slug has to be unique.
-  async createForEmployer(dto: CreateEmployerSchoolDto) {
+  async createForEmployer(
+    dto: CreateEmployerSchoolDto,
+    employer: ContactEntity,
+  ) {
     await handleForeignKeyNotFound(
       () => this.districtService.findById(dto.districtId),
       'District not found',
@@ -207,6 +218,7 @@ export class SchoolsService {
       slug,
       addressId: address.addressId,
       districtId: dto.districtId,
+      createdBy: employer.contactId,
     });
 
     return this.findById(school.schoolId);

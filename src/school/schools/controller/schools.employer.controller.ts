@@ -36,8 +36,12 @@ export class SchoolsEmployerController {
   @ApiPaginationResponse(SchoolResponseDto, 'Schools fetched successfully')
   async findAll(
     @Query() dto: FindSchoolDto,
+    @CurrentContact() contact: ContactEntity,
   ): Promise<ApiPaginationResponseDto<SchoolEntity>> {
-    const { data, total } = await this.schoolsService.findAll(dto, true);
+    const { data, total } = await this.schoolsService.findAllForEmployers(
+      dto,
+      contact.contactId,
+    );
 
     return {
       success: true,
@@ -55,8 +59,9 @@ export class SchoolsEmployerController {
   @ApiCreatedSuccessResponse(SchoolResponseDto, 'School added successfully')
   async create(
     @Body() dto: CreateEmployerSchoolDto,
+    @CurrentContact() employer: ContactEntity,
   ): Promise<ApiResponseDto<SchoolEntity>> {
-    const school = await this.schoolsService.createForEmployer(dto);
+    const school = await this.schoolsService.createForEmployer(dto, employer);
 
     return {
       success: true,
