@@ -18,7 +18,7 @@ import { VerificationTokensService } from '@/auth/verification-tokens/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
 import {
   ContactEmailVerificationNotification,
-  EmployerLoginOtpNotification,
+  LoginOtpNotification,
 } from '@/shared/modules/authentication/notifications';
 import { EmailVerificationTokenPayload } from '@/shared/modules/authentication/type';
 import { NotificationService } from '@/shared/modules/notification';
@@ -417,16 +417,225 @@ describe('AuthService', () => {
 
       expect(notificationService.send).toHaveBeenCalledWith(
         { contactId: 'contact-1', email: 'jane.doe@campbell.edu' },
-        expect.any(EmployerLoginOtpNotification),
+        expect.any(LoginOtpNotification),
       );
       const [, notification] = notificationService.send.mock.calls[0];
-      const otp = (notification as EmployerLoginOtpNotification).toMail()
-        .variables?.otp as string;
+      const otp = (notification as LoginOtpNotification).toMail().variables
+        ?.otp as string;
       const [storedToken] = verificationTokensService.create.mock.calls[0];
       expect(storedToken.purpose).toBe(
         VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
       );
-      expect(await argon2.verify(storedToken.tokenHash, otp)).toBe(true);
+      expect(
+        await argon2.verify(
+          storedToken.tokenHash,
+          `jane.doe@campbell.edu:${otp}`,
+        ),
+      ).toBe(true);
+    });
+
+    it('sends nothing and does not throw inside the resend cooldown', async () => {
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+      } as ContactEntity;
+      const lastToken = { createdAt: new Date() } as VerificationTokenEntity;
+      contactsService.findByEmail.mockResolvedValue(contact);
+      contactsService.isEmployer.mockReturnValue(true);
+      verificationTokensService.findLatest.mockResolvedValue(lastToken);
+
+      await service.employerEmailLogin({ email: 'jane.doe@campbell.edu' });
+
+      expect(verificationTokensService.create).not.toHaveBeenCalled();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('contactEmailLogin', () => {
+    it('emails a login otp bound to the given email', async () => {
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+      } as ContactEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(null);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('10');
+
+      await service.contactEmailLogin({ email: 'Jane.Doe@gmail.com' });
+
+      expect(notificationService.send).toHaveBeenCalledWith(
+        { contactId: 'contact-1', email: 'Jane.Doe@gmail.com' },
+        expect.any(LoginOtpNotification),
+      );
+      const [, notification] = notificationService.send.mock.calls[0];
+      const otp = (notification as LoginOtpNotification).toMail().variables
+        ?.otp as string;
+      const [storedToken] = verificationTokensService.create.mock.calls[0];
+      expect(storedToken.purpose).toBe(
+        VerificationTokenPurposeEnum.CONTACT_LOGIN,
+      );
+      expect(
+        await argon2.verify(storedToken.tokenHash, `jane.doe@gmail.com:${otp}`),
+      ).toBe(true);
+    });
+
+    it('does nothing for an email without an account', async () => {
+      contactsService.findOneByEmailForAuth.mockResolvedValue(null);
+
+      await service.contactEmailLogin({ email: 'nobody@gmail.com' });
+
+      expect(verificationTokensService.create).not.toHaveBeenCalled();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a deactivated contact', async () => {
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: new Date('2026-11-01T00:00:00.000Z'),
+      } as ContactEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+
+      await service.contactEmailLogin({ email: 'jane.doe@gmail.com' });
+
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing and does not throw inside the resend cooldown', async () => {
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+      } as ContactEntity;
+      const lastToken = { createdAt: new Date() } as VerificationTokenEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(lastToken);
+
+      await service.contactResendEmailLoginOtp({ email: 'jane.doe@gmail.com' });
+
+      expect(verificationTokensService.create).not.toHaveBeenCalled();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('contactVerifyEmailLogin', () => {
+    it('logs in and verifies the email when the otp is correct', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      const token = {
+        tokenHash: await argon2.hash('jane.doe@gmail.com:123456'),
+        failedAttempts: 0,
+        expiresAt: new Date(Date.now() + 60_000),
+      } as VerificationTokenEntity;
+      const session = { sessionId: 'session-1' } as SessionEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(token);
+      sessionsService.create.mockResolvedValue(session);
+
+      const result = await service.contactVerifyEmailLogin({
+        email: 'jane.doe@gmail.com',
+        otp: 123456,
+      });
+
+      expect(result.accessToken).toEqual(expect.any(String));
+      expect(verificationTokensService.findLatest).toHaveBeenCalledWith(
+        'contact-1',
+        VerificationTokenPurposeEnum.CONTACT_LOGIN,
+      );
+      expect(emailsService.update).toHaveBeenCalledWith('email-1', {
+        verified: true,
+      });
+      expect(
+        verificationTokensService.deleteAllForContact,
+      ).toHaveBeenCalledWith(
+        'contact-1',
+        VerificationTokenPurposeEnum.CONTACT_LOGIN,
+      );
+    });
+
+    it("rejects a code that was sent to the contact's other email", async () => {
+      const secondEmail = {
+        emailId: 'email-2',
+        email: 'jane.work@school.edu',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [secondEmail],
+      } as ContactEntity;
+      const tokenSentToPrimaryEmail = {
+        tokenHash: await argon2.hash('jane.doe@gmail.com:123456'),
+        failedAttempts: 0,
+        expiresAt: new Date(Date.now() + 60_000),
+      } as VerificationTokenEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(
+        tokenSentToPrimaryEmail,
+      );
+      verificationTokensService.incrementFailedAttempts.mockResolvedValue(1);
+
+      await expect(
+        service.contactVerifyEmailLogin({
+          email: 'jane.work@school.edu',
+          otp: 123456,
+        }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(emailsService.update).not.toHaveBeenCalled();
+      expect(sessionsService.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a wrong otp and counts the failed attempt', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      const token = {
+        tokenHash: await argon2.hash('jane.doe@gmail.com:123456'),
+        failedAttempts: 0,
+        expiresAt: new Date(Date.now() + 60_000),
+      } as VerificationTokenEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(token);
+      verificationTokensService.incrementFailedAttempts.mockResolvedValue(1);
+
+      await expect(
+        service.contactVerifyEmailLogin({
+          email: 'jane.doe@gmail.com',
+          otp: 654321,
+        }),
+      ).rejects.toThrow('Incorrect email or otp');
+
+      expect(
+        verificationTokensService.incrementFailedAttempts,
+      ).toHaveBeenCalledWith(token);
+      expect(sessionsService.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects an email without an account', async () => {
+      contactsService.findOneByEmailForAuth.mockResolvedValue(null);
+
+      await expect(
+        service.contactVerifyEmailLogin({
+          email: 'nobody@gmail.com',
+          otp: 123456,
+        }),
+      ).rejects.toThrow('Incorrect email or otp');
+
+      expect(verificationTokensService.findLatest).not.toHaveBeenCalled();
     });
   });
 });

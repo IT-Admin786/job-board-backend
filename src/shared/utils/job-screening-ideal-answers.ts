@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types/common';
 import { dateStringSchema, numberStringSchema } from '@/shared/schemas';
 
 export function validateIdealAnswer(

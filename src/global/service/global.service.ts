@@ -94,14 +94,18 @@ export class GlobalService {
     const allowedCountryCodes = await this.getAllowedCountryCodes();
 
     const apiUrl = new URL(`${env.LOCATION_IQ_BASE_API_URL}/autocomplete`);
-    apiUrl.searchParams.append('key', env.LOCATION_IQ_ACCESS_TOKEN);
-    apiUrl.searchParams.append('q', dto.search);
-    apiUrl.searchParams.append(
-      'limit',
-      dto.limit?.toString() ?? DEFAULT_PAGE_LIMIT.toString(),
-    );
-    apiUrl.searchParams.append('dedupe', '1');
-    apiUrl.searchParams.append('countrycodes', allowedCountryCodes.join(','));
+    const queryParams: Record<string, string> = {
+      key: env.LOCATION_IQ_ACCESS_TOKEN,
+      q: dto.search,
+      limit: dto.limit?.toString() ?? DEFAULT_PAGE_LIMIT.toString(),
+      dedupe: '1',
+      countrycodes: allowedCountryCodes.join(','),
+      layers: 'city',
+    };
+
+    Object.entries(queryParams).map(([key, value]) => {
+      apiUrl.searchParams.append(key, value);
+    });
 
     const response = await fetch(apiUrl.toString());
     if (response.ok) {
@@ -159,10 +163,27 @@ export class GlobalService {
   mapLocationResponseToLocationDto(
     autocomplete: LocationIQAutocomplete,
   ): LocationResponseDto {
+    let displayName: string = '';
+    const address = autocomplete.address;
+
+    if (address?.city) {
+      displayName = address.city;
+
+      if (address?.state_code) {
+        displayName += `, ${address.state_code}`;
+      } else if (address?.state) {
+        displayName += `, ${address.state}`;
+      }
+
+      if (address?.postcode) {
+        displayName += `, ${address.postcode}`;
+      }
+    }
+
     return {
       placeId: autocomplete.place_id,
       osmId: autocomplete.osm_id,
-      displayName: autocomplete.display_name,
+      displayName,
       displayPlace: autocomplete.display_place,
       displayAddress: autocomplete.display_address,
       latitude: autocomplete.lat,
