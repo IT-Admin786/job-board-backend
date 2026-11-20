@@ -13,8 +13,7 @@ import { JobScreeningIdealAnswerRepository } from '@/job/job-screening-ideal-ans
 import { JobScreeningIdealAnswerFindOne } from '@/job/job-screening-ideal-answers/types';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { EmployerJobOwner } from '@/job/jobs/types';
-import { validateIdealAnswer } from '@/shared/modules/job/job-screening-ideal-answers';
-import { handleForeignKeyNotFound } from '@/shared/utils';
+import { handleForeignKeyNotFound, validateIdealAnswer } from '@/shared/utils';
 
 // Every method takes an optional owner. Admin calls leave it undefined to
 // reach all jobs; employer calls pass it to stay on the employer's jobs.
