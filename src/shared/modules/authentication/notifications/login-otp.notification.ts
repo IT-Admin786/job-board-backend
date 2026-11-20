@@ -6,9 +6,10 @@ import {
   type MailNotificationMessage,
 } from '@/shared/types';
 
-// To an employer, with the one-time code that logs them in. Mail only.
-export class EmployerLoginOtpNotification extends Notification {
-  readonly type = NotificationEnum.EMPLOYER_LOGIN_OTP;
+// To a contact or employer, with the one-time code that logs them in. Mail
+// only.
+export class LoginOtpNotification extends Notification {
+  readonly type = NotificationEnum.LOGIN_OTP;
 
   constructor(private readonly otp: string) {
     super();
@@ -21,7 +22,7 @@ export class EmployerLoginOtpNotification extends Notification {
   toMail(): MailNotificationMessage {
     return {
       category: MailCategoryEnum.TRANSACTIONAL,
-      template: NotificationEnum.EMPLOYER_LOGIN_OTP,
+      template: NotificationEnum.LOGIN_OTP,
       variables: { otp: this.otp },
     };
   }

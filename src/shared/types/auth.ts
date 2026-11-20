@@ -22,6 +22,7 @@ export enum VerificationTokenPurposeEnum {
   MOBILE_VERIFICATION = 'mobile_verification',
   PASSWORD_RESET = 'password_reset',
   EMPLOYER_LOGIN = 'employer_login',
+  CONTACT_LOGIN = 'contact_login',
 }
 
 // Which auth cookies to clear: only the access token, or access and refresh.

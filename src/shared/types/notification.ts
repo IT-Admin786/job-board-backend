@@ -21,8 +21,8 @@ export enum NotificationEnum {
   JOB_APPLICATION_STATUS_CHANGED = 'job_application_status_changed',
   // To a contact, with the link that verifies one of their emails.
   CONTACT_EMAIL_VERIFICATION = 'contact_email_verification',
-  // To an employer, with the one-time code that logs them in.
-  EMPLOYER_LOGIN_OTP = 'employer_login_otp',
+  // To a contact or employer, with the one-time code that logs them in.
+  LOGIN_OTP = 'login_otp',
 }
 
 // Who a notification goes to. The database channel needs contactId or
