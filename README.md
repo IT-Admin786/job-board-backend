@@ -120,7 +120,7 @@ Files are uploaded as `authenticated` assets under `candidates/{contactId}/...` 
 Nothing is deleted automatically:
 
 - Deleting a document is a soft delete (`auth.contact_documents.deleted_at`). The file stays in storage.
-- Replacing a resume keeps the previous one as an inactive record.
+- Replacing a resume keeps the previous one as a non-primary record.
 - Applying with a profile document copies it into public `/uploads` as the application's own attachment, so later profile changes never affect submitted applications.
 - Hard-deleting a contact cascades its `contact_documents` rows, but not their files.
 

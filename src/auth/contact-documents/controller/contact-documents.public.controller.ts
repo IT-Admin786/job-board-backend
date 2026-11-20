@@ -74,7 +74,7 @@ export class ContactDocumentsPublicController {
   @ApiOperation({
     summary: 'Upload or replace my resume',
     description:
-      'The uploaded resume becomes the active one. The previous resume is kept as inactive, not deleted. PDF or DOCX only.',
+      'The uploaded resume becomes the primary one. The previous resume is kept as non-primary, not deleted. PDF or DOCX only.',
   })
   @ApiCreatedSuccessResponse(ContactDocumentResponseDto, 'Resume uploaded')
   @UploadFile('resume')
@@ -178,20 +178,20 @@ export class ContactDocumentsPublicController {
     };
   }
 
-  @Patch(':contactDocumentId/activate')
-  @ApiOperation({ summary: 'Make one of my resumes the active resume' })
-  @ApiSuccessResponse(ContactDocumentResponseDto, 'Resume activated')
+  @Patch(':contactDocumentId/primary')
+  @ApiOperation({ summary: 'Make one of my resumes the primary resume' })
+  @ApiSuccessResponse(ContactDocumentResponseDto, 'Primary resume set')
   @ApiNotFoundResponse({ description: 'Resume not found' })
-  async activateResume(
+  async setPrimaryResume(
     @CurrentContact() contact: ContactEntity,
     @UuidParam('contactDocumentId') contactDocumentId: string,
   ): Promise<ApiResponseDto<ContactDocumentResponseDto>> {
-    const data = await this.contactDocumentsService.activateResume(
+    const data = await this.contactDocumentsService.setPrimaryResume(
       contact.contactId,
       contactDocumentId,
     );
 
-    return { success: true, message: 'Resume activated', data };
+    return { success: true, message: 'Primary resume set', data };
   }
 
   @Get(':contactDocumentId/download')

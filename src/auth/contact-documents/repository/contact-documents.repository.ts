@@ -57,13 +57,13 @@ export class ContactDocumentRepository {
   }
 
   // With fileUrl - only used to copy the file into a job application.
-  async findActiveResume(contactId: string) {
+  async findPrimaryResume(contactId: string) {
     return this.ownedBy(contactId)
       .addSelect('document.fileUrl')
       .andWhere('document.type = :type', {
         type: ContactDocumentTypeEnum.RESUME,
       })
-      .andWhere('document.isActive = true')
+      .andWhere('document.isPrimary = true')
       .getOne();
   }
 
@@ -71,9 +71,9 @@ export class ContactDocumentRepository {
     return this.repository.save(this.repository.create(inputs));
   }
 
-  // Deactivates the current resume and saves the new one as active in one
-  // transaction, so the candidate never ends up with zero or two active.
-  async replaceActiveResume(input: ContactDocumentCreate) {
+  // Unsets the current primary resume and saves the new one as primary in one
+  // transaction, so the candidate never ends up with zero or two primary.
+  async replacePrimaryResume(input: ContactDocumentCreate) {
     return this.repository.manager.transaction(async (manager) => {
       const repository = manager.getRepository(ContactDocumentEntity);
 
@@ -81,16 +81,16 @@ export class ContactDocumentRepository {
         {
           contactId: input.contactId,
           type: ContactDocumentTypeEnum.RESUME,
-          isActive: true,
+          isPrimary: true,
         },
-        { isActive: false },
+        { isPrimary: false },
       );
 
-      return repository.save(repository.create({ ...input, isActive: true }));
+      return repository.save(repository.create({ ...input, isPrimary: true }));
     });
   }
 
-  async activateResume(document: ContactDocumentEntity) {
+  async setPrimaryResume(document: ContactDocumentEntity) {
     return this.repository.manager.transaction(async (manager) => {
       const repository = manager.getRepository(ContactDocumentEntity);
 
@@ -98,23 +98,23 @@ export class ContactDocumentRepository {
         {
           contactId: document.contactId,
           type: ContactDocumentTypeEnum.RESUME,
-          isActive: true,
+          isPrimary: true,
         },
-        { isActive: false },
+        { isPrimary: false },
       );
-      await repository.update(document.contactDocumentId, { isActive: true });
+      await repository.update(document.contactDocumentId, { isPrimary: true });
 
-      return { ...document, isActive: true };
+      return { ...document, isPrimary: true };
     });
   }
 
   // Soft delete only: the stored file is kept. A deleted resume also stops
-  // being the active one.
+  // being the primary one.
   async softDelete(contactDocumentId: string) {
     await this.repository.manager.transaction(async (manager) => {
       const repository = manager.getRepository(ContactDocumentEntity);
 
-      await repository.update(contactDocumentId, { isActive: false });
+      await repository.update(contactDocumentId, { isPrimary: false });
       await repository.softDelete(contactDocumentId);
     });
   }

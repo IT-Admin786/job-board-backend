@@ -25,10 +25,10 @@ import { ContactDocumentTypeEnum, MediaTypeEnum } from '@/shared/types';
 @Entity({ schema: 'auth', name: 'contact_documents' })
 @Index('IDX_CONTACT_DOCUMENTS_CONTACT_ID_TYPE', ['contactId', 'type'])
 @Index('IDX_CONTACT_DOCUMENTS_DELETED_AT', ['deletedAt'])
-// At most one active resume per candidate.
-@Index('UQ_CONTACT_DOCUMENTS_ACTIVE_RESUME', ['contactId'], {
+// At most one primary resume per candidate.
+@Index('UQ_CONTACT_DOCUMENTS_PRIMARY_RESUME', ['contactId'], {
   unique: true,
-  where: `"type" = 'RESUME' AND "is_active" = true AND "deleted_at" IS NULL`,
+  where: `"type" = 'RESUME' AND "is_primary" = true AND "deleted_at" IS NULL`,
 })
 export class ContactDocumentEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'contact_document_id' })
@@ -62,8 +62,8 @@ export class ContactDocumentEntity extends BaseEntity {
   fileSize: number;
 
   // Only meaningful for resumes: the one used when applying to jobs.
-  @BooleanColumn({ name: 'is_active', default: false })
-  isActive: boolean;
+  @BooleanColumn({ name: 'is_primary', default: false })
+  isPrimary: boolean;
 
   // Relations
 

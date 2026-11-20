@@ -33,13 +33,13 @@ describe('ContactDocumentsService', () => {
     contactDocumentId,
     contactId,
     type: ContactDocumentTypeEnum.RESUME,
-    isActive: false,
+    isPrimary: false,
     fileUrl: 'resumes/key.pdf',
   };
 
-  const activeResumeConflict = new QueryFailedError('INSERT', [], {
+  const primaryResumeConflict = new QueryFailedError('INSERT', [], {
     code: '23505',
-    constraint: 'UQ_CONTACT_DOCUMENTS_ACTIVE_RESUME',
+    constraint: 'UQ_CONTACT_DOCUMENTS_PRIMARY_RESUME',
   } as unknown as Error);
 
   beforeEach(async () => {
@@ -71,8 +71,8 @@ describe('ContactDocumentsService', () => {
   });
 
   describe('uploadResume', () => {
-    it('stores the file privately and replaces the active resume', async () => {
-      repository.replaceActiveResume.mockResolvedValue(resume);
+    it('stores the file privately and replaces the primary resume', async () => {
+      repository.replacePrimaryResume.mockResolvedValue(resume);
 
       await service.uploadResume(contactId, file);
 
@@ -80,7 +80,7 @@ describe('ContactDocumentsService', () => {
         file,
         `candidates/${contactId}/${FileUploadFolderEnum.RESUMES}`,
       );
-      expect(repository.replaceActiveResume).toHaveBeenCalledWith(
+      expect(repository.replacePrimaryResume).toHaveBeenCalledWith(
         expect.objectContaining({
           contactId,
           type: ContactDocumentTypeEnum.RESUME,
@@ -91,7 +91,7 @@ describe('ContactDocumentsService', () => {
     });
 
     it('removes the uploaded file when saving the row fails', async () => {
-      repository.replaceActiveResume.mockRejectedValue(new Error('db down'));
+      repository.replacePrimaryResume.mockRejectedValue(new Error('db down'));
 
       await expect(service.uploadResume(contactId, file)).rejects.toThrow(
         'db down',
@@ -101,8 +101,8 @@ describe('ContactDocumentsService', () => {
       );
     });
 
-    it('returns 409 and removes the file when another upload won the active resume', async () => {
-      repository.replaceActiveResume.mockRejectedValue(activeResumeConflict);
+    it('returns 409 and removes the file when another upload won the primary resume', async () => {
+      repository.replacePrimaryResume.mockRejectedValue(primaryResumeConflict);
 
       await expect(service.uploadResume(contactId, file)).rejects.toThrow(
         ConflictException,
@@ -130,7 +130,46 @@ describe('ContactDocumentsService', () => {
     });
   });
 
-  describe('activateResume', () => {
+  describe('setPrimaryResume', () => {
+    it('sets the resume as primary without exposing fileUrl or downloadUrl', async () => {
+      repository.findById.mockResolvedValue(resume);
+      repository.setPrimaryResume.mockResolvedValue({
+        ...resume,
+        isPrimary: true,
+      });
+
+      const result = await service.setPrimaryResume(
+        contactId,
+        contactDocumentId,
+      );
+
+      expect(repository.setPrimaryResume).toHaveBeenCalledWith(resume);
+      expect(result.isPrimary).toBe(true);
+      expect(result).not.toHaveProperty('fileUrl');
+      expect(result).not.toHaveProperty('downloadUrl');
+    });
+
+    it('does not rewrite a resume that is already primary', async () => {
+      repository.findById.mockResolvedValue({ ...resume, isPrimary: true });
+
+      await service.setPrimaryResume(contactId, contactDocumentId);
+
+      expect(repository.setPrimaryResume).not.toHaveBeenCalled();
+    });
+
+    it("throws NotFoundException for another candidate's resume", async () => {
+      repository.findById.mockResolvedValue(null);
+
+      await expect(
+        service.setPrimaryResume(contactId, contactDocumentId),
+      ).rejects.toThrow(NotFoundException);
+      expect(repository.findById).toHaveBeenCalledWith(
+        contactId,
+        contactDocumentId,
+      );
+      expect(repository.setPrimaryResume).not.toHaveBeenCalled();
+    });
+
     it('throws NotFoundException for a document that is not a resume', async () => {
       repository.findById.mockResolvedValue({
         ...resume,
@@ -138,17 +177,17 @@ describe('ContactDocumentsService', () => {
       });
 
       await expect(
-        service.activateResume(contactId, contactDocumentId),
+        service.setPrimaryResume(contactId, contactDocumentId),
       ).rejects.toThrow(NotFoundException);
-      expect(repository.activateResume).not.toHaveBeenCalled();
+      expect(repository.setPrimaryResume).not.toHaveBeenCalled();
     });
 
-    it('returns 409 when another request activated a resume at the same time', async () => {
+    it('returns 409 when another request set a primary resume at the same time', async () => {
       repository.findById.mockResolvedValue(resume);
-      repository.activateResume.mockRejectedValue(activeResumeConflict);
+      repository.setPrimaryResume.mockRejectedValue(primaryResumeConflict);
 
       await expect(
-        service.activateResume(contactId, contactDocumentId),
+        service.setPrimaryResume(contactId, contactDocumentId),
       ).rejects.toThrow(ConflictException);
     });
   });

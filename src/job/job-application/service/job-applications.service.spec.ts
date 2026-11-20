@@ -267,7 +267,7 @@ describe('JobApplicationsService', () => {
     });
 
     it('rejects a profile resume that fails the upload validation', async () => {
-      contactDocumentsService.getActiveResumeAsUpload.mockResolvedValue({
+      contactDocumentsService.getPrimaryResumeAsUpload.mockResolvedValue({
         ...createFile('profile.pdf'),
         buffer: Buffer.from('<html><script>alert(1)</script></html>'),
       });
@@ -293,13 +293,13 @@ describe('JobApplicationsService', () => {
         ),
       ).rejects.toThrow(UnauthorizedException);
       expect(
-        contactDocumentsService.getActiveResumeAsUpload,
+        contactDocumentsService.getPrimaryResumeAsUpload,
       ).not.toHaveBeenCalled();
     });
 
     it("copies the candidate's active profile resume into the application", async () => {
       const profileResume = createFile('profile.pdf');
-      contactDocumentsService.getActiveResumeAsUpload.mockResolvedValue(
+      contactDocumentsService.getPrimaryResumeAsUpload.mockResolvedValue(
         profileResume,
       );
       mockSuccessfulUploads();
@@ -313,7 +313,7 @@ describe('JobApplicationsService', () => {
       );
 
       expect(
-        contactDocumentsService.getActiveResumeAsUpload,
+        contactDocumentsService.getPrimaryResumeAsUpload,
       ).toHaveBeenCalledWith('contact-1');
       expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
         profileResume,
@@ -338,7 +338,7 @@ describe('JobApplicationsService', () => {
       );
 
       expect(
-        contactDocumentsService.getActiveResumeAsUpload,
+        contactDocumentsService.getPrimaryResumeAsUpload,
       ).not.toHaveBeenCalled();
     });
 

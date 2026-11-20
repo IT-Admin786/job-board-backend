@@ -14,7 +14,6 @@ import {
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
-import { env } from '@/env';
 import {
   FileUploadService,
   PrivateFileNotFoundError,
@@ -27,9 +26,9 @@ import {
 } from '@/shared/types';
 import { candidateFolder } from '@/shared/utils';
 
-// Partial unique index allowing one active resume per candidate (see the
+// Partial unique index allowing one primary resume per candidate (see the
 // entity and migration).
-const ACTIVE_RESUME_CONSTRAINT = 'UQ_CONTACT_DOCUMENTS_ACTIVE_RESUME';
+const PRIMARY_RESUME_CONSTRAINT = 'UQ_CONTACT_DOCUMENTS_PRIMARY_RESUME';
 const UNIQUE_VIOLATION_CODE = '23505';
 
 const FOLDER_BY_TYPE: Record<ContactDocumentTypeEnum, FileUploadFolderEnum> = {
@@ -56,7 +55,7 @@ export class ContactDocumentsService {
       dto,
     );
 
-    return { data: data.map((document) => this.toResponse(document)), total };
+    return { data, total };
   }
 
   async findById(contactId: string, contactDocumentId: string) {
@@ -72,8 +71,8 @@ export class ContactDocumentsService {
     return document;
   }
 
-  // The new resume becomes the active one; the previous resume is kept
-  // (inactive) rather than deleted.
+  // The new resume becomes the primary one; the previous resume is kept
+  // (non-primary) rather than deleted.
   async uploadResume(contactId: string, file: Express.Multer.File) {
     const [input] = await this.uploadFiles(
       contactId,
@@ -83,9 +82,9 @@ export class ContactDocumentsService {
 
     // withCleanupOnFailure removes the uploaded file before the error is
     // translated, so a rejected upload never leaves a file behind.
-    const document = await this.translateActiveResumeConflict(() =>
+    const document = await this.translatePrimaryResumeConflict(() =>
       this.withCleanupOnFailure([input], () =>
-        this.contactDocumentRepository.replaceActiveResume(input),
+        this.contactDocumentRepository.replacePrimaryResume(input),
       ),
     );
 
@@ -106,20 +105,20 @@ export class ContactDocumentsService {
     return documents.map((document) => this.toResponse(document));
   }
 
-  async activateResume(contactId: string, contactDocumentId: string) {
+  async setPrimaryResume(contactId: string, contactDocumentId: string) {
     const document = await this.findById(contactId, contactDocumentId);
 
     if (document.type !== ContactDocumentTypeEnum.RESUME) {
       throw new NotFoundException('Resume not found');
     }
 
-    if (document.isActive) {
+    if (document.isPrimary) {
       return this.toResponse(document);
     }
 
     return this.toResponse(
-      await this.translateActiveResumeConflict(() =>
-        this.contactDocumentRepository.activateResume(document),
+      await this.translatePrimaryResumeConflict(() =>
+        this.contactDocumentRepository.setPrimaryResume(document),
       ),
     );
   }
@@ -153,17 +152,17 @@ export class ContactDocumentsService {
     }
   }
 
-  // The candidate's active resume as an uploaded file, so the job
+  // The candidate's primary resume as an uploaded file, so the job
   // application flow stores its own independent copy (never a link to the
   // private file).
-  async getActiveResumeAsUpload(
+  async getPrimaryResumeAsUpload(
     contactId: string,
   ): Promise<Express.Multer.File> {
     const document =
-      await this.contactDocumentRepository.findActiveResume(contactId);
+      await this.contactDocumentRepository.findPrimaryResume(contactId);
 
     if (!document) {
-      throw new BadRequestException('No active resume on your profile');
+      throw new BadRequestException('No primary resume on your profile');
     }
 
     return this.toUpload(document);
@@ -226,15 +225,15 @@ export class ContactDocumentsService {
   }
 
   // Two concurrent resume changes for one candidate can both try to set an
-  // active resume; the unique index rejects the second - a conflict, not a
+  // primary resume; the unique index rejects the second - a conflict, not a
   // server error.
-  private async translateActiveResumeConflict<T>(
+  private async translatePrimaryResumeConflict<T>(
     action: () => Promise<T>,
   ): Promise<T> {
     try {
       return await action();
     } catch (error) {
-      if (this.isActiveResumeConflict(error)) {
+      if (this.isPrimaryResumeConflict(error)) {
         throw new ConflictException(
           'Your resume was changed by another request, please try again',
         );
@@ -244,7 +243,7 @@ export class ContactDocumentsService {
     }
   }
 
-  private isActiveResumeConflict(error: unknown): boolean {
+  private isPrimaryResumeConflict(error: unknown): boolean {
     if (!(error instanceof QueryFailedError)) {
       return false;
     }
@@ -256,13 +255,12 @@ export class ContactDocumentsService {
 
     return (
       driverError.code === UNIQUE_VIOLATION_CODE &&
-      driverError.constraint === ACTIVE_RESUME_CONSTRAINT
+      driverError.constraint === PRIMARY_RESUME_CONSTRAINT
     );
   }
 
   // Freshly saved entities carry every column, fileUrl included - only the
-  // response fields may leave the API. downloadUrl is the authenticated
-  // download route, never the private storage location.
+  // response fields may leave the API.
   private toResponse(
     document: ContactDocumentEntity,
   ): ContactDocumentResponseDto {
@@ -273,9 +271,8 @@ export class ContactDocumentsService {
       mediaType: document.mediaType,
       mimeType: document.mimeType,
       fileSize: document.fileSize,
-      isActive: document.isActive,
+      isPrimary: document.isPrimary,
       createdAt: document.createdAt,
-      downloadUrl: `/api/${env.API_VERSION}/contact-documents/${document.contactDocumentId}/download`,
     };
   }
 
@@ -295,7 +292,7 @@ export class ContactDocumentsService {
           folder,
         );
 
-        inputs.push({ contactId, type, isActive: false, ...metadata });
+        inputs.push({ contactId, type, isPrimary: false, ...metadata });
       }
     } catch (error) {
       await this.removeFiles(inputs);

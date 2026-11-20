@@ -503,7 +503,7 @@ export class JobApplicationsService {
     }
 
     return this.validateProfileFile(
-      await this.contactDocumentsService.getActiveResumeAsUpload(
+      await this.contactDocumentsService.getPrimaryResumeAsUpload(
         this.requireContact(contact).contactId,
       ),
     );
