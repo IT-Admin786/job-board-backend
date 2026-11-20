@@ -77,6 +77,8 @@ export class JobApplicationEntity extends BaseEntity {
     type: 'varchar',
     length: 255,
     nullable: true,
+    // Sensitive: never loaded by default, so it can't leak into responses.
+    select: false,
   })
   socialSecurityNumber: string | null; // It is like PAN card number in USA
 

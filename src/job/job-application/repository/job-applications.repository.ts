@@ -45,42 +45,10 @@ export class JobApplicationRepository {
   }
 
   // For the public apply responses, which return the attachment URLs.
-  // Selects only the fields the apply API returns - never sensitive columns
-  // such as socialSecurityNumber.
   async findByIdWithAttachments(jobApplicationId: string) {
     return this.repository.findOne({
       where: { jobApplicationId },
       relations: { resume: true, coverLetter: true },
-      select: {
-        jobApplicationId: true,
-        jobId: true,
-        contactId: true,
-        firstName: true,
-        middleName: true,
-        lastName: true,
-        primaryMobile: true,
-        linkedinUrl: true,
-        status: true,
-        appliedAt: true,
-        reviewedAt: true,
-        remark: true,
-        createdAt: true,
-        updatedAt: true,
-        resume: {
-          jobAttachmentId: true,
-          name: true,
-          attachmentUrl: true,
-          mimeType: true,
-          size: true,
-        },
-        coverLetter: {
-          jobAttachmentId: true,
-          name: true,
-          attachmentUrl: true,
-          mimeType: true,
-          size: true,
-        },
-      },
     });
   }
 
