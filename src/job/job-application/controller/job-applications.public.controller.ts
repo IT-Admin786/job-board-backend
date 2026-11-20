@@ -3,18 +3,15 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   CreateJobApplicationDto,
-  JobApplicationResponseDto,
   ResumeUploadResponseDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   JobApplicationsService,
   ResumeService,
 } from '@/job/job-application/service';
-import {
-  toJobApplicationResponseDto,
-  toResumeUploadResponseDto,
-} from '@/job/job-application/utils';
+import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
@@ -45,7 +42,7 @@ export class JobApplicationsPublicController {
     @UploadedFileField('resume') resume: Express.Multer.File,
     @UploadedFileField('coverLetter', { fileIsRequired: false })
     coverLetter?: Express.Multer.File,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const application = await this.jobApplicationService.saveJobApplication(
       dto,
       resume,
@@ -56,7 +53,7 @@ export class JobApplicationsPublicController {
     return {
       success: true,
       message: 'Job application saved successfully',
-      data: toJobApplicationResponseDto(application),
+      data: application,
     };
   }
 

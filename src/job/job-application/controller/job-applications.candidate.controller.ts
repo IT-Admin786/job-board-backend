@@ -10,19 +10,16 @@ import { ApiForbiddenResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateJobApplicationDto,
-  JobApplicationResponseDto,
   ResumeUploadResponseDto,
   UpdateJobApplicationDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   JobApplicationsService,
   ResumeService,
 } from '@/job/job-application/service';
-import {
-  toJobApplicationResponseDto,
-  toResumeUploadResponseDto,
-} from '@/job/job-application/utils';
+import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
@@ -67,7 +64,7 @@ export class JobApplicationsCandidateController {
     resume?: Express.Multer.File,
     @UploadedFileField('coverLetter', { fileIsRequired: false })
     coverLetter?: Express.Multer.File,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const application = await this.jobApplicationService.saveJobApplication(
       dto,
       resume,
@@ -78,7 +75,7 @@ export class JobApplicationsCandidateController {
     return {
       success: true,
       message: 'Job application saved successfully',
-      data: toJobApplicationResponseDto(application),
+      data: application,
     };
   }
 
@@ -99,7 +96,7 @@ export class JobApplicationsCandidateController {
     resume?: Express.Multer.File,
     @UploadedFileField('coverLetter', { fileIsRequired: false })
     coverLetter?: Express.Multer.File,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const application = await this.jobApplicationService.updateJobApplication(
       jobApplicationId,
       dto,
@@ -111,7 +108,7 @@ export class JobApplicationsCandidateController {
     return {
       success: true,
       message: 'Job application saved successfully',
-      data: toJobApplicationResponseDto(application),
+      data: application,
     };
   }
 
