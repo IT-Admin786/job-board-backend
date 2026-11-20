@@ -16,7 +16,6 @@ import {
   IS_GOOGLE_OAUTH_ENABLED,
   IS_LINKEDIN_OAUTH_ENABLED,
 } from '@/shared/constants';
-import { EmailModule } from '@/shared/modules/email';
 import {
   ContactAuthController,
   EmployerAuthController,
@@ -58,7 +57,6 @@ import {
     OauthAccountsModule,
     VerificationTokensModule,
     EmailsModule,
-    EmailModule,
     SystemConfigsModule,
   ],
   controllers: [

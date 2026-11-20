@@ -100,6 +100,18 @@ export const serverSchema = {
   JWT_ACCESS_EXPIRES_IN: z.coerce.number().int().positive().default(900), // 15 minutes
   JWT_REFRESH_EXPIRES_IN: z.coerce.number().int().positive().default(604800), // 7 days
 
+  // Candidate email verification links. Optional so existing environments
+  // still boot; while either is unset no verification link can be sent or
+  // verified (AuthService logs it and answers 500).
+  // Signs the link token - must differ from the JWT access/refresh secrets.
+  EMAIL_VERIFICATION_SECRET: z
+    .string()
+    .min(32, 'EMAIL_VERIFICATION_SECRET must be at least 32 characters')
+    .optional(),
+  // Frontend page the link opens; it gets ?token= and posts it to
+  // auth/contact/verify-email.
+  CANDIDATE_VERIFY_EMAIL_URL: z.url().optional(),
+
   COOKIE_DOMAIN: z.string().default('localhost'),
 
   // Google OAuth (contacts only). Optional — the Google strategy and its

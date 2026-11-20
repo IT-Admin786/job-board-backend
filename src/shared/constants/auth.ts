@@ -6,3 +6,6 @@ export const AUTH_ROUTE_PREFIX = {
   CONTACT: 'auth/contact',
   EMPLOYER: 'auth/employer',
 } as const;
+
+// Lifetime of a candidate email verification link, in seconds (24 hours).
+export const EMAIL_VERIFICATION_LINK_EXPIRES_IN = 24 * 60 * 60;

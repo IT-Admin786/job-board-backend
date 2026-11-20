@@ -1,10 +1,13 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
+import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import argon2 from 'argon2';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
+import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
 import { ContactsService } from './contacts.service';
@@ -12,6 +15,7 @@ import { ContactsService } from './contacts.service';
 describe('ContactsService', () => {
   let service: ContactsService;
   let repository: DeepMocked<ContactRepository>;
+  let rolesService: DeepMocked<RolesService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -33,6 +37,7 @@ describe('ContactsService', () => {
 
     service = module.get<ContactsService>(ContactsService);
     repository = module.get(ContactRepository);
+    rolesService = module.get(RolesService);
     repository.findConflict.mockResolvedValue(false);
   });
 
@@ -110,6 +115,84 @@ describe('ContactsService', () => {
         deactivatedAt: null,
         dndAt,
       });
+    });
+  });
+
+  describe('signupCandidate', () => {
+    it('creates a candidate contact with a hashed password', async () => {
+      const role = { roleId: 'candidate-role' } as RoleEntity;
+      const createdContact = { contactId: 'contact-1' } as ContactEntity;
+      const loadedContact = {
+        contactId: 'contact-1',
+        firstName: 'Jane',
+      } as ContactEntity;
+      repository.findByEmail.mockResolvedValue(null);
+      rolesService.findOrCreateApplicantRole.mockResolvedValue(role);
+      repository.create.mockResolvedValue(createdContact);
+      repository.findOneById.mockResolvedValue(loadedContact);
+
+      const result = await service.signupCandidate({
+        email: 'jane.doe@gmail.com',
+        password: 'S3curePass!',
+        firstName: 'Jane',
+        lastName: 'Doe',
+        mobile: '5551234567',
+      });
+
+      expect(result).toBe(loadedContact);
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          firstName: 'Jane',
+          lastName: 'Doe',
+          roleId: 'candidate-role',
+          passwordHash: expect.any(String) as string,
+          deactivatedAt: null,
+        }),
+        { emails: ['jane.doe@gmail.com'], mobiles: ['5551234567'] },
+        expect.anything(),
+      );
+
+      const [payload] = repository.create.mock.calls[0];
+      expect(payload.passwordHash).not.toBe('S3curePass!');
+      expect(
+        await argon2.verify(payload.passwordHash as string, 'S3curePass!'),
+      ).toBe(true);
+    });
+
+    it('rejects an email that already belongs to a contact', async () => {
+      const existingContact = {
+        contactId: 'contact-1',
+        passwordHash: null,
+      } as ContactEntity;
+      repository.findByEmail.mockResolvedValue(existingContact);
+
+      await expect(
+        service.signupCandidate({
+          email: 'jane.doe@gmail.com',
+          password: 'S3curePass!',
+          firstName: 'Jane',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a mobile that already belongs to a contact', async () => {
+      const role = { roleId: 'candidate-role' } as RoleEntity;
+      repository.findByEmail.mockResolvedValue(null);
+      rolesService.findOrCreateApplicantRole.mockResolvedValue(role);
+      repository.findConflict.mockResolvedValue(true);
+
+      await expect(
+        service.signupCandidate({
+          email: 'jane.doe@gmail.com',
+          password: 'S3curePass!',
+          firstName: 'Jane',
+          mobile: '5551234567',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(repository.create).not.toHaveBeenCalled();
     });
   });
 });
