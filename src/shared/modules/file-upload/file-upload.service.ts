@@ -66,20 +66,16 @@ export class FileUploadService {
   }
 
   // Whole stored file in memory - for copying it elsewhere (e.g. a profile
-  // resume attached to a job application). Local files are streamed from
-  // disk; Cloudinary files are fetched from their public URL, with a
-  // timeout. Reading stops as soon as maxSize is exceeded.
+  // resume attached to a job application), fetched from its public URL with
+  // a timeout. Reading stops as soon as maxSize is exceeded.
   async readFile(
     fileUrl: string,
     maxSize: number = env.FILE_UPLOAD_MAX_SIZE,
   ): Promise<Buffer> {
-    const access = await this.provider.getFile(
-      this.provider.keyFromUrl(fileUrl),
+    const stream = await this.fetchFile(
+      await this.provider.getUrl(this.provider.keyFromUrl(fileUrl)),
+      maxSize,
     );
-    const stream =
-      'url' in access
-        ? await this.fetchFile(access.url, maxSize)
-        : access.stream;
 
     const chunks: Buffer[] = [];
     let size = 0;

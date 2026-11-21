@@ -1,15 +1,14 @@
 import { randomUUID } from 'crypto';
-import { createReadStream } from 'fs';
-import { access, mkdir, unlink, writeFile } from 'fs/promises';
+import { mkdir, unlink, writeFile } from 'fs/promises';
 import { join } from 'path';
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
 import {
   FILE_EXTENSION_BY_MIME_TYPE,
   FILE_UPLOAD_LOCAL_STATIC_PATH,
 } from '@/shared/constants';
-import { FileAccess, FileStorageProvider, UploadResult } from '@/shared/types';
+import { FileStorageProvider, UploadResult } from '@/shared/types';
 
 @Injectable()
 export class LocalStorageProvider implements FileStorageProvider {
@@ -45,19 +44,6 @@ export class LocalStorageProvider implements FileStorageProvider {
       mimeType: file.mimetype,
       size: file.size,
     };
-  }
-
-  // Read from disk rather than over HTTP from our own /uploads route.
-  async getFile(key: string): Promise<FileAccess> {
-    const path = join(this.basePath, key);
-
-    try {
-      await access(path);
-    } catch {
-      throw new NotFoundException('File not found');
-    }
-
-    return { stream: createReadStream(path) };
   }
 
   uploadMany(

@@ -1,4 +1,3 @@
-import { Readable } from 'stream';
 import { Type } from '@nestjs/common';
 
 import { MediaTypeEnum } from './common';
@@ -68,10 +67,6 @@ export interface FileStorageProvider {
   delete(key: string): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
   getUrl(key: string): Promise<string>;
-  // For reading a file's contents: a stream (local) or its URL (Cloudinary).
-  getFile(key: string): Promise<FileAccess>;
   // Reverses getUrl() - turns a stored URL back into the key needed to delete it.
   keyFromUrl(url: string): string;
 }
-
-export type FileAccess = { stream: Readable } | { url: string };

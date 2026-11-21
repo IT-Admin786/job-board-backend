@@ -3,7 +3,7 @@ import { v2 as cloudinary, type UploadApiResponse } from 'cloudinary';
 
 import { env } from '@/env';
 import { cloudinaryResourceUrl, fileExtension } from '@/shared/constants/regex';
-import { FileAccess, FileStorageProvider, UploadResult } from '@/shared/types';
+import { FileStorageProvider, UploadResult } from '@/shared/types';
 
 type CloudinaryKey = {
   resourceType: string;
@@ -52,10 +52,6 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     folder: string,
   ): Promise<UploadResult[]> {
     return Promise.all(files.map((file) => this.upload(file, folder)));
-  }
-
-  async getFile(key: string): Promise<FileAccess> {
-    return { url: await this.getUrl(key) };
   }
 
   async delete(key: string): Promise<void> {
