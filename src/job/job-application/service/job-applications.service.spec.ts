@@ -24,7 +24,10 @@ import {
   JobApplicationNotificationsService,
   JobApplicationsService,
 } from '@/job/job-application/service';
-import { AttachFilesFunction } from '@/job/job-application/types';
+import {
+  ApplicationFile,
+  AttachFilesFunction,
+} from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
@@ -34,7 +37,11 @@ import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
-import { FileMetadata, FileUploadFolderEnum } from '@/shared/types';
+import {
+  FileMetadata,
+  FileUploadFolderEnum,
+  MediaTypeEnum,
+} from '@/shared/types';
 import { toFileMetadata } from '@/shared/utils';
 
 const JOB_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
@@ -94,8 +101,8 @@ describe('JobApplicationsService', () => {
     (jobApplication: JobApplicationEntity) =>
     async (
       attachFiles: AttachFilesFunction,
-      resume?: Express.Multer.File,
-      coverLetter?: Express.Multer.File,
+      resume?: ApplicationFile,
+      coverLetter?: ApplicationFile,
     ) => {
       await attachFiles(jobApplication, resume, coverLetter);
       return jobApplication;
@@ -106,8 +113,8 @@ describe('JobApplicationsService', () => {
       (
         _dto: CreateJobApplicationDto,
         attachFiles: AttachFilesFunction,
-        resume?: Express.Multer.File,
-        coverLetter?: Express.Multer.File,
+        resume?: ApplicationFile,
+        coverLetter?: ApplicationFile,
       ) => {
         // Create returns the application reloaded with its attachments.
         jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
@@ -124,8 +131,8 @@ describe('JobApplicationsService', () => {
         _jobApplicationId: string,
         _dto: UpdateJobApplicationDto,
         attachFiles: AttachFilesFunction,
-        resume?: Express.Multer.File,
-        coverLetter?: Express.Multer.File,
+        resume?: ApplicationFile,
+        coverLetter?: ApplicationFile,
       ) => {
         jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
           jobApplication,
@@ -137,12 +144,21 @@ describe('JobApplicationsService', () => {
 
   const mockJob = { ...createMock<JobEntity>(), jobId: JOB_ID };
 
+  // A profile document's already-stored file.
+  const profileFile = (fileName: string): FileMetadata => ({
+    fileName,
+    fileUrl: `https://cdn.test/candidates/${fileName}`,
+    mediaType: MediaTypeEnum.DOCUMENT,
+    mimeType: 'application/pdf',
+    fileSize: 100,
+  });
+
   const mockFailedUpload = { ...createMock<FileMetadata>(), fileUrl: '' };
 
   // Each upload gets a unique URL and each attachment a matching id,
   // e.g. resume.pdf -> attachment-resume.pdf
   const mockSuccessfulUploads = () => {
-    fileUploadService.uploadWithMetadata.mockImplementation(
+    fileUploadService.upload.mockImplementation(
       (file: Express.Multer.File, _folder: FileUploadFolderEnum) =>
         Promise.resolve(
           toFileMetadata(file, {
@@ -266,23 +282,6 @@ describe('JobApplicationsService', () => {
       expect(guest[0]).toEqual({ ...createDto, contactId: undefined });
     });
 
-    it('rejects a profile resume that fails the upload validation', async () => {
-      contactDocumentsService.getPrimaryResumeAsUpload.mockResolvedValue({
-        ...createFile('profile.pdf'),
-        buffer: Buffer.from('<html><script>alert(1)</script></html>'),
-      });
-
-      await expect(
-        service.saveJobApplication(
-          { ...createDto, useProfileResume: true },
-          undefined,
-          undefined,
-          candidate,
-        ),
-      ).rejects.toThrow(BadRequestException);
-      expect(jobApplicationRepository.createPublic).not.toHaveBeenCalled();
-    });
-
     it('rejects useProfileResume for a guest', async () => {
       await expect(
         service.saveJobApplication(
@@ -292,16 +291,12 @@ describe('JobApplicationsService', () => {
           null,
         ),
       ).rejects.toThrow(UnauthorizedException);
-      expect(
-        contactDocumentsService.getPrimaryResumeAsUpload,
-      ).not.toHaveBeenCalled();
+      expect(contactDocumentsService.getPrimaryResume).not.toHaveBeenCalled();
     });
 
-    it("copies the candidate's active profile resume into the application", async () => {
-      const profileResume = createFile('profile.pdf');
-      contactDocumentsService.getPrimaryResumeAsUpload.mockResolvedValue(
-        profileResume,
-      );
+    it("attaches the candidate's profile resume without re-uploading it", async () => {
+      const profileResume = profileFile('profile.pdf');
+      contactDocumentsService.getPrimaryResume.mockResolvedValue(profileResume);
       mockSuccessfulUploads();
       mockCreatePublic(createJobApplication());
 
@@ -312,12 +307,15 @@ describe('JobApplicationsService', () => {
         candidate,
       );
 
-      expect(
-        contactDocumentsService.getPrimaryResumeAsUpload,
-      ).toHaveBeenCalledWith('contact-1');
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
-        profileResume,
-        FileUploadFolderEnum.RESUMES,
+      expect(contactDocumentsService.getPrimaryResume).toHaveBeenCalledWith(
+        'contact-1',
+      );
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(jobAttachmentsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          name: 'profile.pdf',
+          attachmentUrl: profileResume.fileUrl,
+        }),
       );
       // The profile-only fields never reach the entity.
       expect(jobApplicationRepository.createPublic.mock.calls[0][0]).toEqual({
@@ -337,16 +335,12 @@ describe('JobApplicationsService', () => {
         candidate,
       );
 
-      expect(
-        contactDocumentsService.getPrimaryResumeAsUpload,
-      ).not.toHaveBeenCalled();
+      expect(contactDocumentsService.getPrimaryResume).not.toHaveBeenCalled();
     });
 
     it("uses one of the candidate's saved cover letters by id", async () => {
-      const coverLetter = createFile('saved-cover-letter.pdf');
-      contactDocumentsService.getCoverLetterAsUpload.mockResolvedValue(
-        coverLetter,
-      );
+      const coverLetter = profileFile('saved-cover-letter.pdf');
+      contactDocumentsService.getCoverLetter.mockResolvedValue(coverLetter);
       mockSuccessfulUploads();
       mockCreatePublic(createJobApplication());
 
@@ -357,12 +351,12 @@ describe('JobApplicationsService', () => {
         candidate,
       );
 
-      expect(
-        contactDocumentsService.getCoverLetterAsUpload,
-      ).toHaveBeenCalledWith('contact-1', 'cover-letter-1');
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
-        coverLetter,
-        FileUploadFolderEnum.COVER_LETTERS,
+      expect(contactDocumentsService.getCoverLetter).toHaveBeenCalledWith(
+        'contact-1',
+        'cover-letter-1',
+      );
+      expect(jobAttachmentsService.create).toHaveBeenCalledWith(
+        expect.objectContaining({ attachmentUrl: coverLetter.fileUrl }),
       );
     });
 
@@ -392,7 +386,7 @@ describe('JobApplicationsService', () => {
         primaryMobile: createDto.primaryMobile,
       });
       expect(jobApplicationRepository.createPublic).not.toHaveBeenCalled();
-      expect(fileUploadService.uploadWithMetadata).not.toHaveBeenCalled();
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
     });
 
     it('saves the application and attaches the uploaded resume', async () => {
@@ -409,8 +403,8 @@ describe('JobApplicationsService', () => {
         resume,
         undefined,
       );
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledTimes(1);
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
+      expect(fileUploadService.upload).toHaveBeenCalledTimes(1);
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
         resume,
         FileUploadFolderEnum.RESUMES,
       );
@@ -440,12 +434,12 @@ describe('JobApplicationsService', () => {
         coverLetter,
       );
 
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledTimes(2);
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
+      expect(fileUploadService.upload).toHaveBeenCalledTimes(2);
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
         resume,
         FileUploadFolderEnum.RESUMES,
       );
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
         coverLetter,
         FileUploadFolderEnum.COVER_LETTERS,
       );
@@ -456,7 +450,7 @@ describe('JobApplicationsService', () => {
     it('leaves resumeId null when the upload returns no url', async () => {
       const jobApplication = createJobApplication();
       mockCreatePublic(jobApplication);
-      fileUploadService.uploadWithMetadata.mockResolvedValue(mockFailedUpload);
+      fileUploadService.upload.mockResolvedValue(mockFailedUpload);
 
       const result = await service.saveJobApplication(
         createDto,
@@ -605,7 +599,7 @@ describe('JobApplicationsService', () => {
         ),
       ).rejects.toThrow(ConflictException);
       expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
-      expect(fileUploadService.uploadWithMetadata).not.toHaveBeenCalled();
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException when the application is removed before saving', async () => {
@@ -647,7 +641,7 @@ describe('JobApplicationsService', () => {
         undefined,
         undefined,
       );
-      expect(fileUploadService.uploadWithMetadata).not.toHaveBeenCalled();
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
       expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
       expect(result.resumeId).toBe('existing-resume');
     });
@@ -750,7 +744,7 @@ describe('JobApplicationsService', () => {
       const jobApplication = createJobApplication({ resumeId: 'old-resume' });
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
       mockUpdatePublic(jobApplication);
-      fileUploadService.uploadWithMetadata.mockResolvedValue(mockFailedUpload);
+      fileUploadService.upload.mockResolvedValue(mockFailedUpload);
 
       const result = await service.updateJobApplication(
         JOB_APPLICATION_ID,

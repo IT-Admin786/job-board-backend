@@ -8,11 +8,14 @@ import {
 import { QueryFailedError } from 'typeorm';
 
 import { FindContactDocumentDto } from '@/auth/contact-documents/dto';
-import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
 import { FileUploadService } from '@/shared/modules';
-import { ContactDocumentTypeEnum, FileUploadFolderEnum } from '@/shared/types';
+import {
+  ContactDocumentTypeEnum,
+  FileMetadata,
+  FileUploadFolderEnum,
+} from '@/shared/types';
 import { candidateFolder } from '@/shared/utils';
 
 // Partial unique index allowing one primary resume per candidate (see the
@@ -126,12 +129,9 @@ export class ContactDocumentsService {
     return document.fileUrl;
   }
 
-  // The candidate's primary resume as an uploaded file, so the job
-  // application flow stores its own independent copy (never a link to the
-  // profile file).
-  async getPrimaryResumeAsUpload(
-    contactId: string,
-  ): Promise<Express.Multer.File> {
+  // The candidate's primary resume, attached to job applications as is (same
+  // stored file, a new job_attachments row).
+  async getPrimaryResume(contactId: string): Promise<FileMetadata> {
     const document =
       await this.contactDocumentRepository.findPrimaryResume(contactId);
 
@@ -139,15 +139,15 @@ export class ContactDocumentsService {
       throw new BadRequestException('No primary resume on your profile');
     }
 
-    return this.toUpload(document);
+    return document;
   }
 
-  // One of the candidate's own cover letters as an uploaded file - another
-  // candidate's document, or any other type, is not found.
-  async getCoverLetterAsUpload(
+  // One of the candidate's own cover letters - another candidate's document,
+  // or any other type, is not found.
+  async getCoverLetter(
     contactId: string,
     contactDocumentId: string,
-  ): Promise<Express.Multer.File> {
+  ): Promise<FileMetadata> {
     const document = await this.contactDocumentRepository.findById(
       contactId,
       contactDocumentId,
@@ -158,28 +158,15 @@ export class ContactDocumentsService {
       throw new NotFoundException('Cover letter not found');
     }
 
-    return this.toUpload(document);
+    return document;
   }
 
-  // Soft delete only - the stored file is kept. Job applications hold their
-  // own copies in job_attachments, so they are unaffected either way.
+  // Soft delete only - the stored file is kept. Job applications reference the
+  // same stored file through their own job_attachments rows.
   async delete(contactId: string, contactDocumentId: string) {
     const document = await this.findById(contactId, contactDocumentId);
 
     await this.contactDocumentRepository.softDelete(document.contactDocumentId);
-  }
-
-  private async toUpload(
-    document: ContactDocumentEntity,
-  ): Promise<Express.Multer.File> {
-    const buffer = await this.fileUploadService.readFile(document.fileUrl);
-
-    return {
-      originalname: document.fileName,
-      mimetype: document.mimeType,
-      size: buffer.length,
-      buffer,
-    } as Express.Multer.File;
   }
 
   // Two concurrent resume changes for one candidate can both try to set an
@@ -228,10 +215,7 @@ export class ContactDocumentsService {
 
     try {
       for (const file of files) {
-        const metadata = await this.fileUploadService.uploadWithMetadata(
-          file,
-          folder,
-        );
+        const metadata = await this.fileUploadService.upload(file, folder);
 
         inputs.push({ contactId, type, isPrimary: false, ...metadata });
       }

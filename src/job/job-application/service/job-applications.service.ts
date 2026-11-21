@@ -29,6 +29,7 @@ import {
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
+  ApplicationFile,
   JobApplicationConflictInput,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
@@ -39,7 +40,6 @@ import { JobScreeningQuestionsService } from '@/job/job-screening-questions/serv
 import { JobsService } from '@/job/jobs/service';
 import { isEmployerJobOwner } from '@/job/jobs/utils';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
-import { ParseFileValidations } from '@/shared/decorators';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 import { capitalize } from '@/shared/utils';
@@ -491,26 +491,22 @@ export class JobApplicationsService {
   }
 
   // The resume to use: an uploaded file always wins; otherwise the logged-in
-  // candidate's active profile resume when asked for. Used by apply and by
-  // resume autofill (ResumeService).
+  // candidate's primary profile resume when asked for (its stored file is
+  // reused, not copied). Used by apply and by resume autofill (ResumeService).
   async resolveResume(
     contact: ContactEntity | null | undefined,
     resume: Express.Multer.File | undefined,
     useProfileResume: boolean | undefined,
-  ): Promise<Express.Multer.File | undefined> {
+  ): Promise<ApplicationFile | undefined> {
     if (resume || !useProfileResume) {
       return resume;
     }
 
-    return this.validateProfileFile(
-      await this.contactDocumentsService.getPrimaryResumeAsUpload(
-        this.requireContact(contact).contactId,
-      ),
+    return this.contactDocumentsService.getPrimaryResume(
+      this.requireContact(contact).contactId,
     );
   }
 
-  // Profile documents are copied in as ordinary uploads, so the application
-  // keeps its own job_attachments rows exactly as with a direct upload.
   private async resolveApplicationFiles(
     contact: ContactEntity | null | undefined,
     input: {
@@ -526,30 +522,16 @@ export class JobApplicationsService {
       input.useProfileResume,
     );
 
-    let coverLetter = input.coverLetter;
+    let coverLetter: ApplicationFile | undefined = input.coverLetter;
 
     if (!coverLetter && input.coverLetterDocumentId) {
-      coverLetter = await this.validateProfileFile(
-        await this.contactDocumentsService.getCoverLetterAsUpload(
-          this.requireContact(contact).contactId,
-          input.coverLetterDocumentId,
-        ),
+      coverLetter = await this.contactDocumentsService.getCoverLetter(
+        this.requireContact(contact).contactId,
+        input.coverLetterDocumentId,
       );
     }
 
     return { resume, coverLetter };
-  }
-
-  // Profile files skip the multipart pipe, and the allowed types or size may
-  // differ from (or have changed since) the profile upload - so they get the
-  // exact checks a direct application upload gets (type, magic bytes, size;
-  // 400 on failure).
-  private async validateProfileFile(
-    file: Express.Multer.File,
-  ): Promise<Express.Multer.File> {
-    return (await ParseFileValidations().transform(
-      file,
-    )) as Express.Multer.File;
   }
 
   // Applications not linked to the candidate (another candidate's, or a
@@ -586,12 +568,12 @@ export class JobApplicationsService {
     return contact;
   }
 
-  // Uploads the given resume/cover letter, replacing any existing one, and
-  // links the created attachments onto the entity (unsaved).
+  // Uploads (or reuses) the given resume/cover letter, replacing any existing
+  // one, and links the created attachments onto the entity (unsaved).
   private async attachFiles(
     jobApplication: JobApplicationEntity,
-    resume?: Express.Multer.File,
-    coverLetter?: Express.Multer.File,
+    resume?: ApplicationFile,
+    coverLetter?: ApplicationFile,
   ) {
     if (resume) {
       jobApplication.resumeId = await this.replaceAttachment(
@@ -617,7 +599,7 @@ export class JobApplicationsService {
   private async replaceAttachment(
     jobApplicationId: string,
     currentAttachmentId: string | null,
-    file: Express.Multer.File,
+    file: ApplicationFile,
     folder: FileUploadFolderEnum,
   ) {
     const newAttachmentId = await this.uploadAttachment(
@@ -639,13 +621,13 @@ export class JobApplicationsService {
 
   private async uploadAttachment(
     jobApplicationId: string,
-    file: Express.Multer.File,
+    file: ApplicationFile,
     folder: FileUploadFolderEnum,
   ) {
-    const metadata = await this.fileUploadService.uploadWithMetadata(
-      file,
-      folder,
-    );
+    const metadata =
+      'buffer' in file
+        ? await this.fileUploadService.upload(file, folder)
+        : file;
 
     if (!metadata.fileUrl) {
       return null;

@@ -4,10 +4,10 @@ import { NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
+import type { Response } from 'express';
 import { Logger } from 'nestjs-pino';
 
 import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
-import { setPublicUploadHeaders } from '@/shared/utils';
 import { AppModule } from './app.module';
 import { env } from './env';
 import { HttpExceptionFilter } from './global-exception.filter';
@@ -19,11 +19,12 @@ async function bootstrap() {
 
   app.useLogger(app.get(Logger));
 
-  const uploadsPath = join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH);
-
-  app.useStaticAssets(uploadsPath, {
+  app.useStaticAssets(join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH), {
     prefix: FILE_UPLOAD_LOCAL_STATIC_PATH,
-    setHeaders: setPublicUploadHeaders(uploadsPath),
+    // Uploaded files are user content: stop browsers guessing a type (e.g.
+    // rendering a file as HTML) instead of using the served Content-Type.
+    setHeaders: (response: Response) =>
+      response.setHeader('X-Content-Type-Options', 'nosniff'),
   });
 
   // Populates req.cookies — read by the staff/contact JWT strategies

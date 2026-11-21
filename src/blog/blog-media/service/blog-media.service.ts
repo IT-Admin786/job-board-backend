@@ -60,12 +60,12 @@ export class BlogMediaService {
     const sync: BlogMediaSync = { contentMediaIds };
 
     if (featuredImage) {
-      const { url } = await this.fileUploadService.upload(
+      const { fileUrl } = await this.fileUploadService.upload(
         featuredImage,
         FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
       );
 
-      return { sync, featuredImageUrl: url };
+      return { sync, featuredImageUrl: fileUrl };
     }
 
     if (featuredMedia) {

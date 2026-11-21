@@ -42,7 +42,7 @@ export type UploadOptions = {
 };
 
 // The one metadata shape every module stores for an uploaded file. Built
-// only by toFileMetadata() - see FileUploadService.uploadWithMetadata().
+// only by toFileMetadata() - see FileUploadService.upload().
 export type FileMetadata = {
   fileName: string;
   fileUrl: string;

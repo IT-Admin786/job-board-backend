@@ -63,7 +63,7 @@ describe('ContactDocumentsService', () => {
     repository = module.get(ContactDocumentRepository);
     fileUploadService = module.get(FileUploadService);
 
-    fileUploadService.uploadWithMetadata.mockResolvedValue({
+    fileUploadService.upload.mockResolvedValue({
       fileName: 'resume.pdf',
       fileUrl,
       mediaType: MediaTypeEnum.DOCUMENT,
@@ -78,7 +78,7 @@ describe('ContactDocumentsService', () => {
 
       await service.uploadResume(contactId, file);
 
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
         file,
         `candidates/${contactId}/${FileUploadFolderEnum.RESUMES}`,
       );
@@ -120,7 +120,7 @@ describe('ContactDocumentsService', () => {
         file,
       ]);
 
-      expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
         file,
         `candidates/${contactId}/${FileUploadFolderEnum.DOCUMENTS}`,
       );
@@ -211,23 +211,12 @@ describe('ContactDocumentsService', () => {
     });
   });
 
-  describe('getPrimaryResumeAsUpload', () => {
-    it('reads the primary resume from its public URL', async () => {
-      repository.findPrimaryResume.mockResolvedValue({
-        ...resume,
-        fileName: 'resume.pdf',
-        mimeType: 'application/pdf',
-      });
-      fileUploadService.readFile.mockResolvedValue(Buffer.from('pdf'));
+  describe('getPrimaryResume', () => {
+    it('returns the stored primary resume without reading the file', async () => {
+      repository.findPrimaryResume.mockResolvedValue(resume);
 
-      const upload = await service.getPrimaryResumeAsUpload(contactId);
-
-      expect(fileUploadService.readFile).toHaveBeenCalledWith(fileUrl);
-      expect(upload).toMatchObject({
-        originalname: 'resume.pdf',
-        mimetype: 'application/pdf',
-        size: 3,
-      });
+      await expect(service.getPrimaryResume(contactId)).resolves.toBe(resume);
+      expect(fileUploadService.readFile).not.toHaveBeenCalled();
     });
   });
 

@@ -1,7 +1,3 @@
-import { relative, sep } from 'path';
-import type { Response } from 'express';
-
-import { ATTACHMENT_ONLY_UPLOAD_FOLDERS } from '@/shared/constants';
 import {
   FileMetadata,
   FileUploadFolderEnum,
@@ -49,20 +45,4 @@ export function candidateFolder(
   folder: FileUploadFolderEnum,
 ): string {
   return `${FileUploadFolderEnum.CANDIDATES}/${contactId}/${folder}`;
-}
-
-// setHeaders for the public /uploads static route (main.ts). nosniff stops
-// browsers guessing a type from the content; resumes and cover letters are
-// always downloaded rather than rendered, which also covers files stored
-// before extensions came from the validated mime type.
-export function setPublicUploadHeaders(rootPath: string) {
-  return (response: Response, filePath: string) => {
-    response.setHeader('X-Content-Type-Options', 'nosniff');
-
-    const [folder] = relative(rootPath, filePath).split(sep);
-
-    if (ATTACHMENT_ONLY_UPLOAD_FOLDERS.includes(folder)) {
-      response.setHeader('Content-Disposition', 'attachment');
-    }
-  };
 }

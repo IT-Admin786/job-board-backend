@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
 
+import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import {
   CreateJobApplicationDto,
@@ -14,6 +15,7 @@ import {
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   ApplicantSortByEnum,
+  ApplicationFile,
   AttachFilesFunction,
   CreateJobApplicationInput,
   FindOneJobApplication,
@@ -392,8 +394,8 @@ export class JobApplicationRepository {
   async createPublic(
     createDto: CreateJobApplicationDto & { contactId?: string },
     attachFiles: AttachFilesFunction,
-    resume: Express.Multer.File,
-    coverLetter?: Express.Multer.File,
+    resume: ApplicationFile,
+    coverLetter?: ApplicationFile,
   ): Promise<JobApplicationEntity> {
     // Saved first - attachments need the generated jobApplicationId.
     const jobApplication = await this.repository.save(
@@ -409,8 +411,8 @@ export class JobApplicationRepository {
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
     attachFiles: AttachFilesFunction,
-    resume?: Express.Multer.File,
-    coverLetter?: Express.Multer.File,
+    resume?: ApplicationFile,
+    coverLetter?: ApplicationFile,
   ): Promise<JobApplicationEntity | undefined> {
     const { address, ...restOfDto } = dto;
 
@@ -501,6 +503,36 @@ export class JobApplicationRepository {
 
   // ====== Helper functions ======
 
+  // Profile documents are attached by reusing their stored file, so a URL
+  // still referenced by another attachment or a contact document (soft
+  // deleted ones keep their file) must not be deleted from storage.
+  private async withoutSharedFiles(
+    manager: EntityManager,
+    urls: string[],
+  ): Promise<string[]> {
+    if (urls.length === 0) {
+      return urls;
+    }
+
+    const [attachments, documents] = await Promise.all([
+      manager.find(JobAttachmentEntity, {
+        select: { attachmentUrl: true },
+        where: { attachmentUrl: In(urls) },
+      }),
+      manager.find(ContactDocumentEntity, {
+        select: { fileUrl: true },
+        where: { fileUrl: In(urls) },
+        withDeleted: true,
+      }),
+    ]);
+    const shared = new Set([
+      ...attachments.map((attachment) => attachment.attachmentUrl),
+      ...documents.map((document) => document.fileUrl),
+    ]);
+
+    return urls.filter((url) => !shared.has(url));
+  }
+
   async runReplaceDuplicates(
     jobApplicationId: string,
     jobId: string,
@@ -530,6 +562,11 @@ export class JobApplicationRepository {
         await manager.softDelete(JobApplicationEntity, {
           jobApplicationId: In(duplicateIds),
         });
+
+        removedAttachmentUrls = await this.withoutSharedFiles(
+          manager,
+          removedAttachmentUrls,
+        );
       }
 
       await manager.update(JobApplicationEntity, { jobApplicationId }, fields);

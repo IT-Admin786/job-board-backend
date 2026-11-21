@@ -22,16 +22,9 @@ export class FileUploadService {
     private readonly provider: FileStorageProvider,
   ) {}
 
-  // folder may be nested (see candidateFolder); providers create it as needed.
-  upload(
-    file: Express.Multer.File,
-    folder: FileUploadFolderEnum | string,
-  ): Promise<UploadResult> {
-    return this.provider.upload(file, folder);
-  }
-
-  // Upload + the standard metadata to persist (see FileMetadata).
-  async uploadWithMetadata(
+  // Returns the standard metadata to persist (see FileMetadata). folder may
+  // be nested (see candidateFolder); providers create it as needed.
+  async upload(
     file: Express.Multer.File,
     folder: FileUploadFolderEnum | string,
   ): Promise<FileMetadata> {
@@ -65,9 +58,9 @@ export class FileUploadService {
     return this.provider.getUrl(key);
   }
 
-  // Whole stored file in memory - for copying it elsewhere (e.g. a profile
-  // resume attached to a job application), fetched from its public URL with
-  // a timeout. Reading stops as soon as maxSize is exceeded.
+  // Whole stored file in memory, fetched from its public URL with a timeout -
+  // only for parsing a profile resume. Reading stops as soon as maxSize is
+  // exceeded.
   async readFile(
     fileUrl: string,
     maxSize: number = env.FILE_UPLOAD_MAX_SIZE,

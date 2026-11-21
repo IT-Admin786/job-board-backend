@@ -16,6 +16,7 @@ import {
   AffindaResumeParserService,
 } from '@/job/job-application/service/resume/affinda-resume-parser.service';
 import {
+  ApplicationFile,
   ResumeUploadResult,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
@@ -73,7 +74,7 @@ export class ResumeService {
   // from the start (so it stays linked even if parsing fails).
   async uploadAndParse(
     jobId: string,
-    file: Express.Multer.File,
+    file: ApplicationFile,
     sessionContactId?: string,
   ): Promise<ResumeUploadResult> {
     const jobApplication = await this.jobApplicationsService.create(
@@ -82,10 +83,15 @@ export class ResumeService {
     );
     const jobApplicationId = jobApplication.jobApplicationId;
 
-    const metadata = await this.fileUploadService.uploadWithMetadata(
-      file,
-      FileUploadFolderEnum.RESUMES,
-    );
+    // A profile resume reuses its stored file; the parser still needs the
+    // bytes, so only then is the file read back.
+    const isUpload = 'buffer' in file;
+    const metadata = isUpload
+      ? await this.fileUploadService.upload(file, FileUploadFolderEnum.RESUMES)
+      : file;
+    const buffer = isUpload
+      ? file.buffer
+      : await this.fileUploadService.readFile(file.fileUrl);
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
@@ -97,8 +103,8 @@ export class ResumeService {
       jobApplicationId,
       jobId,
       attachment,
-      file.buffer,
-      file.originalname,
+      buffer,
+      metadata.fileName,
       sessionContactId,
     );
   }

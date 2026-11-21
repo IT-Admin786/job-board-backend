@@ -68,10 +68,7 @@ export class MediaService {
     dto: CreateMediaDto,
     folder: FileUploadFolderEnum = FileUploadFolderEnum.BLOG_MEDIA,
   ) {
-    const metadata = await this.fileUploadService.uploadWithMetadata(
-      file,
-      folder,
-    );
+    const metadata = await this.fileUploadService.upload(file, folder);
 
     const media = await this.mediaRepository.create({ ...dto, ...metadata });
 
@@ -95,10 +92,7 @@ export class MediaService {
     }
 
     const oldFileUrl = media.fileUrl;
-    const metadata = await this.fileUploadService.uploadWithMetadata(
-      file,
-      folder,
-    );
+    const metadata = await this.fileUploadService.upload(file, folder);
 
     await this.mediaRepository.update(media, { ...dto, ...metadata });
 
