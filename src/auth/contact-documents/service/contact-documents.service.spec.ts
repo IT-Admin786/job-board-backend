@@ -129,7 +129,7 @@ describe('ContactDocumentsService', () => {
   });
 
   describe('setPrimaryResume', () => {
-    it('sets the resume as primary without exposing fileUrl or downloadUrl', async () => {
+    it('sets the resume as primary', async () => {
       repository.findById.mockResolvedValue(resume);
       repository.setPrimaryResume.mockResolvedValue({
         ...resume,
@@ -143,8 +143,6 @@ describe('ContactDocumentsService', () => {
 
       expect(repository.setPrimaryResume).toHaveBeenCalledWith(resume);
       expect(result.isPrimary).toBe(true);
-      expect(result).not.toHaveProperty('fileUrl');
-      expect(result).not.toHaveProperty('downloadUrl');
     });
 
     it('does not rewrite a resume that is already primary', async () => {

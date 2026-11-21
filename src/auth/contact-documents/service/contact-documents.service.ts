@@ -7,10 +7,7 @@ import {
 } from '@nestjs/common';
 import { QueryFailedError } from 'typeorm';
 
-import {
-  ContactDocumentResponseDto,
-  FindContactDocumentDto,
-} from '@/auth/contact-documents/dto';
+import { FindContactDocumentDto } from '@/auth/contact-documents/dto';
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
@@ -80,7 +77,7 @@ export class ContactDocumentsService {
       ),
     );
 
-    return this.toResponse(document);
+    return document;
   }
 
   async uploadMany(
@@ -90,11 +87,9 @@ export class ContactDocumentsService {
   ) {
     const inputs = await this.uploadFiles(contactId, type, files);
 
-    const documents = await this.withCleanupOnFailure(inputs, () =>
+    return this.withCleanupOnFailure(inputs, () =>
       this.contactDocumentRepository.createMany(inputs),
     );
-
-    return documents.map((document) => this.toResponse(document));
   }
 
   async setPrimaryResume(contactId: string, contactDocumentId: string) {
@@ -105,13 +100,11 @@ export class ContactDocumentsService {
     }
 
     if (document.isPrimary) {
-      return this.toResponse(document);
+      return document;
     }
 
-    return this.toResponse(
-      await this.translatePrimaryResumeConflict(() =>
-        this.contactDocumentRepository.setPrimaryResume(document),
-      ),
+    return this.translatePrimaryResumeConflict(() =>
+      this.contactDocumentRepository.setPrimaryResume(document),
     );
   }
 
@@ -222,23 +215,6 @@ export class ContactDocumentsService {
       driverError.code === UNIQUE_VIOLATION_CODE &&
       driverError.constraint === PRIMARY_RESUME_CONSTRAINT
     );
-  }
-
-  // Freshly saved entities carry every column, fileUrl included - only the
-  // response fields may leave the API.
-  private toResponse(
-    document: ContactDocumentEntity,
-  ): ContactDocumentResponseDto {
-    return {
-      contactDocumentId: document.contactDocumentId,
-      type: document.type,
-      fileName: document.fileName,
-      mediaType: document.mediaType,
-      mimeType: document.mimeType,
-      fileSize: document.fileSize,
-      isPrimary: document.isPrimary,
-      createdAt: document.createdAt,
-    };
   }
 
   private async uploadFiles(

@@ -9,8 +9,6 @@ import {
 } from '@/shared/decorators';
 import { ContactDocumentTypeEnum, MediaTypeEnum } from '@/shared/types';
 
-// No fileUrl: documents are private (it holds a storage key). Download via
-// GET /contact-documents/:contactDocumentId/download.
 export class ContactDocumentResponseDto {
   @UuidField({})
   contactDocumentId: string;
