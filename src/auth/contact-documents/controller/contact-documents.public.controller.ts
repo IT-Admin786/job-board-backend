@@ -78,7 +78,11 @@ export class ContactDocumentsPublicController {
   @UploadFile('resume')
   async uploadResume(
     @CurrentContact() contact: ContactEntity,
-    @UploadedFile({ mimeTypes: DOCUMENT_MIME_TYPES, fieldName: 'resume' })
+    @UploadedFile({
+      mimeTypes: DOCUMENT_MIME_TYPES,
+      fieldName: 'resume',
+      matchExtension: true,
+    })
     resume: Express.Multer.File,
   ): Promise<ApiResponseDto<ContactDocumentResponseDto>> {
     const data = await this.contactDocumentsService.uploadResume(
@@ -101,6 +105,7 @@ export class ContactDocumentsPublicController {
     @UploadedFiles({
       mimeTypes: DOCUMENT_MIME_TYPES,
       fieldName: 'coverLetters',
+      matchExtension: true,
     })
     coverLetters: Express.Multer.File[],
   ): Promise<ApiPaginationResponseDto<ContactDocumentResponseDto>> {
@@ -130,6 +135,7 @@ export class ContactDocumentsPublicController {
     @UploadedFiles({
       mimeTypes: DOCUMENT_AND_IMAGE_MIME_TYPES,
       fieldName: 'certificates',
+      matchExtension: true,
     })
     certificates: Express.Multer.File[],
   ): Promise<ApiPaginationResponseDto<ContactDocumentResponseDto>> {
@@ -159,6 +165,7 @@ export class ContactDocumentsPublicController {
     @UploadedFiles({
       mimeTypes: DOCUMENT_AND_IMAGE_MIME_TYPES,
       fieldName: 'documents',
+      matchExtension: true,
     })
     documents: Express.Multer.File[],
   ): Promise<ApiPaginationResponseDto<ContactDocumentResponseDto>> {

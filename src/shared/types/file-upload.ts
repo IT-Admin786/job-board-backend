@@ -39,6 +39,9 @@ export type UploadOptions = {
   fieldName?: string;
   // Defaults to true - set false when the file field is optional.
   fileIsRequired?: boolean;
+  // Also require the filename extension to match the file's type (see
+  // FILE_EXTENSIONS_BY_MIME_TYPE) - e.g. a PDF named "cv.html" is rejected.
+  matchExtension?: boolean;
 };
 
 // The one metadata shape every module stores for an uploaded file. Built

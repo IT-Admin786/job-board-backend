@@ -20,6 +20,7 @@ import {
   ResumeService,
 } from '@/job/job-application/service';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
+import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
@@ -60,9 +61,15 @@ export class JobApplicationsCandidateController {
   async saveJobApplication(
     @Body() dto: CreateJobApplicationDto,
     @CurrentContact() contact: ContactEntity,
-    @UploadedFileField('resume', { fileIsRequired: false })
+    @UploadedFileField('resume', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
     resume?: Express.Multer.File,
-    @UploadedFileField('coverLetter', { fileIsRequired: false })
+    @UploadedFileField('coverLetter', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
     coverLetter?: Express.Multer.File,
   ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const application = await this.jobApplicationService.saveJobApplication(
@@ -92,9 +99,15 @@ export class JobApplicationsCandidateController {
     @UuidParam('jobApplicationId') jobApplicationId: string,
     @Body() dto: UpdateJobApplicationDto,
     @CurrentContact() contact: ContactEntity,
-    @UploadedFileField('resume', { fileIsRequired: false })
+    @UploadedFileField('resume', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
     resume?: Express.Multer.File,
-    @UploadedFileField('coverLetter', { fileIsRequired: false })
+    @UploadedFileField('coverLetter', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
     coverLetter?: Express.Multer.File,
   ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const application = await this.jobApplicationService.updateJobApplication(
@@ -123,7 +136,8 @@ export class JobApplicationsCandidateController {
   async uploadResume(
     @Body() dto: UploadResumeDto,
     @CurrentContact() contact: ContactEntity,
-    @UploadedFile({ fileIsRequired: false }) upload?: Express.Multer.File,
+    @UploadedFile({ ...CANDIDATE_FILE_OPTIONS, fileIsRequired: false })
+    upload?: Express.Multer.File,
   ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
     const resume = await this.jobApplicationService.resolveResume(
       contact,

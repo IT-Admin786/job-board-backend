@@ -12,6 +12,7 @@ import {
   ResumeService,
 } from '@/job/job-application/service';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
+import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
@@ -39,8 +40,12 @@ export class JobApplicationsPublicController {
   })
   async saveJobApplication(
     @Body() dto: CreateJobApplicationDto,
-    @UploadedFileField('resume') resume: Express.Multer.File,
-    @UploadedFileField('coverLetter', { fileIsRequired: false })
+    @UploadedFileField('resume', CANDIDATE_FILE_OPTIONS)
+    resume: Express.Multer.File,
+    @UploadedFileField('coverLetter', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
     coverLetter?: Express.Multer.File,
   ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const application = await this.jobApplicationService.saveJobApplication(
@@ -66,7 +71,7 @@ export class JobApplicationsPublicController {
   @UploadFile('resume', { bodyDto: UploadResumeDto })
   async uploadResume(
     @Body() dto: UploadResumeDto,
-    @UploadedFile() resume: Express.Multer.File,
+    @UploadedFile(CANDIDATE_FILE_OPTIONS) resume: Express.Multer.File,
   ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
     const result = await this.resumeService.uploadAndParse(dto.jobId, resume);
 
