@@ -30,10 +30,12 @@ import {
 import {
   AccessTokenResponseDto,
   AuthTokensResponseDto,
+  EmailLoginDto,
   LoginDto,
   RefreshTokenDto,
   ResendEmailVerificationDto,
   VerifyEmailDto,
+  VerifyEmailLoginDto,
 } from '@/shared/modules/authentication/dto';
 import {
   GoogleAuthGuard,
@@ -127,6 +129,60 @@ export class ContactAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
     const data = await this.authService.contactLogin(loginDto);
+
+    setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
+
+    return {
+      success: true,
+      message: 'Logged in successfully',
+      data,
+    };
+  }
+
+  // Passwordless login: email-login sends a code, verify-email-login trades
+  // it for tokens. The first two always answer the same way, so they never
+  // tell whether the email has an account.
+  @Post('email-login')
+  @ApiOperation({ summary: 'Log in as a contact with an emailed otp' })
+  @ApiSuccessResponseNoData(
+    'If email exists, an otp has been sent to it, please verify',
+  )
+  async emailLogin(@Body() loginDto: EmailLoginDto): Promise<ApiResponseDto> {
+    await this.authService.contactEmailLogin(loginDto);
+
+    return {
+      success: true,
+      message: 'If email exists, an otp has been sent to it, please verify',
+    };
+  }
+
+  @Post('resend-email-login-otp')
+  @ApiOperation({
+    summary: 'Resend the contact email login otp (at most once per minute)',
+  })
+  @ApiSuccessResponseNoData(
+    'If email exists, an otp has been sent to it, please verify',
+  )
+  async resendEmailLoginOtp(
+    @Body() loginDto: EmailLoginDto,
+  ): Promise<ApiResponseDto> {
+    await this.authService.contactResendEmailLoginOtp(loginDto);
+
+    return {
+      success: true,
+      message: 'If email exists, an otp has been sent to it, please verify',
+    };
+  }
+
+  @Post('verify-email-login')
+  @ApiOperation({ summary: 'Verify the contact email login otp and log in' })
+  @ApiSuccessResponse(AuthTokensResponseDto, 'Logged in successfully')
+  async verifyEmailLogin(
+    @Body() verifyEmailLoginDto: VerifyEmailLoginDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto<AuthTokensResponseDto>> {
+    const data =
+      await this.authService.contactVerifyEmailLogin(verifyEmailLoginDto);
 
     setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
 

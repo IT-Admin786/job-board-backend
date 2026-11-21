@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { StaffEntity } from '@/auth/staffs/entity';
 import {
   CreateSchoolDto,
   FindSchoolDto,
@@ -26,7 +27,10 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import { StaffAuth } from '@/shared/modules/authentication/decorator';
+import {
+  CurrentStaff,
+  StaffAuth,
+} from '@/shared/modules/authentication/decorator';
 
 @Controller('admin/schools')
 @ApiTags('Schools')
@@ -74,8 +78,9 @@ export class SchoolsController {
   @ApiCreatedSuccessResponse(SchoolResponseDto, 'School created successfully')
   async create(
     @Body() dto: CreateSchoolDto,
+    @CurrentStaff() staff: StaffEntity,
   ): Promise<ApiResponseDto<SchoolEntity>> {
-    const school = await this.schoolsService.create(dto);
+    const school = await this.schoolsService.create(dto, staff);
 
     return {
       success: true,

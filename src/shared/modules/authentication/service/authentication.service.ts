@@ -34,7 +34,7 @@ import {
 } from '@/shared/modules/authentication/dto';
 import {
   ContactEmailVerificationNotification,
-  EmployerLoginOtpNotification,
+  LoginOtpNotification,
 } from '@/shared/modules/authentication/notifications';
 import {
   AccessTokenOnly,
@@ -238,6 +238,57 @@ export class AuthService {
     await this.sendEmailVerificationLink(contact, email.email);
   }
 
+  // Passwordless login: emails a one-time code to the given email. Same rules
+  // as employerEmailLogin() - unknown, deactivated or cooling-down requests are
+  // skipped silently, so the response never tells whether the email has an
+  // account. No account is created here; that is contactSignup().
+  async contactEmailLogin(dto: EmailLoginDto) {
+    const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
+
+    if (!contact || contact.deactivatedAt !== null) {
+      return;
+    }
+
+    await this.sendLoginOtp(
+      contact.contactId,
+      dto.email,
+      VerificationTokenPurposeEnum.CONTACT_LOGIN,
+    );
+  }
+
+  // Same as contactEmailLogin(), which already enforces the cooldown.
+  async contactResendEmailLoginOtp(dto: EmailLoginDto) {
+    return this.contactEmailLogin(dto);
+  }
+
+  // Checks the code sent to that email, marks the email verified (receiving
+  // the code proves the contact owns it) and logs the contact in. The code is
+  // invalidated after MAX_OTP_ATTEMPTS wrong guesses.
+  async contactVerifyEmailLogin(dto: VerifyEmailLoginDto): Promise<AuthTokens> {
+    const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
+    const email = contact && this.findContactEmail(contact, dto.email);
+
+    if (!contact || !email || contact.deactivatedAt !== null) {
+      throw new BadRequestException(INCORRECT_OTP);
+    }
+
+    await this.verifyOtp(
+      contact.contactId,
+      VerificationTokenPurposeEnum.CONTACT_LOGIN,
+      dto.email,
+      dto.otp,
+    );
+
+    if (!email.verifiedAt) {
+      await this.emailService.update(email.emailId, { verified: true });
+    }
+
+    return this.createContactSession(
+      contact.contactId,
+      AuthSubjectEnum.CONTACT,
+    );
+  }
+
   async contactRefresh(
     refreshToken: string | undefined,
   ): Promise<AccessTokenOnly> {
@@ -252,8 +303,10 @@ export class AuthService {
   // auth/employer. Same session flow as contacts, but with their own token
   // type and cookies, so a contact token is never accepted on an employer
   // route (and vice versa).
-  // Emails a one-time login code. A new code can be requested once every
-  // OTP_RESEND_COOLDOWN_MINUTES, and it replaces any earlier unused code.
+  // Emails a one-time login code. A new code is sent at most once every
+  // OTP_RESEND_COOLDOWN_MINUTES, and it replaces any earlier unused code. A
+  // request inside the cooldown is skipped silently, so the response never
+  // tells whether the email has an account.
   async employerEmailLogin(dto: EmailLoginDto) {
     const contact = await this.contactsService.findByEmail(dto.email);
 
@@ -263,12 +316,11 @@ export class AuthService {
 
     this.assertActiveEmployer(contact);
 
-    await this.assertResendCooldown(
+    await this.sendLoginOtp(
       contact.contactId,
+      dto.email,
       VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
     );
-
-    await this.sendEmployerLoginOtp(contact.contactId, dto.email);
   }
 
   // Same as employerEmailLogin(), which already enforces the cooldown.
@@ -289,6 +341,7 @@ export class AuthService {
     await this.verifyOtp(
       contact.contactId,
       VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+      dto.email,
       dto.otp,
     );
 
@@ -399,7 +452,9 @@ export class AuthService {
     );
   }
 
-  private async assertResendCooldown(
+  // True while the last token for the purpose is younger than
+  // OTP_RESEND_COOLDOWN_MINUTES.
+  private async isInResendCooldown(
     contactId: string,
     purpose: VerificationTokenPurposeEnum,
   ) {
@@ -408,10 +463,18 @@ export class AuthService {
       purpose,
     );
 
-    if (
-      lastToken &&
+    return (
+      !!lastToken &&
       new Date() < addMinutes(lastToken.createdAt, OTP_RESEND_COOLDOWN_MINUTES)
-    ) {
+    );
+  }
+
+  // For logged in requests, where a 429 leaks nothing.
+  private async assertResendCooldown(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+  ) {
+    if (await this.isInResendCooldown(contactId, purpose)) {
       throw new HttpException(
         `Please wait ${OTP_RESEND_COOLDOWN_MINUTES} minute before requesting a new otp`,
         HttpStatus.TOO_MANY_REQUESTS,
@@ -419,11 +482,13 @@ export class AuthService {
     }
   }
 
-  // Checks the latest code for the purpose. It is invalidated after
-  // MAX_OTP_ATTEMPTS wrong guesses, and deleted once it is used.
+  // Checks the latest code for the purpose against the email it was sent to
+  // (see otpHashInput()). It is invalidated after MAX_OTP_ATTEMPTS wrong
+  // guesses, and deleted once it is used.
   private async verifyOtp(
     contactId: string,
     purpose: VerificationTokenPurposeEnum,
+    email: string,
     otp: number,
   ) {
     const verificationToken = await this.verificationTokensService.findLatest(
@@ -447,7 +512,7 @@ export class AuthService {
 
     const isHashValid = await argon2.verify(
       verificationToken.tokenHash,
-      otp.toString(),
+      this.otpHashInput(email, otp.toString()),
     );
 
     if (!isHashValid) {
@@ -473,29 +538,46 @@ export class AuthService {
     );
   }
 
-  // Replaces any earlier unused code. Queued through the notification module,
-  // so a mail provider failure is retried there instead of failing the login.
-  private async sendEmployerLoginOtp(contactId: string, email: string) {
+  // Replaces any earlier unused code, unless the last one is still inside the
+  // resend cooldown - then nothing is sent (see employerEmailLogin()). Queued
+  // through the notification module, so a mail provider failure is retried
+  // there instead of failing the request.
+  private async sendLoginOtp(
+    contactId: string,
+    email: string,
+    purpose: VerificationTokenPurposeEnum,
+  ) {
+    if (await this.isInResendCooldown(contactId, purpose)) {
+      return;
+    }
+
     const otp = randomInt(100000, 999999).toString();
     const expiresAt = await this.getExpiresAt();
 
     await this.verificationTokensService.deleteAllForContact(
       contactId,
-      VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+      purpose,
     );
 
     await this.verificationTokensService.create({
       contactId,
-      tokenHash: await argon2.hash(otp),
-      purpose: VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
+      tokenHash: await argon2.hash(this.otpHashInput(email, otp)),
+      purpose,
       used: false,
       expiresAt: expiresAt.toISOString(),
     });
 
     await this.notificationService.send(
       { contactId, email },
-      new EmployerLoginOtpNotification(otp),
+      new LoginOtpNotification(otp),
     );
+  }
+
+  // The code is hashed together with the email it is sent to, so it only
+  // works for that email - a contact with several emails can't use a code
+  // sent to one to log in with (and verify) another.
+  private otpHashInput(email: string, otp: string) {
+    return `${email.toLowerCase()}:${otp}`;
   }
 
   // The link carries a signed token holding the contact id and the email, so

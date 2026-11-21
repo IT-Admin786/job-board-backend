@@ -13,7 +13,7 @@ import {
 } from '@/job/job-screening-template-ideal-answers/dto';
 import { JobScreeningTemplateIdealAnswerRepository } from '@/job/job-screening-template-ideal-answers/repository';
 import { JobScreeningTemplateIdealAnswerFindOne } from '@/job/job-screening-template-ideal-answers/types';
-import { validateIdealAnswer } from '@/shared/modules/job/job-screening-ideal-answers';
+import { validateIdealAnswer } from '@/shared/utils';
 
 @Injectable()
 export class JobScreeningTemplateIdealAnswersService {

@@ -13,6 +13,7 @@ import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histor
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
+import { UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'school', name: 'schools' })
@@ -61,6 +62,9 @@ export class SchoolEntity extends BaseEntity {
   // job, which stay out of school searches until staff verify them.
   @Column({ name: 'verified_at', type: 'timestamp', nullable: true })
   verifiedAt: Date | null;
+
+  @UuidColumn({ name: 'created_by', nullable: true })
+  createdBy: string | null;
 
   // Relations
 
