@@ -1,7 +1,7 @@
 import { randomUUID } from 'crypto';
 import { createReadStream } from 'fs';
 import { access, mkdir, unlink, writeFile } from 'fs/promises';
-import { join, relative, resolve } from 'path';
+import { join } from 'path';
 import { Injectable, NotFoundException } from '@nestjs/common';
 
 import { env } from '@/env';
@@ -9,18 +9,11 @@ import {
   FILE_EXTENSION_BY_MIME_TYPE,
   FILE_UPLOAD_LOCAL_STATIC_PATH,
 } from '@/shared/constants';
-import {
-  FileAccess,
-  FileStorageProvider,
-  StorageOptions,
-  UploadResult,
-} from '@/shared/types';
+import { FileAccess, FileStorageProvider, UploadResult } from '@/shared/types';
 
 @Injectable()
 export class LocalStorageProvider implements FileStorageProvider {
   private readonly basePath = env.FILE_UPLOAD_LOCAL_PATH;
-  // Not mounted by useStaticAssets (main.ts), so nothing here has a URL.
-  private readonly privateBasePath = env.FILE_UPLOAD_LOCAL_PRIVATE_PATH;
   private readonly urlPrefix = `${env.FILE_UPLOAD_LOCAL_BASE_URL.replace(/\/+$/, '')}${FILE_UPLOAD_LOCAL_STATIC_PATH}/`;
 
   constructor() {
@@ -29,41 +22,22 @@ export class LocalStorageProvider implements FileStorageProvider {
         'FILE_UPLOAD_LOCAL_PATH, and FILE_UPLOAD_LOCAL_BASE_URL are required when FILE_UPLOAD_PROVIDER=local',
       );
     }
-
-    // FILE_UPLOAD_LOCAL_PATH is served publicly (main.ts), so a private path
-    // inside it would silently make every private file public.
-    const fromPublic = relative(
-      resolve(this.basePath),
-      resolve(this.privateBasePath),
-    );
-
-    if (!fromPublic || !fromPublic.startsWith('..')) {
-      throw new Error(
-        'FILE_UPLOAD_LOCAL_PRIVATE_PATH must not be FILE_UPLOAD_LOCAL_PATH or inside it',
-      );
-    }
   }
 
   async upload(
     file: Express.Multer.File,
     folder: string,
-    options: StorageOptions = {},
   ): Promise<UploadResult> {
-    if (options.isPrivate) {
-      // Owner-only permissions (instead of the umask default, usually
-      // world-readable 0644/0755): candidate documents must not be readable
-      // by other OS users or processes on the same host.
-      const key = await this.write(this.privateBasePath, file, folder, {
-        dirMode: 0o700,
-        fileMode: 0o600,
-      });
+    // Creates any missing folders (recursive mkdir is a no-op when they exist).
+    await mkdir(join(this.basePath, folder), { recursive: true });
 
-      return { key, url: '', mimeType: file.mimetype, size: file.size };
-    }
-
+    // Extension from the validated mime type, never the client's filename.
     // The key uses the OS separator for filesystem calls; getUrl() turns it
     // into "/" for the URL.
-    const key = await this.write(this.basePath, file, folder);
+    const extension = FILE_EXTENSION_BY_MIME_TYPE[file.mimetype] ?? '';
+    const key = join(folder, `${randomUUID()}${extension}`);
+
+    await writeFile(join(this.basePath, key), file.buffer);
 
     return {
       key,
@@ -73,15 +47,9 @@ export class LocalStorageProvider implements FileStorageProvider {
     };
   }
 
-  async getFile(
-    key: string,
-    options: StorageOptions = {},
-  ): Promise<FileAccess> {
-    if (!options.isPrivate) {
-      return { url: await this.getUrl(key) };
-    }
-
-    const path = join(this.privateBasePath, key);
+  // Read from disk rather than over HTTP from our own /uploads route.
+  async getFile(key: string): Promise<FileAccess> {
+    const path = join(this.basePath, key);
 
     try {
       await access(path);
@@ -99,33 +67,8 @@ export class LocalStorageProvider implements FileStorageProvider {
     return Promise.all(files.map((file) => this.upload(file, folder)));
   }
 
-  delete(key: string, options: StorageOptions = {}): Promise<void> {
-    const basePath = options.isPrivate ? this.privateBasePath : this.basePath;
-
-    return this.unlinkIfExists(join(basePath, key));
-  }
-
-  // Creates any missing folders (recursive mkdir is a no-op when they exist).
-  private async write(
-    basePath: string,
-    file: Express.Multer.File,
-    folder: string,
-    modes: { dirMode?: number; fileMode?: number } = {},
-  ): Promise<string> {
-    await mkdir(join(basePath, folder), {
-      recursive: true,
-      mode: modes.dirMode,
-    });
-
-    // Extension from the validated mime type, never the client's filename.
-    const extension = FILE_EXTENSION_BY_MIME_TYPE[file.mimetype] ?? '';
-    const key = join(folder, `${randomUUID()}${extension}`);
-
-    await writeFile(join(basePath, key), file.buffer, {
-      mode: modes.fileMode,
-    });
-
-    return key;
+  delete(key: string): Promise<void> {
+    return this.unlinkIfExists(join(this.basePath, key));
   }
 
   private async unlinkIfExists(path: string): Promise<void> {

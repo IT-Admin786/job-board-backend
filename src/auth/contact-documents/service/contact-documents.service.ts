@@ -15,11 +15,7 @@ import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
 import { FileUploadService } from '@/shared/modules';
-import {
-  ContactDocumentTypeEnum,
-  FileAccess,
-  FileUploadFolderEnum,
-} from '@/shared/types';
+import { ContactDocumentTypeEnum, FileUploadFolderEnum } from '@/shared/types';
 import { candidateFolder } from '@/shared/utils';
 
 // Partial unique index allowing one primary resume per candidate (see the
@@ -119,10 +115,11 @@ export class ContactDocumentsService {
     );
   }
 
-  async download(
+  // The document's public URL, after the ownership check.
+  async getDownloadUrl(
     contactId: string,
     contactDocumentId: string,
-  ): Promise<{ document: ContactDocumentEntity; file: FileAccess }> {
+  ): Promise<string> {
     const document = await this.contactDocumentRepository.findById(
       contactId,
       contactDocumentId,
@@ -133,16 +130,12 @@ export class ContactDocumentsService {
       throw new NotFoundException('Document not found');
     }
 
-    const file = await this.fileUploadService.getFile(document.fileUrl, {
-      isPrivate: true,
-    });
-
-    return { document, file };
+    return document.fileUrl;
   }
 
   // The candidate's primary resume as an uploaded file, so the job
   // application flow stores its own independent copy (never a link to the
-  // private file).
+  // profile file).
   async getPrimaryResumeAsUpload(
     contactId: string,
   ): Promise<Express.Multer.File> {
@@ -186,9 +179,7 @@ export class ContactDocumentsService {
   private async toUpload(
     document: ContactDocumentEntity,
   ): Promise<Express.Multer.File> {
-    const buffer = await this.fileUploadService.readPrivateFile(
-      document.fileUrl,
-    );
+    const buffer = await this.fileUploadService.readFile(document.fileUrl);
 
     return {
       originalname: document.fileName,
@@ -264,7 +255,6 @@ export class ContactDocumentsService {
         const metadata = await this.fileUploadService.uploadWithMetadata(
           file,
           folder,
-          { isPrivate: true },
         );
 
         inputs.push({ contactId, type, isPrimary: false, ...metadata });
@@ -278,7 +268,7 @@ export class ContactDocumentsService {
   }
 
   // Files are only kept once their rows are saved, so a failed insert
-  // doesn't leave unreferenced private files behind.
+  // doesn't leave unreferenced files behind.
   private async withCleanupOnFailure<T>(
     inputs: ContactDocumentCreate[],
     save: () => Promise<T>,
@@ -294,14 +284,12 @@ export class ContactDocumentsService {
   private async removeFiles(inputs: ContactDocumentCreate[]) {
     await Promise.all(
       inputs.map((input) =>
-        this.fileUploadService
-          .delete(input.fileUrl, { isPrivate: true })
-          .catch((error) => {
-            this.logger.error(
-              `Could not remove uploaded file ${input.fileUrl}`,
-              error,
-            );
-          }),
+        this.fileUploadService.delete(input.fileUrl).catch((error) => {
+          this.logger.error(
+            `Could not remove uploaded file ${input.fileUrl}`,
+            error,
+          );
+        }),
       ),
     );
   }

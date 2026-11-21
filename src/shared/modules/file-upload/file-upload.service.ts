@@ -4,15 +4,13 @@ import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
 import {
+  FILE_READ_TIMEOUT_MS,
   FILE_STORAGE_PROVIDER,
-  PRIVATE_FILE_READ_TIMEOUT_MS,
 } from '@/shared/constants';
 import type {
-  FileAccess,
   FileMetadata,
   FileStorageProvider,
   FileUploadFolderEnum,
-  StorageOptions,
   UploadResult,
 } from '@/shared/types';
 import { toFileMetadata } from '@/shared/utils';
@@ -28,25 +26,18 @@ export class FileUploadService {
   upload(
     file: Express.Multer.File,
     folder: FileUploadFolderEnum | string,
-    options?: StorageOptions,
   ): Promise<UploadResult> {
-    return this.provider.upload(file, folder, options);
+    return this.provider.upload(file, folder);
   }
 
-  // Upload + the standard metadata to persist (see FileMetadata). Private
-  // files have no URL, so their fileUrl is the storage key.
+  // Upload + the standard metadata to persist (see FileMetadata).
   async uploadWithMetadata(
     file: Express.Multer.File,
     folder: FileUploadFolderEnum | string,
-    options: StorageOptions = {},
   ): Promise<FileMetadata> {
-    const result = await this.provider.upload(file, folder, options);
+    const result = await this.provider.upload(file, folder);
 
-    return toFileMetadata(
-      file,
-      result,
-      options.isPrivate ? result.key : undefined,
-    );
+    return toFileMetadata(file, result);
   }
 
   uploadMany(
@@ -56,11 +47,8 @@ export class FileUploadService {
     return this.provider.uploadMany(files, folder);
   }
 
-  // Public files are stored by URL, private ones by key (see FileMetadata).
-  delete(fileUrl: string, options: StorageOptions = {}): Promise<void> {
-    const key = options.isPrivate ? fileUrl : this.provider.keyFromUrl(fileUrl);
-
-    return this.provider.delete(key, options);
+  delete(fileUrl: string): Promise<void> {
+    return this.provider.delete(this.provider.keyFromUrl(fileUrl));
   }
 
   deleteMany(urls: string[]): Promise<void> {
@@ -77,22 +65,20 @@ export class FileUploadService {
     return this.provider.getUrl(key);
   }
 
-  getFile(key: string, options?: StorageOptions): Promise<FileAccess> {
-    return this.provider.getFile(key, options);
-  }
-
-  // Whole private file in memory - for copying it elsewhere (e.g. a profile
-  // resume attached to a job application). Local files are streamed;
-  // Cloudinary files are fetched through their short-lived signed URL, with
-  // a timeout. Reading stops as soon as maxSize is exceeded.
-  async readPrivateFile(
-    key: string,
+  // Whole stored file in memory - for copying it elsewhere (e.g. a profile
+  // resume attached to a job application). Local files are streamed from
+  // disk; Cloudinary files are fetched from their public URL, with a
+  // timeout. Reading stops as soon as maxSize is exceeded.
+  async readFile(
+    fileUrl: string,
     maxSize: number = env.FILE_UPLOAD_MAX_SIZE,
   ): Promise<Buffer> {
-    const access = await this.provider.getFile(key, { isPrivate: true });
+    const access = await this.provider.getFile(
+      this.provider.keyFromUrl(fileUrl),
+    );
     const stream =
       'url' in access
-        ? await this.fetchPrivateFile(key, access.url, maxSize)
+        ? await this.fetchFile(access.url, maxSize)
         : access.stream;
 
     const chunks: Buffer[] = [];
@@ -116,18 +102,14 @@ export class FileUploadService {
     return Buffer.concat(chunks);
   }
 
-  private async fetchPrivateFile(
-    key: string,
-    url: string,
-    maxSize: number,
-  ): Promise<Readable> {
+  private async fetchFile(url: string, maxSize: number): Promise<Readable> {
     const response = await fetch(url, {
-      signal: AbortSignal.timeout(PRIVATE_FILE_READ_TIMEOUT_MS),
+      signal: AbortSignal.timeout(FILE_READ_TIMEOUT_MS),
     });
 
     if (!response.ok || !response.body) {
       throw new Error(
-        `Private file "${key}" could not be read (HTTP ${response.status})`,
+        `File "${url}" could not be read (HTTP ${response.status})`,
       );
     }
 

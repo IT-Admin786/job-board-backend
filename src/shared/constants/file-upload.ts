@@ -17,11 +17,8 @@ export const DOCUMENT_AND_IMAGE_MIME_TYPES = [
   'image/png',
 ];
 
-// Upper bound for reading a private file back (Cloudinary signed URL fetch).
-export const PRIVATE_FILE_READ_TIMEOUT_MS = 15_000;
-
-// Lifetime of a signed private-file download URL.
-export const PRIVATE_FILE_URL_TTL_SECONDS = 5 * 60;
+// Upper bound for reading a stored file back (Cloudinary URL fetch).
+export const FILE_READ_TIMEOUT_MS = 15_000;
 
 // Stored files get their extension from the validated mime type, never from
 // the client's filename - otherwise a file named "cv.html" would be served
@@ -48,4 +45,8 @@ export const FILE_EXTENSION_BY_MIME_TYPE: Record<string, string> = {
 
 // Public upload folders whose files are always downloaded, never rendered
 // inline by the browser (see main.ts).
-export const ATTACHMENT_ONLY_UPLOAD_FOLDERS = ['resumes', 'cover-letters'];
+export const ATTACHMENT_ONLY_UPLOAD_FOLDERS = [
+  'resumes',
+  'cover-letters',
+  'candidates',
+];

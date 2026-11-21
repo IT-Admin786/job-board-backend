@@ -46,8 +46,8 @@ export class ContactDocumentEntity extends BaseEntity {
   @NameColumn({ name: 'file_name', length: 255 })
   fileName: string;
 
-  // Private upload (isPrivate): the storage key, not a public URL. Never
-  // exposed in API responses.
+  // Public URL of the stored file. Not returned in API responses - the
+  // download endpoint redirects to it.
   @TextColumn({ name: 'file_url', select: false })
   fileUrl: string;
 

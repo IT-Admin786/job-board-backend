@@ -28,16 +28,14 @@ export function mediaTypeFromMimeType(mimeType: string): MediaTypeEnum {
   return MediaTypeEnum.DOCUMENT;
 }
 
-// Single place an upload is turned into stored metadata. fileUrl defaults to
-// the provider's URL; private uploads pass their storage key instead.
+// Single place an upload is turned into stored metadata.
 export function toFileMetadata(
   file: Express.Multer.File,
   result: UploadResult,
-  fileUrl: string = result.url,
 ): FileMetadata {
   return {
     fileName: file.originalname.slice(0, FILE_NAME_MAX_LENGTH),
-    fileUrl,
+    fileUrl: result.url,
     mediaType: mediaTypeFromMimeType(result.mimeType),
     mimeType: result.mimeType,
     fileSize: result.size,

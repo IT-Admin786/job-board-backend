@@ -14,7 +14,7 @@ export enum FileUploadFolderEnum {
   COVER_LETTERS = 'cover-letters',
   DOCUMENTS = 'documents',
   CERTIFICATES = 'certificates',
-  // Root of per-candidate private folders - see candidateFolder().
+  // Root of per-candidate folders - see candidateFolder().
   CANDIDATES = 'candidates',
   BLOG_FEATURED_IMAGES = 'blogs/featured-images',
   BLOG_MEDIA = 'blogs/media',
@@ -46,8 +46,6 @@ export type UploadOptions = {
 // only by toFileMetadata() - see FileUploadService.uploadWithMetadata().
 export type FileMetadata = {
   fileName: string;
-  // Public URL, or for private files (isPrivate) the storage key - private
-  // files have no URL and are read via getFile().
   fileUrl: string;
   mediaType: MediaTypeEnum;
   mimeType: string;
@@ -61,29 +59,17 @@ export type UploadResult = {
   size: number;
 };
 
-// isPrivate files are stored outside the public location and never get a
-// public URL: their UploadResult.url is empty, callers keep UploadResult.key
-// and read them back through getFile() after an ownership check.
-export type StorageOptions = {
-  isPrivate?: boolean;
-};
-
 export interface FileStorageProvider {
-  upload(
-    file: Express.Multer.File,
-    folder: string,
-    options?: StorageOptions,
-  ): Promise<UploadResult>;
+  upload(file: Express.Multer.File, folder: string): Promise<UploadResult>;
   uploadMany(
     files: Express.Multer.File[],
     folder: string,
   ): Promise<UploadResult[]>;
-  delete(key: string, options?: StorageOptions): Promise<void>;
+  delete(key: string): Promise<void>;
   deleteMany(keys: string[]): Promise<void>;
   getUrl(key: string): Promise<string>;
-  // Public files resolve to their URL; private ones to a stream (local) or a
-  // short-lived signed URL (Cloudinary).
-  getFile(key: string, options?: StorageOptions): Promise<FileAccess>;
+  // For reading a file's contents: a stream (local) or its URL (Cloudinary).
+  getFile(key: string): Promise<FileAccess>;
   // Reverses getUrl() - turns a stored URL back into the key needed to delete it.
   keyFromUrl(url: string): string;
 }

@@ -19,6 +19,8 @@ describe('ContactDocumentsService', () => {
   let fileUploadService: DeepMocked<FileUploadService>;
 
   const contactId = 'contact-1';
+  const fileUrl =
+    'http://localhost:3000/uploads/candidates/contact-1/resumes/key.pdf';
   const contactDocumentId = '0f6b4d6e-2f4a-4c1e-9b7d-3a2c1e0f9d8b';
 
   const file = {
@@ -34,7 +36,7 @@ describe('ContactDocumentsService', () => {
     contactId,
     type: ContactDocumentTypeEnum.RESUME,
     isPrimary: false,
-    fileUrl: 'resumes/key.pdf',
+    fileUrl,
   };
 
   const primaryResumeConflict = new QueryFailedError('INSERT', [], {
@@ -63,7 +65,7 @@ describe('ContactDocumentsService', () => {
 
     fileUploadService.uploadWithMetadata.mockResolvedValue({
       fileName: 'resume.pdf',
-      fileUrl: 'resumes/key.pdf',
+      fileUrl,
       mediaType: MediaTypeEnum.DOCUMENT,
       mimeType: 'application/pdf',
       fileSize: 100,
@@ -71,7 +73,7 @@ describe('ContactDocumentsService', () => {
   });
 
   describe('uploadResume', () => {
-    it('stores the file privately and replaces the primary resume', async () => {
+    it('stores the file publicly and replaces the primary resume', async () => {
       repository.replacePrimaryResume.mockResolvedValue(resume);
 
       await service.uploadResume(contactId, file);
@@ -79,14 +81,13 @@ describe('ContactDocumentsService', () => {
       expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
         file,
         `candidates/${contactId}/${FileUploadFolderEnum.RESUMES}`,
-        { isPrivate: true },
       );
       expect(repository.replacePrimaryResume).toHaveBeenCalledWith(
         expect.objectContaining({
           contactId,
           type: ContactDocumentTypeEnum.RESUME,
           fileName: 'resume.pdf',
-          fileUrl: 'resumes/key.pdf',
+          fileUrl,
         }),
       );
     });
@@ -97,9 +98,7 @@ describe('ContactDocumentsService', () => {
       await expect(service.uploadResume(contactId, file)).rejects.toThrow(
         'db down',
       );
-      expect(fileUploadService.delete).toHaveBeenCalledWith('resumes/key.pdf', {
-        isPrivate: true,
-      });
+      expect(fileUploadService.delete).toHaveBeenCalledWith(fileUrl);
     });
 
     it('returns 409 and removes the file when another upload won the primary resume', async () => {
@@ -108,9 +107,7 @@ describe('ContactDocumentsService', () => {
       await expect(service.uploadResume(contactId, file)).rejects.toThrow(
         ConflictException,
       );
-      expect(fileUploadService.delete).toHaveBeenCalledWith('resumes/key.pdf', {
-        isPrivate: true,
-      });
+      expect(fileUploadService.delete).toHaveBeenCalledWith(fileUrl);
     });
   });
 
@@ -126,7 +123,6 @@ describe('ContactDocumentsService', () => {
       expect(fileUploadService.uploadWithMetadata).toHaveBeenCalledWith(
         file,
         `candidates/${contactId}/${FileUploadFolderEnum.DOCUMENTS}`,
-        { isPrivate: true },
       );
       expect(repository.createMany.mock.calls[0][0]).toHaveLength(2);
     });
@@ -194,30 +190,46 @@ describe('ContactDocumentsService', () => {
     });
   });
 
-  describe('download', () => {
+  describe('getDownloadUrl', () => {
+    it("returns the document's public URL", async () => {
+      repository.findById.mockResolvedValue(resume);
+
+      await expect(
+        service.getDownloadUrl(contactId, contactDocumentId),
+      ).resolves.toBe(fileUrl);
+    });
+
     it("throws NotFoundException for another candidate's document", async () => {
       repository.findById.mockResolvedValue(null);
 
       await expect(
-        service.download(contactId, contactDocumentId),
+        service.getDownloadUrl(contactId, contactDocumentId),
       ).rejects.toThrow(NotFoundException);
       expect(repository.findById).toHaveBeenCalledWith(
         contactId,
         contactDocumentId,
         true,
       );
-      expect(fileUploadService.getFile).not.toHaveBeenCalled();
     });
+  });
 
-    it('returns 404 when the stored file is missing', async () => {
-      repository.findById.mockResolvedValue(resume);
-      fileUploadService.getFile.mockRejectedValue(
-        new NotFoundException('File not found'),
-      );
+  describe('getPrimaryResumeAsUpload', () => {
+    it('reads the primary resume from its public URL', async () => {
+      repository.findPrimaryResume.mockResolvedValue({
+        ...resume,
+        fileName: 'resume.pdf',
+        mimeType: 'application/pdf',
+      });
+      fileUploadService.readFile.mockResolvedValue(Buffer.from('pdf'));
 
-      await expect(
-        service.download(contactId, contactDocumentId),
-      ).rejects.toThrow(NotFoundException);
+      const upload = await service.getPrimaryResumeAsUpload(contactId);
+
+      expect(fileUploadService.readFile).toHaveBeenCalledWith(fileUrl);
+      expect(upload).toMatchObject({
+        originalname: 'resume.pdf',
+        mimetype: 'application/pdf',
+        size: 3,
+      });
     });
   });
 

@@ -6,12 +6,10 @@ import {
   Post,
   Query,
   Res,
-  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiFoundResponse,
   ApiNotFoundResponse,
-  ApiOkResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -197,35 +195,21 @@ export class ContactDocumentsPublicController {
   @Get(':contactDocumentId/download')
   @ApiOperation({
     summary: 'Download one of my documents',
-    description:
-      'Streams the file (local storage) or redirects to a short-lived signed URL (Cloudinary).',
+    description: "Redirects to the document's public URL.",
   })
-  @ApiOkResponse({ description: 'The file' })
-  @ApiFoundResponse({ description: 'Redirect to a short-lived signed URL' })
+  @ApiFoundResponse({ description: "Redirect to the document's public URL" })
   @ApiNotFoundResponse({ description: 'Document not found' })
   async download(
     @CurrentContact() contact: ContactEntity,
     @UuidParam('contactDocumentId') contactDocumentId: string,
     @Res({ passthrough: true }) response: Response,
-  ): Promise<StreamableFile | void> {
-    const { document, file } = await this.contactDocumentsService.download(
+  ): Promise<void> {
+    const url = await this.contactDocumentsService.getDownloadUrl(
       contact.contactId,
       contactDocumentId,
     );
 
-    // Private documents must never be cached by shared caches.
-    response.setHeader('Cache-Control', 'private, no-store');
-
-    if ('url' in file) {
-      response.redirect(file.url);
-      return;
-    }
-
-    return new StreamableFile(file.stream, {
-      type: document.mimeType,
-      length: document.fileSize,
-      disposition: `attachment; filename*=UTF-8''${encodeURIComponent(document.fileName)}`,
-    });
+    response.redirect(url);
   }
 
   @Delete(':contactDocumentId')
