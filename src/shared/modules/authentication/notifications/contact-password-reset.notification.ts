@@ -12,7 +12,11 @@ import {
 export class ContactPasswordResetNotification extends Notification {
   readonly type = NotificationEnum.CONTACT_PASSWORD_RESET;
 
-  constructor(private readonly resetUrl: string) {
+  constructor(
+    private readonly resetUrl: string,
+    // How long the link stays valid, in minutes (from system config).
+    private readonly expiresInMinutes: number,
+  ) {
     super();
   }
 
@@ -27,6 +31,7 @@ export class ContactPasswordResetNotification extends Notification {
       variables: {
         name: recipient.name ?? '',
         resetUrl: this.resetUrl,
+        expiresInMinutes: this.expiresInMinutes,
       },
     };
   }

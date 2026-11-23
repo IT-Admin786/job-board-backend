@@ -1,6 +1,11 @@
 import { createHash } from 'crypto';
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException, HttpException, HttpStatus } from '@nestjs/common';
+import {
+  BadRequestException,
+  HttpException,
+  HttpStatus,
+  InternalServerErrorException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
@@ -119,6 +124,7 @@ describe('AuthService', () => {
       const session = { sessionId: 'session-1' } as SessionEntity;
       contactsService.signupCandidate.mockResolvedValue(contact);
       sessionsService.create.mockResolvedValue(session);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('1440');
 
       const result = await service.contactSignup({
         email: 'jane.doe@gmail.com',
@@ -142,6 +148,18 @@ describe('AuthService', () => {
       expect(payload.purpose).toBe(
         VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
       );
+      expect(systemConfigService.findActiveValueByKey).toHaveBeenCalledWith(
+        'EMAIL_VERIFICATION_LINK_EXPIRY',
+      );
+      const { iat, exp } = jwtService.decode<{ iat: number; exp: number }>(
+        token,
+      );
+      expect(exp - iat).toBe(24 * 60 * 60);
+      const [, notification] = notificationService.send.mock.calls[0];
+      expect(
+        (notification as ContactEmailVerificationNotification).toMail({})
+          .variables?.expiresInMinutes,
+      ).toBe(1440);
       expect(verificationTokensService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           contactId: 'contact-1',
@@ -341,6 +359,7 @@ describe('AuthService', () => {
         emails: [primaryEmail, secondEmail],
       } as ContactEntity;
       contactsService.findOneByIdForAuth.mockResolvedValue(contact);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('1440');
       verificationTokensService.findLatest.mockResolvedValue(null);
 
       await service.contactResendEmailVerification('contact-1', {
@@ -662,6 +681,7 @@ describe('AuthService', () => {
       } as ContactEntity;
       contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
       verificationTokensService.findLatest.mockResolvedValue(null);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('60');
 
       await service.contactForgotPassword({ email: 'Jane.Doe@gmail.com' });
 
@@ -692,6 +712,17 @@ describe('AuthService', () => {
       expect(payload.sub).toBe('contact-1');
       expect(payload.email).toBe('jane.doe@gmail.com');
       expect(payload.purpose).toBe(VerificationTokenPurposeEnum.PASSWORD_RESET);
+      expect(systemConfigService.findActiveValueByKey).toHaveBeenCalledWith(
+        'PASSWORD_RESET_LINK_EXPIRY',
+      );
+      const { iat, exp } = jwtService.decode<{ iat: number; exp: number }>(
+        token,
+      );
+      expect(exp - iat).toBe(60 * 60);
+      expect(
+        (notification as ContactPasswordResetNotification).toMail({}).variables
+          ?.expiresInMinutes,
+      ).toBe(60);
       expect(verificationTokensService.create).toHaveBeenCalledWith(
         expect.objectContaining({
           contactId: 'contact-1',
@@ -703,6 +734,7 @@ describe('AuthService', () => {
 
     it('does nothing for an email without an account', async () => {
       contactsService.findOneByEmailForAuth.mockResolvedValue(null);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('60');
 
       await service.contactForgotPassword({ email: 'nobody@gmail.com' });
 
@@ -722,6 +754,7 @@ describe('AuthService', () => {
         emails: [email],
       } as ContactEntity;
       contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('60');
 
       await service.contactForgotPassword({ email: 'jane.doe@gmail.com' });
 
@@ -743,6 +776,7 @@ describe('AuthService', () => {
       const lastToken = { createdAt: new Date() } as VerificationTokenEntity;
       contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
       verificationTokensService.findLatest.mockResolvedValue(lastToken);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('60');
 
       await service.contactForgotPassword({ email: 'jane.doe@gmail.com' });
 
@@ -750,6 +784,48 @@ describe('AuthService', () => {
         verificationTokensService.deleteAllForContact,
       ).not.toHaveBeenCalled();
       expect(verificationTokensService.create).not.toHaveBeenCalled();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+    it('uses the configured expiry for the link and the email', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        firstName: 'Jane',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(null);
+      systemConfigService.findActiveValueByKey.mockResolvedValue('90');
+
+      await service.contactForgotPassword({ email: 'jane.doe@gmail.com' });
+
+      const [, notification] = notificationService.send.mock.calls[0];
+      const mail = (notification as ContactPasswordResetNotification).toMail(
+        {},
+      );
+      const token = new URL(
+        mail.variables?.resetUrl as string,
+      ).searchParams.get('token') as string;
+      const { iat, exp } = jwtService.decode<{ iat: number; exp: number }>(
+        token,
+      );
+      expect(exp - iat).toBe(90 * 60);
+      expect(mail.variables?.expiresInMinutes).toBe(90);
+    });
+
+    it('fails before looking up the email when the expiry is not set', async () => {
+      systemConfigService.findActiveValueByKey.mockResolvedValue(null);
+
+      await expect(
+        service.contactForgotPassword({ email: 'jane.doe@gmail.com' }),
+      ).rejects.toThrow(InternalServerErrorException);
+
+      expect(contactsService.findOneByEmailForAuth).not.toHaveBeenCalled();
       expect(notificationService.send).not.toHaveBeenCalled();
     });
   });

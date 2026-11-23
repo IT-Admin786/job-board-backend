@@ -25,8 +25,9 @@ import { VerificationTokensService } from '@/auth/verification-tokens/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
 import { env } from '@/env';
 import {
-  EMAIL_VERIFICATION_LINK_EXPIRES_IN,
-  PASSWORD_RESET_LINK_EXPIRES_IN,
+  EMAIL_VERIFICATION_LINK_EXPIRY_CONFIG_KEY,
+  PASSWORD_RESET_LINK_EXPIRY_CONFIG_KEY,
+  VERIFICATION_OTP_EXPIRY_CONFIG_KEY,
 } from '@/shared/constants';
 import {
   EmailLoginDto,
@@ -306,7 +307,7 @@ export class AuthService {
   async contactForgotPassword(dto: ForgotPasswordDto) {
     // Checked before the lookup: a misconfigured server must fail the same
     // way for every email, or the 500 would reveal which ones have accounts.
-    const config = this.getPasswordResetConfig();
+    const config = await this.getPasswordResetConfig();
 
     const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
     const email = contact && this.findContactEmail(contact, dto.email);
@@ -666,6 +667,9 @@ export class AuthService {
     email: string,
   ) {
     const { secret, url } = this.getEmailVerificationConfig();
+    const expiryMinutes = await this.getExpiryMinutes(
+      EMAIL_VERIFICATION_LINK_EXPIRY_CONFIG_KEY,
+    );
     const tokenId = this.createTokenId();
 
     await this.verificationTokensService.create({
@@ -673,9 +677,7 @@ export class AuthService {
       tokenHash: this.hashTokenId(tokenId),
       purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
       used: false,
-      expiresAt: new Date(
-        Date.now() + EMAIL_VERIFICATION_LINK_EXPIRES_IN * 1000,
-      ).toISOString(),
+      expiresAt: addMinutes(new Date(), expiryMinutes).toISOString(),
     });
 
     const payload: EmailVerificationTokenPayload = {
@@ -686,7 +688,7 @@ export class AuthService {
     };
     const token = await this.jwtService.signAsync(payload, {
       secret,
-      expiresIn: EMAIL_VERIFICATION_LINK_EXPIRES_IN,
+      expiresIn: expiryMinutes * 60,
     });
 
     const verifyUrl = new URL(url);
@@ -694,7 +696,10 @@ export class AuthService {
 
     await this.notificationService.send(
       { contactId: contact.contactId, email, name: contact.firstName },
-      new ContactEmailVerificationNotification(verifyUrl.toString()),
+      new ContactEmailVerificationNotification(
+        verifyUrl.toString(),
+        expiryMinutes,
+      ),
     );
   }
 
@@ -745,7 +750,11 @@ export class AuthService {
   private async sendPasswordResetLink(
     contact: ContactEntity,
     email: string,
-    { secret, url }: { secret: string; url: string },
+    {
+      secret,
+      url,
+      expiryMinutes,
+    }: { secret: string; url: string; expiryMinutes: number },
   ) {
     const tokenId = this.createTokenId();
 
@@ -754,9 +763,7 @@ export class AuthService {
       tokenHash: this.hashTokenId(tokenId),
       purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
       used: false,
-      expiresAt: new Date(
-        Date.now() + PASSWORD_RESET_LINK_EXPIRES_IN * 1000,
-      ).toISOString(),
+      expiresAt: addMinutes(new Date(), expiryMinutes).toISOString(),
     });
 
     const payload: PasswordResetTokenPayload = {
@@ -767,7 +774,7 @@ export class AuthService {
     };
     const token = await this.jwtService.signAsync(payload, {
       secret,
-      expiresIn: PASSWORD_RESET_LINK_EXPIRES_IN,
+      expiresIn: expiryMinutes * 60,
     });
 
     const resetUrl = new URL(url);
@@ -775,14 +782,14 @@ export class AuthService {
 
     await this.notificationService.send(
       { contactId: contact.contactId, email, name: contact.firstName },
-      new ContactPasswordResetNotification(resetUrl.toString()),
+      new ContactPasswordResetNotification(resetUrl.toString(), expiryMinutes),
     );
   }
 
   private async verifyPasswordResetToken(
     token: string,
   ): Promise<PasswordResetTokenPayload> {
-    const { secret } = this.getPasswordResetConfig();
+    const { secret } = this.getPasswordResetSecrets();
     let payload: PasswordResetTokenPayload;
 
     try {
@@ -806,7 +813,19 @@ export class AuthService {
     return payload;
   }
 
-  private getPasswordResetConfig() {
+  // Everything needed to send a link: the env settings and the expiry from
+  // system config. Read up front by contactForgotPassword(), so a
+  // misconfiguration fails before the email lookup.
+  private async getPasswordResetConfig() {
+    const { secret, url } = this.getPasswordResetSecrets();
+    const expiryMinutes = await this.getExpiryMinutes(
+      PASSWORD_RESET_LINK_EXPIRY_CONFIG_KEY,
+    );
+
+    return { secret, url, expiryMinutes };
+  }
+
+  private getPasswordResetSecrets() {
     const secret = env.PASSWORD_RESET_SECRET;
     const url = env.CANDIDATE_RESET_PASSWORD_URL;
 
@@ -821,26 +840,31 @@ export class AuthService {
   }
 
   private async getExpiresAt(): Promise<Date> {
-    const otpExpirationMinutes = Number(
-      await this.systemConfigService.findActiveValueByKey(
-        'VERIFICATION_OTP_EXPIRY',
-      ),
+    const otpExpirationMinutes = await this.getExpiryMinutes(
+      VERIFICATION_OTP_EXPIRY_CONFIG_KEY,
     );
 
-    if (!otpExpirationMinutes) {
-      this.logger.error('Please set VERIFICATION_OTP_EXPIRY');
-      throw new InternalServerErrorException();
-    }
-
-    if (
-      !Number.isSafeInteger(otpExpirationMinutes) ||
-      otpExpirationMinutes < 0
-    ) {
-      this.logger.error('VERIFICATION_OTP_EXPIRY must be a positive integer');
-      throw new InternalServerErrorException();
-    }
-
     return addMinutes(new Date(), otpExpirationMinutes);
+  }
+
+  // An expiry time in minutes from common.system_configs. Missing or invalid
+  // is a server misconfiguration, so it is logged and answered with a 500.
+  private async getExpiryMinutes(configKey: string): Promise<number> {
+    const minutes = Number(
+      await this.systemConfigService.findActiveValueByKey(configKey),
+    );
+
+    if (!minutes) {
+      this.logger.error(`Please set ${configKey}`);
+      throw new InternalServerErrorException();
+    }
+
+    if (!Number.isSafeInteger(minutes) || minutes < 0) {
+      this.logger.error(`${configKey} must be a positive integer`);
+      throw new InternalServerErrorException();
+    }
+
+    return minutes;
   }
 
   private async verifyContactPassword(dto: LoginDto): Promise<ContactEntity> {
