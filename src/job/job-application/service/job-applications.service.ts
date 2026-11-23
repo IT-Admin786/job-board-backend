@@ -243,56 +243,36 @@ export class JobApplicationsService {
     };
   }
 
-  // Same school scoping as findApplicantDetails. Questions are returned with
-  // their options, ideal answers and the applicant's answers (null when
-  // unanswered). A question is matched when every applicant answer is ideal
-  // (isIdeal is set when the answer is stored). It is not evaluated (isMatched
-  // null) when unanswered or when it has no ideal answer or numeric range.
+  // Same school scoping as findApplicantDetails. Only questions the
+  // applicant answered are loaded, each with its options, ideal answers and
+  // the applicant's answers. A question is matched when every answer is
+  // ideal (isIdeal is set when the answer is stored).
   async findApplicantScreeningAnswers(
     employer: ContactEntity,
     jobApplicationId: string,
   ): Promise<ApplicantScreeningAnswersResponseDto> {
-    const jobApplication = await this.findEmployerApplicationOrFail(
-      employer,
-      jobApplicationId,
+    await this.findEmployerApplicationOrFail(employer, jobApplicationId);
+
+    const answers =
+      await this.jobApplicationRepository.findQuestionAnswers(jobApplicationId);
+
+    const questions = answers.length
+      ? await this.jobScreeningQuestionsService.findByIds(
+          [...new Set(answers.map((answer) => answer.jobScreeningQuestionId))],
+          jobApplicationId,
+        )
+      : [];
+
+    // Questions without an ideal answer or numeric range are not evaluated.
+    const evaluatedQuestions = questions.filter(
+      ({ idealAnswers, minValue, maxValue }) =>
+        idealAnswers.length > 0 || minValue !== null || maxValue !== null,
     );
-
-    const loadedQuestions = await this.jobScreeningQuestionsService.findByJobId(
-      jobApplication.jobId,
-      jobApplicationId,
-    );
-
-    const questions = loadedQuestions.map(
-      ({ applicationAnswers, ...question }) => {
-        const answers = applicationAnswers ?? [];
-        const hasIdealAnswer =
-          question.idealAnswers.length > 0 ||
-          question.minValue !== null ||
-          question.maxValue !== null;
-
-        return {
-          ...question,
-          applicantAnswers: answers.length ? answers : null,
-          isMatched:
-            answers.length && hasIdealAnswer
-              ? answers.every(({ isIdeal }) => isIdeal)
-              : null,
-        };
-      },
-    );
-
-    const { matchedQuestions, unmatchedQuestions } = questions.reduce(
-      (counts, { isMatched }) => {
-        if (isMatched === true) {
-          counts.matchedQuestions++;
-        } else if (isMatched === false) {
-          counts.unmatchedQuestions++;
-        }
-
-        return counts;
-      },
-      { matchedQuestions: 0, unmatchedQuestions: 0 },
-    );
+    const matchedQuestions = evaluatedQuestions.filter(
+      ({ applicationAnswers }) =>
+        applicationAnswers.every(({ isIdeal }) => isIdeal),
+    ).length;
+    const unmatchedQuestions = evaluatedQuestions.length - matchedQuestions;
 
     const totalApplicableQuestions = matchedQuestions + unmatchedQuestions;
 

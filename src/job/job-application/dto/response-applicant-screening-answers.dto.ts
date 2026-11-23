@@ -2,7 +2,7 @@ import { ApiProperty, OmitType } from '@nestjs/swagger';
 
 import { JobApplicationQuestionAnswerResponseDto } from '@/job/job-application-question-answers/dto';
 import { JobScreeningQuestionSingleResponseDto } from '@/job/job-screening-questions/dto';
-import { BooleanField, NumberField, UuidField } from '@/shared/decorators';
+import { NumberField, UuidField } from '@/shared/decorators';
 
 // Screening question as loaded with its options and ideal answers, plus the
 // applicant's answers. The question type relation is not loaded here.
@@ -12,19 +12,10 @@ export class ApplicantScreeningQuestionResponseDto extends OmitType(
 ) {
   @ApiProperty({
     type: [JobApplicationQuestionAnswerResponseDto],
-    nullable: true,
     description:
-      'Answers the applicant submitted. Checkbox questions can have several. null when unanswered',
+      'Answers the applicant submitted. Checkbox questions can have several',
   })
-  applicantAnswers: JobApplicationQuestionAnswerResponseDto[] | null;
-
-  @BooleanField({
-    example: true,
-    nullable: true,
-    description:
-      'Whether every applicant answer is ideal. null when unanswered or the question has no ideal answer or range',
-  })
-  isMatched: boolean | null;
+  applicationAnswers: JobApplicationQuestionAnswerResponseDto[];
 }
 
 export class ApplicantScreeningMatchScoreResponseDto {
@@ -53,7 +44,7 @@ export class ApplicantScreeningMatchScoreResponseDto {
   @NumberField({
     example: 2,
     description:
-      'Questions that are unanswered or have no ideal answer or range, which cannot be evaluated',
+      'Answered questions with no ideal answer or range, which cannot be evaluated',
   })
   notEvaluatedQuestions: number;
 
@@ -73,7 +64,8 @@ export class ApplicantScreeningAnswersResponseDto {
 
   @ApiProperty({
     type: [ApplicantScreeningQuestionResponseDto],
-    description: 'Screening questions of the job in the order they were added',
+    description:
+      'Screening questions the applicant answered, in the order they were added',
   })
   questions: ApplicantScreeningQuestionResponseDto[];
 }
