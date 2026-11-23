@@ -242,6 +242,16 @@ export class ContactsService {
     return this.findOneById(contact.contactId);
   }
 
+  // Sets (or replaces) the contact's login password. Used by the password
+  // reset flow, which has already proven the caller owns one of the
+  // contact's emails.
+  async updatePassword(contactId: string, password: string) {
+    const contact = await this.findOneById(contactId);
+    const passwordHash = await argon2.hash(password);
+
+    await this.contactRepository.update(contact, { passwordHash });
+  }
+
   // Moves an existing contact to the employer role. A contact has a single
   // role, so it loses its previous one.
   async assignEmployerRole(contact: ContactEntity) {
