@@ -74,8 +74,8 @@ export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
     name: NotificationEnum.CONTACT_EMAIL_VERIFICATION,
     description: 'To a contact, with the link that verifies their email',
     subject: 'Verify your email address',
-    html: '<p>Hi {{name}},</p><p>Please confirm your email address by clicking the link below. The link expires in 24 hours.</p><p><a href="{{verifyUrl}}">Verify email</a></p><p>If you did not create an account, you can ignore this email.</p>',
-    text: 'Hi {{name}},\n\nPlease confirm your email address by opening the link below. The link expires in 24 hours.\n\n{{verifyUrl}}\n\nIf you did not create an account, you can ignore this email.',
+    html: '<p>Hi {{name}},</p><p>Please confirm your email address by clicking the link below. The link expires in {{expiresInMinutes}} minutes.</p><p><a href="{{verifyUrl}}">Verify email</a></p><p>If you did not create an account, you can ignore this email.</p>',
+    text: 'Hi {{name}},\n\nPlease confirm your email address by opening the link below. The link expires in {{expiresInMinutes}} minutes.\n\n{{verifyUrl}}\n\nIf you did not create an account, you can ignore this email.',
     variables: [
       {
         name: 'name',
@@ -85,6 +85,11 @@ export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
       {
         name: 'verifyUrl',
         type: MailTemplateVariableTypeEnum.URL,
+        isRequired: true,
+      },
+      {
+        name: 'expiresInMinutes',
+        type: MailTemplateVariableTypeEnum.NUMBER,
         isRequired: true,
       },
     ],
@@ -100,6 +105,30 @@ export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
       {
         name: 'otp',
         type: MailTemplateVariableTypeEnum.TEXT,
+        isRequired: true,
+      },
+    ],
+  },
+  {
+    name: NotificationEnum.CONTACT_PASSWORD_RESET,
+    description: 'To a contact, with the link that resets their password',
+    subject: 'Reset your password',
+    html: '<p>Hi {{name}},</p><p>We received a request to reset your password. Click the link below to choose a new one. The link expires in {{expiresInMinutes}} minutes and can only be used once.</p><p><a href="{{resetUrl}}">Reset password</a></p><p>If you did not ask to reset your password, you can ignore this email.</p>',
+    text: 'Hi {{name}},\n\nWe received a request to reset your password. Open the link below to choose a new one. The link expires in {{expiresInMinutes}} minutes and can only be used once.\n\n{{resetUrl}}\n\nIf you did not ask to reset your password, you can ignore this email.',
+    variables: [
+      {
+        name: 'name',
+        type: MailTemplateVariableTypeEnum.TEXT,
+        isRequired: true,
+      },
+      {
+        name: 'resetUrl',
+        type: MailTemplateVariableTypeEnum.URL,
+        isRequired: true,
+      },
+      {
+        name: 'expiresInMinutes',
+        type: MailTemplateVariableTypeEnum.NUMBER,
         isRequired: true,
       },
     ],

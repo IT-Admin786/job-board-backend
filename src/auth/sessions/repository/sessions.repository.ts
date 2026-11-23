@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Not, Repository } from 'typeorm';
+import { IsNull, Not, Repository } from 'typeorm';
 
 import { FindSessionDto } from '@/auth/sessions/dto';
 import { SessionEntity } from '@/auth/sessions/entity';
@@ -61,6 +61,14 @@ export class SessionRepository {
   async update(sessions: SessionEntity, dto: SessionUpdate) {
     this.repository.merge(sessions, dto);
     return this.repository.save(sessions);
+  }
+
+  // Revokes every not-yet-revoked session of the contact in one statement.
+  async revokeAllForContact(contactId: string) {
+    return this.repository.update(
+      { contactId, revokedAt: IsNull() },
+      { revokedAt: new Date() },
+    );
   }
 
   async delete(sessions: SessionEntity) {

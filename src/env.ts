@@ -112,6 +112,17 @@ export const serverSchema = {
   // auth/contact/verify-email.
   CANDIDATE_VERIFY_EMAIL_URL: z.url().optional(),
 
+  // Candidate password reset links. Optional like the verification link
+  // settings above; while either is unset no reset link can be sent or used.
+  // Signs the link token - must differ from every other secret.
+  PASSWORD_RESET_SECRET: z
+    .string()
+    .min(32, 'PASSWORD_RESET_SECRET must be at least 32 characters')
+    .optional(),
+  // Frontend page the link opens; it gets ?token= and posts it with the new
+  // password to auth/contact/reset-password.
+  CANDIDATE_RESET_PASSWORD_URL: z.url().optional(),
+
   COOKIE_DOMAIN: z.string().default('localhost'),
 
   // Google OAuth (contacts only). Optional — the Google strategy and its
