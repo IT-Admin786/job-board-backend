@@ -1,5 +1,7 @@
 import { Type } from '@nestjs/common';
 
+import { MediaTypeEnum } from './common';
+
 export enum FileUploadProviderEnum {
   LOCAL = 'local',
   CLOUDINARY = 'cloudinary',
@@ -9,6 +11,10 @@ export enum FileUploadFolderEnum {
   TEST = 'test',
   RESUMES = 'resumes',
   COVER_LETTERS = 'cover-letters',
+  DOCUMENTS = 'documents',
+  CERTIFICATES = 'certificates',
+  // Root of per-candidate folders - see candidateFolder().
+  CANDIDATES = 'candidates',
   BLOG_FEATURED_IMAGES = 'blogs/featured-images',
   BLOG_MEDIA = 'blogs/media',
   DATA_IMPORTS = 'data-imports',
@@ -33,6 +39,19 @@ export type UploadOptions = {
   fieldName?: string;
   // Defaults to true - set false when the file field is optional.
   fileIsRequired?: boolean;
+  // Also require the filename extension to match the file's type (see
+  // FILE_EXTENSIONS_BY_MIME_TYPE) - e.g. a PDF named "cv.html" is rejected.
+  matchExtension?: boolean;
+};
+
+// The one metadata shape every module stores for an uploaded file. Built
+// only by toFileMetadata() - see FileUploadService.upload().
+export type FileMetadata = {
+  fileName: string;
+  fileUrl: string;
+  mediaType: MediaTypeEnum;
+  mimeType: string;
+  fileSize: number;
 };
 
 export type UploadResult = {

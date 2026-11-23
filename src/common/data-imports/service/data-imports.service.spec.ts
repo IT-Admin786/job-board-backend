@@ -14,6 +14,7 @@ import {
   DataTransferStatusEnum,
   DataTransferTypeEnum,
   FileUploadFolderEnum,
+  MediaTypeEnum,
 } from '@/shared/types';
 import { DataImportsService } from './data-imports.service';
 
@@ -89,16 +90,18 @@ describe('DataImportsService', () => {
     });
     fileUploadService.upload
       .mockResolvedValueOnce({
-        key: 'data-imports/a.xlsx',
-        url: 'https://files.example.com/data-imports/a.xlsx',
+        fileName: 'a.xlsx',
+        fileUrl: 'https://files.example.com/data-imports/a.xlsx',
+        mediaType: MediaTypeEnum.DOCUMENT,
         mimeType: 'xlsx',
-        size: 8,
+        fileSize: 8,
       })
       .mockResolvedValueOnce({
-        key: 'data-imports/b.xlsx',
-        url: 'https://files.example.com/data-imports/b.xlsx',
+        fileName: 'b.xlsx',
+        fileUrl: 'https://files.example.com/data-imports/b.xlsx',
+        mediaType: MediaTypeEnum.DOCUMENT,
         mimeType: 'xlsx',
-        size: 6,
+        fileSize: 6,
       });
 
     const dataImport = await upload();
