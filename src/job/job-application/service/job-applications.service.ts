@@ -27,6 +27,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   JobApplicationConflictInput,
+  JobApplicationSubmission,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
@@ -62,19 +63,11 @@ export class JobApplicationsService {
   async create(jobId: string) {
     await this.findJobById(jobId);
 
-    const jobApplication = await this.jobApplicationRepository.create({
+    // A draft until the candidate submits it — see submitIfReady.
+    return this.jobApplicationRepository.create({
       jobId,
-      status: JobApplicationStatusEnum.APPLIED,
-      appliedAt: new Date(),
+      status: JobApplicationStatusEnum.DRAFT,
     });
-
-    await this.jobApplicationActivitiesService.record({
-      jobApplicationId: jobApplication.jobApplicationId,
-      activityType: JobApplicationActivityTypeEnum.APPLIED,
-      description: 'Application received',
-    });
-
-    return jobApplication;
   }
 
   async saveJobApplication(
@@ -89,12 +82,14 @@ export class JobApplicationsService {
       primaryMobile: dto.primaryMobile,
     });
 
-    return this.jobApplicationRepository.createPublic(
+    const jobApplication = await this.jobApplicationRepository.createPublic(
       dto,
       this.attachFiles.bind(this),
       resume,
       coverLetter,
     );
+
+    return this.submitIfReady(jobApplication);
   }
 
   async updateJobApplication(
@@ -104,6 +99,8 @@ export class JobApplicationsService {
     coverLetter?: Express.Multer.File,
   ) {
     const existing = await this.findOneOrFail(jobApplicationId);
+
+    this.checkIsDraft(existing);
 
     // The dto is partial, so check against the values the application will
     // have after the update rather than only the fields being sent.
@@ -126,13 +123,7 @@ export class JobApplicationsService {
       throw new NotFoundException('Job-application not found');
     }
 
-    // The application already exists from the resume upload (autofill), so
-    // this update is the candidate submitting it.
-    await this.jobApplicationNotificationsService.notifySubmitted(
-      await this.findOneOrFail(jobApplicationId),
-    );
-
-    return jobApplication;
+    return this.submitIfReady(jobApplication);
   }
 
   async countApplicants(jobId: string) {
@@ -428,6 +419,55 @@ export class JobApplicationsService {
         performedBy,
       });
     }
+  }
+
+  // Once submitted, the candidate can't change the application or its
+  // screening answers.
+  checkIsDraft(jobApplication: Pick<JobApplicationEntity, 'status'>) {
+    if (jobApplication.status !== JobApplicationStatusEnum.DRAFT) {
+      throw new ConflictException(
+        'This application is already submitted and cannot be changed',
+      );
+    }
+  }
+
+  // Marks a draft as applied. Also called by
+  // JobApplicationQuestionAnswersService once the screening answers are saved.
+  async submit(jobApplicationId: string) {
+    const submission: JobApplicationSubmission = {
+      status: JobApplicationStatusEnum.APPLIED,
+      appliedAt: new Date(),
+    };
+
+    await this.jobApplicationRepository.submit(jobApplicationId, submission);
+
+    await this.jobApplicationActivitiesService.record({
+      jobApplicationId,
+      activityType: JobApplicationActivityTypeEnum.APPLIED,
+      description: 'Application received',
+    });
+
+    await this.jobApplicationNotificationsService.notifySubmitted(
+      await this.findOneOrFail(jobApplicationId),
+    );
+
+    return submission;
+  }
+
+  // A job with screening questions keeps the application a draft until the
+  // answers are saved; one without is submitted right away.
+  private async submitIfReady(jobApplication: JobApplicationEntity) {
+    const screeningQuestions =
+      await this.jobScreeningQuestionsService.findByJobId(jobApplication.jobId);
+
+    if (screeningQuestions.length > 0) {
+      return jobApplication;
+    }
+
+    return {
+      ...jobApplication,
+      ...(await this.submit(jobApplication.jobApplicationId)),
+    };
   }
 
   private async findOneOrFail(jobApplicationId: string) {

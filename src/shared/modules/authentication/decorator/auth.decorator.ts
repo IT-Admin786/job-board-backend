@@ -5,6 +5,7 @@ import {
   ContactJwtAuthGuard,
   ContactOrEmployerJwtAuthGuard,
   EmployerJwtAuthGuard,
+  OptionalContactJwtAuthGuard,
   StaffJwtAuthGuard,
 } from '@/shared/modules/authentication/guard';
 
@@ -32,6 +33,16 @@ export function ContactAuth() {
     ApiUnauthorizedResponse({
       description: 'Missing, invalid or expired contact token',
     }),
+  );
+}
+
+// For public routes that change their response for a signed-in contact. A
+// missing or invalid contact token is not rejected; @CurrentContact() is then
+// null.
+export function OptionalContactAuth() {
+  return applyDecorators(
+    UseGuards(OptionalContactJwtAuthGuard),
+    ApiBearerAuth(),
   );
 }
 

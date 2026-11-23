@@ -30,9 +30,16 @@ export type UpdateCandidateFieldsInput = Partial<
 // and JobApplicationRepository.create. POST /job-applications/resume only
 // requires the resume file and jobId (see UploadResumeDto); every candidate
 // field is filled in afterwards from the parsed resume via
-// UpdateCandidateFieldsInput, not supplied at creation.
+// UpdateCandidateFieldsInput, not supplied at creation. The application stays
+// a draft until the candidate submits it.
 export interface CreateJobApplicationInput {
   jobId: string;
+  status: JobApplicationStatusEnum;
+}
+
+// Set when the candidate submits the application. Once it is no longer a
+// draft the candidate can't change it or its screening answers.
+export interface JobApplicationSubmission {
   status: JobApplicationStatusEnum;
   appliedAt: Date;
 }

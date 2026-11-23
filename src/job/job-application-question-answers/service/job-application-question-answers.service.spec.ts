@@ -1,0 +1,202 @@
+import { createMock } from '@golevelup/ts-jest';
+import { BadRequestException, ConflictException } from '@nestjs/common';
+import { Test, TestingModule } from '@nestjs/testing';
+
+import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
+import { JobApplicationQuestionAnswerRepository } from '@/job/job-application-question-answers/repository';
+import { JobApplicationQuestionAnswersService } from '@/job/job-application-question-answers/service';
+import { JobApplicationEntity } from '@/job/job-application/entity';
+import { JobApplicationsService } from '@/job/job-application/service';
+import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
+import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
+import { JobApplicationStatusEnum } from '@/job/types';
+
+const JOB_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
+const JOB_APPLICATION_ID = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+const REQUIRED_QUESTION_ID = '0b6a8f0e-1d2c-4b3a-9e8f-7a6b5c4d3e2f';
+const OPTIONAL_QUESTION_ID = '9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f';
+
+const createQuestion = (
+  jobScreeningQuestionId: string,
+  isRequired: boolean,
+): JobScreeningQuestionEntity => ({
+  ...createMock<JobScreeningQuestionEntity>(),
+  jobScreeningQuestionId,
+  jobId: JOB_ID,
+  isRequired,
+  questionInputType: JobScreeningQuestionInputType.RADIO,
+  options: [{ value: 'yes' }, { value: 'no' }] as never,
+  idealAnswers: [],
+  minValue: null,
+  maxValue: null,
+});
+
+const createAnswer = (jobScreeningQuestionId: string) => ({
+  jobScreeningQuestionId,
+  answerLabel: 'Yes',
+  answerValue: 'yes',
+});
+
+describe('JobApplicationQuestionAnswersService', () => {
+  let service: JobApplicationQuestionAnswersService;
+
+  const jobApplicationQuestionAnswerRepository =
+    createMock<JobApplicationQuestionAnswerRepository>();
+  const jobApplicationsService = createMock<JobApplicationsService>();
+  const jobScreeningQuestionsService =
+    createMock<JobScreeningQuestionsService>();
+
+  const mockApplication = (status: JobApplicationStatusEnum) => {
+    const jobApplication = {
+      ...createMock<JobApplicationEntity>(),
+      jobApplicationId: JOB_APPLICATION_ID,
+      jobId: JOB_ID,
+      status,
+    };
+    jobApplicationsService.findById.mockResolvedValue(jobApplication);
+    jobApplicationsService.checkIsDraft.mockImplementation(({ status }) => {
+      if (status !== JobApplicationStatusEnum.DRAFT) {
+        throw new ConflictException('submitted');
+      }
+    });
+  };
+
+  beforeEach(async () => {
+    jest.resetAllMocks();
+
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [
+        JobApplicationQuestionAnswersService,
+        {
+          provide: JobApplicationQuestionAnswerRepository,
+          useValue: jobApplicationQuestionAnswerRepository,
+        },
+        { provide: JobApplicationsService, useValue: jobApplicationsService },
+        {
+          provide: JobScreeningQuestionsService,
+          useValue: jobScreeningQuestionsService,
+        },
+      ],
+    }).compile();
+
+    service = module.get(JobApplicationQuestionAnswersService);
+    mockApplication(JobApplicationStatusEnum.DRAFT);
+    jobScreeningQuestionsService.findByJobId.mockResolvedValue([
+      createQuestion(REQUIRED_QUESTION_ID, true),
+      createQuestion(OPTIONAL_QUESTION_ID, false),
+    ]);
+    jobApplicationQuestionAnswerRepository.findByQuestionIds.mockResolvedValue(
+      [],
+    );
+    jobApplicationQuestionAnswerRepository.createMany.mockImplementation(
+      (data) =>
+        Promise.resolve(
+          data as unknown as JobApplicationQuestionAnswerEntity[],
+        ),
+    );
+  });
+
+  describe('createMany', () => {
+    it('saves the answers and submits the application', async () => {
+      const answers = [createAnswer(REQUIRED_QUESTION_ID)];
+
+      await service.createMany({
+        jobApplicationId: JOB_APPLICATION_ID,
+        answers,
+      });
+
+      expect(
+        jobApplicationQuestionAnswerRepository.createMany,
+      ).toHaveBeenCalledWith([
+        { ...answers[0], jobApplicationId: JOB_APPLICATION_ID, isIdeal: false },
+      ]);
+      expect(jobApplicationsService.submit).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+      );
+    });
+
+    it('rejects answers to a submitted application', async () => {
+      mockApplication(JobApplicationStatusEnum.APPLIED);
+
+      await expect(
+        service.createMany({
+          jobApplicationId: JOB_APPLICATION_ID,
+          answers: [createAnswer(REQUIRED_QUESTION_ID)],
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(
+        jobApplicationQuestionAnswerRepository.createMany,
+      ).not.toHaveBeenCalled();
+      expect(jobApplicationsService.submit).not.toHaveBeenCalled();
+    });
+
+    it('rejects answers that leave a required question unanswered', async () => {
+      await expect(
+        service.createMany({
+          jobApplicationId: JOB_APPLICATION_ID,
+          answers: [createAnswer(OPTIONAL_QUESTION_ID)],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(
+        jobApplicationQuestionAnswerRepository.createMany,
+      ).not.toHaveBeenCalled();
+      expect(jobApplicationsService.submit).not.toHaveBeenCalled();
+    });
+
+    it('counts required answers saved on an earlier attempt', async () => {
+      jobApplicationQuestionAnswerRepository.findByQuestionIds.mockResolvedValue(
+        [
+          {
+            ...createMock<JobApplicationQuestionAnswerEntity>(),
+            ...createAnswer(REQUIRED_QUESTION_ID),
+          },
+        ],
+      );
+
+      await service.createMany({
+        jobApplicationId: JOB_APPLICATION_ID,
+        answers: [createAnswer(OPTIONAL_QUESTION_ID)],
+      });
+
+      expect(jobApplicationsService.submit).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+      );
+    });
+
+    it('submits without saving when every optional question is skipped', async () => {
+      jobScreeningQuestionsService.findByJobId.mockResolvedValue([
+        createQuestion(OPTIONAL_QUESTION_ID, false),
+      ]);
+
+      const result = await service.createMany({
+        jobApplicationId: JOB_APPLICATION_ID,
+        answers: [],
+      });
+
+      expect(result).toEqual([]);
+      expect(
+        jobApplicationQuestionAnswerRepository.createMany,
+      ).not.toHaveBeenCalled();
+      expect(jobApplicationsService.submit).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+      );
+    });
+  });
+
+  describe('create', () => {
+    it('rejects an answer to a submitted application', async () => {
+      mockApplication(JobApplicationStatusEnum.SHORTLISTED);
+
+      await expect(
+        service.create({
+          jobApplicationId: JOB_APPLICATION_ID,
+          ...createAnswer(REQUIRED_QUESTION_ID),
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(
+        jobApplicationQuestionAnswerRepository.create,
+      ).not.toHaveBeenCalled();
+    });
+  });
+});

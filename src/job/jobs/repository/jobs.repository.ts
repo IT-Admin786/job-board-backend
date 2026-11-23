@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 
+import { EmailEntity } from '@/auth/emails/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   FindJobDto,
@@ -334,6 +335,34 @@ export class JobRepository {
       ...job,
       applicantsCount: Number(applicantsCountRaw?.applicantsCount ?? 0),
     };
+  }
+
+  // Matched on the contact or on any of its emails, since an application
+  // submitted without signing in has no contactId.
+  async hasContactApplied(jobId: string, contactId: string) {
+    const queryBuilder = this.repository.manager.createQueryBuilder(
+      JobApplicationEntity,
+      'jobApplication',
+    );
+
+    const contactEmails = queryBuilder
+      .subQuery()
+      .select('LOWER(email.email)')
+      .from(EmailEntity, 'email')
+      .where('email.contactId = :contactId')
+      .andWhere('email.deletedAt IS NULL')
+      .getQuery();
+
+    return queryBuilder
+      .where('jobApplication.jobId = :jobId', { jobId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      })
+      .andWhere(
+        `(jobApplication.contactId = :contactId OR LOWER(jobApplication.email) IN ${contactEmails})`,
+        { contactId },
+      )
+      .getExists();
   }
 
   async findSimilar(job: JobEntity, limit: number = 3) {

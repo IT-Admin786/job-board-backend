@@ -119,6 +119,10 @@ export class JobsService {
     return { ...job, similarJobs };
   }
 
+  async hasContactApplied(jobId: string, contactId: string) {
+    return this.jobRepository.hasContactApplied(jobId, contactId);
+  }
+
   // The job as candidates would see it, whatever its status, for its employer.
   async findEmployerJobPreview(
     employer: ContactEntity,

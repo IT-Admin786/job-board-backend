@@ -19,6 +19,7 @@ import {
   FindOneJobApplication,
   JobApplicationConflictInput,
   JobApplicationStatusUpdate,
+  JobApplicationSubmission,
   RecentApplicantSortByEnum,
   SortOrderEnum,
   UpdateCandidateFieldsInput,
@@ -480,6 +481,10 @@ export class JobApplicationRepository {
       },
       withDeleted,
     });
+  }
+
+  async submit(jobApplicationId: string, submission: JobApplicationSubmission) {
+    return this.repository.update({ jobApplicationId }, submission);
   }
 
   async updateStatus(

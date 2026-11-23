@@ -1,20 +1,25 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
   FindJobPublicDto,
   FindSimilarJobsDto,
-  JobPublicDetailResponseDto,
+  JobPublicDetailWithApplicationResponseDto,
   JobResponseDto,
 } from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
-import { JobDetail } from '@/job/jobs/types';
+import { JobPublicDetail } from '@/job/jobs/types';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
   SlugParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import {
+  CurrentContact,
+  OptionalContactAuth,
+} from '@/shared/modules/authentication/decorator';
 
 @Controller('jobs')
 @ApiTags('Jobs Public')
@@ -27,20 +32,25 @@ export class JobsPublicController {
   }
 
   @Get(':slug')
+  @OptionalContactAuth()
   @ApiOperation({ summary: 'Find job details based on job slug' })
   @ApiSuccessResponse(
-    JobPublicDetailResponseDto,
+    JobPublicDetailWithApplicationResponseDto,
     'Job details found successfully',
   )
   async findBySlug(
     @SlugParam('slug') slug: string,
-  ): Promise<ApiResponseDto<JobDetail>> {
+    @CurrentContact() contact: ContactEntity | null,
+  ): Promise<ApiResponseDto<JobPublicDetail>> {
     const job = await this.jobService.findBySlugPublic(slug);
+    const isApplied = contact
+      ? await this.jobService.hasContactApplied(job.jobId, contact.contactId)
+      : false;
 
     return {
       success: true,
       message: 'Job details found successfully',
-      data: job,
+      data: { ...job, isApplied },
     };
   }
 

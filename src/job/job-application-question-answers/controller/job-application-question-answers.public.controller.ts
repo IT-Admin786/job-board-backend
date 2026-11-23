@@ -74,21 +74,7 @@ export class JobApplicationQuestionAnswersPublicController {
     return {
       success: true,
       message: 'Screening answers saved',
-      data: jobApplicationQuestionAnswers.map(
-        ({
-          jobApplicationQuestionAnswerId,
-          jobApplicationId,
-          jobScreeningQuestionId,
-          answerLabel,
-          answerValue,
-        }) => ({
-          jobApplicationQuestionAnswerId,
-          jobApplicationId,
-          jobScreeningQuestionId,
-          answerLabel,
-          answerValue,
-        }),
-      ),
+      data: jobApplicationQuestionAnswers,
       total: jobApplicationQuestionAnswers.length,
     };
   }

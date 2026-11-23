@@ -1,5 +1,5 @@
 import { ApiProperty, OmitType } from '@nestjs/swagger';
-import { ArrayMinSize, IsArray, ValidateNested } from 'class-validator';
+import { IsArray, ValidateNested } from 'class-validator';
 
 import { JsonNested, UuidField } from '@/shared/decorators';
 import { CreateJobApplicationQuestionAnswerDto } from './create-job-application-question-answer.dto';
@@ -18,10 +18,10 @@ export class CreateManyJobApplicationQuestionAnswersDto {
 
   @ApiProperty({
     type: [CreateJobApplicationQuestionAnswerItemDto],
-    description: 'Answers to save. Send one answer per checked option',
+    description:
+      'Answers to save. Send one answer per checked option. Saving them submits the application, so send an empty list when every optional question is skipped',
   })
   @IsArray()
-  @ArrayMinSize(1)
   @ValidateNested({ each: true })
   @JsonNested(() => CreateJobApplicationQuestionAnswerItemDto)
   answers: CreateJobApplicationQuestionAnswerItemDto[];

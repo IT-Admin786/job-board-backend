@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import {
   JobScreeningQuestionInputType,
@@ -86,7 +85,7 @@ export class JobScreeningQuestionsService {
     await this.checkJobAccess(dto.jobId, owner);
 
     if (dto.jobScreeningQuestionTypeId) {
-      await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+      await this.checkQuestionTypes([dto.jobScreeningQuestionTypeId]);
     }
 
     await this.checkExistingJobScreeningQuestion({
@@ -119,15 +118,11 @@ export class JobScreeningQuestionsService {
 
     await this.checkJobAccess(jobId, owner);
 
-    const questionTypeIds = new Set(
+    await this.checkQuestionTypes(
       questions.flatMap(({ jobScreeningQuestionTypeId }) =>
         jobScreeningQuestionTypeId ? [jobScreeningQuestionTypeId] : [],
       ),
     );
-
-    for (const jobScreeningQuestionTypeId of questionTypeIds) {
-      await this.checkQuestionType(jobScreeningQuestionTypeId);
-    }
 
     const wordings = questions.map(({ question }) => question);
 
@@ -184,7 +179,7 @@ export class JobScreeningQuestionsService {
       dto.jobScreeningQuestionTypeId !==
         jobScreeningQuestion.jobScreeningQuestionTypeId
     ) {
-      await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+      await this.checkQuestionTypes([dto.jobScreeningQuestionTypeId]);
     }
 
     if (dto.question) {
@@ -326,17 +321,21 @@ export class JobScreeningQuestionsService {
 
   // The type is only a reference to the template the question was created
   // from, but new questions can't point at an inactive one.
-  async checkQuestionType(jobScreeningQuestionTypeId: string) {
-    let jobScreeningQuestionType: JobScreeningQuestionTypeEntity | undefined;
+  async checkQuestionTypes(jobScreeningQuestionTypeIds: string[]) {
+    const uniqueIds = [...new Set(jobScreeningQuestionTypeIds)];
 
-    await handleForeignKeyNotFound(async () => {
-      jobScreeningQuestionType =
-        await this.jobScreeningQuestionTypesService.findById(
-          jobScreeningQuestionTypeId,
-        );
-    }, 'Screening question type not found');
+    if (uniqueIds.length === 0) {
+      return;
+    }
 
-    if (jobScreeningQuestionType?.deactivatedAt) {
+    const jobScreeningQuestionTypes =
+      await this.jobScreeningQuestionTypesService.findByIds(uniqueIds);
+
+    if (jobScreeningQuestionTypes.length !== uniqueIds.length) {
+      throw new BadRequestException('Screening question type not found');
+    }
+
+    if (jobScreeningQuestionTypes.some((type) => type.deactivatedAt)) {
       throw new BadRequestException('Screening question type is inactive');
     }
   }

@@ -66,6 +66,8 @@ export class JobApplicationQuestionAnswersService {
       'Job application not found',
     );
 
+    this.jobApplicationsService.checkIsDraft(jobApplication);
+
     // Loaded with its options and ideal answers.
     const question = await handleForeignKeyNotFound(
       async () =>
@@ -91,6 +93,8 @@ export class JobApplicationQuestionAnswersService {
     });
   }
 
+  // Saves the candidate's answers and submits the application. Optional
+  // questions can be skipped, so answers may be empty.
   async createMany(dto: CreateManyJobApplicationQuestionAnswersDto) {
     const { jobApplicationId, answers } = dto;
 
@@ -98,6 +102,8 @@ export class JobApplicationQuestionAnswersService {
       async () => await this.jobApplicationsService.findById(jobApplicationId),
       'Job application not found',
     );
+
+    this.jobApplicationsService.checkIsDraft(jobApplication);
 
     // Loaded with their options and ideal answers.
     const questions = await this.jobScreeningQuestionsService.findByJobId(
@@ -140,7 +146,7 @@ export class JobApplicationQuestionAnswersService {
     const existingAnswers =
       await this.jobApplicationQuestionAnswerRepository.findByQuestionIds(
         jobApplicationId,
-        [...new Set(answers.map((answer) => answer.jobScreeningQuestionId))],
+        [...questionsById.keys()],
       );
 
     const isAlreadyAnswered = existingAnswers.some((existingAnswer) => {
@@ -157,7 +163,31 @@ export class JobApplicationQuestionAnswersService {
       );
     }
 
-    return this.jobApplicationQuestionAnswerRepository.createMany(data);
+    // Answers saved on an earlier attempt count towards the required ones.
+    const answeredQuestionIds = new Set(
+      [...existingAnswers, ...answers].map(
+        (answer) => answer.jobScreeningQuestionId,
+      ),
+    );
+    const isRequiredUnanswered = questions.some(
+      (question) =>
+        question.isRequired &&
+        !answeredQuestionIds.has(question.jobScreeningQuestionId),
+    );
+
+    if (isRequiredUnanswered) {
+      throw new BadRequestException('Answer every required screening question');
+    }
+
+    // This call completes the application, so it is submitted once the
+    // answers are saved.
+    const savedAnswers = data.length
+      ? await this.jobApplicationQuestionAnswerRepository.createMany(data)
+      : [];
+
+    await this.jobApplicationsService.submit(jobApplicationId);
+
+    return savedAnswers;
   }
 
   // ====== Helper functions ======
