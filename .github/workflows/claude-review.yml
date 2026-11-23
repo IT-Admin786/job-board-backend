@@ -3,7 +3,9 @@ name: Claude Auto Review
 on:
   pull_request:
     types: [opened, synchronize, ready_for_review, reopened]
-
+    branches:
+      - dev
+      
 jobs:
   review:
     runs-on: ubuntu-latest
