@@ -1,13 +1,10 @@
 import { randomUUID } from 'crypto';
 import { mkdir, unlink, writeFile } from 'fs/promises';
-import { join } from 'path';
+import { extname, join } from 'path';
 import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
-import {
-  FILE_EXTENSION_BY_MIME_TYPE,
-  FILE_UPLOAD_LOCAL_STATIC_PATH,
-} from '@/shared/constants';
+import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
 import { FileStorageProvider, UploadResult } from '@/shared/types';
 
 @Injectable()
@@ -30,11 +27,9 @@ export class LocalStorageProvider implements FileStorageProvider {
     // Creates any missing folders (recursive mkdir is a no-op when they exist).
     await mkdir(join(this.basePath, folder), { recursive: true });
 
-    // Extension from the validated mime type, never the client's filename.
     // The key uses the OS separator for filesystem calls; getUrl() turns it
     // into "/" for the URL.
-    const extension = FILE_EXTENSION_BY_MIME_TYPE[file.mimetype] ?? '';
-    const key = join(folder, `${randomUUID()}${extension}`);
+    const key = join(folder, `${randomUUID()}${extname(file.originalname)}`);
 
     await writeFile(join(this.basePath, key), file.buffer);
 
@@ -53,13 +48,9 @@ export class LocalStorageProvider implements FileStorageProvider {
     return Promise.all(files.map((file) => this.upload(file, folder)));
   }
 
-  delete(key: string): Promise<void> {
-    return this.unlinkIfExists(join(this.basePath, key));
-  }
-
-  private async unlinkIfExists(path: string): Promise<void> {
+  async delete(key: string): Promise<void> {
     try {
-      await unlink(path);
+      await unlink(join(this.basePath, key));
     } catch (error) {
       // Deleting a file that's already gone is a no-op, not a failure -
       // callers shouldn't have to check existence before cleaning up.

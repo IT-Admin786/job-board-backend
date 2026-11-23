@@ -83,15 +83,30 @@ export class ResumeService {
     );
     const jobApplicationId = jobApplication.jobApplicationId;
 
-    // A profile resume reuses its stored file; the parser still needs the
-    // bytes, so only then is the file read back.
-    const isUpload = 'buffer' in file;
-    const metadata = isUpload
-      ? await this.fileUploadService.upload(file, FileUploadFolderEnum.RESUMES)
-      : file;
-    const buffer = isUpload
-      ? file.buffer
-      : await this.fileUploadService.readFile(file.fileUrl);
+    // A profile resume reuses its stored file's fields as-is and isn't
+    // parsed - the logged-in candidate's profile already holds their data.
+    if (!('buffer' in file)) {
+      const attachment = await this.jobAttachmentsService.create({
+        jobApplicationId,
+        ...toJobAttachmentFile(file),
+        status: ResumeParseStatusEnum.UPLOADED,
+      });
+
+      return this.buildResult(
+        jobApplicationId,
+        attachment,
+        ResumeParseStatusEnum.UPLOADED,
+        null,
+        null,
+        sessionContactId ?? null,
+        null,
+      );
+    }
+
+    const metadata = await this.fileUploadService.upload(
+      file,
+      FileUploadFolderEnum.RESUMES,
+    );
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
@@ -103,7 +118,7 @@ export class ResumeService {
       jobApplicationId,
       jobId,
       attachment,
-      buffer,
+      file.buffer,
       metadata.fileName,
       sessionContactId,
     );

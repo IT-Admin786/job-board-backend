@@ -212,11 +212,10 @@ describe('ContactDocumentsService', () => {
   });
 
   describe('getPrimaryResume', () => {
-    it('returns the stored primary resume without reading the file', async () => {
+    it('returns the stored primary resume', async () => {
       repository.findPrimaryResume.mockResolvedValue(resume);
 
       await expect(service.getPrimaryResume(contactId)).resolves.toBe(resume);
-      expect(fileUploadService.readFile).not.toHaveBeenCalled();
     });
   });
 

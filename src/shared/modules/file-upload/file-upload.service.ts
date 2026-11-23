@@ -1,12 +1,6 @@
-import { Readable } from 'stream';
-import type { ReadableStream as WebReadableStream } from 'stream/web';
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
 
-import { env } from '@/env';
-import {
-  FILE_READ_TIMEOUT_MS,
-  FILE_STORAGE_PROVIDER,
-} from '@/shared/constants';
+import { FILE_STORAGE_PROVIDER } from '@/shared/constants';
 import type {
   FileMetadata,
   FileStorageProvider,
@@ -56,59 +50,5 @@ export class FileUploadService {
 
   getUrl(key: string): Promise<string> {
     return this.provider.getUrl(key);
-  }
-
-  // Whole stored file in memory, fetched from its public URL with a timeout -
-  // only for parsing a profile resume. Reading stops as soon as maxSize is
-  // exceeded.
-  async readFile(
-    fileUrl: string,
-    maxSize: number = env.FILE_UPLOAD_MAX_SIZE,
-  ): Promise<Buffer> {
-    const stream = await this.fetchFile(
-      await this.provider.getUrl(this.provider.keyFromUrl(fileUrl)),
-      maxSize,
-    );
-
-    const chunks: Buffer[] = [];
-    let size = 0;
-
-    for await (const chunk of stream) {
-      const buffer = Buffer.from(chunk as Buffer);
-
-      size += buffer.length;
-
-      if (size > maxSize) {
-        stream.destroy();
-        throw new BadRequestException(
-          'This document is larger than the maximum allowed upload size',
-        );
-      }
-
-      chunks.push(buffer);
-    }
-
-    return Buffer.concat(chunks);
-  }
-
-  private async fetchFile(url: string, maxSize: number): Promise<Readable> {
-    const response = await fetch(url, {
-      signal: AbortSignal.timeout(FILE_READ_TIMEOUT_MS),
-    });
-
-    if (!response.ok || !response.body) {
-      throw new Error(
-        `File "${url}" could not be read (HTTP ${response.status})`,
-      );
-    }
-
-    if (Number(response.headers.get('content-length')) > maxSize) {
-      await response.body.cancel();
-      throw new BadRequestException(
-        'This document is larger than the maximum allowed upload size',
-      );
-    }
-
-    return Readable.fromWeb(response.body as WebReadableStream);
   }
 }

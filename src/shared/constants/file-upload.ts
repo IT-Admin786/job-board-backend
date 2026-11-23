@@ -25,33 +25,6 @@ export const CANDIDATE_FILE_OPTIONS = {
   matchExtension: true,
 };
 
-// Upper bound for reading a stored file back (Cloudinary URL fetch).
-export const FILE_READ_TIMEOUT_MS = 15_000;
-
-// Stored files get their extension from the validated mime type, never from
-// the client's filename - otherwise a file named "cv.html" would be served
-// from /uploads as HTML. Covers every type an upload route accepts; any
-// other type is stored without an extension (served as a download).
-export const FILE_EXTENSION_BY_MIME_TYPE: Record<string, string> = {
-  'application/pdf': '.pdf',
-  'application/msword': '.doc',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
-    '.docx',
-  'application/vnd.ms-excel': '.xls',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
-    '.pptx',
-  'application/zip': '.zip',
-  'image/jpeg': '.jpg',
-  'image/png': '.png',
-  'image/webp': '.webp',
-  'image/gif': '.gif',
-  'video/mp4': '.mp4',
-  'video/webm': '.webm',
-  'text/plain': '.txt',
-  'text/csv': '.csv',
-};
-
 // Filename extensions accepted for each candidate upload type - checked when
 // an upload sets matchExtension (see ParseFileValidations).
 export const FILE_EXTENSIONS_BY_MIME_TYPE: Record<string, string[]> = {
