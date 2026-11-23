@@ -13,6 +13,8 @@ import {
 } from '@/job/job-screening-question-types/types';
 import {
   CreateJobScreeningQuestionDto,
+  CreateManyJobScreeningQuestionsDto,
+  DeleteManyJobScreeningQuestionsDto,
   FindJobScreeningQuestionDto,
   UpdateJobScreeningQuestionDto,
 } from '@/job/job-screening-questions/dto';
@@ -107,6 +109,64 @@ export class JobScreeningQuestionsService {
       options: options?.map(({ value, label }) => ({ value, label })),
       idealAnswers: idealAnswers?.map(({ idealAnswer }) => ({ idealAnswer })),
     });
+  }
+
+  async createMany(
+    dto: CreateManyJobScreeningQuestionsDto,
+    owner?: EmployerJobOwner,
+  ) {
+    const { jobId, questions } = dto;
+
+    await this.checkJobAccess(jobId, owner);
+
+    const questionTypeIds = new Set(
+      questions.flatMap(({ jobScreeningQuestionTypeId }) =>
+        jobScreeningQuestionTypeId ? [jobScreeningQuestionTypeId] : [],
+      ),
+    );
+
+    for (const jobScreeningQuestionTypeId of questionTypeIds) {
+      await this.checkQuestionType(jobScreeningQuestionTypeId);
+    }
+
+    const wordings = questions.map(({ question }) => question);
+
+    if (new Set(wordings).size !== wordings.length) {
+      throw new BadRequestException('Questions must be unique');
+    }
+
+    const existingQuestions =
+      await this.jobScreeningQuestionRepository.findByQuestions(
+        jobId,
+        wordings,
+      );
+
+    if (existingQuestions.length > 0) {
+      throw new ConflictException(
+        `This question is already added to the job: ${existingQuestions[0].question}`,
+      );
+    }
+
+    // Item ids mean nothing on a new question, so only the values are kept.
+    const data = questions.map(({ options, idealAnswers, ...question }) => {
+      this.validateAnswerValues(question.questionInputType, {
+        options,
+        idealAnswers,
+        minValue: question.minValue,
+        maxValue: question.maxValue,
+      });
+
+      return {
+        ...question,
+        jobId,
+        options: options?.map(({ value, label }) => ({ value, label })),
+        idealAnswers: idealAnswers?.map(({ idealAnswer }) => ({
+          idealAnswer,
+        })),
+      };
+    });
+
+    return this.jobScreeningQuestionRepository.createMany(data);
   }
 
   async update(
@@ -211,6 +271,27 @@ export class JobScreeningQuestionsService {
   async delete(jobScreeningQuestionId: string, owner?: EmployerJobOwner) {
     await this.findById(jobScreeningQuestionId, owner);
     return this.jobScreeningQuestionRepository.delete(jobScreeningQuestionId);
+  }
+
+  // Every id must be found, and on the owner's jobs, or nothing is deleted.
+  async deleteMany(
+    dto: DeleteManyJobScreeningQuestionsDto,
+    owner?: EmployerJobOwner,
+  ) {
+    const jobScreeningQuestionIds = [...new Set(dto.jobScreeningQuestionIds)];
+    const jobScreeningQuestions =
+      await this.jobScreeningQuestionRepository.findByIds(
+        jobScreeningQuestionIds,
+        owner,
+      );
+
+    if (jobScreeningQuestions.length !== jobScreeningQuestionIds.length) {
+      throw new NotFoundException('Screening question not found');
+    }
+
+    return this.jobScreeningQuestionRepository.deleteMany(
+      jobScreeningQuestionIds,
+    );
   }
 
   async restore(jobScreeningQuestionId: string) {

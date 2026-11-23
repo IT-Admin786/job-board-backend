@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { FindJobApplicationQuestionAnswerDto } from '@/job/job-application-question-answers/dto';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
@@ -83,6 +83,17 @@ export class JobApplicationQuestionAnswerRepository {
     return queryBuilder.getOne();
   }
 
+  // Answers already saved on the application for any of the given questions.
+  async findByQuestionIds(
+    jobApplicationId: string,
+    jobScreeningQuestionIds: string[],
+  ) {
+    return this.repository.findBy({
+      jobApplicationId,
+      jobScreeningQuestionId: In(jobScreeningQuestionIds),
+    });
+  }
+
   async findById(
     jobApplicationQuestionAnswerId: string,
     owner?: EmployerJobOwner,
@@ -100,6 +111,17 @@ export class JobApplicationQuestionAnswerRepository {
   async create(data: JobApplicationQuestionAnswerCreate) {
     const newJobApplicationQuestionAnswer = this.repository.create(data);
     return this.repository.save(newJobApplicationQuestionAnswer);
+  }
+
+  // Saved in one transaction, so a failed row leaves none of them behind.
+  async createMany(data: JobApplicationQuestionAnswerCreate[]) {
+    const newJobApplicationQuestionAnswers = this.repository.create(data);
+
+    return this.repository.manager.transaction((manager) =>
+      manager
+        .getRepository(JobApplicationQuestionAnswerEntity)
+        .save(newJobApplicationQuestionAnswers),
+    );
   }
 
   // ====== Helper functions ======

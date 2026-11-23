@@ -7,6 +7,8 @@ import {
 
 import {
   CreateJobApplicationQuestionAnswerDto,
+  CreateJobApplicationQuestionAnswerItemDto,
+  CreateManyJobApplicationQuestionAnswersDto,
   FindJobApplicationQuestionAnswerDto,
 } from '@/job/job-application-question-answers/dto';
 import { JobApplicationQuestionAnswerRepository } from '@/job/job-application-question-answers/repository';
@@ -89,7 +91,90 @@ export class JobApplicationQuestionAnswersService {
     });
   }
 
+  async createMany(dto: CreateManyJobApplicationQuestionAnswersDto) {
+    const { jobApplicationId, answers } = dto;
+
+    const jobApplication = await handleForeignKeyNotFound(
+      async () => await this.jobApplicationsService.findById(jobApplicationId),
+      'Job application not found',
+    );
+
+    // Loaded with their options and ideal answers.
+    const questions = await this.jobScreeningQuestionsService.findByJobId(
+      jobApplication.jobId,
+    );
+    const questionsById = new Map(
+      questions.map((question) => [question.jobScreeningQuestionId, question]),
+    );
+
+    const answerKeys = new Set<string>();
+
+    const data = answers.map((answer) => {
+      const question = questionsById.get(answer.jobScreeningQuestionId);
+
+      if (!question) {
+        throw new BadRequestException(
+          'Screening question does not belong to the job of this application',
+        );
+      }
+
+      this.validateAnswerValue(question, answer.answerValue);
+
+      const answerKey = this.getAnswerKey(question, answer);
+
+      if (answerKeys.has(answerKey)) {
+        throw new BadRequestException(
+          'A screening question is answered more than once',
+        );
+      }
+
+      answerKeys.add(answerKey);
+
+      return {
+        ...answer,
+        jobApplicationId,
+        isIdeal: this.isIdealAnswer(question, answer.answerValue),
+      };
+    });
+
+    const existingAnswers =
+      await this.jobApplicationQuestionAnswerRepository.findByQuestionIds(
+        jobApplicationId,
+        [...new Set(answers.map((answer) => answer.jobScreeningQuestionId))],
+      );
+
+    const isAlreadyAnswered = existingAnswers.some((existingAnswer) => {
+      const question = questionsById.get(existingAnswer.jobScreeningQuestionId);
+
+      return (
+        question && answerKeys.has(this.getAnswerKey(question, existingAnswer))
+      );
+    });
+
+    if (isAlreadyAnswered) {
+      throw new ConflictException(
+        'A screening question in the request is already answered',
+      );
+    }
+
+    return this.jobApplicationQuestionAnswerRepository.createMany(data);
+  }
+
   // ====== Helper functions ======
+
+  // Checkbox questions take one answer per checked option, every other type
+  // a single answer, so this key is unique per allowed answer.
+  getAnswerKey(
+    question: JobScreeningQuestionEntity,
+    answer: Pick<
+      CreateJobApplicationQuestionAnswerItemDto,
+      'jobScreeningQuestionId' | 'answerValue'
+    >,
+  ) {
+    return question.questionInputType === JobScreeningQuestionInputType.CHECKBOX
+      ? `${answer.jobScreeningQuestionId}:${answer.answerValue}`
+      : answer.jobScreeningQuestionId;
+  }
 
   validateAnswerValue(question: JobScreeningQuestionEntity, value: string) {
     const { questionInputType } = question;
