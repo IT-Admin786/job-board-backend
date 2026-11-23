@@ -1,5 +1,5 @@
 import { CreateMediaDto } from '@/blog/media/dto';
-import { MediaTypeEnum } from '@/blog/types';
+import { MediaTypeEnum } from '@/shared/types';
 
 export type MediaCreate = CreateMediaDto & {
   fileName: string;

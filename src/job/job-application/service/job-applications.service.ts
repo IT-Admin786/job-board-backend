@@ -1,12 +1,15 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   Logger,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
 
+import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
@@ -26,10 +29,12 @@ import {
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
+  ApplicationFile,
   JobApplicationConflictInput,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
+import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobsService } from '@/job/jobs/service';
@@ -52,6 +57,7 @@ export class JobApplicationsService {
     private readonly jobScreeningQuestionsService: JobScreeningQuestionsService,
     private readonly jobApplicationActivitiesService: JobApplicationActivitiesService,
     private readonly jobApplicationNotificationsService: JobApplicationNotificationsService,
+    private readonly contactDocumentsService: ContactDocumentsService,
   ) {}
 
   /**
@@ -59,11 +65,12 @@ export class JobApplicationsService {
    * field is filled in afterwards from the parsed resume — see
    * ResumeService.uploadAndParse — not supplied at creation.
    */
-  async create(jobId: string) {
+  async create(jobId: string, contactId?: string) {
     await this.findJobById(jobId);
 
     const jobApplication = await this.jobApplicationRepository.create({
       jobId,
+      contactId,
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date(),
     });
@@ -77,33 +84,58 @@ export class JobApplicationsService {
     return jobApplication;
   }
 
+  // contact is the logged-in candidate, or null/undefined for a guest.
   async saveJobApplication(
     dto: CreateJobApplicationDto,
-    resume: Express.Multer.File,
+    resume?: Express.Multer.File,
     coverLetter?: Express.Multer.File,
+    contact?: ContactEntity | null,
   ) {
-    await this.jobsService.findById(dto.jobId);
+    const { useProfileResume, coverLetterDocumentId, ...applicationDto } = dto;
+
+    await this.jobsService.findById(applicationDto.jobId);
     await this.checkForConflict({
-      jobId: dto.jobId,
-      email: dto.email,
-      primaryMobile: dto.primaryMobile,
+      jobId: applicationDto.jobId,
+      email: applicationDto.email,
+      primaryMobile: applicationDto.primaryMobile,
     });
 
-    return this.jobApplicationRepository.createPublic(
-      dto,
-      this.attachFiles.bind(this),
+    const files = await this.resolveApplicationFiles(contact, {
       resume,
       coverLetter,
+      useProfileResume,
+      coverLetterDocumentId,
+    });
+
+    if (!files.resume) {
+      throw new BadRequestException('Resume is required');
+    }
+
+    const created = await this.jobApplicationRepository.createPublic(
+      // A logged-in candidate owns the application from the start.
+      { ...applicationDto, contactId: contact?.contactId },
+      this.attachFiles.bind(this),
+      files.resume,
+      files.coverLetter,
     );
+
+    return this.findWithAttachmentsOrFail(created.jobApplicationId);
   }
 
+  // Only the logged-in candidate the application belongs to may update it.
   async updateJobApplication(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
-    resume: Express.Multer.File,
-    coverLetter?: Express.Multer.File,
+    resume: Express.Multer.File | undefined,
+    coverLetter: Express.Multer.File | undefined,
+    contact: ContactEntity,
   ) {
+    const { useProfileResume, coverLetterDocumentId, ...applicationDto } = dto;
+    dto = applicationDto;
+
     const existing = await this.findOneOrFail(jobApplicationId);
+
+    this.assertOwner(existing, contact);
 
     // The dto is partial, so check against the values the application will
     // have after the update rather than only the fields being sent.
@@ -114,12 +146,19 @@ export class JobApplicationsService {
       ignoreId: jobApplicationId,
     });
 
+    const files = await this.resolveApplicationFiles(contact, {
+      resume,
+      coverLetter,
+      useProfileResume,
+      coverLetterDocumentId,
+    });
+
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
       dto,
       this.attachFiles.bind(this),
-      resume,
-      coverLetter,
+      files.resume,
+      files.coverLetter,
     );
 
     if (!jobApplication) {
@@ -132,7 +171,7 @@ export class JobApplicationsService {
       await this.findOneOrFail(jobApplicationId),
     );
 
-    return jobApplication;
+    return this.findWithAttachmentsOrFail(jobApplicationId);
   }
 
   async countApplicants(jobId: string) {
@@ -451,12 +490,90 @@ export class JobApplicationsService {
     return job;
   }
 
-  // Uploads the given resume/cover letter, replacing any existing one, and
-  // links the created attachments onto the entity (unsaved).
+  // The resume to use: an uploaded file always wins; otherwise the logged-in
+  // candidate's primary profile resume when asked for (its stored file is
+  // reused, not copied). Used by apply and by resume autofill (ResumeService).
+  async resolveResume(
+    contact: ContactEntity | null | undefined,
+    resume: Express.Multer.File | undefined,
+    useProfileResume: boolean | undefined,
+  ): Promise<ApplicationFile | undefined> {
+    if (resume || !useProfileResume) {
+      return resume;
+    }
+
+    return this.contactDocumentsService.getPrimaryResume(
+      this.requireContact(contact).contactId,
+    );
+  }
+
+  private async resolveApplicationFiles(
+    contact: ContactEntity | null | undefined,
+    input: {
+      resume?: Express.Multer.File;
+      coverLetter?: Express.Multer.File;
+      useProfileResume?: boolean;
+      coverLetterDocumentId?: string;
+    },
+  ) {
+    const resume = await this.resolveResume(
+      contact,
+      input.resume,
+      input.useProfileResume,
+    );
+
+    let coverLetter: ApplicationFile | undefined = input.coverLetter;
+
+    if (!coverLetter && input.coverLetterDocumentId) {
+      coverLetter = await this.contactDocumentsService.getCoverLetter(
+        this.requireContact(contact).contactId,
+        input.coverLetterDocumentId,
+      );
+    }
+
+    return { resume, coverLetter };
+  }
+
+  // Applications not linked to the candidate (another candidate's, or a
+  // guest's) can't be updated by them.
+  private assertOwner(
+    application: JobApplicationEntity,
+    contact: ContactEntity,
+  ) {
+    if (application.contactId !== contact.contactId) {
+      throw new ForbiddenException('You can only update your own applications');
+    }
+  }
+
+  private async findWithAttachmentsOrFail(jobApplicationId: string) {
+    const jobApplication =
+      await this.jobApplicationRepository.findByIdWithAttachments(
+        jobApplicationId,
+      );
+
+    if (!jobApplication) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    return jobApplication;
+  }
+
+  private requireContact(contact: ContactEntity | null | undefined) {
+    if (!contact) {
+      throw new UnauthorizedException(
+        'Log in to use documents from your profile',
+      );
+    }
+
+    return contact;
+  }
+
+  // Uploads (or reuses) the given resume/cover letter, replacing any existing
+  // one, and links the created attachments onto the entity (unsaved).
   private async attachFiles(
     jobApplication: JobApplicationEntity,
-    resume?: Express.Multer.File,
-    coverLetter?: Express.Multer.File,
+    resume?: ApplicationFile,
+    coverLetter?: ApplicationFile,
   ) {
     if (resume) {
       jobApplication.resumeId = await this.replaceAttachment(
@@ -482,7 +599,7 @@ export class JobApplicationsService {
   private async replaceAttachment(
     jobApplicationId: string,
     currentAttachmentId: string | null,
-    file: Express.Multer.File,
+    file: ApplicationFile,
     folder: FileUploadFolderEnum,
   ) {
     const newAttachmentId = await this.uploadAttachment(
@@ -504,21 +621,21 @@ export class JobApplicationsService {
 
   private async uploadAttachment(
     jobApplicationId: string,
-    file: Express.Multer.File,
+    file: ApplicationFile,
     folder: FileUploadFolderEnum,
   ) {
-    const uploadResult = await this.fileUploadService.upload(file, folder);
+    const metadata =
+      'buffer' in file
+        ? await this.fileUploadService.upload(file, folder)
+        : file;
 
-    if (!uploadResult.url) {
+    if (!metadata.fileUrl) {
       return null;
     }
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
-      name: file.originalname,
-      attachmentUrl: uploadResult.url,
-      mimeType: uploadResult.mimeType,
-      size: uploadResult.size,
+      ...toJobAttachmentFile(metadata),
       status: ResumeParseStatusEnum.UPLOADED,
     });
 

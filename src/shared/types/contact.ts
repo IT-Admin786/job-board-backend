@@ -25,3 +25,11 @@ export enum ContactImportRoleEnum {
   CANDIDATE = 'candidate',
   EMPLOYER = 'employer',
 }
+
+// Kind of file a candidate keeps on their profile (auth.contact_documents).
+export enum ContactDocumentTypeEnum {
+  RESUME = 'RESUME',
+  COVER_LETTER = 'COVER_LETTER',
+  CERTIFICATE = 'CERTIFICATE',
+  OTHER = 'OTHER',
+}

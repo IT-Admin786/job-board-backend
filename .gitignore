@@ -8,6 +8,8 @@
 /uploads
 /public
 
+# Private candidate uploads
+
 # Logs
 logs
 *.log

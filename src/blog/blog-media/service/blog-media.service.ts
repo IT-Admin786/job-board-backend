@@ -8,9 +8,8 @@ import {
   BlogMediaSync,
 } from '@/blog/blog-media/types';
 import { MediaService } from '@/blog/media/service';
-import { MediaTypeEnum } from '@/blog/types';
 import { FileUploadService } from '@/shared/modules';
-import { FileUploadFolderEnum } from '@/shared/types';
+import { FileUploadFolderEnum, MediaTypeEnum } from '@/shared/types';
 
 @Injectable()
 export class BlogMediaService {
@@ -61,12 +60,12 @@ export class BlogMediaService {
     const sync: BlogMediaSync = { contentMediaIds };
 
     if (featuredImage) {
-      const { url } = await this.fileUploadService.upload(
+      const { fileUrl } = await this.fileUploadService.upload(
         featuredImage,
         FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
       );
 
-      return { sync, featuredImageUrl: url };
+      return { sync, featuredImageUrl: fileUrl };
     }
 
     if (featuredMedia) {

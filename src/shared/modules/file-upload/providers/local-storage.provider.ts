@@ -24,6 +24,7 @@ export class LocalStorageProvider implements FileStorageProvider {
     file: Express.Multer.File,
     folder: string,
   ): Promise<UploadResult> {
+    // Creates any missing folders (recursive mkdir is a no-op when they exist).
     await mkdir(join(this.basePath, folder), { recursive: true });
 
     // The key uses the OS separator for filesystem calls; getUrl() turns it

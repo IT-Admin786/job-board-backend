@@ -5,6 +5,7 @@ import { PreferredContactMethod } from '@/job/job-application/types';
 import { CreatePublicJobEducationDto } from '@/job/job-educations/dto';
 import { CreatePublicJobEmploymentHistoryDto } from '@/job/job-employment-histories/dto';
 import {
+  BooleanField,
   EmailField,
   GenderField,
   JsonNested,
@@ -128,4 +129,20 @@ export class CreateJobApplicationDto {
   @ValidateNested({ each: true })
   @JsonNested(() => CreatePublicJobCertificationDto)
   certifications?: CreatePublicJobCertificationDto[];
+
+  // Profile documents - only for a logged-in candidate. An uploaded file
+  // always takes precedence over these.
+  @BooleanField({
+    description:
+      "Use the logged-in candidate's active profile resume instead of uploading one",
+    example: true,
+    optional: true,
+  })
+  useProfileResume?: boolean;
+
+  @UuidField({
+    description: "One of the logged-in candidate's saved cover letters",
+    optional: true,
+  })
+  coverLetterDocumentId?: string;
 }

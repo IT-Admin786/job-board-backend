@@ -185,7 +185,7 @@ export class DataImportsService implements OnApplicationBootstrap {
     if (!resultFile) return null;
 
     try {
-      const { url } = await this.fileUploadService.upload(
+      const { fileUrl: url } = await this.fileUploadService.upload(
         {
           buffer: resultFile.file,
           originalname: `${dataImportId}-${name}.xlsx`,

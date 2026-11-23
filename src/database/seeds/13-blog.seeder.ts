@@ -8,7 +8,7 @@ import { BlogTagEntity } from '@/blog/blog-tags/entity';
 import { BlogEntity } from '@/blog/blogs/entity';
 import { MediaEntity } from '@/blog/media/entity';
 import { TagEntity } from '@/blog/tags/entity';
-import { BlogStatusEnum, MediaTypeEnum } from '@/blog/types';
+import { BlogStatusEnum } from '@/blog/types';
 import {
   BLOG_TAGS,
   BlogCommentSeed,
@@ -17,6 +17,7 @@ import {
 } from '@/database/data/blogs.data';
 import { slugify } from '@/database/utils/slugify';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
+import { MediaTypeEnum } from '@/shared/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const META_TITLE_SUFFIX = ' | Every Special Child';

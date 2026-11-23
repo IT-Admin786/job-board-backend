@@ -8,9 +8,9 @@ import {
 } from 'typeorm';
 
 import { BlogMediaEntity } from '@/blog/blog-media/entity';
-import { MediaTypeEnum } from '@/blog/types';
 import { NameColumn, StringColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
+import { MediaTypeEnum } from '@/shared/types';
 
 // Reusable image/video metadata. The file itself lives in the configured
 // storage provider; only its url is stored here.

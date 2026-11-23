@@ -29,3 +29,11 @@ export enum BooleanStatusEnum {
   TRUE = 'true',
   FALSE = 'false',
 }
+
+// Media category of a stored file, derived from its mime type.
+export enum MediaTypeEnum {
+  IMAGE = 'image',
+  VIDEO = 'video',
+  DOCUMENT = 'document',
+  TEXT = 'text',
+}
