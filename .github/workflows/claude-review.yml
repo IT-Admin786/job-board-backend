@@ -13,6 +13,9 @@ jobs:
       contents: read
       pull-requests: write
     steps:
+      - id: claude
+        uses: anthropics/claude-code-action@v1
+    
       - uses: actions/checkout@v6
         with:
           fetch-depth: 1
@@ -28,3 +31,9 @@ jobs:
             #${{ github.event.pull_request.number }} in ${{ github.repository }}.
           claude_args: |
             --allowedTools "Skill,mcp__github_inline_comment__create_inline_comment,Bash(gh pr comment:*),Bash(gh pr diff:*),Bash(gh pr view:*)"
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: claude-log
+          path: ${{ steps.claude.outputs.execution_file }}
