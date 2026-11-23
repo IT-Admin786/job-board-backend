@@ -104,4 +104,23 @@ export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
       },
     ],
   },
+  {
+    name: NotificationEnum.CONTACT_PASSWORD_RESET,
+    description: 'To a contact, with the link that resets their password',
+    subject: 'Reset your password',
+    html: '<p>Hi {{name}},</p><p>We received a request to reset your password. Click the link below to choose a new one. The link expires in 1 hour and can only be used once.</p><p><a href="{{resetUrl}}">Reset password</a></p><p>If you did not ask to reset your password, you can ignore this email.</p>',
+    text: 'Hi {{name}},\n\nWe received a request to reset your password. Open the link below to choose a new one. The link expires in 1 hour and can only be used once.\n\n{{resetUrl}}\n\nIf you did not ask to reset your password, you can ignore this email.',
+    variables: [
+      {
+        name: 'name',
+        type: MailTemplateVariableTypeEnum.TEXT,
+        isRequired: true,
+      },
+      {
+        name: 'resetUrl',
+        type: MailTemplateVariableTypeEnum.URL,
+        isRequired: true,
+      },
+    ],
+  },
 ];

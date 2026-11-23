@@ -39,6 +39,12 @@ export class SessionsService {
     return this.sessionRepository.findById(sessionId);
   }
 
+  // Logs the contact out everywhere (contact and employer sessions alike),
+  // e.g. after a password reset.
+  async revokeAllForContact(contactId: string) {
+    await this.sessionRepository.revokeAllForContact(contactId);
+  }
+
   async create(dto: CreateSessionDto) {
     await this.checkExistingSession(dto.refreshTokenHash);
 

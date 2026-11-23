@@ -31,9 +31,11 @@ import {
   AccessTokenResponseDto,
   AuthTokensResponseDto,
   EmailLoginDto,
+  ForgotPasswordDto,
   LoginDto,
   RefreshTokenDto,
   ResendEmailVerificationDto,
+  ResetPasswordDto,
   VerifyEmailDto,
   VerifyEmailLoginDto,
 } from '@/shared/modules/authentication/dto';
@@ -190,6 +192,50 @@ export class ContactAuthController {
       success: true,
       message: 'Logged in successfully',
       data,
+    };
+  }
+
+  // Forgot password: forgot-password emails a reset link, reset-password
+  // trades its token and a new password. forgot-password always answers the
+  // same way, so it never tells whether the email has an account.
+  @Post('forgot-password')
+  @ApiOperation({
+    summary:
+      'Email a password reset link to a contact (at most once per minute)',
+  })
+  @ApiSuccessResponseNoData(
+    'If email exists, a password reset link has been sent to it',
+  )
+  async forgotPassword(
+    @Body() forgotPasswordDto: ForgotPasswordDto,
+  ): Promise<ApiResponseDto> {
+    await this.authService.contactForgotPassword(forgotPasswordDto);
+
+    return {
+      success: true,
+      message: 'If email exists, a password reset link has been sent to it',
+    };
+  }
+
+  // Public: the token in the link already says which contact it is for.
+  // Logs the contact out everywhere, so the auth cookies are cleared too.
+  @Post('reset-password')
+  @ApiOperation({
+    summary:
+      'Set a new password with the token from the password reset link; revokes all sessions',
+  })
+  @ApiSuccessResponseNoData('Password reset successfully, please log in')
+  async resetPassword(
+    @Body() resetPasswordDto: ResetPasswordDto,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ApiResponseDto> {
+    await this.authService.contactResetPassword(resetPasswordDto);
+
+    clearAuthCookies(response, AuthSubjectEnum.CONTACT);
+
+    return {
+      success: true,
+      message: 'Password reset successfully, please log in',
     };
   }
 

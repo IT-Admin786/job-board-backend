@@ -9,3 +9,6 @@ export const AUTH_ROUTE_PREFIX = {
 
 // Lifetime of a candidate email verification link, in seconds (24 hours).
 export const EMAIL_VERIFICATION_LINK_EXPIRES_IN = 24 * 60 * 60;
+
+// Lifetime of a candidate password reset link, in seconds (1 hour).
+export const PASSWORD_RESET_LINK_EXPIRES_IN = 60 * 60;

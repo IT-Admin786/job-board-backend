@@ -18,15 +18,21 @@ import { VerificationTokensService } from '@/auth/verification-tokens/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
 import {
   ContactEmailVerificationNotification,
+  ContactPasswordResetNotification,
   LoginOtpNotification,
 } from '@/shared/modules/authentication/notifications';
-import { EmailVerificationTokenPayload } from '@/shared/modules/authentication/type';
+import {
+  EmailVerificationTokenPayload,
+  PasswordResetTokenPayload,
+} from '@/shared/modules/authentication/type';
 import { NotificationService } from '@/shared/modules/notification';
 import { VerificationTokenPurposeEnum } from '@/shared/types';
 import { AuthService } from './authentication.service';
 
 const EMAIL_VERIFICATION_SECRET = 'test-email-verification-secret-0123456789';
 const CANDIDATE_VERIFY_EMAIL_URL = 'https://jobs.example.com/verify-email';
+const PASSWORD_RESET_SECRET = 'test-password-reset-secret-0123456789abcd';
+const CANDIDATE_RESET_PASSWORD_URL = 'https://jobs.example.com/reset-password';
 
 jest.mock('@/env', () => {
   const actual = jest.requireActual<typeof import('@/env')>('@/env');
@@ -36,6 +42,8 @@ jest.mock('@/env', () => {
       ...actual.env,
       EMAIL_VERIFICATION_SECRET: 'test-email-verification-secret-0123456789',
       CANDIDATE_VERIFY_EMAIL_URL: 'https://jobs.example.com/verify-email',
+      PASSWORD_RESET_SECRET: 'test-password-reset-secret-0123456789abcd',
+      CANDIDATE_RESET_PASSWORD_URL: 'https://jobs.example.com/reset-password',
     },
   };
 });
@@ -636,6 +644,294 @@ describe('AuthService', () => {
       ).rejects.toThrow('Incorrect email or otp');
 
       expect(verificationTokensService.findLatest).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('contactForgotPassword', () => {
+    it('emails a single-use reset link bound to the requested email', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        firstName: 'Jane',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(null);
+
+      await service.contactForgotPassword({ email: 'Jane.Doe@gmail.com' });
+
+      expect(
+        verificationTokensService.deleteAllForContact,
+      ).toHaveBeenCalledWith(
+        'contact-1',
+        VerificationTokenPurposeEnum.PASSWORD_RESET,
+      );
+      expect(notificationService.send).toHaveBeenCalledWith(
+        { contactId: 'contact-1', email: 'jane.doe@gmail.com', name: 'Jane' },
+        expect.any(ContactPasswordResetNotification),
+      );
+
+      const [, notification] = notificationService.send.mock.calls[0];
+      const resetUrl = (
+        notification as ContactPasswordResetNotification
+      ).toMail({}).variables?.resetUrl as string;
+      expect(
+        resetUrl.startsWith(`${CANDIDATE_RESET_PASSWORD_URL}?token=`),
+      ).toBe(true);
+
+      const token = new URL(resetUrl).searchParams.get('token') as string;
+      const payload = await jwtService.verifyAsync<PasswordResetTokenPayload>(
+        token,
+        { secret: PASSWORD_RESET_SECRET },
+      );
+      expect(payload.sub).toBe('contact-1');
+      expect(payload.email).toBe('jane.doe@gmail.com');
+      expect(payload.purpose).toBe(VerificationTokenPurposeEnum.PASSWORD_RESET);
+      expect(verificationTokensService.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contactId: 'contact-1',
+          tokenHash: createHash('sha256').update(payload.jti).digest('hex'),
+          purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+        }),
+      );
+    });
+
+    it('does nothing for an email without an account', async () => {
+      contactsService.findOneByEmailForAuth.mockResolvedValue(null);
+
+      await service.contactForgotPassword({ email: 'nobody@gmail.com' });
+
+      expect(verificationTokensService.create).not.toHaveBeenCalled();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+
+    it('does nothing for a deactivated contact', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: new Date('2026-11-01T00:00:00.000Z'),
+        emails: [email],
+      } as ContactEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+
+      await service.contactForgotPassword({ email: 'jane.doe@gmail.com' });
+
+      expect(verificationTokensService.create).not.toHaveBeenCalled();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+
+    it('sends nothing and does not throw inside the resend cooldown', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      const lastToken = { createdAt: new Date() } as VerificationTokenEntity;
+      contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
+      verificationTokensService.findLatest.mockResolvedValue(lastToken);
+
+      await service.contactForgotPassword({ email: 'jane.doe@gmail.com' });
+
+      expect(
+        verificationTokensService.deleteAllForContact,
+      ).not.toHaveBeenCalled();
+      expect(verificationTokensService.create).not.toHaveBeenCalled();
+      expect(notificationService.send).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('contactResetPassword', () => {
+    it('sets the password, verifies the email and revokes all sessions', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      const token = await jwtService.signAsync(
+        {
+          sub: 'contact-1',
+          email: 'jane.doe@gmail.com',
+          purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+          jti: 'token-id-1',
+        },
+        { secret: PASSWORD_RESET_SECRET, expiresIn: 60 },
+      );
+      contactsService.findOneByIdForAuth.mockResolvedValue(contact);
+      verificationTokensService.consume.mockResolvedValue(true);
+
+      await service.contactResetPassword({ token, password: 'N3wS3curePass!' });
+
+      expect(verificationTokensService.consume).toHaveBeenCalledWith(
+        createHash('sha256').update('token-id-1').digest('hex'),
+        VerificationTokenPurposeEnum.PASSWORD_RESET,
+      );
+      expect(contactsService.updatePassword).toHaveBeenCalledWith(
+        'contact-1',
+        'N3wS3curePass!',
+      );
+      expect(emailsService.update).toHaveBeenCalledWith('email-1', {
+        verified: true,
+      });
+      expect(sessionsService.revokeAllForContact).toHaveBeenCalledWith(
+        'contact-1',
+      );
+    });
+
+    it('does not re-verify an email that is already verified', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: new Date('2026-11-01T00:00:00.000Z'),
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      const token = await jwtService.signAsync(
+        {
+          sub: 'contact-1',
+          email: 'jane.doe@gmail.com',
+          purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+          jti: 'token-id-1',
+        },
+        { secret: PASSWORD_RESET_SECRET, expiresIn: 60 },
+      );
+      contactsService.findOneByIdForAuth.mockResolvedValue(contact);
+      verificationTokensService.consume.mockResolvedValue(true);
+
+      await service.contactResetPassword({ token, password: 'N3wS3curePass!' });
+
+      expect(contactsService.updatePassword).toHaveBeenCalled();
+      expect(emailsService.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects an email verification token', async () => {
+      const token = await jwtService.signAsync(
+        {
+          sub: 'contact-1',
+          email: 'jane.doe@gmail.com',
+          purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+          jti: 'token-id-1',
+        },
+        { secret: EMAIL_VERIFICATION_SECRET, expiresIn: 60 },
+      );
+
+      await expect(
+        service.contactResetPassword({ token, password: 'N3wS3curePass!' }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(contactsService.findOneByIdForAuth).not.toHaveBeenCalled();
+      expect(contactsService.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('rejects an email that no longer belongs to the contact', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      const token = await jwtService.signAsync(
+        {
+          sub: 'contact-1',
+          email: 'removed@gmail.com',
+          purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+          jti: 'token-id-1',
+        },
+        { secret: PASSWORD_RESET_SECRET, expiresIn: 60 },
+      );
+      contactsService.findOneByIdForAuth.mockResolvedValue(contact);
+
+      await expect(
+        service.contactResetPassword({ token, password: 'N3wS3curePass!' }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(verificationTokensService.consume).not.toHaveBeenCalled();
+      expect(contactsService.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('rejects a deactivated contact', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: new Date('2026-11-01T00:00:00.000Z'),
+        emails: [email],
+      } as ContactEntity;
+      const token = await jwtService.signAsync(
+        {
+          sub: 'contact-1',
+          email: 'jane.doe@gmail.com',
+          purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+          jti: 'token-id-1',
+        },
+        { secret: PASSWORD_RESET_SECRET, expiresIn: 60 },
+      );
+      contactsService.findOneByIdForAuth.mockResolvedValue(contact);
+
+      await expect(
+        service.contactResetPassword({ token, password: 'N3wS3curePass!' }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(contactsService.updatePassword).not.toHaveBeenCalled();
+    });
+
+    it('rejects a link that was already used or replaced', async () => {
+      const email = {
+        emailId: 'email-1',
+        email: 'jane.doe@gmail.com',
+        verifiedAt: null,
+      } as EmailEntity;
+      const contact = {
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [email],
+      } as ContactEntity;
+      const token = await jwtService.signAsync(
+        {
+          sub: 'contact-1',
+          email: 'jane.doe@gmail.com',
+          purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+          jti: 'token-id-1',
+        },
+        { secret: PASSWORD_RESET_SECRET, expiresIn: 60 },
+      );
+      contactsService.findOneByIdForAuth.mockResolvedValue(contact);
+      verificationTokensService.consume.mockResolvedValue(false);
+
+      await expect(
+        service.contactResetPassword({ token, password: 'N3wS3curePass!' }),
+      ).rejects.toThrow(BadRequestException);
+
+      expect(contactsService.updatePassword).not.toHaveBeenCalled();
+      expect(sessionsService.revokeAllForContact).not.toHaveBeenCalled();
     });
   });
 });

@@ -23,6 +23,8 @@ export enum NotificationEnum {
   CONTACT_EMAIL_VERIFICATION = 'contact_email_verification',
   // To a contact or employer, with the one-time code that logs them in.
   LOGIN_OTP = 'login_otp',
+  // To a contact, with the link that resets their password.
+  CONTACT_PASSWORD_RESET = 'contact_password_reset',
 }
 
 // Who a notification goes to. The database channel needs contactId or
