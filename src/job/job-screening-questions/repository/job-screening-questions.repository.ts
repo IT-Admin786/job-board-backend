@@ -119,14 +119,26 @@ export class JobScreeningQuestionRepository {
 
   // All questions of a job with their options and ideal answers. Questions
   // have no order column, so they are returned in the order they were added.
-  async findByJobId(jobId: string) {
-    return this.repository
+  // With a jobApplicationId, also loads that application's answers into
+  // applicationAnswers (empty for an unanswered question).
+  async findByJobId(jobId: string, jobApplicationId?: string) {
+    const queryBuilder = this.repository
       .createQueryBuilder('jobScreeningQuestion')
       .leftJoinAndSelect('jobScreeningQuestion.options', 'option')
       .leftJoinAndSelect('jobScreeningQuestion.idealAnswers', 'idealAnswer')
       .where('jobScreeningQuestion.jobId = :jobId', { jobId })
-      .orderBy('jobScreeningQuestion.createdAt', 'ASC')
-      .getMany();
+      .orderBy('jobScreeningQuestion.createdAt', 'ASC');
+
+    if (jobApplicationId) {
+      queryBuilder.leftJoinAndSelect(
+        'jobScreeningQuestion.applicationAnswers',
+        'applicantAnswer',
+        'applicantAnswer.jobApplicationId = :jobApplicationId',
+        { jobApplicationId },
+      );
+    }
+
+    return queryBuilder.getMany();
   }
 
   // Questions an applicant answers, only on open jobs. Ideal answers and the
