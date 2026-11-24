@@ -1,19 +1,24 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
-  FindJobScreeningQuestionTemplateDto,
+  FindEmployerJobScreeningQuestionTemplateDto,
   JobScreeningQuestionTemplateDetailResponseDto,
-  JobScreeningQuestionTemplateListResponseDto,
+  JobScreeningQuestionTemplateEmployerListResponseDto,
 } from '@/job/job-screening-question-templates/dto';
 import { JobScreeningQuestionTemplatesService } from '@/job/job-screening-question-templates/service';
+import { JobsService } from '@/job/jobs/service';
 import {
   ApiPaginationResponse,
   ApiSuccessResponse,
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import { EmployerAuth } from '@/shared/modules/authentication/decorator';
+import {
+  CurrentContact,
+  EmployerAuth,
+} from '@/shared/modules/authentication/decorator';
 
 // Employer-facing. Templates are read-only here and used to prefill the
 // screening questions of a new job.
@@ -23,6 +28,7 @@ import { EmployerAuth } from '@/shared/modules/authentication/decorator';
 export class JobScreeningQuestionTemplatesPublicController {
   constructor(
     private readonly jobScreeningQuestionTemplatesService: JobScreeningQuestionTemplatesService,
+    private readonly jobsService: JobsService,
   ) {}
 
   @Get()
@@ -30,16 +36,20 @@ export class JobScreeningQuestionTemplatesPublicController {
     summary: 'Find job screening question templates based on filters',
   })
   @ApiPaginationResponse(
-    JobScreeningQuestionTemplateListResponseDto,
+    JobScreeningQuestionTemplateEmployerListResponseDto,
     'Screening question templates retrieved',
   )
   async findAll(
-    @Query() dto: FindJobScreeningQuestionTemplateDto,
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Query() dto: FindEmployerJobScreeningQuestionTemplateDto,
   ): Promise<
-    ApiPaginationResponseDto<JobScreeningQuestionTemplateListResponseDto>
+    ApiPaginationResponseDto<JobScreeningQuestionTemplateEmployerListResponseDto>
   > {
     const { data, total } =
-      await this.jobScreeningQuestionTemplatesService.findAll(dto);
+      await this.jobScreeningQuestionTemplatesService.findAllForEmployer(
+        dto,
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
+      );
 
     return {
       success: true,

@@ -104,6 +104,7 @@ export class JobApplicationQuestionAnswersService {
     );
 
     this.jobApplicationsService.checkIsDraft(jobApplication);
+    await this.jobApplicationsService.findJobOpenToApply(jobApplication.jobId);
 
     // Loaded with their options and ideal answers.
     const questions = await this.jobScreeningQuestionsService.findByJobId(

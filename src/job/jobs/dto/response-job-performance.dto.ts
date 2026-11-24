@@ -1,7 +1,17 @@
+import { ApiProperty } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
 
 import { JobStatusEnum } from '@/job/types';
 import { DateField, NumberField, StringField } from '@/shared/decorators';
+
+export class JobPerformanceSchoolResponseDto {
+  @DateField({
+    example: '2026-01-01',
+    description:
+      'when staff verified the school; null for one an employer added',
+  })
+  verifiedAt: Date | null;
+}
 
 export class JobPerformanceResponseDto {
   @StringField({ example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6' })
@@ -25,4 +35,7 @@ export class JobPerformanceResponseDto {
 
   @DateField({ example: '2026-02-01' })
   expiresAt: Date | null;
+
+  @ApiProperty({ type: JobPerformanceSchoolResponseDto, nullable: true })
+  school: JobPerformanceSchoolResponseDto | null;
 }

@@ -7,6 +7,7 @@ import {
 
 import {
   CreateJobScreeningQuestionTemplateDto,
+  FindEmployerJobScreeningQuestionTemplateDto,
   FindJobScreeningQuestionTemplateDto,
   UpdateJobScreeningQuestionTemplateDto,
 } from '@/job/job-screening-question-templates/dto';
@@ -17,6 +18,8 @@ import {
 } from '@/job/job-screening-question-templates/types';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
+import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
+import { EmployerJobOwner } from '@/job/jobs/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 @Injectable()
@@ -24,6 +27,7 @@ export class JobScreeningQuestionTemplatesService {
   constructor(
     private readonly jobScreeningQuestionTemplateRepository: JobScreeningQuestionTemplateRepository,
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
+    private readonly jobScreeningQuestionsService: JobScreeningQuestionsService,
   ) {}
 
   async findAll(dto: FindJobScreeningQuestionTemplateDto) {
@@ -31,6 +35,31 @@ export class JobScreeningQuestionTemplatesService {
       await this.jobScreeningQuestionTemplateRepository.findAll(dto);
 
     return { data: jobScreeningQuestionTemplates, total };
+  }
+
+  // Templates already on the job are flagged so they can't be added twice.
+  async findAllForEmployer(
+    dto: FindEmployerJobScreeningQuestionTemplateDto,
+    owner: EmployerJobOwner,
+  ) {
+    const { jobId, ...findDto } = dto;
+    const { data, total } = await this.findAll(findDto);
+
+    const addedQuestions = jobId
+      ? await this.jobScreeningQuestionsService.findAddedQuestions(
+          jobId,
+          data.map(({ question }) => question),
+          owner,
+        )
+      : new Set<string>();
+
+    return {
+      data: data.map((template) => ({
+        ...template,
+        isAdded: addedQuestions.has(template.question),
+      })),
+      total,
+    };
   }
 
   async findById(jobScreeningQuestionTemplateId: string) {

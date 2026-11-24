@@ -116,6 +116,26 @@ describe('JobApplicationQuestionAnswersService', () => {
       );
     });
 
+    it("rejects answers when the job's school isn't verified", async () => {
+      jobApplicationsService.findJobOpenToApply.mockRejectedValue(
+        new BadRequestException("This job isn't accepting applications yet"),
+      );
+
+      await expect(
+        service.createMany({
+          jobApplicationId: JOB_APPLICATION_ID,
+          answers: [createAnswer(REQUIRED_QUESTION_ID)],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(jobApplicationsService.findJobOpenToApply).toHaveBeenCalledWith(
+        JOB_ID,
+      );
+      expect(
+        jobApplicationQuestionAnswerRepository.createMany,
+      ).not.toHaveBeenCalled();
+      expect(jobApplicationsService.submit).not.toHaveBeenCalled();
+    });
+
     it('rejects answers to a submitted application', async () => {
       mockApplication(JobApplicationStatusEnum.APPLIED);
 

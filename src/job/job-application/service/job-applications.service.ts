@@ -66,7 +66,7 @@ export class JobApplicationsService {
    * ResumeService.uploadAndParse — not supplied at creation.
    */
   async create(jobId: string, contactId?: string) {
-    await this.findJobById(jobId);
+    await this.findJobOpenToApply(jobId);
 
     // A draft until the candidate submits it — see submitIfReady.
     return this.jobApplicationRepository.create({
@@ -85,7 +85,7 @@ export class JobApplicationsService {
   ) {
     const { useProfileResume, coverLetterDocumentId, ...applicationDto } = dto;
 
-    await this.jobsService.findById(applicationDto.jobId);
+    await this.findJobOpenToApply(applicationDto.jobId);
     await this.checkForConflict({
       jobId: applicationDto.jobId,
       email: applicationDto.email,
@@ -129,6 +129,8 @@ export class JobApplicationsService {
 
     this.checkIsDraft(existing);
     this.assertOwner(existing, contact);
+    // Checked before any file is uploaded.
+    await this.findJobOpenToApply(existing.jobId);
 
     // The dto is partial, so check against the values the application will
     // have after the update rather than only the fields being sent.
@@ -511,11 +513,16 @@ export class JobApplicationsService {
     return jobApplication;
   }
 
-  private async findJobById(jobId: string) {
+  // A job whose school staff haven't verified yet doesn't take applications.
+  // Jobs posted without a school aren't affected. Every path that submits an
+  // application checks this first - submit itself doesn't.
+  async findJobOpenToApply(jobId: string) {
     const job = await this.jobsService.findById(jobId);
 
-    if (!job) {
-      throw new NotFoundException('Job not found');
+    if (job.schoolId && !job.school?.verifiedAt) {
+      throw new BadRequestException(
+        "This job isn't accepting applications yet. Please check back later.",
+      );
     }
 
     return job;

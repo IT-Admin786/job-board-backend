@@ -351,6 +351,50 @@ describe('JobsService', () => {
     });
   });
 
+  describe('findBySlugPublic', () => {
+    const findBySlug = (job: Partial<JobEntity>) =>
+      jest.spyOn(jobRepository, 'findBySlug').mockResolvedValue({
+        applicantsCount: 0,
+        ...job,
+      } as JobEntity & {
+        applicantsCount: number;
+      });
+
+    it('returns a job at a verified school with similar jobs', async () => {
+      findBySlug({
+        jobId: 'job-1',
+        schoolId: 'school-1',
+        school: { verifiedAt: new Date('2026-01-01') } as SchoolEntity,
+      });
+      jest.spyOn(jobRepository, 'findSimilar').mockResolvedValue([]);
+
+      await expect(service.findBySlugPublic('teacher')).resolves.toEqual(
+        expect.objectContaining({ jobId: 'job-1', similarJobs: [] }),
+      );
+    });
+
+    it('returns a job posted without a school', async () => {
+      findBySlug({ jobId: 'job-1', schoolId: null, school: null });
+      jest.spyOn(jobRepository, 'findSimilar').mockResolvedValue([]);
+
+      await expect(service.findBySlugPublic('teacher')).resolves.toEqual(
+        expect.objectContaining({ jobId: 'job-1' }),
+      );
+    });
+
+    it('hides a job whose school is awaiting verification', async () => {
+      findBySlug({
+        jobId: 'job-1',
+        schoolId: 'school-1',
+        school: { verifiedAt: null } as SchoolEntity,
+      });
+
+      await expect(service.findBySlugPublic('teacher')).rejects.toThrow(
+        'Job not found',
+      );
+    });
+  });
+
   describe('findEmployerJobPreview', () => {
     const employer = {
       contactId: 'contact-1',

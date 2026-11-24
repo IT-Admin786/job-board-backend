@@ -1,8 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 
-import { EmailEntity } from '@/auth/emails/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   FindJobDto,
@@ -337,34 +336,6 @@ export class JobRepository {
     };
   }
 
-  // Matched on the contact or on any of its emails, since an application
-  // submitted without signing in has no contactId.
-  async hasContactApplied(jobId: string, contactId: string) {
-    const queryBuilder = this.repository.manager.createQueryBuilder(
-      JobApplicationEntity,
-      'jobApplication',
-    );
-
-    const contactEmails = queryBuilder
-      .subQuery()
-      .select('LOWER(email.email)')
-      .from(EmailEntity, 'email')
-      .where('email.contactId = :contactId')
-      .andWhere('email.deletedAt IS NULL')
-      .getQuery();
-
-    return queryBuilder
-      .where('jobApplication.jobId = :jobId', { jobId })
-      .andWhere('jobApplication.status != :draftStatus', {
-        draftStatus: JobApplicationStatusEnum.DRAFT,
-      })
-      .andWhere(
-        `(jobApplication.contactId = :contactId OR LOWER(jobApplication.email) IN ${contactEmails})`,
-        { contactId },
-      )
-      .getExists();
-  }
-
   async findSimilar(job: JobEntity, limit: number = 3) {
     if (!job.address?.location) {
       return [];
@@ -425,6 +396,7 @@ export class JobRepository {
       .leftJoinAndSelect('job.category', 'category')
       .leftJoinAndSelect('job.profile', 'profile')
       .leftJoinAndSelect('job.address', 'address')
+      .leftJoinAndSelect('job.school', 'school')
       .leftJoinAndSelect('job.screeningQuestions', 'screeningQuestion')
       .leftJoinAndSelect('screeningQuestion.options', 'option')
       .leftJoinAndSelect('screeningQuestion.idealAnswers', 'idealAnswer')
@@ -448,7 +420,14 @@ export class JobRepository {
   async update(job: JobEntity, dto: UpdateJobDto) {
     this.repository.merge(job, dto);
     const updatedJob = await this.repository.save(job);
-    return (await this.findById(updatedJob.jobId)) || updatedJob;
+
+    const foundJob = await this.findById(updatedJob.jobId);
+
+    if (!foundJob) {
+      throw new InternalServerErrorException();
+    }
+
+    return foundJob;
   }
 
   async delete(job: JobEntity) {
@@ -537,14 +516,18 @@ export class JobRepository {
         'jobApplication.status != :draftStatus',
         { draftStatus: JobApplicationStatusEnum.DRAFT },
       )
+      .leftJoin('job.school', 'school')
       .select('job.jobId', 'jobId')
       .addSelect('job.title', 'title')
       .addSelect('job.slug', 'slug')
       .addSelect('job.status', 'status')
       .addSelect('job.postedOn', 'postedOn')
       .addSelect('job.expiresAt', 'expiresAt')
+      .addSelect('school.schoolId', 'schoolId')
+      .addSelect('school.verifiedAt', 'schoolVerifiedAt')
       .addSelect('COUNT(jobApplication.jobApplicationId)', 'totalApplicants')
-      .groupBy('job.jobId');
+      .groupBy('job.jobId')
+      .addGroupBy('school.schoolId');
 
     switch (dto.sortBy) {
       case JobPerformanceSortByEnum.MOST_APPLICANTS:
@@ -568,13 +551,18 @@ export class JobRepository {
     queryBuilder.offset((page - 1) * limit).limit(limit);
 
     const rows = await queryBuilder.getRawMany<
-      Omit<JobPerformance, 'totalApplicants'> & { totalApplicants: string }
+      Omit<JobPerformance, 'totalApplicants' | 'school'> & {
+        totalApplicants: string;
+        schoolId: string | null;
+        schoolVerifiedAt: Date | null;
+      }
     >();
 
     return [
-      rows.map((row) => ({
+      rows.map(({ schoolId, schoolVerifiedAt, totalApplicants, ...row }) => ({
         ...row,
-        totalApplicants: Number(row.totalApplicants),
+        totalApplicants: Number(totalApplicants),
+        school: schoolId ? { verifiedAt: schoolVerifiedAt } : null,
       })),
       total,
     ];

@@ -185,6 +185,9 @@ export class JobEmployerResponseDto extends OmitType(JobResponseDto, [
 ] as const) {
   @ApiProperty({ type: AddressResponseDto, nullable: true })
   address: AddressResponseDto | null;
+
+  @ApiProperty({ type: SchoolResponseDto, nullable: true })
+  school: SchoolResponseDto | null;
 }
 
 export class JobPublicDetailResponseDto extends JobResponseDto {
@@ -193,13 +196,4 @@ export class JobPublicDetailResponseDto extends JobResponseDto {
 
   @ApiProperty({ example: 84 })
   applicantsCount: number;
-}
-
-export class JobPublicDetailWithApplicationResponseDto extends JobPublicDetailResponseDto {
-  @ApiProperty({
-    example: false,
-    description:
-      'Whether the signed-in candidate has submitted an application to this job. Always false without a candidate session.',
-  })
-  isApplied: boolean;
 }
