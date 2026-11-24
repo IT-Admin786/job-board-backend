@@ -38,6 +38,12 @@ export class JobScreeningQuestionTypesService {
     return jobScreeningQuestionType;
   }
 
+  async findByIds(jobScreeningQuestionTypeIds: string[]) {
+    return this.jobScreeningQuestionTypeRepository.findByIds(
+      jobScreeningQuestionTypeIds,
+    );
+  }
+
   async create(dto: CreateJobScreeningQuestionTypeDto) {
     await this.checkExistingJobScreeningQuestionType({ name: dto.name });
 

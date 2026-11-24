@@ -194,3 +194,12 @@ export class JobPublicDetailResponseDto extends JobResponseDto {
   @ApiProperty({ example: 84 })
   applicantsCount: number;
 }
+
+export class JobPublicDetailWithApplicationResponseDto extends JobPublicDetailResponseDto {
+  @ApiProperty({
+    example: false,
+    description:
+      'Whether the signed-in candidate has submitted an application to this job. Always false without a candidate session.',
+  })
+  isApplied: boolean;
+}

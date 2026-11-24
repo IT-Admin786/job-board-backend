@@ -12,6 +12,8 @@ import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreateJobScreeningQuestionDto,
+  CreateManyJobScreeningQuestionsDto,
+  DeleteManyJobScreeningQuestionsDto,
   FindJobScreeningQuestionDto,
   JobScreeningQuestionDetailResponseDto,
   JobScreeningQuestionResponseDto,
@@ -64,6 +66,54 @@ export class JobScreeningQuestionsEmployerController {
       message: 'Screening questions retrieved',
       data,
       total,
+    };
+  }
+
+  // Declared before the :jobScreeningQuestionId routes so "bulk" isn't
+  // matched as an id.
+  @Post('bulk')
+  @ApiOperation({
+    summary: "Add screening questions to the employer's job in bulk",
+  })
+  @ApiPaginationResponse(
+    JobScreeningQuestionResponseDto,
+    'Screening questions created',
+  )
+  async createMany(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Body() dto: CreateManyJobScreeningQuestionsDto,
+  ): Promise<ApiPaginationResponseDto<JobScreeningQuestionResponseDto>> {
+    const jobScreeningQuestions =
+      await this.jobScreeningQuestionsService.createMany(
+        dto,
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
+      );
+
+    return {
+      success: true,
+      message: 'Screening questions created',
+      data: jobScreeningQuestions,
+      total: jobScreeningQuestions.length,
+    };
+  }
+
+  @Delete('bulk')
+  @ApiOperation({
+    summary: "Delete screening questions from the employer's jobs in bulk",
+  })
+  @ApiSuccessResponseNoData('Screening questions deleted')
+  async deleteMany(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Body() dto: DeleteManyJobScreeningQuestionsDto,
+  ): Promise<ApiResponseDto> {
+    await this.jobScreeningQuestionsService.deleteMany(
+      dto,
+      await this.jobsService.getEmployerJobOwner(currentEmployer),
+    );
+
+    return {
+      success: true,
+      message: 'Screening questions deleted',
     };
   }
 

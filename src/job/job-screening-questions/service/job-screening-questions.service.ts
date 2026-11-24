@@ -5,7 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import {
   JobScreeningQuestionInputType,
@@ -13,6 +12,8 @@ import {
 } from '@/job/job-screening-question-types/types';
 import {
   CreateJobScreeningQuestionDto,
+  CreateManyJobScreeningQuestionsDto,
+  DeleteManyJobScreeningQuestionsDto,
   FindJobScreeningQuestionDto,
   UpdateJobScreeningQuestionDto,
 } from '@/job/job-screening-questions/dto';
@@ -36,6 +37,10 @@ export class JobScreeningQuestionsService {
     private readonly jobsService: JobsService,
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
   ) {}
+
+  async findByJobId(jobId: string) {
+    return this.jobScreeningQuestionRepository.findByJobId(jobId);
+  }
 
   async findAll(dto: FindJobScreeningQuestionDto, owner?: EmployerJobOwner) {
     const [jobScreeningQuestions, total] =
@@ -87,7 +92,7 @@ export class JobScreeningQuestionsService {
     await this.checkJobAccess(dto.jobId, owner);
 
     if (dto.jobScreeningQuestionTypeId) {
-      await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+      await this.checkQuestionTypes([dto.jobScreeningQuestionTypeId]);
     }
 
     await this.checkExistingJobScreeningQuestion({
@@ -112,6 +117,60 @@ export class JobScreeningQuestionsService {
     });
   }
 
+  async createMany(
+    dto: CreateManyJobScreeningQuestionsDto,
+    owner?: EmployerJobOwner,
+  ) {
+    const { jobId, questions } = dto;
+
+    await this.checkJobAccess(jobId, owner);
+
+    await this.checkQuestionTypes(
+      questions.flatMap(({ jobScreeningQuestionTypeId }) =>
+        jobScreeningQuestionTypeId ? [jobScreeningQuestionTypeId] : [],
+      ),
+    );
+
+    const wordings = questions.map(({ question }) => question);
+
+    if (new Set(wordings).size !== wordings.length) {
+      throw new BadRequestException('Questions must be unique');
+    }
+
+    const existingQuestions =
+      await this.jobScreeningQuestionRepository.findByQuestions(
+        jobId,
+        wordings,
+      );
+
+    if (existingQuestions.length > 0) {
+      throw new ConflictException(
+        `This question is already added to the job: ${existingQuestions[0].question}`,
+      );
+    }
+
+    // Item ids mean nothing on a new question, so only the values are kept.
+    const data = questions.map(({ options, idealAnswers, ...question }) => {
+      this.validateAnswerValues(question.questionInputType, {
+        options,
+        idealAnswers,
+        minValue: question.minValue,
+        maxValue: question.maxValue,
+      });
+
+      return {
+        ...question,
+        jobId,
+        options: options?.map(({ value, label }) => ({ value, label })),
+        idealAnswers: idealAnswers?.map(({ idealAnswer }) => ({
+          idealAnswer,
+        })),
+      };
+    });
+
+    return this.jobScreeningQuestionRepository.createMany(data);
+  }
+
   async update(
     jobScreeningQuestionId: string,
     dto: UpdateJobScreeningQuestionDto,
@@ -127,7 +186,7 @@ export class JobScreeningQuestionsService {
       dto.jobScreeningQuestionTypeId !==
         jobScreeningQuestion.jobScreeningQuestionTypeId
     ) {
-      await this.checkQuestionType(dto.jobScreeningQuestionTypeId);
+      await this.checkQuestionTypes([dto.jobScreeningQuestionTypeId]);
     }
 
     if (dto.question) {
@@ -216,6 +275,27 @@ export class JobScreeningQuestionsService {
     return this.jobScreeningQuestionRepository.delete(jobScreeningQuestionId);
   }
 
+  // Every id must be found, and on the owner's jobs, or nothing is deleted.
+  async deleteMany(
+    dto: DeleteManyJobScreeningQuestionsDto,
+    owner?: EmployerJobOwner,
+  ) {
+    const jobScreeningQuestionIds = [...new Set(dto.jobScreeningQuestionIds)];
+    const jobScreeningQuestions =
+      await this.jobScreeningQuestionRepository.findByIdsForEmployer(
+        jobScreeningQuestionIds,
+        owner,
+      );
+
+    if (jobScreeningQuestions.length !== jobScreeningQuestionIds.length) {
+      throw new NotFoundException('Screening question not found');
+    }
+
+    return this.jobScreeningQuestionRepository.deleteMany(
+      jobScreeningQuestionIds,
+    );
+  }
+
   async restore(jobScreeningQuestionId: string) {
     const jobScreeningQuestion =
       await this.jobScreeningQuestionRepository.findById(
@@ -248,17 +328,21 @@ export class JobScreeningQuestionsService {
 
   // The type is only a reference to the template the question was created
   // from, but new questions can't point at an inactive one.
-  async checkQuestionType(jobScreeningQuestionTypeId: string) {
-    let jobScreeningQuestionType: JobScreeningQuestionTypeEntity | undefined;
+  async checkQuestionTypes(jobScreeningQuestionTypeIds: string[]) {
+    const uniqueIds = [...new Set(jobScreeningQuestionTypeIds)];
 
-    await handleForeignKeyNotFound(async () => {
-      jobScreeningQuestionType =
-        await this.jobScreeningQuestionTypesService.findById(
-          jobScreeningQuestionTypeId,
-        );
-    }, 'Screening question type not found');
+    if (uniqueIds.length === 0) {
+      return;
+    }
 
-    if (jobScreeningQuestionType?.deactivatedAt) {
+    const jobScreeningQuestionTypes =
+      await this.jobScreeningQuestionTypesService.findByIds(uniqueIds);
+
+    if (jobScreeningQuestionTypes.length !== uniqueIds.length) {
+      throw new BadRequestException('Screening question type not found');
+    }
+
+    if (jobScreeningQuestionTypes.some((type) => type.deactivatedAt)) {
       throw new BadRequestException('Screening question type is inactive');
     }
   }

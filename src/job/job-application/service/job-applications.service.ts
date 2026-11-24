@@ -31,6 +31,7 @@ import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   ApplicationFile,
   JobApplicationConflictInput,
+  JobApplicationSubmission,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
@@ -67,20 +68,12 @@ export class JobApplicationsService {
   async create(jobId: string, contactId?: string) {
     await this.findJobById(jobId);
 
-    const jobApplication = await this.jobApplicationRepository.create({
+    // A draft until the candidate submits it — see submitIfReady.
+    return this.jobApplicationRepository.create({
       jobId,
+      status: JobApplicationStatusEnum.DRAFT,
       contactId,
-      status: JobApplicationStatusEnum.APPLIED,
-      appliedAt: new Date(),
     });
-
-    await this.jobApplicationActivitiesService.record({
-      jobApplicationId: jobApplication.jobApplicationId,
-      activityType: JobApplicationActivityTypeEnum.APPLIED,
-      description: 'Application received',
-    });
-
-    return jobApplication;
   }
 
   // contact is the logged-in candidate, or null/undefined for a guest.
@@ -118,7 +111,7 @@ export class JobApplicationsService {
       files.coverLetter,
     );
 
-    return this.findWithAttachmentsOrFail(created.jobApplicationId);
+    return this.submitIfReady(created);
   }
 
   // Only the logged-in candidate the application belongs to may update it.
@@ -134,6 +127,7 @@ export class JobApplicationsService {
 
     const existing = await this.findOneOrFail(jobApplicationId);
 
+    this.checkIsDraft(existing);
     this.assertOwner(existing, contact);
 
     // The dto is partial, so check against the values the application will
@@ -164,13 +158,9 @@ export class JobApplicationsService {
       throw new NotFoundException('Job-application not found');
     }
 
-    // The application already exists from the resume upload (autofill), so
-    // this update is the candidate submitting it.
-    await this.jobApplicationNotificationsService.notifySubmitted(
-      await this.findOneOrFail(jobApplicationId),
-    );
-
-    return this.findWithAttachmentsOrFail(jobApplicationId);
+    // submit() sends the submitted notification once the application is
+    // actually submitted (no screening questions left to answer).
+    return this.submitIfReady(jobApplication);
   }
 
   async countApplicants(jobId: string) {
@@ -461,6 +451,53 @@ export class JobApplicationsService {
         performedBy,
       });
     }
+  }
+
+  // Once submitted, the candidate can't change the application or its
+  // screening answers.
+  checkIsDraft(jobApplication: Pick<JobApplicationEntity, 'status'>) {
+    if (jobApplication.status !== JobApplicationStatusEnum.DRAFT) {
+      throw new ConflictException(
+        'This application is already submitted and cannot be changed',
+      );
+    }
+  }
+
+  // Marks a draft as applied. Also called by
+  // JobApplicationQuestionAnswersService once the screening answers are saved.
+  async submit(jobApplicationId: string) {
+    const submission: JobApplicationSubmission = {
+      status: JobApplicationStatusEnum.APPLIED,
+      appliedAt: new Date(),
+    };
+
+    await this.jobApplicationRepository.submit(jobApplicationId, submission);
+
+    await this.jobApplicationActivitiesService.record({
+      jobApplicationId,
+      activityType: JobApplicationActivityTypeEnum.APPLIED,
+      description: 'Application received',
+    });
+
+    await this.jobApplicationNotificationsService.notifySubmitted(
+      await this.findOneOrFail(jobApplicationId),
+    );
+
+    return submission;
+  }
+
+  // A job with screening questions keeps the application a draft until the
+  // answers are saved; one without is submitted right away.
+  private async submitIfReady(jobApplication: JobApplicationEntity) {
+    const screeningQuestions =
+      await this.jobScreeningQuestionsService.findByJobId(jobApplication.jobId);
+
+    if (screeningQuestions.length > 0) {
+      return jobApplication;
+    }
+    await this.submit(jobApplication.jobApplicationId);
+
+    return this.findWithAttachmentsOrFail(jobApplication.jobApplicationId);
   }
 
   private async findOneOrFail(jobApplicationId: string) {

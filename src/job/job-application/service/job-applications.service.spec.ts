@@ -7,6 +7,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { UpdateResult } from 'typeorm';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -28,6 +29,7 @@ import {
 import {
   ApplicationFile,
   AttachFilesFunction,
+  JobApplicationSubmission,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
@@ -69,6 +71,7 @@ const createJobApplication = (
   jobId: JOB_ID,
   resumeId: null,
   coverLetterId: null,
+  status: JobApplicationStatusEnum.DRAFT,
   contactId: OWNER_ID,
   ...overrides,
 });
@@ -109,6 +112,16 @@ describe('JobApplicationsService', () => {
       return jobApplication;
     };
 
+  // The reload after submitting sees the submitted status, as the DB would.
+  const mockSubmitOn = (jobApplication: JobApplicationEntity) =>
+    jobApplicationRepository.submit.mockImplementation(
+      (_jobApplicationId: string, submission: JobApplicationSubmission) => {
+        Object.assign(jobApplication, submission);
+
+        return Promise.resolve(createMock<UpdateResult>());
+      },
+    );
+
   const mockCreatePublic = (jobApplication: JobApplicationEntity) =>
     jobApplicationRepository.createPublic.mockImplementation(
       (
@@ -121,6 +134,7 @@ describe('JobApplicationsService', () => {
         jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
           jobApplication,
         );
+        mockSubmitOn(jobApplication);
 
         return runAttachFiles(jobApplication)(attachFiles, resume, coverLetter);
       },
@@ -138,6 +152,7 @@ describe('JobApplicationsService', () => {
         jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
           jobApplication,
         );
+        mockSubmitOn(jobApplication);
 
         return runAttachFiles(jobApplication)(attachFiles, resume, coverLetter);
       },
@@ -213,10 +228,41 @@ describe('JobApplicationsService', () => {
     service = module.get<JobApplicationsService>(JobApplicationsService);
     jobsService.findById.mockResolvedValue(mockJob);
     jobApplicationRepository.findConflicting.mockResolvedValue(null);
+    jobScreeningQuestionsService.findByJobId.mockResolvedValue([]);
   });
 
+  const expectedSubmission = {
+    status: JobApplicationStatusEnum.APPLIED,
+    appliedAt: expect.any(Date) as Date,
+  };
+
+  const expectSubmitted = () => {
+    expect(jobApplicationRepository.submit).toHaveBeenCalledWith(
+      JOB_APPLICATION_ID,
+      expectedSubmission,
+    );
+    expect(jobApplicationActivitiesService.record).toHaveBeenCalledWith({
+      jobApplicationId: JOB_APPLICATION_ID,
+      activityType: JobApplicationActivityTypeEnum.APPLIED,
+      description: 'Application received',
+    });
+  };
+
+  const expectNotSubmitted = () => {
+    expect(jobApplicationRepository.submit).not.toHaveBeenCalled();
+    expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
+    expect(
+      jobApplicationNotificationsService.notifySubmitted,
+    ).not.toHaveBeenCalled();
+  };
+
+  const mockJobHasScreeningQuestions = () =>
+    jobScreeningQuestionsService.findByJobId.mockResolvedValue([
+      createMock<JobScreeningQuestionEntity>(),
+    ]);
+
   describe('create', () => {
-    it('creates an applied job application for an existing job', async () => {
+    it('creates a draft job application for an existing job', async () => {
       const created = createJobApplication();
       jobApplicationRepository.create.mockResolvedValue(created);
 
@@ -225,15 +271,10 @@ describe('JobApplicationsService', () => {
       expect(jobsService.findById).toHaveBeenCalledWith(JOB_ID);
       expect(jobApplicationRepository.create).toHaveBeenCalledWith({
         jobId: JOB_ID,
-        status: JobApplicationStatusEnum.APPLIED,
-        appliedAt: expect.any(Date) as Date,
+        status: JobApplicationStatusEnum.DRAFT,
       });
       expect(result).toBe(created);
-      expect(jobApplicationActivitiesService.record).toHaveBeenCalledWith({
-        jobApplicationId: JOB_APPLICATION_ID,
-        activityType: JobApplicationActivityTypeEnum.APPLIED,
-        description: 'Application received',
-      });
+      expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException when the job does not exist', async () => {
@@ -404,6 +445,8 @@ describe('JobApplicationsService', () => {
         resume,
         undefined,
       );
+      expectSubmitted();
+      expect(result.status).toBe(JobApplicationStatusEnum.APPLIED);
       expect(fileUploadService.upload).toHaveBeenCalledTimes(1);
       expect(fileUploadService.upload).toHaveBeenCalledWith(
         resume,
@@ -420,6 +463,21 @@ describe('JobApplicationsService', () => {
       expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
       expect(result.resumeId).toBe('attachment-resume.pdf');
       expect(result.coverLetterId).toBeNull();
+    });
+
+    it('keeps the application a draft when the job has screening questions', async () => {
+      const jobApplication = createJobApplication();
+      mockCreatePublic(jobApplication);
+      mockSuccessfulUploads();
+      mockJobHasScreeningQuestions();
+
+      const result = await service.saveJobApplication(
+        createDto,
+        createFile('resume.pdf'),
+      );
+
+      expectNotSubmitted();
+      expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
     });
 
     it('attaches both resume and cover letter to their own folders', async () => {
@@ -538,6 +596,47 @@ describe('JobApplicationsService', () => {
       expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
     });
 
+    it('throws ConflictException when the application is already submitted', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({ status: JobApplicationStatusEnum.APPLIED }),
+      );
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          createFile('resume.pdf'),
+          undefined,
+          OWNER,
+        ),
+      ).rejects.toThrow(ConflictException);
+      expect(jobApplicationRepository.findConflicting).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expectNotSubmitted();
+    });
+
+    it('keeps the application a draft when the job has screening questions', async () => {
+      const jobApplication = createJobApplication();
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      mockUpdatePublic(jobApplication);
+      mockJobHasScreeningQuestions();
+
+      const result = await service.updateJobApplication(
+        JOB_APPLICATION_ID,
+        updateDto,
+        undefined,
+        undefined,
+        OWNER,
+      );
+
+      expect(jobScreeningQuestionsService.findByJobId).toHaveBeenCalledWith(
+        JOB_ID,
+      );
+      expectNotSubmitted();
+      expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
+    });
+
     it('checks conflicts against the stored values for fields not being updated', async () => {
       jobApplicationRepository.findById.mockResolvedValue(
         existingApplication(),
@@ -642,6 +741,7 @@ describe('JobApplicationsService', () => {
         undefined,
         undefined,
       );
+      expectSubmitted();
       expect(fileUploadService.upload).not.toHaveBeenCalled();
       expect(jobAttachmentsService.softDelete).not.toHaveBeenCalled();
       expect(result.resumeId).toBe('existing-resume');

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository, SelectQueryBuilder } from 'typeorm';
+import { In, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
@@ -69,6 +69,37 @@ export class JobScreeningQuestionRepository {
     }
 
     return queryBuilder.getOne();
+  }
+
+  // Questions of a job worded the same as any of the given ones.
+  async findByQuestions(jobId: string, questions: string[]) {
+    return this.repository.findBy({ jobId, question: In(questions) });
+  }
+
+  async findByIdsForEmployer(
+    jobScreeningQuestionIds: string[],
+    owner?: EmployerJobOwner,
+  ) {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .andWhere(
+        'jobScreeningQuestion.jobScreeningQuestionId IN (:...jobScreeningQuestionIds)',
+        { jobScreeningQuestionIds },
+      );
+
+    this.scopeToEmployer(queryBuilder, owner);
+
+    return queryBuilder.getMany();
+  }
+
+  async findByJobId(jobId: string) {
+    return this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .leftJoinAndSelect('jobScreeningQuestion.options', 'option')
+      .leftJoinAndSelect('jobScreeningQuestion.idealAnswers', 'idealAnswer')
+      .where('jobScreeningQuestion.jobId = :jobId', { jobId })
+      .orderBy('jobScreeningQuestion.createdAt', 'ASC')
+      .getMany();
   }
 
   // Used by the find-one endpoints only. update saves the entity it loads,
@@ -184,6 +215,18 @@ export class JobScreeningQuestionRepository {
     return this.repository.save(newJobScreeningQuestion);
   }
 
+  // The questions, with their options and ideal answers, are saved in one
+  // transaction, so a failed row leaves none of them behind.
+  async createMany(data: JobScreeningQuestionCreate[]) {
+    const newJobScreeningQuestions = this.repository.create(data);
+
+    return this.repository.manager.transaction((manager) =>
+      manager
+        .getRepository(JobScreeningQuestionEntity)
+        .save(newJobScreeningQuestions),
+    );
+  }
+
   // Saving the question and dropping its stale options and ideal answers
   // share one transaction. When data has options or idealAnswers, the cascade
   // saves that list and deletes the rows left out of it.
@@ -217,6 +260,12 @@ export class JobScreeningQuestionRepository {
 
   async delete(jobScreeningQuestionId: string) {
     return this.repository.softDelete({ jobScreeningQuestionId });
+  }
+
+  async deleteMany(jobScreeningQuestionIds: string[]) {
+    return this.repository.softDelete({
+      jobScreeningQuestionId: In(jobScreeningQuestionIds),
+    });
   }
 
   async restore(jobScreeningQuestionId: string) {

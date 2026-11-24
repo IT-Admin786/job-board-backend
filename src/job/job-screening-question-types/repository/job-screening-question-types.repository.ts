@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { FindJobScreeningQuestionTypeDto } from '@/job/job-screening-question-types/dto';
 import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
@@ -73,6 +73,12 @@ export class JobScreeningQuestionTypeRepository {
         jobScreeningQuestionTypeId,
       },
       withDeleted,
+    });
+  }
+
+  async findByIds(jobScreeningQuestionTypeIds: string[]) {
+    return this.repository.findBy({
+      jobScreeningQuestionTypeId: In(jobScreeningQuestionTypeIds),
     });
   }
 
