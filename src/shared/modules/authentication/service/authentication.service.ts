@@ -24,16 +24,23 @@ import { StaffsService } from '@/auth/staffs/service';
 import { VerificationTokensService } from '@/auth/verification-tokens/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
 import { env } from '@/env';
-import { EMAIL_VERIFICATION_LINK_EXPIRES_IN } from '@/shared/constants';
+import {
+  EMAIL_VERIFICATION_LINK_EXPIRY_CONFIG_KEY,
+  PASSWORD_RESET_LINK_EXPIRY_CONFIG_KEY,
+  VERIFICATION_OTP_EXPIRY_CONFIG_KEY,
+} from '@/shared/constants';
 import {
   EmailLoginDto,
+  ForgotPasswordDto,
   LoginDto,
   ResendEmailVerificationDto,
+  ResetPasswordDto,
   VerifyEmailDto,
   VerifyEmailLoginDto,
 } from '@/shared/modules/authentication/dto';
 import {
   ContactEmailVerificationNotification,
+  ContactPasswordResetNotification,
   LoginOtpNotification,
 } from '@/shared/modules/authentication/notifications';
 import {
@@ -43,6 +50,7 @@ import {
   AuthTokens,
   EmailVerificationTokenPayload,
   OauthProfile,
+  PasswordResetTokenPayload,
   RefreshTokenPayload,
 } from '@/shared/modules/authentication/type';
 import { NotificationService } from '@/shared/modules/notification';
@@ -63,6 +71,8 @@ const FAILED_OTP_ATTEMPTS =
 const INVALID_VERIFICATION_LINK =
   'This verification link is invalid or has expired, please request a new one';
 const EMAIL_ALREADY_VERIFIED = 'Email is already verified';
+const INVALID_PASSWORD_RESET_LINK =
+  'This password reset link is invalid or has expired, please request a new one';
 
 // Subjects whose tokens are backed by a row in auth.sessions.
 type SessionSubject = AuthSubjectEnum.CONTACT | AuthSubjectEnum.EMPLOYER;
@@ -287,6 +297,76 @@ export class AuthService {
       contact.contactId,
       AuthSubjectEnum.CONTACT,
     );
+  }
+
+  // Emails a password reset link to the given email. Unknown, deactivated or
+  // cooling-down requests are skipped silently, so the response never tells
+  // whether the email has an account. Contacts without a password (resume
+  // applicants, OAuth sign-ups) get a link too - it is how they set one.
+  // A new link replaces any earlier unused one.
+  async contactForgotPassword(dto: ForgotPasswordDto) {
+    // Checked before the lookup: a misconfigured server must fail the same
+    // way for every email, or the 500 would reveal which ones have accounts.
+    const config = await this.getPasswordResetConfig();
+
+    const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
+    const email = contact && this.findContactEmail(contact, dto.email);
+
+    if (!contact || !email || contact.deactivatedAt !== null) {
+      return;
+    }
+
+    if (
+      await this.isInResendCooldown(
+        contact.contactId,
+        VerificationTokenPurposeEnum.PASSWORD_RESET,
+      )
+    ) {
+      return;
+    }
+
+    await this.verificationTokensService.deleteAllForContact(
+      contact.contactId,
+      VerificationTokenPurposeEnum.PASSWORD_RESET,
+    );
+
+    await this.sendPasswordResetLink(contact, email.email, config);
+  }
+
+  // Sets the new password from the link's signed token. No login is needed:
+  // the token says which contact and which email it was issued for. The
+  // email must still belong to that contact, and each link works once.
+  // Receiving the link proves the contact owns the email, so it is marked
+  // verified. Every session is revoked, so anyone holding the old password's
+  // tokens is logged out; the contact logs in again with the new password.
+  async contactResetPassword(dto: ResetPasswordDto) {
+    const payload = await this.verifyPasswordResetToken(dto.token);
+
+    const contact = await this.contactsService.findOneByIdForAuth(payload.sub);
+    if (!contact || contact.deactivatedAt !== null) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
+    }
+
+    const email = this.findContactEmail(contact, payload.email);
+    if (!email) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
+    }
+
+    const isConsumed = await this.verificationTokensService.consume(
+      this.hashTokenId(payload.jti),
+      VerificationTokenPurposeEnum.PASSWORD_RESET,
+    );
+    if (!isConsumed) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
+    }
+
+    await this.contactsService.updatePassword(contact.contactId, dto.password);
+
+    if (!email.verifiedAt) {
+      await this.emailService.update(email.emailId, { verified: true });
+    }
+
+    await this.sessionsService.revokeAllForContact(contact.contactId);
   }
 
   async contactRefresh(
@@ -587,6 +667,9 @@ export class AuthService {
     email: string,
   ) {
     const { secret, url } = this.getEmailVerificationConfig();
+    const expiryMinutes = await this.getExpiryMinutes(
+      EMAIL_VERIFICATION_LINK_EXPIRY_CONFIG_KEY,
+    );
     const tokenId = this.createTokenId();
 
     await this.verificationTokensService.create({
@@ -594,9 +677,7 @@ export class AuthService {
       tokenHash: this.hashTokenId(tokenId),
       purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
       used: false,
-      expiresAt: new Date(
-        Date.now() + EMAIL_VERIFICATION_LINK_EXPIRES_IN * 1000,
-      ).toISOString(),
+      expiresAt: addMinutes(new Date(), expiryMinutes).toISOString(),
     });
 
     const payload: EmailVerificationTokenPayload = {
@@ -607,7 +688,7 @@ export class AuthService {
     };
     const token = await this.jwtService.signAsync(payload, {
       secret,
-      expiresIn: EMAIL_VERIFICATION_LINK_EXPIRES_IN,
+      expiresIn: expiryMinutes * 60,
     });
 
     const verifyUrl = new URL(url);
@@ -615,7 +696,10 @@ export class AuthService {
 
     await this.notificationService.send(
       { contactId: contact.contactId, email, name: contact.firstName },
-      new ContactEmailVerificationNotification(verifyUrl.toString()),
+      new ContactEmailVerificationNotification(
+        verifyUrl.toString(),
+        expiryMinutes,
+      ),
     );
   }
 
@@ -661,27 +745,126 @@ export class AuthService {
     return { secret, url };
   }
 
-  private async getExpiresAt(): Promise<Date> {
-    const otpExpirationMinutes = Number(
-      await this.systemConfigService.findActiveValueByKey(
-        'VERIFICATION_OTP_EXPIRY',
-      ),
-    );
+  // Same shape as sendEmailVerificationLink(): a signed token holding the
+  // contact id and the email, with only the hash of its jti stored.
+  private async sendPasswordResetLink(
+    contact: ContactEntity,
+    email: string,
+    {
+      secret,
+      url,
+      expiryMinutes,
+    }: { secret: string; url: string; expiryMinutes: number },
+  ) {
+    const tokenId = this.createTokenId();
 
-    if (!otpExpirationMinutes) {
-      this.logger.error('Please set VERIFICATION_OTP_EXPIRY');
-      throw new InternalServerErrorException();
+    await this.verificationTokensService.create({
+      contactId: contact.contactId,
+      tokenHash: this.hashTokenId(tokenId),
+      purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+      used: false,
+      expiresAt: addMinutes(new Date(), expiryMinutes).toISOString(),
+    });
+
+    const payload: PasswordResetTokenPayload = {
+      sub: contact.contactId,
+      email,
+      purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+      jti: tokenId,
+    };
+    const token = await this.jwtService.signAsync(payload, {
+      secret,
+      expiresIn: expiryMinutes * 60,
+    });
+
+    const resetUrl = new URL(url);
+    resetUrl.searchParams.set('token', token);
+
+    await this.notificationService.send(
+      { contactId: contact.contactId, email, name: contact.firstName },
+      new ContactPasswordResetNotification(resetUrl.toString(), expiryMinutes),
+    );
+  }
+
+  private async verifyPasswordResetToken(
+    token: string,
+  ): Promise<PasswordResetTokenPayload> {
+    const { secret } = this.getPasswordResetSecrets();
+    let payload: PasswordResetTokenPayload;
+
+    try {
+      payload = await this.jwtService.verifyAsync<PasswordResetTokenPayload>(
+        token,
+        { secret },
+      );
+    } catch {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
     }
 
     if (
-      !Number.isSafeInteger(otpExpirationMinutes) ||
-      otpExpirationMinutes < 0
+      payload.purpose !== VerificationTokenPurposeEnum.PASSWORD_RESET ||
+      !payload.sub ||
+      !payload.email ||
+      !payload.jti
     ) {
-      this.logger.error('VERIFICATION_OTP_EXPIRY must be a positive integer');
+      throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
+    }
+
+    return payload;
+  }
+
+  // Everything needed to send a link: the env settings and the expiry from
+  // system config. Read up front by contactForgotPassword(), so a
+  // misconfiguration fails before the email lookup.
+  private async getPasswordResetConfig() {
+    const { secret, url } = this.getPasswordResetSecrets();
+    const expiryMinutes = await this.getExpiryMinutes(
+      PASSWORD_RESET_LINK_EXPIRY_CONFIG_KEY,
+    );
+
+    return { secret, url, expiryMinutes };
+  }
+
+  private getPasswordResetSecrets() {
+    const secret = env.PASSWORD_RESET_SECRET;
+    const url = env.CANDIDATE_RESET_PASSWORD_URL;
+
+    if (!secret || !url) {
+      this.logger.error(
+        'Set PASSWORD_RESET_SECRET and CANDIDATE_RESET_PASSWORD_URL to send and use password reset links',
+      );
       throw new InternalServerErrorException();
     }
 
+    return { secret, url };
+  }
+
+  private async getExpiresAt(): Promise<Date> {
+    const otpExpirationMinutes = await this.getExpiryMinutes(
+      VERIFICATION_OTP_EXPIRY_CONFIG_KEY,
+    );
+
     return addMinutes(new Date(), otpExpirationMinutes);
+  }
+
+  // An expiry time in minutes from common.system_configs. Missing or invalid
+  // is a server misconfiguration, so it is logged and answered with a 500.
+  private async getExpiryMinutes(configKey: string): Promise<number> {
+    const minutes = Number(
+      await this.systemConfigService.findActiveValueByKey(configKey),
+    );
+
+    if (!minutes) {
+      this.logger.error(`Please set ${configKey}`);
+      throw new InternalServerErrorException();
+    }
+
+    if (!Number.isSafeInteger(minutes) || minutes < 0) {
+      this.logger.error(`${configKey} must be a positive integer`);
+      throw new InternalServerErrorException();
+    }
+
+    return minutes;
   }
 
   private async verifyContactPassword(dto: LoginDto): Promise<ContactEntity> {

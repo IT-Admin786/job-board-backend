@@ -1,11 +1,9 @@
-import { Body, Controller, Post, Put } from '@nestjs/common';
+import { Body, Controller, Post } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   CreateJobApplicationDto,
-  JobApplicationResponseDto,
   ResumeUploadResponseDto,
-  UpdateJobApplicationDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
@@ -14,6 +12,7 @@ import {
   ResumeService,
 } from '@/job/job-application/service';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
+import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
@@ -21,10 +20,11 @@ import {
   UploadedFileField,
   UploadFile,
   UploadFileFields,
-  UuidParam,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
+// Guest applications: create and resume autofill only. Updating an
+// application requires login - see JobApplicationsCandidateController.
 @Controller('job-applications')
 @ApiTags('Job Applications Public')
 export class JobApplicationsPublicController {
@@ -40,47 +40,25 @@ export class JobApplicationsPublicController {
   })
   async saveJobApplication(
     @Body() dto: CreateJobApplicationDto,
-    @UploadedFileField('resume') resume: Express.Multer.File,
-    @UploadedFileField('coverLetter', { fileIsRequired: false })
+    @UploadedFileField('resume', CANDIDATE_FILE_OPTIONS)
+    resume: Express.Multer.File,
+    @UploadedFileField('coverLetter', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
     coverLetter?: Express.Multer.File,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
     const application = await this.jobApplicationService.saveJobApplication(
       dto,
       resume,
       coverLetter,
+      null,
     );
 
     return {
       success: true,
       message: 'Job application saved successfully',
-      data: this.entityToResponse(application),
-    };
-  }
-
-  @Put(':jobApplicationId')
-  @ApiSuccessResponseNoData('Job Application Updated Successfully')
-  @UploadFileFields(['resume', 'coverLetter'], {
-    bodyDto: UpdateJobApplicationDto,
-  })
-  async updateJobApplication(
-    @UuidParam('jobApplicationId') jobApplicationId: string,
-    @Body() dto: UpdateJobApplicationDto,
-    @UploadedFileField('resume', { fileIsRequired: false })
-    resume: Express.Multer.File,
-    @UploadedFileField('coverLetter', { fileIsRequired: false })
-    coverLetter?: Express.Multer.File,
-  ): Promise<ApiResponseDto<JobApplicationResponseDto>> {
-    const application = await this.jobApplicationService.updateJobApplication(
-      jobApplicationId,
-      dto,
-      resume,
-      coverLetter,
-    );
-
-    return {
-      success: true,
-      message: 'Job application saved successfully',
-      data: this.entityToResponse(application),
+      data: application,
     };
   }
 
@@ -93,7 +71,7 @@ export class JobApplicationsPublicController {
   @UploadFile('resume', { bodyDto: UploadResumeDto })
   async uploadResume(
     @Body() dto: UploadResumeDto,
-    @UploadedFile() resume: Express.Multer.File,
+    @UploadedFile(CANDIDATE_FILE_OPTIONS) resume: Express.Multer.File,
   ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
     const result = await this.resumeService.uploadAndParse(dto.jobId, resume);
 
@@ -101,18 +79,6 @@ export class JobApplicationsPublicController {
       success: true,
       message: 'Resume uploaded successfully',
       data: toResumeUploadResponseDto(result),
-    };
-  }
-
-  // helper functions
-
-  entityToResponse(
-    application: JobApplicationEntity,
-  ): JobApplicationResponseDto {
-    return {
-      ...application,
-      resume: application.resume?.attachmentUrl,
-      coverLetter: application.coverLetter?.attachmentUrl,
     };
   }
 }

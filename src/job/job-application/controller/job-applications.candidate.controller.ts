@@ -1,0 +1,164 @@
+import {
+  BadRequestException,
+  Body,
+  Controller,
+  Post,
+  Put,
+} from '@nestjs/common';
+import { ApiForbiddenResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+
+import { ContactEntity } from '@/auth/contacts/entity';
+import {
+  CreateJobApplicationDto,
+  ResumeUploadResponseDto,
+  UpdateJobApplicationDto,
+  UploadResumeDto,
+} from '@/job/job-application/dto';
+import { JobApplicationEntity } from '@/job/job-application/entity';
+import {
+  JobApplicationsService,
+  ResumeService,
+} from '@/job/job-application/service';
+import { toResumeUploadResponseDto } from '@/job/job-application/utils';
+import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
+import {
+  ApiSuccessResponse,
+  ApiSuccessResponseNoData,
+  UploadedFile,
+  UploadedFileField,
+  UploadFile,
+  UploadFileFields,
+  UuidParam,
+} from '@/shared/decorators';
+import { ApiResponseDto } from '@/shared/dto';
+import {
+  ContactAuth,
+  CurrentContact,
+} from '@/shared/modules/authentication/decorator';
+
+// Applications of the logged-in candidate: linked to their account
+// (contactId), may use their profile resume / saved cover letters, and only
+// they can update them. Guests use JobApplicationsPublicController.
+@Controller('candidate/job-applications')
+@ApiTags('Job Applications Candidate')
+@ContactAuth()
+export class JobApplicationsCandidateController {
+  constructor(
+    private readonly resumeService: ResumeService,
+    private readonly jobApplicationService: JobApplicationsService,
+  ) {}
+
+  @Post()
+  @ApiOperation({
+    summary: 'Apply as the logged-in candidate',
+    description:
+      'Upload a resume, or send useProfileResume=true / coverLetterDocumentId to use saved profile documents.',
+  })
+  @ApiSuccessResponseNoData('Job Application Saved Successfully')
+  @UploadFileFields(['resume', 'coverLetter'], {
+    bodyDto: CreateJobApplicationDto,
+  })
+  async saveJobApplication(
+    @Body() dto: CreateJobApplicationDto,
+    @CurrentContact() contact: ContactEntity,
+    @UploadedFileField('resume', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
+    resume?: Express.Multer.File,
+    @UploadedFileField('coverLetter', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
+    coverLetter?: Express.Multer.File,
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
+    const application = await this.jobApplicationService.saveJobApplication(
+      dto,
+      resume,
+      coverLetter,
+      contact,
+    );
+
+    return {
+      success: true,
+      message: 'Job application saved successfully',
+      data: application,
+    };
+  }
+
+  @Put(':jobApplicationId')
+  @ApiOperation({ summary: 'Update one of my applications' })
+  @ApiForbiddenResponse({
+    description: 'The application does not belong to the logged-in candidate',
+  })
+  @ApiSuccessResponseNoData('Job Application Updated Successfully')
+  @UploadFileFields(['resume', 'coverLetter'], {
+    bodyDto: UpdateJobApplicationDto,
+  })
+  async updateJobApplication(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Body() dto: UpdateJobApplicationDto,
+    @CurrentContact() contact: ContactEntity,
+    @UploadedFileField('resume', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
+    resume?: Express.Multer.File,
+    @UploadedFileField('coverLetter', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
+    coverLetter?: Express.Multer.File,
+  ): Promise<ApiResponseDto<JobApplicationEntity>> {
+    const application = await this.jobApplicationService.updateJobApplication(
+      jobApplicationId,
+      dto,
+      resume,
+      coverLetter,
+      contact,
+    );
+
+    return {
+      success: true,
+      message: 'Job application saved successfully',
+      data: application,
+    };
+  }
+
+  @Post('resume')
+  @ApiOperation({
+    summary: 'Upload and parse a resume as the logged-in candidate',
+    description:
+      'Like POST /job-applications/resume, but the application is linked to the logged-in candidate (never to a contact matched by the resume email). Send useProfileResume=true instead of a file to parse the active profile resume.',
+  })
+  @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume uploaded successfully')
+  @UploadFile('resume', { bodyDto: UploadResumeDto })
+  async uploadResume(
+    @Body() dto: UploadResumeDto,
+    @CurrentContact() contact: ContactEntity,
+    @UploadedFile({ ...CANDIDATE_FILE_OPTIONS, fileIsRequired: false })
+    upload?: Express.Multer.File,
+  ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
+    const resume = await this.jobApplicationService.resolveResume(
+      contact,
+      upload,
+      dto.useProfileResume,
+    );
+
+    if (!resume) {
+      throw new BadRequestException('File is required');
+    }
+
+    const result = await this.resumeService.uploadAndParse(
+      dto.jobId,
+      resume,
+      contact.contactId,
+    );
+
+    return {
+      success: true,
+      message: 'Resume uploaded successfully',
+      data: toResumeUploadResponseDto(result),
+    };
+  }
+}

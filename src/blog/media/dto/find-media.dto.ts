@@ -1,8 +1,8 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum, IsOptional } from 'class-validator';
 
-import { MediaTypeEnum } from '@/blog/types';
 import { BaseFilterRequestDto } from '@/shared/dto';
+import { MediaTypeEnum } from '@/shared/types';
 
 export class FindMediaDto extends BaseFilterRequestDto {
   @ApiPropertyOptional({

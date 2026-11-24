@@ -38,6 +38,10 @@ export class JobScreeningQuestionsService {
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
   ) {}
 
+  async findByJobId(jobId: string) {
+    return this.jobScreeningQuestionRepository.findByJobId(jobId);
+  }
+
   async findAll(dto: FindJobScreeningQuestionDto, owner?: EmployerJobOwner) {
     const [jobScreeningQuestions, total] =
       await this.jobScreeningQuestionRepository.findAll(dto, owner);
@@ -59,8 +63,11 @@ export class JobScreeningQuestionsService {
     return jobScreeningQuestion;
   }
 
-  async findByJobId(jobId: string) {
-    return this.jobScreeningQuestionRepository.findByJobId(jobId);
+  async findByIds(jobScreeningQuestionIds: string[], jobApplicationId: string) {
+    return this.jobScreeningQuestionRepository.findByIds(
+      jobScreeningQuestionIds,
+      jobApplicationId,
+    );
   }
 
   async findForApplicant(jobId: string) {
@@ -275,7 +282,7 @@ export class JobScreeningQuestionsService {
   ) {
     const jobScreeningQuestionIds = [...new Set(dto.jobScreeningQuestionIds)];
     const jobScreeningQuestions =
-      await this.jobScreeningQuestionRepository.findByIds(
+      await this.jobScreeningQuestionRepository.findByIdsForEmployer(
         jobScreeningQuestionIds,
         owner,
       );

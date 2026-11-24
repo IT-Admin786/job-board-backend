@@ -12,7 +12,11 @@ import {
 export class ContactEmailVerificationNotification extends Notification {
   readonly type = NotificationEnum.CONTACT_EMAIL_VERIFICATION;
 
-  constructor(private readonly verifyUrl: string) {
+  constructor(
+    private readonly verifyUrl: string,
+    // How long the link stays valid, in minutes (from system config).
+    private readonly expiresInMinutes: number,
+  ) {
     super();
   }
 
@@ -27,6 +31,7 @@ export class ContactEmailVerificationNotification extends Notification {
       variables: {
         name: recipient.name ?? '',
         verifyUrl: this.verifyUrl,
+        expiresInMinutes: this.expiresInMinutes,
       },
     };
   }

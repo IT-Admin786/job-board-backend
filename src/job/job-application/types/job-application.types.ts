@@ -2,6 +2,7 @@ import { JobApplicationAddressEntity } from '@/job/job-application-addresses/ent
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { BaseAddressRequestWithoutLabelDto } from '@/shared/dto';
+import { FileMetadata } from '@/shared/types';
 
 // Candidate fields normalized from a parsed resume that may be persisted
 // onto a job application — see ResumeService.applyCandidateFields and
@@ -34,6 +35,8 @@ export type UpdateCandidateFieldsInput = Partial<
 // a draft until the candidate submits it.
 export interface CreateJobApplicationInput {
   jobId: string;
+  // The logged-in candidate, when there is one.
+  contactId?: string;
   status: JobApplicationStatusEnum;
 }
 
@@ -50,10 +53,13 @@ export enum PreferredContactMethod {
   BOTH = 'both',
 }
 
+// A new upload, or a profile document's already-stored file (reused as is).
+export type ApplicationFile = Express.Multer.File | FileMetadata;
+
 export type AttachFilesFunction = (
   jobApplication: JobApplicationEntity,
-  resume?: Express.Multer.File,
-  coverLetter?: Express.Multer.File,
+  resume?: ApplicationFile,
+  coverLetter?: ApplicationFile,
 ) => Promise<void>;
 
 export type CreateJobApplicationAddressFunction = (

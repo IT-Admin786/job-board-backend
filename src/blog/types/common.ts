@@ -24,13 +24,6 @@ export enum BlogCommentStatusEnum {
   REJECTED = 'rejected',
 }
 
-export enum MediaTypeEnum {
-  IMAGE = 'image',
-  VIDEO = 'video',
-  DOCUMENT = 'document',
-  TEXT = 'text',
-}
-
 // Sort orders for blog listings; popular ranks by like count.
 export enum BlogSortByEnum {
   NEWEST = 'newest',

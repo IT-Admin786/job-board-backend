@@ -92,6 +92,32 @@ await this.emailService.sendTemplate({
 
 If a provider fails, the client gets a generic `503 Failed to send email`. The sanitized reason is logged on the server.
 
+## Candidate documents storage
+
+Candidate resumes, cover letters, certificates and other documents (`/contact-documents`) use the same public storage as other uploads, under `candidates/{contactId}/{resumes|cover-letters|certificates|documents}/`. Anyone with a document's URL can open it. The API does not return `file_url`; `GET /contact-documents/:id/download` checks ownership and redirects to it.
+
+- **Local storage:** files are written under `FILE_UPLOAD_LOCAL_PATH` and served from `/uploads` as downloads (`Content-Disposition: attachment`).
+- **Cloudinary:** files are regular public uploads.
+
+### Cleanup
+
+Nothing is deleted automatically:
+
+- Deleting a document is a soft delete (`auth.contact_documents.deleted_at`). The file stays in storage.
+- Replacing a resume keeps the previous one as a non-primary record.
+- Applying with a profile document copies it as the application's own attachment, so later profile changes never affect submitted applications.
+- Hard-deleting a contact cascades its `contact_documents` rows, but not their files.
+
+To find files that are safe to remove, list the soft-deleted records (`SELECT file_url FROM auth.contact_documents WHERE deleted_at IS NOT NULL`) and delete those files from storage. Then compare the remaining `file_url` values with the files under `uploads/candidates/` to find orphans left by deleted contacts.
+
+### Migration rollback
+
+`1794900000000-contact-documents` creates `auth.contact_documents`. Reverting it **drops the table and all document records**; the stored files are left orphaned. Back up the table first:
+
+```bash
+pg_dump --table=auth.contact_documents --data-only <database> > contact_documents.sql
+```
+
 ## Deployment
 
 When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.

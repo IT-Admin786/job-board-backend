@@ -16,11 +16,13 @@ import {
   AffindaResumeParserService,
 } from '@/job/job-application/service/resume/affinda-resume-parser.service';
 import {
+  ApplicationFile,
   ResumeUploadResult,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { normalizeAffindaResumeData } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
+import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
@@ -67,24 +69,48 @@ export class ResumeService {
    * same job with the same parsed email or phone is replaced by the new one
    * (see JobApplicationsService.replaceDuplicatesAndUpdateCandidateFields).
    */
+  // sessionContactId: the logged-in candidate. Their identity always wins
+  // over the email extracted from the resume, and links the application
+  // from the start (so it stays linked even if parsing fails).
   async uploadAndParse(
     jobId: string,
-    file: Express.Multer.File,
+    file: ApplicationFile,
+    sessionContactId?: string,
   ): Promise<ResumeUploadResult> {
-    const jobApplication = await this.jobApplicationsService.create(jobId);
+    const jobApplication = await this.jobApplicationsService.create(
+      jobId,
+      sessionContactId,
+    );
     const jobApplicationId = jobApplication.jobApplicationId;
 
-    const { url } = await this.fileUploadService.upload(
+    // A profile resume reuses its stored file's fields as-is and isn't
+    // parsed - the logged-in candidate's profile already holds their data.
+    if (!('buffer' in file)) {
+      const attachment = await this.jobAttachmentsService.create({
+        jobApplicationId,
+        ...toJobAttachmentFile(file),
+        status: ResumeParseStatusEnum.UPLOADED,
+      });
+
+      return this.buildResult(
+        jobApplicationId,
+        attachment,
+        ResumeParseStatusEnum.UPLOADED,
+        null,
+        null,
+        sessionContactId ?? null,
+        null,
+      );
+    }
+
+    const metadata = await this.fileUploadService.upload(
       file,
       FileUploadFolderEnum.RESUMES,
     );
 
     const attachment = await this.jobAttachmentsService.create({
       jobApplicationId,
-      name: file.originalname,
-      attachmentUrl: url,
-      mimeType: file.mimetype,
-      size: file.size,
+      ...toJobAttachmentFile(metadata),
       status: ResumeParseStatusEnum.PARSE_PENDING,
     });
 
@@ -93,7 +119,8 @@ export class ResumeService {
       jobId,
       attachment,
       file.buffer,
-      file.originalname,
+      metadata.fileName,
+      sessionContactId,
     );
   }
 
@@ -105,6 +132,7 @@ export class ResumeService {
     attachment: UploadedAttachment,
     buffer: Buffer,
     fileName: string,
+    sessionContactId?: string,
   ): Promise<ResumeUploadResult> {
     const parseAttempts = attachment.parseAttempts + 1;
 
@@ -128,7 +156,7 @@ export class ResumeService {
         contactId,
         note: contactSyncNote,
         isNewContact,
-      } = await this.syncContact(candidate);
+      } = await this.syncContact(candidate, sessionContactId);
 
       try {
         await this.applyCandidateFields(
@@ -202,7 +230,7 @@ export class ResumeService {
         ResumeParseStatusEnum.PARSE_FAILED,
         null,
         null,
-        null,
+        sessionContactId ?? null,
         null,
       );
     }
@@ -220,11 +248,20 @@ export class ResumeService {
    * either way the reason is surfaced via ResumeUploadResult.contactSyncNote
    * rather than silently dropped.
    */
-  private async syncContact(data: NormalizedResumeData): Promise<{
+  private async syncContact(
+    data: NormalizedResumeData,
+    sessionContactId?: string,
+  ): Promise<{
     contactId: string | null;
     note: string | null;
     isNewContact: boolean;
   }> {
+    // A logged-in candidate is enriched like an email-matched contact, but
+    // the resume's email is never used to pick a (possibly different) one.
+    if (sessionContactId) {
+      return this.enrichContact(sessionContactId, data);
+    }
+
     if (!data.email) {
       return {
         contactId: null,
@@ -280,6 +317,18 @@ export class ResumeService {
       }
     }
 
+    return this.enrichContact(contact.contactId, data);
+  }
+
+  // Fills an existing contact's fields that the resume provides.
+  private async enrichContact(
+    contactId: string,
+    data: NormalizedResumeData,
+  ): Promise<{
+    contactId: string;
+    note: null;
+    isNewContact: false;
+  }> {
     const fields: ContactUpdate = {};
 
     if (data.firstName) fields.firstName = data.firstName;
@@ -290,22 +339,19 @@ export class ResumeService {
     if (dob) fields.dob = dob;
 
     try {
-      await this.contactsService.updateCandidateFields(
-        contact.contactId,
-        fields,
-      );
+      await this.contactsService.updateCandidateFields(contactId, fields);
     } catch (error) {
       // mobile/alternateMobile are unique across all contacts — a resume
       // phone number colliding with a different contact's number must not
       // fail an otherwise-successful resume upload.
       this.logger.warn(
-        `Contact enrichment failed for contact ${contact.contactId}: ${error instanceof Error ? error.message : String(error)}`,
+        `Contact enrichment failed for contact ${contactId}: ${error instanceof Error ? error.message : String(error)}`,
       );
     }
 
-    await this.syncAddress(contact.contactId, data);
+    await this.syncAddress(contactId, data);
 
-    return { contactId: contact.contactId, note: null, isNewContact: false };
+    return { contactId: contactId, note: null, isNewContact: false };
   }
 
   // Best-effort — never fails an otherwise-successful resume upload. See
