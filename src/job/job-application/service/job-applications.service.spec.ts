@@ -14,6 +14,7 @@ import { CertificationAreaTypeEntity } from '@/common/certification-area-types/e
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
+import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import {
   CreateJobApplicationDto,
   UpdateJobApplicationDto,
@@ -1058,42 +1059,123 @@ describe('JobApplicationsService', () => {
       ],
     } as unknown as JobScreeningQuestionEntity;
 
-    it("returns the job's questions in the repository order with their configuration", async () => {
+    const answer = (
+      jobScreeningQuestionId: string,
+      answerValue: string,
+      isIdeal: boolean,
+    ) =>
+      ({
+        jobApplicationQuestionAnswerId: `answer-${jobScreeningQuestionId}-${answerValue}`,
+        jobApplicationId: JOB_APPLICATION_ID,
+        jobScreeningQuestionId,
+        answerLabel: answerValue,
+        answerValue,
+        isIdeal,
+      }) as JobApplicationQuestionAnswerEntity;
+
+    it('loads the answered questions by id with their answers and scores them', async () => {
+      const yesAnswer = answer('question-1', 'yes', true);
+      const rangeAnswer = answer('question-2', '10', false);
+      const questions = [
+        { ...booleanQuestion, applicationAnswers: [yesAnswer] },
+        { ...numericQuestion, applicationAnswers: [rangeAnswer] },
+      ] as JobScreeningQuestionEntity[];
+
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
-      jobScreeningQuestionsService.findByJobId.mockResolvedValue([
-        booleanQuestion,
-        numericQuestion,
-        radioQuestion,
+      jobApplicationRepository.findQuestionAnswers.mockResolvedValue([
+        yesAnswer,
+        rangeAnswer,
       ]);
+      jobScreeningQuestionsService.findByIds.mockResolvedValue(questions);
 
       const result = await service.findApplicantScreeningAnswers(
         employer,
         JOB_APPLICATION_ID,
       );
 
-      expect(jobApplicationRepository.findById).toHaveBeenCalledWith(
+      expect(jobApplicationRepository.findQuestionAnswers).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
       );
-      expect(jobScreeningQuestionsService.findByJobId).toHaveBeenCalledWith(
-        JOB_ID,
+      expect(jobScreeningQuestionsService.findByIds).toHaveBeenCalledWith(
+        ['question-1', 'question-2'],
+        JOB_APPLICATION_ID,
       );
       expect(result).toEqual({
         jobApplicationId: JOB_APPLICATION_ID,
-        // No applicant answers are available, so nothing is evaluated.
         matchScore: {
-          percentage: null,
-          matchedQuestions: 0,
-          unmatchedQuestions: 0,
-          notEvaluatedQuestions: 3,
-          totalApplicableQuestions: 0,
+          percentage: 50,
+          matchedQuestions: 1,
+          unmatchedQuestions: 1,
+          notEvaluatedQuestions: 0,
+          totalApplicableQuestions: 2,
         },
-        questions: [booleanQuestion, numericQuestion, radioQuestion],
+        questions,
       });
     });
 
-    it('returns an empty list when the job has no screening questions', async () => {
+    it('loads a checkbox question once and matches only when all answers are ideal', async () => {
+      const checkboxQuestion = {
+        ...radioQuestion,
+        jobScreeningQuestionId: 'question-4',
+        questionInputType: JobScreeningQuestionInputType.CHECKBOX,
+      } as JobScreeningQuestionEntity;
+      const idealOption = answer('question-4', 'full_time', true);
+      const otherOption = answer('question-4', 'part_time', false);
+
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
-      jobScreeningQuestionsService.findByJobId.mockResolvedValue([]);
+      jobApplicationRepository.findQuestionAnswers.mockResolvedValue([
+        idealOption,
+        otherOption,
+      ]);
+      jobScreeningQuestionsService.findByIds.mockResolvedValue([
+        { ...checkboxQuestion, applicationAnswers: [idealOption, otherOption] },
+      ] as JobScreeningQuestionEntity[]);
+
+      const result = await service.findApplicantScreeningAnswers(
+        employer,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(jobScreeningQuestionsService.findByIds).toHaveBeenCalledWith(
+        ['question-4'],
+        JOB_APPLICATION_ID,
+      );
+      expect(result.matchScore.unmatchedQuestions).toBe(1);
+    });
+
+    it('does not evaluate an answered question without ideal answers or a range', async () => {
+      const openQuestion = {
+        ...booleanQuestion,
+        jobScreeningQuestionId: 'question-5',
+        idealAnswers: [],
+      } as unknown as JobScreeningQuestionEntity;
+      const openAnswer = answer('question-5', 'no', false);
+
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      jobApplicationRepository.findQuestionAnswers.mockResolvedValue([
+        openAnswer,
+      ]);
+      jobScreeningQuestionsService.findByIds.mockResolvedValue([
+        { ...openQuestion, applicationAnswers: [openAnswer] },
+      ] as JobScreeningQuestionEntity[]);
+
+      const result = await service.findApplicantScreeningAnswers(
+        employer,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(result.matchScore).toEqual({
+        percentage: null,
+        matchedQuestions: 0,
+        unmatchedQuestions: 0,
+        notEvaluatedQuestions: 1,
+        totalApplicableQuestions: 0,
+      });
+    });
+
+    it('returns an empty list without loading questions when nothing was answered', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      jobApplicationRepository.findQuestionAnswers.mockResolvedValue([]);
 
       await expect(
         service.findApplicantScreeningAnswers(employer, JOB_APPLICATION_ID),
@@ -1108,6 +1190,7 @@ describe('JobApplicationsService', () => {
         },
         questions: [],
       });
+      expect(jobScreeningQuestionsService.findByIds).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException when the application does not exist', async () => {
@@ -1116,7 +1199,7 @@ describe('JobApplicationsService', () => {
       await expect(
         service.findApplicantScreeningAnswers(employer, JOB_APPLICATION_ID),
       ).rejects.toThrow(NotFoundException);
-      expect(jobScreeningQuestionsService.findByJobId).not.toHaveBeenCalled();
+      expect(jobScreeningQuestionsService.findByIds).not.toHaveBeenCalled();
     });
 
     it("throws NotFoundException when the application belongs to another school's job", async () => {
@@ -1128,7 +1211,7 @@ describe('JobApplicationsService', () => {
       await expect(
         service.findApplicantScreeningAnswers(employer, JOB_APPLICATION_ID),
       ).rejects.toThrow(NotFoundException);
-      expect(jobScreeningQuestionsService.findByJobId).not.toHaveBeenCalled();
+      expect(jobScreeningQuestionsService.findByIds).not.toHaveBeenCalled();
     });
 
     it('throws NotFoundException for a draft application', async () => {
@@ -1154,7 +1237,7 @@ describe('JobApplicationsService', () => {
           JOB_APPLICATION_ID,
         ),
       ).rejects.toThrow(NotFoundException);
-      expect(jobScreeningQuestionsService.findByJobId).not.toHaveBeenCalled();
+      expect(jobScreeningQuestionsService.findByIds).not.toHaveBeenCalled();
     });
   });
 

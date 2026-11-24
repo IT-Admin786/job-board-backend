@@ -35,7 +35,6 @@ import {
 } from '@/job/job-application/types';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { toJobAttachmentFile } from '@/job/job-attachments/utils';
-import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobsService } from '@/job/jobs/service';
 import { isEmployerJobOwner } from '@/job/jobs/utils';
@@ -244,41 +243,36 @@ export class JobApplicationsService {
     };
   }
 
-  // Same school scoping as findApplicantDetails. Questions are returned as
-  // loaded, with their options and ideal answers. No applicant field is
-  // linked to a screening question, so the match score stays null until
-  // applicant answers are stored.
+  // Same school scoping as findApplicantDetails. Only questions the
+  // applicant answered are loaded, each with its options, ideal answers and
+  // the applicant's answers. A question is matched when every answer is
+  // ideal (isIdeal is set when the answer is stored).
   async findApplicantScreeningAnswers(
     employer: ContactEntity,
     jobApplicationId: string,
   ): Promise<ApplicantScreeningAnswersResponseDto> {
-    const jobApplication = await this.findEmployerApplicationOrFail(
-      employer,
-      jobApplicationId,
-    );
+    await this.findEmployerApplicationOrFail(employer, jobApplicationId);
 
-    // Revisit this logic after Muzammil pushes the tables and implementation for job applicant screening questions and applicant screening question answers.
-    const questions: (JobScreeningQuestionEntity & {
-      isMatched?: boolean;
-    })[] = await this.jobScreeningQuestionsService.findByJobId(
-      jobApplication.jobId,
-    );
+    const answers =
+      await this.jobApplicationRepository.findQuestionAnswers(jobApplicationId);
 
-    // Applicant answers are not stored, so isMatched is never set yet and
-    // both counts are 0. Once answers are persisted, set isMatched per
-    // question (true/false, or undefined when it can't be compared).
-    const { matchedQuestions, unmatchedQuestions } = questions.reduce(
-      (counts, { isMatched }) => {
-        if (isMatched === true) {
-          counts.matchedQuestions++;
-        } else if (isMatched === false) {
-          counts.unmatchedQuestions++;
-        }
+    const questions = answers.length
+      ? await this.jobScreeningQuestionsService.findByIds(
+          [...new Set(answers.map((answer) => answer.jobScreeningQuestionId))],
+          jobApplicationId,
+        )
+      : [];
 
-        return counts;
-      },
-      { matchedQuestions: 0, unmatchedQuestions: 0 },
+    // Questions without an ideal answer or numeric range are not evaluated.
+    const evaluatedQuestions = questions.filter(
+      ({ idealAnswers, minValue, maxValue }) =>
+        idealAnswers.length > 0 || minValue !== null || maxValue !== null,
     );
+    const matchedQuestions = evaluatedQuestions.filter(
+      ({ applicationAnswers }) =>
+        applicationAnswers.every(({ isIdeal }) => isIdeal),
+    ).length;
+    const unmatchedQuestions = evaluatedQuestions.length - matchedQuestions;
 
     const totalApplicableQuestions = matchedQuestions + unmatchedQuestions;
 

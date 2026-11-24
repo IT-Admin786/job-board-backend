@@ -4,6 +4,7 @@ import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
 
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
+import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
@@ -499,6 +500,13 @@ export class JobApplicationRepository {
     dto: JobApplicationStatusUpdate,
   ) {
     return this.repository.update({ jobApplicationId }, dto);
+  }
+
+  // Screening answers submitted with the application.
+  async findQuestionAnswers(jobApplicationId: string) {
+    return this.repository.manager.find(JobApplicationQuestionAnswerEntity, {
+      where: { jobApplicationId },
+    });
   }
 
   // ====== Helper functions ======
