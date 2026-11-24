@@ -2,13 +2,12 @@ import {
   Body,
   Controller,
   Get,
-  HttpException,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
@@ -24,6 +23,8 @@ import {
   ClearAuthCookiesOnUnauthorized,
   CurrentContact,
   EmployerAuth,
+  EmployerGoogleOauthCallback,
+  EmployerLinkedinOauthCallback,
 } from '@/shared/modules/authentication/decorator';
 import {
   AccessTokenResponseDto,
@@ -199,8 +200,7 @@ export class EmployerAuthController {
   google(): void {}
 
   @Get('google/callback')
-  @UseGuards(EmployerGoogleAuthGuard)
-  @ApiExcludeEndpoint()
+  @EmployerGoogleOauthCallback()
   googleCallback(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -222,8 +222,7 @@ export class EmployerAuthController {
   linkedin(): void {}
 
   @Get('linkedin/callback')
-  @UseGuards(EmployerLinkedinAuthGuard)
-  @ApiExcludeEndpoint()
+  @EmployerLinkedinOauthCallback()
   linkedinCallback(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -246,30 +245,21 @@ export class EmployerAuthController {
     request: Request,
     response: Response,
   ): Promise<ApiResponseDto<AuthTokensResponseDto> | void> {
-    try {
-      const data = await this.authService.oauthLogin(
-        provider,
-        request.user as OauthProfile,
-        AuthSubjectEnum.EMPLOYER,
-      );
+    const data = await this.authService.oauthLogin(
+      provider,
+      request.user as OauthProfile,
+      AuthSubjectEnum.EMPLOYER,
+    );
 
-      setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
+    setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
 
-      // Tokens travel only in the httpOnly cookies, never in the URL.
-      if (redirectUrl) return response.redirect(redirectUrl);
+    // Tokens travel only in the httpOnly cookies, never in the URL.
+    if (redirectUrl) return response.redirect(redirectUrl);
 
-      return {
-        success: true,
-        message: 'Logged in successfully',
-        data,
-      };
-    } catch (error) {
-      if (!redirectUrl || !(error instanceof HttpException)) throw error;
-
-      const url = new URL(redirectUrl);
-      url.searchParams.set('error', error.message);
-
-      return response.redirect(url.toString());
-    }
+    return {
+      success: true,
+      message: 'Logged in successfully',
+      data,
+    };
   }
 }
