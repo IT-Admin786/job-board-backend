@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+tone_instructions: "Be concise and specific. Say what is wrong and how to fix it. If a change looks good, say so briefly."
+reviews:
+  profile: "chill"            # fewer nitpicks; use "assertive" for stricter reviews
+  high_level_summary: true
+  poem: false                 # turn off the fun poem in the summary
+  auto_review:
+    enabled: true
+    drafts: false             # don't review draft PRs
+    base_branches: ["dev"]    # also review PRs going into dev (not just the default branch)
+  path_instructions:
+    - path: "**/*"
+      instructions: |
+        Focus only on the changed code and check:
+        - Correctness: logic errors, unhandled edge cases, null/undefined handling, off-by-one errors.
+        - Security: injection risks, hardcoded secrets or API keys, missing auth checks, unsafe user input handling.
+        - Performance: unnecessary loops or database queries, N+1 query patterns, large memory allocations.
+        - Tests: new behaviour should have tests; changed behaviour should have updated tests.
+        - Readability: clear names, no dead code, comments where intent isn't obvious.
+        Don't comment on pure formatting that a linter would catch. Don't invent problems.
+chat:
+  auto_reply: true
