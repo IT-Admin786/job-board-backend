@@ -2,13 +2,12 @@ import {
   Body,
   Controller,
   Get,
-  HttpException,
   Post,
   Req,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiExcludeEndpoint, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
 import { ContactResponseDto, SignupContactDto } from '@/auth/contacts/dto';
@@ -26,6 +25,8 @@ import {
   ContactAuth,
   ContactOrEmployerAuth,
   CurrentContact,
+  GoogleOauthCallback,
+  LinkedinOauthCallback,
 } from '@/shared/modules/authentication/decorator';
 import {
   AccessTokenResponseDto,
@@ -316,8 +317,7 @@ export class ContactAuthController {
   google(): void {}
 
   @Get('google/callback')
-  @UseGuards(GoogleAuthGuard)
-  @ApiExcludeEndpoint()
+  @GoogleOauthCallback()
   googleCallback(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -337,8 +337,7 @@ export class ContactAuthController {
   linkedin(): void {}
 
   @Get('linkedin/callback')
-  @UseGuards(LinkedinAuthGuard)
-  @ApiExcludeEndpoint()
+  @LinkedinOauthCallback()
   linkedinCallback(
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
@@ -355,37 +354,28 @@ export class ContactAuthController {
 
   // The provider's guard has already exchanged the code and put the mapped
   // OauthProfile on request.user. With a redirect URL configured, success
-  // and errors both go back to the frontend (errors as ?error=); without
-  // one, the callback responds with JSON.
+  // goes back to the frontend; without one, the callback responds with JSON.
+  // Errors are handled by OauthCallbackExceptionFilter.
   private async handleOauthCallback(
     provider: OauthProviderEnum,
     redirectUrl: string | undefined,
     request: Request,
     response: Response,
   ): Promise<ApiResponseDto<AuthTokensResponseDto> | void> {
-    try {
-      const data = await this.authService.oauthLogin(
-        provider,
-        request.user as OauthProfile,
-      );
+    const data = await this.authService.oauthLogin(
+      provider,
+      request.user as OauthProfile,
+    );
 
-      setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
+    setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
 
-      // Tokens travel only in the httpOnly cookies, never in the URL.
-      if (redirectUrl) return response.redirect(redirectUrl);
+    // Tokens travel only in the httpOnly cookies, never in the URL.
+    if (redirectUrl) return response.redirect(redirectUrl);
 
-      return {
-        success: true,
-        message: 'Logged in successfully',
-        data,
-      };
-    } catch (error) {
-      if (!redirectUrl || !(error instanceof HttpException)) throw error;
-
-      const url = new URL(redirectUrl);
-      url.searchParams.set('error', error.message);
-
-      return response.redirect(url.toString());
-    }
+    return {
+      success: true,
+      message: 'Logged in successfully',
+      data,
+    };
   }
 }
