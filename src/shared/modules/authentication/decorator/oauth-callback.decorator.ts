@@ -8,7 +8,7 @@ import {
 import { ApiExcludeEndpoint } from '@nestjs/swagger';
 
 import { env } from '@/env';
-import { OauthCallbackExceptionFilter } from '@/shared/modules/authentication/filter';
+import { createOauthCallbackExceptionFilter } from '@/shared/modules/authentication/filter';
 import {
   EmployerGoogleAuthGuard,
   EmployerLinkedinAuthGuard,
@@ -26,7 +26,7 @@ function OauthCallback(
 ) {
   return applyDecorators(
     UseGuards(guard),
-    UseFilters(new OauthCallbackExceptionFilter(redirectUrl)),
+    UseFilters(createOauthCallbackExceptionFilter(redirectUrl)),
     ApiExcludeEndpoint(),
   );
 }

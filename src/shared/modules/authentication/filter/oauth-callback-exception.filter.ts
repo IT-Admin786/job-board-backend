@@ -3,11 +3,13 @@ import {
   Catch,
   ExceptionFilter,
   HttpException,
+  Injectable,
   InternalServerErrorException,
-  Logger,
+  Type,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Response } from 'express';
+import { PinoLogger } from 'nestjs-pino';
 import { AuthorizationError } from 'passport-oauth2';
 
 import { HttpExceptionFilter } from '@/global-exception.filter';
@@ -15,30 +17,30 @@ import { HttpExceptionFilter } from '@/global-exception.filter';
 const OAUTH_CANCELLED_MESSAGE = 'Sign-in was cancelled';
 const OAUTH_FAILED_MESSAGE = 'Sign-in failed, please try again';
 
-// Route-scoped filter for OAuth callback routes. Anything that fails there -
-// the provider redirecting back with ?error= (e.g. LinkedIn's
-// user_cancelled_login, which passport-oauth2 raises as a non-HTTP
-// AuthorizationError and would otherwise be a 500), a bad state cookie, or
-// the login itself - sends the browser back to `redirectUrl` with ?error=.
-// Without a redirect URL it replies like the global HttpExceptionFilter.
+// Filter for OAuth callback routes. Anything that fails there - the provider
+// redirecting back with ?error= (e.g. LinkedIn's user_cancelled_login, which
+// passport-oauth2 raises as a non-HTTP AuthorizationError and would otherwise
+// be a 500), a bad state cookie, or the login itself - sends the browser back
+// to `redirectUrl` with ?error=. Without a redirect URL it replies like the
+// global HttpExceptionFilter.
 //
-// @Get('linkedin/callback')
-// @UseGuards(LinkedinAuthGuard)
-// @UseFilters(new OauthCallbackExceptionFilter(env.LINKEDIN_SUCCESS_REDIRECT_URL))
-@Catch()
+// Built per redirect URL by createOauthCallbackExceptionFilter() and passed to
+// @UseFilters() as a class, so Nest injects the PinoLogger.
 export class OauthCallbackExceptionFilter implements ExceptionFilter {
-  private readonly logger = new Logger(OauthCallbackExceptionFilter.name);
   private readonly httpExceptionFilter = new HttpExceptionFilter();
 
-  constructor(private readonly redirectUrl: string | undefined) {}
+  constructor(
+    private readonly logger: PinoLogger,
+    private readonly redirectUrl: string | undefined,
+  ) {
+    this.logger.setContext(OauthCallbackExceptionFilter.name);
+  }
 
   catch(exception: unknown, host: ArgumentsHost) {
     const response = host.switchToHttp().getResponse<Response>();
 
     if (!(exception instanceof HttpException)) {
-      this.logger.warn(
-        `OAuth callback failed: ${exception instanceof Error ? exception.message : String(exception)}`,
-      );
+      this.logger.warn({ err: exception }, 'OAuth callback failed');
     }
 
     if (!this.redirectUrl) {
@@ -80,4 +82,19 @@ export class OauthCallbackExceptionFilter implements ExceptionFilter {
 
     return OAUTH_FAILED_MESSAGE;
   }
+}
+
+// An injectable OauthCallbackExceptionFilter bound to `redirectUrl`.
+export function createOauthCallbackExceptionFilter(
+  redirectUrl: string | undefined,
+): Type<OauthCallbackExceptionFilter> {
+  @Catch()
+  @Injectable()
+  class BoundOauthCallbackExceptionFilter extends OauthCallbackExceptionFilter {
+    constructor(logger: PinoLogger) {
+      super(logger, redirectUrl);
+    }
+  }
+
+  return BoundOauthCallbackExceptionFilter;
 }
