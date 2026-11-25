@@ -10,7 +10,7 @@ export class JobPerformanceSchoolResponseDto {
     description:
       'when staff verified the school; null for one an employer added',
   })
-  verifiedAt: Date | null;
+  verifiedAt: string | null;
 }
 
 export class JobPerformanceResponseDto {
@@ -31,10 +31,10 @@ export class JobPerformanceResponseDto {
   totalApplicants: number;
 
   @DateField({ example: '2026-01-01' })
-  postedOn: Date | null;
+  postedOn: string | null;
 
   @DateField({ example: '2026-02-01' })
-  expiresAt: Date | null;
+  expiresAt: string | null;
 
   @ApiProperty({ type: JobPerformanceSchoolResponseDto, nullable: true })
   school: JobPerformanceSchoolResponseDto | null;

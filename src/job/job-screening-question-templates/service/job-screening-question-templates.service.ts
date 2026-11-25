@@ -2,8 +2,10 @@ import {
   BadRequestException,
   ConflictException,
   Injectable,
+  InternalServerErrorException,
   NotFoundException,
 } from '@nestjs/common';
+import { PinoLogger } from 'nestjs-pino';
 
 import {
   CreateJobScreeningQuestionTemplateDto,
@@ -28,6 +30,7 @@ export class JobScreeningQuestionTemplatesService {
     private readonly jobScreeningQuestionTemplateRepository: JobScreeningQuestionTemplateRepository,
     private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
     private readonly jobScreeningQuestionsService: JobScreeningQuestionsService,
+    private readonly logger: PinoLogger,
   ) {}
 
   async findAll(dto: FindJobScreeningQuestionTemplateDto) {
@@ -40,10 +43,17 @@ export class JobScreeningQuestionTemplatesService {
   // Templates already on the job are flagged so they can't be added twice.
   async findAllForEmployer(
     dto: FindEmployerJobScreeningQuestionTemplateDto,
-    owner: EmployerJobOwner,
+    owner?: EmployerJobOwner,
   ) {
     const { jobId, ...findDto } = dto;
     const { data, total } = await this.findAll(findDto);
+
+    if (jobId && !owner) {
+      this.logger.error(
+        'Owner is required, to scope jobs to the employer as job id was provided.',
+      );
+      throw new InternalServerErrorException();
+    }
 
     const addedQuestions = jobId
       ? await this.jobScreeningQuestionsService.findAddedQuestions(

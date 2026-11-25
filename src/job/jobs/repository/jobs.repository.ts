@@ -33,6 +33,10 @@ import {
   paginate,
 } from '@/shared/utils';
 
+const JOB_UNVERIFIED_SCHOOL_FILTER = new Brackets((qb) =>
+  qb.andWhere('job.schoolId IS NULL OR school.verifiedAt IS NOT NULL'),
+);
+
 @Injectable()
 export class JobRepository {
   constructor(
@@ -96,7 +100,9 @@ export class JobRepository {
   async findAllPublic(dto: FindJobPublicDto) {
     const queryBuilder = this.repository
       .createQueryBuilder('job')
-      .where('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN });
+      .leftJoinAndSelect('job.school', 'school')
+      .where('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
+      .andWhere(JOB_UNVERIFIED_SCHOOL_FILTER);
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
     const payBy = dto.payBy ?? JobShowPayByEnum.HOURLY;
@@ -366,6 +372,7 @@ export class JobRepository {
       })
       .andWhere('job.jobId != :jobId', { jobId: job.jobId })
       .andWhere('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
+      .andWhere(JOB_UNVERIFIED_SCHOOL_FILTER)
       .orderBy(distanceAlias, 'ASC')
       .take(limit);
 
@@ -381,6 +388,7 @@ export class JobRepository {
       .addSelect('job.createdAt')
       .where('job.jobCategoryId = :jobCategoryId', { jobCategoryId })
       .andWhere('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
+      .andWhere(JOB_UNVERIFIED_SCHOOL_FILTER)
       .orderBy('job.createdAt', 'DESC')
       .take(limit)
       .getMany();
