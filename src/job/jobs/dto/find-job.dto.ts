@@ -43,6 +43,7 @@ export class CommonFindJobPublicDto extends BaseFilterRequestDto {
   })
   @IsOptional()
   @IsNumber()
+  @Min(0)
   radialDistanceInMiles?: number;
 }
 

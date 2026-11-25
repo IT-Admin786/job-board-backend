@@ -170,16 +170,23 @@ export function getRadialWhereClause<Entity extends ObjectLiteral>(
   query: SelectQueryBuilder<Entity>,
   geoColumn: string,
   coordinates: CoordinatesDto,
-  radialDistanceInMeters?: number,
+  radialDistanceInMiles?: number,
 ) {
   const { longitude, latitude } = coordinates;
-  query.where(
-    `ST_DWithin(${geoColumn}::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)`,
-    {
-      lng: longitude,
-      lat: latitude,
-      radius: milesToMeters(radialDistanceInMeters || 25),
-    },
+
+  query.andWhere(
+    new Brackets((qb) =>
+      qb.andWhere(
+        `ST_DWithin(${geoColumn}::geography, ST_SetSRID(ST_MakePoint(:lng, :lat), 4326)::geography, :radius)`,
+        {
+          lng: longitude,
+          lat: latitude,
+          radius: milesToMeters(
+            radialDistanceInMiles !== undefined ? radialDistanceInMiles : 25,
+          ),
+        },
+      ),
+    ),
   );
 }
 

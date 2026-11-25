@@ -24,7 +24,6 @@ import {
   JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
-import { AddressEntity } from '@/school/addresses/entity';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
@@ -101,23 +100,12 @@ export class JobRepository {
     const queryBuilder = this.repository
       .createQueryBuilder('job')
       .leftJoinAndSelect('job.school', 'school')
+      .leftJoinAndSelect('job.address', 'address')
       .where('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
       .andWhere(JOB_UNVERIFIED_SCHOOL_FILTER);
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
     const payBy = dto.payBy ?? JobShowPayByEnum.HOURLY;
-
-    if (dto.search) {
-      queryBuilder.andWhere('job.title ILIKE :title', {
-        title: `%${dto.search}%`,
-      });
-    }
-
-    if (dto.jobCategoryId) {
-      queryBuilder.andWhere('job.jobCategoryId = :jobCategoryId', {
-        jobCategoryId: dto.jobCategoryId,
-      });
-    }
 
     if (dto.contractType) {
       queryBuilder.andWhere('job.contractType IN (:...contractType)', {
@@ -147,13 +135,7 @@ export class JobRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    queryBuilder
-      .setFindOptions({
-        relations: {
-          address: true,
-        },
-      })
-      .addSelect('job.createdAt');
+    queryBuilder.addSelect('job.createdAt');
 
     const minSalary = dto.minSalary;
     const maxSalary = dto.maxSalary;
@@ -251,9 +233,9 @@ export class JobRepository {
       withDeleted,
       relations: {
         school: true,
+        address: true,
         category: true,
         profile: true,
-        address: true,
         manager: {
           emails: true,
           mobiles: true,
@@ -594,11 +576,12 @@ export class JobRepository {
     }
 
     if (dto.coordinates) {
-      queryBuilder.innerJoinAndSelect(
-        AddressEntity,
-        'address',
-        `address.addressId = ${alias}.addressId`,
+      const hasAddressJoin = queryBuilder.expressionMap.aliases.some(
+        (a) => a.name === 'address',
       );
+      if (!hasAddressJoin) {
+        queryBuilder.innerJoin(`${alias}.address`, 'address');
+      }
       getRadialWhereClause(
         queryBuilder,
         'address.location',

@@ -1,6 +1,7 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { BadRequestException } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
+import { PinoLogger } from 'nestjs-pino';
 
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobScreeningQuestionTemplateRepository } from '@/job/job-screening-question-templates/repository';
@@ -41,6 +42,7 @@ describe('JobScreeningQuestionTemplatesService', () => {
           provide: JobScreeningQuestionsService,
           useValue: createMock<JobScreeningQuestionsService>(),
         },
+        { provide: PinoLogger, useValue: createMock<PinoLogger>() },
       ],
     }).compile();
 

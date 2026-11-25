@@ -275,12 +275,24 @@ export function CoordinatesField(options: FieldOptions<string>) {
     ...decorators,
     Transform(({ value }: { value?: string | null }) => {
       if (typeof value !== 'string') return value;
-      const [latitude, longitude] = value
-        .split(',')
-        .map((coord) => Number(coord.trim()));
+
+      const parts = value.split(',').map((coord) => coord.trim());
+
+      // Anything other than exactly two numbers stays a string, which
+      // ValidateNested rejects with the format message below.
+      if (
+        parts.length !== 2 ||
+        parts.some((part) => part === '' || !Number.isFinite(Number(part)))
+      ) {
+        return value;
+      }
+
+      const [latitude, longitude] = parts.map(Number);
       return plainToInstance(CoordinatesDto, { latitude, longitude });
     }),
-    ValidateNested(),
+    ValidateNested({
+      message: '$property must be in "latitude,longitude" format',
+    }),
   );
 }
 
