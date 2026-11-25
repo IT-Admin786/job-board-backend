@@ -1,4 +1,4 @@
-import { IsEnum } from 'class-validator';
+import { IsEnum, IsInt } from 'class-validator';
 
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import {
@@ -50,8 +50,10 @@ export class CreateJobScreeningQuestionTemplateDto {
     description:
       'Score used to rank the template. Higher scores are listed first',
     example: 10,
+    maximum: 2147483647,
     minimum: 0,
     optional: true,
   })
+  @IsInt()
   score?: number;
 }

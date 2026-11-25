@@ -14,6 +14,8 @@ import {
   IsUUID,
   Length,
   Matches,
+  Max,
+  Min,
   ValidateNested,
 } from 'class-validator';
 
@@ -198,6 +200,13 @@ export function NumberField(options: FieldOptions<number>) {
     description: options.description,
     ...options,
   });
+
+  if (options.minimum) {
+    decorators.push(Min(options.minimum));
+  }
+  if (options.maximum) {
+    decorators.push(Max(options.maximum));
+  }
 
   return applyDecorators(...decorators, IsNumber());
 }
