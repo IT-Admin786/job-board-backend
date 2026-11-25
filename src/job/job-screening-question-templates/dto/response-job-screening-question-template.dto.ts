@@ -58,6 +58,15 @@ export class JobScreeningQuestionTemplateListResponseDto extends JobScreeningQue
   idealAnswers: PublicJobScreeningTemplateIdealAnswerResponseDto[];
 }
 
+export class JobScreeningQuestionTemplateEmployerListResponseDto extends JobScreeningQuestionTemplateListResponseDto {
+  @BooleanField({
+    example: false,
+    description:
+      'Whether the job given as jobId already has this question. Always false without jobId',
+  })
+  isAdded: boolean;
+}
+
 export class JobScreeningQuestionTemplateDetailResponseDto extends JobScreeningQuestionTemplateListResponseDto {
   @ApiProperty({
     type: PublicJobScreeningQuestionTypeResponseDto,

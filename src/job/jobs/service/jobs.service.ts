@@ -107,20 +107,17 @@ export class JobsService {
     return job;
   }
 
+  // A job at a school staff haven't verified yet stays hidden from candidates.
   async findBySlugPublic(slug: string): Promise<JobDetail> {
     const job = await this.jobRepository.findBySlug(slug);
 
-    if (!job) {
+    if (!job || (job.schoolId && !job.school?.verifiedAt)) {
       throw new NotFoundException('Job not found');
     }
 
     const similarJobs = await this.jobRepository.findSimilar(job);
 
     return { ...job, similarJobs };
-  }
-
-  async hasContactApplied(jobId: string, contactId: string) {
-    return this.jobRepository.hasContactApplied(jobId, contactId);
   }
 
   // The job as candidates would see it, whatever its status, for its employer.

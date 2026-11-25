@@ -1,8 +1,7 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
 
-import { EmailEntity } from '@/auth/emails/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   FindJobDto,
@@ -25,7 +24,6 @@ import {
   JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
-import { AddressEntity } from '@/school/addresses/entity';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
@@ -33,6 +31,10 @@ import {
   getRadialWhereClause,
   paginate,
 } from '@/shared/utils';
+
+const JOB_UNVERIFIED_SCHOOL_FILTER = new Brackets((qb) =>
+  qb.andWhere('job.schoolId IS NULL OR school.verifiedAt IS NOT NULL'),
+);
 
 @Injectable()
 export class JobRepository {
@@ -97,22 +99,13 @@ export class JobRepository {
   async findAllPublic(dto: FindJobPublicDto) {
     const queryBuilder = this.repository
       .createQueryBuilder('job')
-      .where('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN });
+      .leftJoinAndSelect('job.school', 'school')
+      .leftJoinAndSelect('job.address', 'address')
+      .where('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
+      .andWhere(JOB_UNVERIFIED_SCHOOL_FILTER);
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
     const payBy = dto.payBy ?? JobShowPayByEnum.HOURLY;
-
-    if (dto.search) {
-      queryBuilder.andWhere('job.title ILIKE :title', {
-        title: `%${dto.search}%`,
-      });
-    }
-
-    if (dto.jobCategoryId) {
-      queryBuilder.andWhere('job.jobCategoryId = :jobCategoryId', {
-        jobCategoryId: dto.jobCategoryId,
-      });
-    }
 
     if (dto.contractType) {
       queryBuilder.andWhere('job.contractType IN (:...contractType)', {
@@ -142,13 +135,7 @@ export class JobRepository {
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    queryBuilder
-      .setFindOptions({
-        relations: {
-          address: true,
-        },
-      })
-      .addSelect('job.createdAt');
+    queryBuilder.addSelect('job.createdAt');
 
     const minSalary = dto.minSalary;
     const maxSalary = dto.maxSalary;
@@ -246,9 +233,9 @@ export class JobRepository {
       withDeleted,
       relations: {
         school: true,
+        address: true,
         category: true,
         profile: true,
-        address: true,
         manager: {
           emails: true,
           mobiles: true,
@@ -337,34 +324,6 @@ export class JobRepository {
     };
   }
 
-  // Matched on the contact or on any of its emails, since an application
-  // submitted without signing in has no contactId.
-  async hasContactApplied(jobId: string, contactId: string) {
-    const queryBuilder = this.repository.manager.createQueryBuilder(
-      JobApplicationEntity,
-      'jobApplication',
-    );
-
-    const contactEmails = queryBuilder
-      .subQuery()
-      .select('LOWER(email.email)')
-      .from(EmailEntity, 'email')
-      .where('email.contactId = :contactId')
-      .andWhere('email.deletedAt IS NULL')
-      .getQuery();
-
-    return queryBuilder
-      .where('jobApplication.jobId = :jobId', { jobId })
-      .andWhere('jobApplication.status != :draftStatus', {
-        draftStatus: JobApplicationStatusEnum.DRAFT,
-      })
-      .andWhere(
-        `(jobApplication.contactId = :contactId OR LOWER(jobApplication.email) IN ${contactEmails})`,
-        { contactId },
-      )
-      .getExists();
-  }
-
   async findSimilar(job: JobEntity, limit: number = 3) {
     if (!job.address?.location) {
       return [];
@@ -395,6 +354,7 @@ export class JobRepository {
       })
       .andWhere('job.jobId != :jobId', { jobId: job.jobId })
       .andWhere('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
+      .andWhere(JOB_UNVERIFIED_SCHOOL_FILTER)
       .orderBy(distanceAlias, 'ASC')
       .take(limit);
 
@@ -410,6 +370,7 @@ export class JobRepository {
       .addSelect('job.createdAt')
       .where('job.jobCategoryId = :jobCategoryId', { jobCategoryId })
       .andWhere('job.status = :openStatus', { openStatus: JobStatusEnum.OPEN })
+      .andWhere(JOB_UNVERIFIED_SCHOOL_FILTER)
       .orderBy('job.createdAt', 'DESC')
       .take(limit)
       .getMany();
@@ -425,6 +386,7 @@ export class JobRepository {
       .leftJoinAndSelect('job.category', 'category')
       .leftJoinAndSelect('job.profile', 'profile')
       .leftJoinAndSelect('job.address', 'address')
+      .leftJoinAndSelect('job.school', 'school')
       .leftJoinAndSelect('job.screeningQuestions', 'screeningQuestion')
       .leftJoinAndSelect('screeningQuestion.options', 'option')
       .leftJoinAndSelect('screeningQuestion.idealAnswers', 'idealAnswer')
@@ -448,7 +410,14 @@ export class JobRepository {
   async update(job: JobEntity, dto: UpdateJobDto) {
     this.repository.merge(job, dto);
     const updatedJob = await this.repository.save(job);
-    return (await this.findById(updatedJob.jobId)) || updatedJob;
+
+    const foundJob = await this.findById(updatedJob.jobId);
+
+    if (!foundJob) {
+      throw new InternalServerErrorException();
+    }
+
+    return foundJob;
   }
 
   async delete(job: JobEntity) {
@@ -537,14 +506,18 @@ export class JobRepository {
         'jobApplication.status != :draftStatus',
         { draftStatus: JobApplicationStatusEnum.DRAFT },
       )
+      .leftJoin('job.school', 'school')
       .select('job.jobId', 'jobId')
       .addSelect('job.title', 'title')
       .addSelect('job.slug', 'slug')
       .addSelect('job.status', 'status')
       .addSelect('job.postedOn', 'postedOn')
       .addSelect('job.expiresAt', 'expiresAt')
+      .addSelect('school.schoolId', 'schoolId')
+      .addSelect('school.verifiedAt', 'schoolVerifiedAt')
       .addSelect('COUNT(jobApplication.jobApplicationId)', 'totalApplicants')
-      .groupBy('job.jobId');
+      .groupBy('job.jobId')
+      .addGroupBy('school.schoolId');
 
     switch (dto.sortBy) {
       case JobPerformanceSortByEnum.MOST_APPLICANTS:
@@ -568,13 +541,18 @@ export class JobRepository {
     queryBuilder.offset((page - 1) * limit).limit(limit);
 
     const rows = await queryBuilder.getRawMany<
-      Omit<JobPerformance, 'totalApplicants'> & { totalApplicants: string }
+      Omit<JobPerformance, 'totalApplicants' | 'school'> & {
+        totalApplicants: string;
+        schoolId: string | null;
+        schoolVerifiedAt: Date | null;
+      }
     >();
 
     return [
-      rows.map((row) => ({
+      rows.map(({ schoolId, schoolVerifiedAt, totalApplicants, ...row }) => ({
         ...row,
-        totalApplicants: Number(row.totalApplicants),
+        totalApplicants: Number(totalApplicants),
+        school: schoolId ? { verifiedAt: schoolVerifiedAt } : null,
       })),
       total,
     ];
@@ -598,11 +576,12 @@ export class JobRepository {
     }
 
     if (dto.coordinates) {
-      queryBuilder.innerJoinAndSelect(
-        AddressEntity,
-        'address',
-        `address.addressId = ${alias}.addressId`,
+      const hasAddressJoin = queryBuilder.expressionMap.aliases.some(
+        (a) => a.name === 'address',
       );
+      if (!hasAddressJoin) {
+        queryBuilder.innerJoin(`${alias}.address`, 'address');
+      }
       getRadialWhereClause(
         queryBuilder,
         'address.location',

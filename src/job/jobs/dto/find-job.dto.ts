@@ -1,5 +1,5 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEnum, IsNumber, IsOptional, Max, Min } from 'class-validator';
+import { IsEnum, IsOptional } from 'class-validator';
 
 import { JobPerformanceSortByEnum } from '@/job/jobs/types/job-performance';
 import { JobSortByEnum } from '@/job/jobs/types/job-public';
@@ -37,12 +37,12 @@ export class CommonFindJobPublicDto extends BaseFilterRequestDto {
   })
   coordinates?: CoordinatesDto;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'radial distance (in miles)',
     example: 25,
+    optional: true,
+    minimum: 0,
   })
-  @IsOptional()
-  @IsNumber()
   radialDistanceInMiles?: number;
 }
 
@@ -113,9 +113,9 @@ export class FindSimilarJobsDto {
     example: 3,
     description: 'Number of similar jobs to return',
     optional: true,
+    minimum: 1,
+    maximum: 20,
   })
-  @Min(1)
-  @Max(20)
   limit?: number;
 }
 

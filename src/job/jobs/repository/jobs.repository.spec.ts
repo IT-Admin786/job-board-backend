@@ -100,6 +100,7 @@ describe('JobRepository Integration Test', () => {
         'addSelect',
         'leftJoin',
         'groupBy',
+        'addGroupBy',
         'orderBy',
         'addOrderBy',
         'offset',
@@ -169,6 +170,48 @@ describe('JobRepository Integration Test', () => {
       expect(queryBuilder.groupBy).toHaveBeenCalledWith('job.jobId');
       // Jobs without applicants are kept with a count of 0.
       expect(data.map((job) => job.totalApplicants)).toEqual([2, 0]);
+    });
+
+    it("returns each job's school verification, or null without a school", async () => {
+      const verifiedAt = new Date('2026-01-01');
+      const queryBuilder = mockQueryBuilder(
+        [
+          {
+            jobId: 'job-1',
+            totalApplicants: '0',
+            schoolId: 'school-1',
+            schoolVerifiedAt: verifiedAt,
+          },
+          {
+            jobId: 'job-2',
+            totalApplicants: '0',
+            schoolId: 'school-2',
+            schoolVerifiedAt: null,
+          },
+          {
+            jobId: 'job-3',
+            totalApplicants: '0',
+            schoolId: null,
+            schoolVerifiedAt: null,
+          },
+        ],
+        3,
+      );
+
+      const [data] = await repository.findEmployerJobPerformance(owner, {});
+
+      expect(queryBuilder.leftJoin).toHaveBeenCalledWith(
+        'job.school',
+        'school',
+      );
+      expect(queryBuilder.addGroupBy).toHaveBeenCalledWith('school.schoolId');
+      expect(data.map((job) => job.school)).toEqual([
+        { verifiedAt },
+        { verifiedAt: null },
+        null,
+      ]);
+      expect(data[0]).not.toHaveProperty('schoolId');
+      expect(data[0]).not.toHaveProperty('schoolVerifiedAt');
     });
 
     it('defaults to the first page with the default limit', async () => {

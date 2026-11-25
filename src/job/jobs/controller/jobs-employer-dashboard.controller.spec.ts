@@ -44,6 +44,7 @@ describe('JobsController', () => {
         totalApplicants: 2,
         postedOn: null,
         expiresAt: null,
+        school: null,
       },
     ];
     const findSpy = jest
