@@ -4,7 +4,12 @@ import { PublicJobScreeningQuestionOptionTemplateResponseDto } from '@/job/job-s
 import { PublicJobScreeningQuestionTypeResponseDto } from '@/job/job-screening-question-types/dto';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { PublicJobScreeningTemplateIdealAnswerResponseDto } from '@/job/job-screening-template-ideal-answers/dto';
-import { BooleanField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  NumberField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class PublicJobScreeningQuestionTemplateResponseDto {
@@ -28,6 +33,9 @@ export class PublicJobScreeningQuestionTemplateResponseDto {
 
   @BooleanField({ example: true })
   isRequired: boolean;
+
+  @NumberField({ example: 10 })
+  score: number;
 }
 
 export class JobScreeningQuestionTemplateResponseDto extends IntersectionType(
