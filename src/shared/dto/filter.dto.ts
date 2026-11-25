@@ -1,7 +1,8 @@
-import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsNumber, IsOptional, Min } from 'class-validator';
-
-import { CoordinatesField, StringField } from '@/shared/decorators';
+import {
+  CoordinatesField,
+  NumberField,
+  StringField,
+} from '@/shared/decorators';
 import { BasePaginationRequestDto } from './pagination.dto';
 import { CoordinatesDto } from './swagger';
 
@@ -41,12 +42,11 @@ export class BaseAddressFilterRequestDto extends BaseFilterRequestDto {
   })
   coordinates?: CoordinatesDto;
 
-  @ApiPropertyOptional({
+  @NumberField({
     description: 'radial distance (in miles)',
     example: 25,
+    minimum: 0,
+    optional: true,
   })
-  @IsOptional()
-  @IsNumber()
-  @Min(0)
   radialDistanceInMiles?: number;
 }
