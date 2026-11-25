@@ -1,4 +1,5 @@
 import {
+  Column,
   Entity,
   Index,
   JoinColumn,
@@ -24,6 +25,10 @@ export class JobScreeningQuestionTemplateEntity extends BaseJobScreeningQuestion
 
   @UuidColumn({ name: 'job_screening_question_type_id', nullable: true })
   jobScreeningQuestionTypeId: string | null;
+
+  // Rank of the template. Higher scores are listed first.
+  @Column({ name: 'score', type: 'integer', default: 0 })
+  score: number;
 
   // Relations
 
