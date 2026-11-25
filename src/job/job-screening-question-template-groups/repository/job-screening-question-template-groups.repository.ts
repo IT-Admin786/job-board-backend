@@ -129,6 +129,7 @@ export class JobScreeningQuestionTemplateGroupRepository {
   // A group with its non-deleted links (items), each with its template and
   // the template's non-deleted options and ideal answers. A link to a deleted
   // template is left out, so item.jobScreeningQuestionTemplate is never null.
+  // Templates inside a group follow their score, highest first.
   private withTemplates() {
     return this.repository
       .createQueryBuilder('templateGroup')
@@ -156,6 +157,7 @@ export class JobScreeningQuestionTemplateGroupRepository {
         'idealAnswer',
         'idealAnswer.deletedAt IS NULL',
       )
-      .orderBy('templateGroup.name', 'ASC');
+      .orderBy('templateGroup.name', 'ASC')
+      .addOrderBy('template.score', 'DESC');
   }
 }

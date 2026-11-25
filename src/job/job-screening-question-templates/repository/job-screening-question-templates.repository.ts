@@ -42,6 +42,8 @@ export class JobScreeningQuestionTemplateRepository {
       );
     }
 
+    queryBuilder.orderBy('jobScreeningQuestionTemplate.score', 'DESC');
+
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder.getManyAndCount();

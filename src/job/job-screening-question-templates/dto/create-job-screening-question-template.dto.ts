@@ -1,7 +1,12 @@
 import { IsEnum } from 'class-validator';
 
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
-import { BooleanField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  NumberField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 
 // Options, ideal answers and min/max come later.
 export class CreateJobScreeningQuestionTemplateDto {
@@ -40,4 +45,13 @@ export class CreateJobScreeningQuestionTemplateDto {
     optional: true,
   })
   isRequired?: boolean;
+
+  @NumberField({
+    description:
+      'Score used to rank the template. Higher scores are listed first',
+    example: 10,
+    minimum: 0,
+    optional: true,
+  })
+  score?: number;
 }
