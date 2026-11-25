@@ -201,10 +201,10 @@ export function NumberField(options: FieldOptions<number>) {
     ...options,
   });
 
-  if (options.minimum) {
+  if (options.minimum != undefined) {
     decorators.push(Min(options.minimum));
   }
-  if (options.maximum) {
+  if (options.maximum != undefined) {
     decorators.push(Max(options.maximum));
   }
 
