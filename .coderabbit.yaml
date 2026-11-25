@@ -2,7 +2,7 @@
 language: "en-US"
 tone_instructions: "Be concise and specific. Say what is wrong and how to fix it. If a change looks good, say so briefly."
 reviews:
-  profile: "chill"            # fewer nitpicks; use "assertive" for stricter reviews
+  profile: "assertive"            # "chill" fewer nitpicks; use "assertive" for stricter reviews
   high_level_summary: true
   poem: false                 # turn off the fun poem in the summary
   auto_review:
