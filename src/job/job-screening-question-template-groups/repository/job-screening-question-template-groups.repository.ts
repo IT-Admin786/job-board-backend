@@ -157,7 +157,6 @@ export class JobScreeningQuestionTemplateGroupRepository {
         'idealAnswer',
         'idealAnswer.deletedAt IS NULL',
       )
-      .orderBy('templateGroup.name', 'ASC')
-      .addOrderBy('template.score', 'DESC');
+      .orderBy('templateGroup.name', 'ASC');
   }
 }
