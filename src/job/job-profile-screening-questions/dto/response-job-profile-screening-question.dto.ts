@@ -24,5 +24,5 @@ export class JobProfileScreeningQuestionResponseDto extends BaseResponseDto {
   profile: JobProfileResponseDto;
 
   @DateField({ example: '2025-02-02' })
-  deactivatedAt?: Date;
+  deactivatedAt: Date | null;
 }

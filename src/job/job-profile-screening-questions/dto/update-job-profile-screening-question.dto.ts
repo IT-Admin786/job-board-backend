@@ -1,7 +1,36 @@
-import { PartialType } from '@nestjs/swagger';
+import { BooleanField, UuidField } from '@/shared/decorators';
 
-import { CreateJobProfileScreeningQuestionDto } from './create-job-profile-screening-question.dto';
+export class UpdateJobProfileScreeningQuestionDto {
+  @UuidField({
+    description: 'Id of the screening question',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+  })
+  screeningQuestionId: string;
 
-export class UpdateJobProfileScreeningQuestionDto extends PartialType(
-  CreateJobProfileScreeningQuestionDto,
-) {}
+  @UuidField({
+    description: 'Id of the job profile the screening question belongs to',
+    example: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+  })
+  jobProfileId: string;
+
+  @BooleanField({
+    description: 'Whether a wrong answer disqualifies the applicant',
+    example: false,
+    optional: true,
+  })
+  dealBreaker?: boolean;
+
+  @BooleanField({
+    description: 'Whether the applicant must answer the question',
+    example: false,
+    optional: true,
+  })
+  isRequired?: boolean;
+
+  @BooleanField({
+    description: 'Deactivated status of the job profile screening question',
+    example: false,
+    optional: true,
+  })
+  deactivated?: boolean;
+}
