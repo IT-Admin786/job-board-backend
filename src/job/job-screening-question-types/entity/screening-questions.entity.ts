@@ -1,6 +1,5 @@
 import { Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
-import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobScreeningQuestionTypeOptionEntity } from '@/job/job-screening-question-type-options/entity';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
@@ -47,10 +46,4 @@ export class ScreeningQuestionsEntity extends BaseEntity {
     (question) => question.jobScreeningQuestionType,
   )
   questions: JobScreeningQuestionEntity[];
-
-  @OneToMany(
-    () => JobScreeningQuestionTemplateEntity,
-    (template) => template.jobScreeningQuestionType,
-  )
-  questionTemplates: JobScreeningQuestionTemplateEntity[];
 }
