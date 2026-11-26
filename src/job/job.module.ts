@@ -30,6 +30,7 @@ import { JobScreeningQuestionTypesModule } from './job-screening-question-types/
 import { JobScreeningQuestionsModule } from './job-screening-questions/job-screening-questions.module';
 import { JobScreeningTemplateIdealAnswersModule } from './job-screening-template-ideal-answers/job-screening-template-ideal-answers.module';
 import { JobsModule } from './jobs/jobs.module';
+import { ScreeningQuestionCategoriesModule } from './screening-question-categories/screening-question-categories.module';
 
 @Module({
   imports: [
@@ -67,6 +68,7 @@ import { JobsModule } from './jobs/jobs.module';
     JobScreeningQuestionTemplateGroupItemsModule,
     JobScreeningQuestionOptionTemplatesModule,
     JobScreeningTemplateIdealAnswersModule,
+    ScreeningQuestionCategoriesModule,
   ],
 })
 export class JobModule {}

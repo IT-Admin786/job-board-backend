@@ -4,7 +4,7 @@ import type { Seeder } from 'typeorm-extension';
 import { JOB_SCREENING_QUESTION_TYPES } from '@/database/data/job-screening.data';
 import { daysFromNow } from '@/database/utils/seed-helpers';
 import { JobScreeningQuestionTypeOptionEntity } from '@/job/job-screening-question-type-options/entity';
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 
 /**
  * Creates the reusable screening question types and the default options of
@@ -13,20 +13,18 @@ import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-typ
  */
 export class JobScreeningQuestionTypeSeeder implements Seeder {
   async run(dataSource: DataSource) {
-    const typeRepository = dataSource.getRepository(
-      JobScreeningQuestionTypeEntity,
-    );
+    const typeRepository = dataSource.getRepository(ScreeningQuestionsEntity);
     const optionRepository = dataSource.getRepository(
       JobScreeningQuestionTypeOptionEntity,
     );
 
     for (const typeSeed of JOB_SCREENING_QUESTION_TYPES) {
       const type =
-        (await typeRepository.findOne({ where: { name: typeSeed.name } })) ??
+        (await typeRepository.findOne({ where: { label: typeSeed.name } })) ??
         (await typeRepository.save(
           typeRepository.create({
-            name: typeSeed.name,
-            questionTemplate: typeSeed.questionTemplate,
+            label: typeSeed.name,
+            question: typeSeed.questionTemplate,
             inputType: typeSeed.inputType,
             deactivatedAt: typeSeed.deactivated ? daysFromNow(-60) : null,
           }),
@@ -35,7 +33,7 @@ export class JobScreeningQuestionTypeSeeder implements Seeder {
       for (const optionSeed of typeSeed.options ?? []) {
         const existing = await optionRepository.findOne({
           where: {
-            jobScreeningQuestionTypeId: type.jobScreeningQuestionTypeId,
+            jobScreeningQuestionTypeId: type.screeningQuestionId,
             value: optionSeed.value,
           },
         });
@@ -46,7 +44,7 @@ export class JobScreeningQuestionTypeSeeder implements Seeder {
 
         await optionRepository.save(
           optionRepository.create({
-            jobScreeningQuestionTypeId: type.jobScreeningQuestionTypeId,
+            jobScreeningQuestionTypeId: type.screeningQuestionId,
             value: optionSeed.value,
             label: optionSeed.label,
           }),

@@ -10,7 +10,7 @@ import {
 
 import { JobScreeningQuestionOptionTemplateEntity } from '@/job/job-screening-question-option-templates/entity';
 import { JobScreeningQuestionTemplateGroupItemEntity } from '@/job/job-screening-question-template-group-items/entity';
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningTemplateIdealAnswerEntity } from '@/job/job-screening-template-ideal-answers/entity';
 import { UuidColumn } from '@/shared/decorators';
 import { BaseJobScreeningQuestionEntity } from '@/shared/entity';
@@ -32,16 +32,12 @@ export class JobScreeningQuestionTemplateEntity extends BaseJobScreeningQuestion
 
   // Relations
 
-  @ManyToOne(
-    () => JobScreeningQuestionTypeEntity,
-    (type) => type.questionTemplates,
-    {
-      nullable: true,
-      onDelete: 'RESTRICT',
-    },
-  )
+  @ManyToOne(() => ScreeningQuestionsEntity, (type) => type.questionTemplates, {
+    nullable: true,
+    onDelete: 'RESTRICT',
+  })
   @JoinColumn({ name: 'job_screening_question_type_id' })
-  jobScreeningQuestionType: JobScreeningQuestionTypeEntity | null;
+  jobScreeningQuestionType: ScreeningQuestionsEntity | null;
 
   @OneToMany(
     () => JobScreeningQuestionOptionTemplateEntity,

@@ -16,7 +16,7 @@ import {
   JobScreeningQuestionTypeResponseDto,
   UpdateJobScreeningQuestionTypeDto,
 } from '@/job/job-screening-question-types/dto';
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import {
   ApiCreatedSuccessResponse,
@@ -46,7 +46,7 @@ export class JobScreeningQuestionTypesAdminController {
   )
   async findAll(
     @Query() dto: FindJobScreeningQuestionTypeDto,
-  ): Promise<ApiPaginationResponseDto<JobScreeningQuestionTypeEntity>> {
+  ): Promise<ApiPaginationResponseDto<ScreeningQuestionsEntity>> {
     const { data, total } =
       await this.jobScreeningQuestionTypesService.findAll(dto);
 
@@ -69,7 +69,7 @@ export class JobScreeningQuestionTypesAdminController {
   )
   async findOneById(
     @UuidParam('jobScreeningQuestionTypeId') jobScreeningQuestionTypeId: string,
-  ): Promise<ApiResponseDto<JobScreeningQuestionTypeEntity>> {
+  ): Promise<ApiResponseDto<ScreeningQuestionsEntity>> {
     const jobScreeningQuestionType =
       await this.jobScreeningQuestionTypesService.findById(
         jobScreeningQuestionTypeId,
@@ -90,7 +90,7 @@ export class JobScreeningQuestionTypesAdminController {
   )
   async create(
     @Body() dto: CreateJobScreeningQuestionTypeDto,
-  ): Promise<ApiResponseDto<JobScreeningQuestionTypeEntity>> {
+  ): Promise<ApiResponseDto<ScreeningQuestionsEntity>> {
     const jobScreeningQuestionType =
       await this.jobScreeningQuestionTypesService.create(dto);
 
@@ -110,7 +110,7 @@ export class JobScreeningQuestionTypesAdminController {
   async update(
     @UuidParam('jobScreeningQuestionTypeId') jobScreeningQuestionTypeId: string,
     @Body() dto: UpdateJobScreeningQuestionTypeDto,
-  ): Promise<ApiResponseDto<JobScreeningQuestionTypeEntity>> {
+  ): Promise<ApiResponseDto<ScreeningQuestionsEntity>> {
     const jobScreeningQuestionType =
       await this.jobScreeningQuestionTypesService.update(
         jobScreeningQuestionTypeId,
@@ -132,7 +132,7 @@ export class JobScreeningQuestionTypesAdminController {
   )
   async activate(
     @UuidParam('jobScreeningQuestionTypeId') jobScreeningQuestionTypeId: string,
-  ): Promise<ApiResponseDto<JobScreeningQuestionTypeEntity>> {
+  ): Promise<ApiResponseDto<ScreeningQuestionsEntity>> {
     const jobScreeningQuestionType =
       await this.jobScreeningQuestionTypesService.activate(
         jobScreeningQuestionTypeId,
@@ -153,7 +153,7 @@ export class JobScreeningQuestionTypesAdminController {
   )
   async deactivate(
     @UuidParam('jobScreeningQuestionTypeId') jobScreeningQuestionTypeId: string,
-  ): Promise<ApiResponseDto<JobScreeningQuestionTypeEntity>> {
+  ): Promise<ApiResponseDto<ScreeningQuestionsEntity>> {
     const jobScreeningQuestionType =
       await this.jobScreeningQuestionTypesService.deactivate(
         jobScreeningQuestionTypeId,

@@ -5,7 +5,7 @@ import { JOB_PROFILE_SCREENING_QUESTIONS } from '@/database/data/job-screening-q
 import { JobScreeningQuestionTemplateSeed } from '@/database/types/seed-data';
 import { JobScreeningQuestionOptionTemplateEntity } from '@/job/job-screening-question-option-templates/entity';
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningTemplateIdealAnswerEntity } from '@/job/job-screening-template-ideal-answers/entity';
 
 /**
@@ -40,8 +40,8 @@ export class JobScreeningQuestionTemplateSeeder implements Seeder {
 
     const type = templateSeed.type
       ? await dataSource
-          .getRepository(JobScreeningQuestionTypeEntity)
-          .findOne({ where: { name: templateSeed.type } })
+          .getRepository(ScreeningQuestionsEntity)
+          .findOne({ where: { label: templateSeed.type } })
       : null;
 
     const template =
@@ -50,7 +50,7 @@ export class JobScreeningQuestionTemplateSeeder implements Seeder {
       })) ??
       (await templateRepository.save(
         templateRepository.create({
-          jobScreeningQuestionTypeId: type?.jobScreeningQuestionTypeId ?? null,
+          jobScreeningQuestionTypeId: type?.screeningQuestionId ?? null,
           question: templateSeed.question,
           questionInputType: templateSeed.inputType,
           dealBreaker: templateSeed.dealBreaker ?? false,

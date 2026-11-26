@@ -1,37 +1,35 @@
-import {
-  Column,
-  Entity,
-  Index,
-  OneToMany,
-  PrimaryGeneratedColumn,
-} from 'typeorm';
+import { Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
 import { JobScreeningQuestionTemplateEntity } from '@/job/job-screening-question-templates/entity';
 import { JobScreeningQuestionTypeOptionEntity } from '@/job/job-screening-question-type-options/entity';
 import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
-import { EnumColumn, NameColumn, StringColumn } from '@/shared/decorators';
+import {
+  DateColumn,
+  EnumColumn,
+  NameColumn,
+  StringColumn,
+} from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
-@Entity({ schema: 'job', name: 'job_screening_question_types' })
-@Index('IDX_JOB_SCREENING_QUESTION_TYPES_DEACTIVATED_AT', ['deactivatedAt'])
-@Index('IDX_JOB_SCREENING_QUESTION_TYPES_DELETED_AT', ['deletedAt'])
-export class JobScreeningQuestionTypeEntity extends BaseEntity {
-  @PrimaryGeneratedColumn('uuid', { name: 'job_screening_question_type_id' })
-  jobScreeningQuestionTypeId: string;
+@Entity({ schema: 'job', name: 'screening_questions' })
+@Index('IDX_SCREENING_QUESTIONS_DEACTIVATED_AT', ['deactivatedAt'])
+@Index('IDX_SCREENING_QUESTIONS_DELETED_AT', ['deletedAt'])
+export class ScreeningQuestionsEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'screening_question_id' })
+  screeningQuestionId: string;
 
-  @NameColumn({ name: 'name' })
-  name: string;
+  @NameColumn({ name: 'label' })
+  label: string;
 
-  @StringColumn({ name: 'question_template' })
-  questionTemplate: string;
+  @StringColumn({ name: 'questions' })
+  question: string;
 
   @EnumColumn({ name: 'input_type', enum: JobScreeningQuestionInputType })
   inputType: JobScreeningQuestionInputType;
 
-  @Column({
+  @DateColumn({
     name: 'deactivated_at',
-    type: 'timestamp',
     nullable: true,
   })
   deactivatedAt: Date | null;

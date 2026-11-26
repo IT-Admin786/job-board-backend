@@ -18,7 +18,7 @@ import {
   JobScreeningQuestionTemplateExistsOptions,
   JobScreeningQuestionTemplateFindOne,
 } from '@/job/job-screening-question-templates/types';
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { EmployerJobOwner } from '@/job/jobs/types';
@@ -173,7 +173,7 @@ export class JobScreeningQuestionTemplatesService {
   // Templates can't point at an inactive question type.
   async checkQuestionType(
     jobScreeningQuestionTypeId: string,
-  ): Promise<JobScreeningQuestionTypeEntity> {
+  ): Promise<ScreeningQuestionsEntity> {
     const jobScreeningQuestionType = await handleForeignKeyNotFound(
       () =>
         this.jobScreeningQuestionTypesService.findById(

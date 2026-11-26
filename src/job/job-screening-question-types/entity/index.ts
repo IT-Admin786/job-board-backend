@@ -1,1 +1,1 @@
-export * from './job-screening-question-types.entity';
+export * from './screening-questions.entity';

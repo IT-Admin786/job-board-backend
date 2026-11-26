@@ -12,7 +12,7 @@ import {
 } from '@/job/job-screening-question-type-options/dto';
 import { JobScreeningQuestionTypeOptionRepository } from '@/job/job-screening-question-type-options/repository';
 import { JobScreeningQuestionTypeOptionFindOne } from '@/job/job-screening-question-type-options/types';
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
 import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -152,7 +152,7 @@ export class JobScreeningQuestionTypeOptionsService {
     const { jobScreeningQuestionTypeId } = dto;
 
     if (jobScreeningQuestionTypeId) {
-      let jobScreeningQuestionType: JobScreeningQuestionTypeEntity | undefined;
+      let jobScreeningQuestionType: ScreeningQuestionsEntity | undefined;
 
       await handleForeignKeyNotFound(async () => {
         jobScreeningQuestionType =
