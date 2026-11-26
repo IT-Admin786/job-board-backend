@@ -1,7 +1,7 @@
 import { MigrationInterface, QueryRunner } from 'typeorm';
 
-export class ScreeningQuestionsAndCategories1795677781581 implements MigrationInterface {
-  name = 'ScreeningQuestionsAndCategories1795677781581';
+export class ScreeningQuestionsAndCategories1795694141739 implements MigrationInterface {
+  name = 'ScreeningQuestionsAndCategories1795694141739';
 
   public async up(queryRunner: QueryRunner): Promise<void> {
     await queryRunner.query(
@@ -9,9 +9,6 @@ export class ScreeningQuestionsAndCategories1795677781581 implements MigrationIn
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_questions" DROP CONSTRAINT "FK_d27a8b392580d7bb99af94b10ce"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_question_templates" DROP CONSTRAINT "FK_ed62ee9c648561020b5e5feb7ba"`,
     );
     await queryRunner.query(
       `CREATE TYPE "job"."screening_questions_input_type_enum" AS ENUM('boolean', 'date', 'numeric', 'radio', 'checkbox')`,
@@ -37,15 +34,9 @@ export class ScreeningQuestionsAndCategories1795677781581 implements MigrationIn
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_questions" ADD CONSTRAINT "FK_d27a8b392580d7bb99af94b10ce" FOREIGN KEY ("job_screening_question_type_id") REFERENCES "job"."screening_questions"("screening_question_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_question_templates" ADD CONSTRAINT "FK_ed62ee9c648561020b5e5feb7ba" FOREIGN KEY ("job_screening_question_type_id") REFERENCES "job"."screening_questions"("screening_question_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
-    );
   }
 
   public async down(queryRunner: QueryRunner): Promise<void> {
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_question_templates" DROP CONSTRAINT "FK_ed62ee9c648561020b5e5feb7ba"`,
-    );
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_questions" DROP CONSTRAINT "FK_d27a8b392580d7bb99af94b10ce"`,
     );
@@ -65,9 +56,6 @@ export class ScreeningQuestionsAndCategories1795677781581 implements MigrationIn
     await queryRunner.query(`DROP TABLE "job"."screening_questions"`);
     await queryRunner.query(
       `DROP TYPE "job"."screening_questions_input_type_enum"`,
-    );
-    await queryRunner.query(
-      `ALTER TABLE "job"."job_screening_question_templates" ADD CONSTRAINT "FK_ed62ee9c648561020b5e5feb7ba" FOREIGN KEY ("job_screening_question_type_id") REFERENCES "job"."job_screening_question_types"("job_screening_question_type_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
     );
     await queryRunner.query(
       `ALTER TABLE "job"."job_screening_questions" ADD CONSTRAINT "FK_d27a8b392580d7bb99af94b10ce" FOREIGN KEY ("job_screening_question_type_id") REFERENCES "job"."job_screening_question_types"("job_screening_question_type_id") ON DELETE RESTRICT ON UPDATE NO ACTION`,
