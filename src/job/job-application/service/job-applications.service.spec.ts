@@ -288,6 +288,72 @@ describe('JobApplicationsService', () => {
     });
   });
 
+  describe('unverified school', () => {
+    const jobWithSchool = (verifiedAt: Date | null) =>
+      ({
+        ...mockJob,
+        schoolId: 'school-1',
+        school: { schoolId: 'school-1', verifiedAt },
+      }) as unknown as JobEntity;
+
+    const notAccepting = "This job isn't accepting applications yet";
+
+    beforeEach(() => {
+      jobsService.findById.mockResolvedValue(jobWithSchool(null));
+    });
+
+    it('rejects the draft created by a resume upload', async () => {
+      await expect(service.create(JOB_ID)).rejects.toThrow(notAccepting);
+      expect(jobApplicationRepository.create).not.toHaveBeenCalled();
+    });
+
+    it('rejects a direct application before uploading anything', async () => {
+      await expect(
+        service.saveJobApplication(createDto, createFile('resume.pdf')),
+      ).rejects.toThrow(BadRequestException);
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.createPublic).not.toHaveBeenCalled();
+      expectNotSubmitted();
+    });
+
+    it('rejects submitting an existing draft before uploading anything', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication(),
+      );
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          { firstName: 'Irshad' },
+          createFile('resume.pdf'),
+          undefined,
+          OWNER,
+        ),
+      ).rejects.toThrow(notAccepting);
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+      expectNotSubmitted();
+    });
+
+    it('accepts applications once the school is verified', async () => {
+      jobsService.findById.mockResolvedValue(jobWithSchool(new Date()));
+      jobApplicationRepository.create.mockResolvedValue(createJobApplication());
+
+      await expect(service.create(JOB_ID)).resolves.toBeDefined();
+    });
+
+    it('accepts applications to a job posted without a school', async () => {
+      jobsService.findById.mockResolvedValue({
+        ...mockJob,
+        schoolId: null,
+        school: null,
+      });
+      jobApplicationRepository.create.mockResolvedValue(createJobApplication());
+
+      await expect(service.create(JOB_ID)).resolves.toBeDefined();
+    });
+  });
+
   describe('saveJobApplication', () => {
     const candidate = {
       ...createMock<ContactEntity>(),

@@ -14,4 +14,6 @@ export type JobPerformance = {
   totalApplicants: number;
   postedOn: Date | null;
   expiresAt: Date | null;
+  // Null for a job posted without a school.
+  school: { verifiedAt: Date | null } | null;
 };

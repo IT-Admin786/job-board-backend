@@ -313,6 +313,28 @@ export class JobScreeningQuestionsService {
 
   // ====== Helper functions ======
 
+  // The wordings, of those given, the job already has. Matched exactly, as
+  // createMany does when it rejects duplicates.
+  async findAddedQuestions(
+    jobId: string,
+    questions: string[],
+    owner?: EmployerJobOwner,
+  ): Promise<Set<string>> {
+    await this.checkJobAccess(jobId, owner);
+
+    if (questions.length === 0) {
+      return new Set();
+    }
+
+    const existingQuestions =
+      await this.jobScreeningQuestionRepository.findByQuestions(
+        jobId,
+        questions,
+      );
+
+    return new Set(existingQuestions.map(({ question }) => question));
+  }
+
   async checkJobAccess(jobId: string, owner?: EmployerJobOwner) {
     let job: JobEntity | undefined;
 
