@@ -1,0 +1,50 @@
+import {
+  Column,
+  Entity,
+  Index,
+  JoinColumn,
+  ManyToOne,
+  PrimaryGeneratedColumn,
+} from 'typeorm';
+
+import { JobProfileEntity } from '@/job/job-profiles/entity';
+import { BooleanColumn, UuidColumn } from '@/shared/decorators';
+import { BaseEntity } from '@/shared/entity';
+
+@Entity({ schema: 'job', name: 'job_profile_screening_questions' })
+@Index('IDX_JOB_PROFILE_SCREENING_QUESTIONS_DEACTIVATED_AT', ['deactivatedAt'])
+@Index('IDX_JOB_PROFILE_SCREENING_QUESTIONS_DELETED_AT', ['deletedAt'])
+@Index(
+  'UQ_JOB_PROFILE_SCREENING_QUESTIONS',
+  ['jobProfileId', 'screeningQuestionId'],
+  { unique: true, where: `"deleted_at" IS NULL` },
+)
+export class JobProfileScreeningQuestionEntity extends BaseEntity {
+  @PrimaryGeneratedColumn('uuid', { name: 'job_profile_screening_question_id' })
+  jobProfileScreeningQuestionId: string;
+
+  // Plain uuid for now; it will be mapped to the screening question table later.
+  @UuidColumn({ name: 'screening_question_id' })
+  screeningQuestionId: string;
+
+  @UuidColumn({ name: 'job_profile_id' })
+  jobProfileId: string;
+
+  @BooleanColumn({ name: 'deal_breaker', default: false })
+  dealBreaker: boolean;
+
+  @BooleanColumn({ name: 'is_required', default: false })
+  isRequired: boolean;
+
+  @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
+  deactivatedAt: Date | null;
+
+  // Relations
+
+  @ManyToOne(() => JobProfileEntity, (profile) => profile.screeningQuestions, {
+    nullable: false,
+    onDelete: 'RESTRICT',
+  })
+  @JoinColumn({ name: 'job_profile_id' })
+  profile: JobProfileEntity;
+}

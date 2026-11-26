@@ -9,6 +9,7 @@ import {
 } from 'typeorm';
 
 import { JobCategoryEntity } from '@/job/job-categories/entity';
+import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
 import { JobProfileTemplateEntity } from '@/job/job-profile-templates/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { NameColumn, UuidColumn } from '@/shared/decorators';
@@ -42,4 +43,10 @@ export class JobProfileEntity extends BaseEntity {
 
   @OneToMany(() => JobEntity, (job) => job.profile)
   jobs: JobEntity[];
+
+  @OneToMany(
+    () => JobProfileScreeningQuestionEntity,
+    (screeningQuestion) => screeningQuestion.profile,
+  )
+  screeningQuestions: JobProfileScreeningQuestionEntity[];
 }
