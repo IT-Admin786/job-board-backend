@@ -5,17 +5,17 @@ import { BaseResponseDto } from '@/shared/dto';
 
 export class PublicJobScreeningQuestionTypeResponseDto {
   @StringField({})
-  jobScreeningQuestionTypeId: string;
+  screeningQuestionId: string;
 
   @NameField({
     example: 'Experience',
   })
-  name: string;
+  label: string;
 
   @StringField({
     example: 'How many years of {skill} experience do you have?',
   })
-  questionTemplate: string;
+  question: string;
 
   @StringField({
     example: 'number',

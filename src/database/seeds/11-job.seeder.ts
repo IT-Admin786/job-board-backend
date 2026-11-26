@@ -25,7 +25,7 @@ import { findDistrictAnchorSchool } from '@/database/utils/seed-queries';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import {
@@ -266,7 +266,7 @@ export class JobSeeder implements Seeder {
         for (const screening of seed.screening) {
           await this.createScreeningQuestion(
             entityManager.getRepository(JobScreeningQuestionEntity),
-            entityManager.getRepository(JobScreeningQuestionTypeEntity),
+            entityManager.getRepository(ScreeningQuestionsEntity),
             job.jobId,
             screening,
           );
@@ -325,12 +325,12 @@ export class JobSeeder implements Seeder {
 
   private async createScreeningQuestion(
     questionRepository: Repository<JobScreeningQuestionEntity>,
-    typeRepository: Repository<JobScreeningQuestionTypeEntity>,
+    typeRepository: Repository<ScreeningQuestionsEntity>,
     jobId: string,
     screening: JobScreeningSeed,
   ) {
     const type = await typeRepository.findOne({
-      where: { name: screening.type },
+      where: { label: screening.type },
       relations: { typeOptions: true },
     });
 
@@ -344,8 +344,8 @@ export class JobSeeder implements Seeder {
     await questionRepository.save(
       questionRepository.create({
         jobId,
-        jobScreeningQuestionTypeId: type.jobScreeningQuestionTypeId,
-        question: type.questionTemplate,
+        jobScreeningQuestionTypeId: type.screeningQuestionId,
+        question: type.question,
         questionInputType: type.inputType,
         dealBreaker: screening.dealBreaker ?? false,
         isRequired: screening.required ?? true,

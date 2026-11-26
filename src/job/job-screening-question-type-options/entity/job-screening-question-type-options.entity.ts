@@ -7,7 +7,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
-import { JobScreeningQuestionTypeEntity } from '@/job/job-screening-question-types/entity';
+import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { UuidColumn } from '@/shared/decorators';
 import { BaseOptionEntity } from '@/shared/entity';
 
@@ -41,10 +41,10 @@ export class JobScreeningQuestionTypeOptionEntity extends BaseOptionEntity {
 
   // Relations
 
-  @ManyToOne(() => JobScreeningQuestionTypeEntity, (type) => type.typeOptions, {
+  @ManyToOne(() => ScreeningQuestionsEntity, (type) => type.typeOptions, {
     nullable: false,
     onDelete: 'CASCADE',
   })
   @JoinColumn({ name: 'job_screening_question_type_id' })
-  jobScreeningQuestionType: JobScreeningQuestionTypeEntity;
+  jobScreeningQuestionType: ScreeningQuestionsEntity;
 }

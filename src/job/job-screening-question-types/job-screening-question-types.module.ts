@@ -5,14 +5,12 @@ import {
   JobScreeningQuestionTypesAdminController,
   JobScreeningQuestionTypesPublicController,
 } from './controller';
-import { JobScreeningQuestionTypeEntity } from './entity';
+import { ScreeningQuestionsEntity } from './entity';
 import { JobScreeningQuestionTypeRepository } from './repository';
 import { JobScreeningQuestionTypesService } from './service';
 
 @Module({
-  imports: [
-    TypeOrmModule.forFeature([JobScreeningQuestionTypeEntity], 'postgres'),
-  ],
+  imports: [TypeOrmModule.forFeature([ScreeningQuestionsEntity], 'postgres')],
   controllers: [
     JobScreeningQuestionTypesAdminController,
     JobScreeningQuestionTypesPublicController,

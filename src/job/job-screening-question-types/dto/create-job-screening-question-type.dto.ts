@@ -5,16 +5,16 @@ import { BooleanField, NameField, StringField } from '@/shared/decorators';
 
 export class CreateJobScreeningQuestionTypeDto {
   @NameField({
-    description: 'Name of job screening question type',
+    description: 'Label of the screening question',
     example: 'Experience',
   })
-  name: string;
+  label: string;
 
   @StringField({
-    description: 'Question template of job screening question type',
+    description: 'Question text of the screening question',
     example: 'How many years of experience do you have?',
   })
-  questionTemplate: string;
+  question: string;
 
   @StringField({
     description: 'Input type of the answer',

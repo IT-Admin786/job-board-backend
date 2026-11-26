@@ -45,7 +45,7 @@ export class JobScreeningQuestionTypesService {
   }
 
   async create(dto: CreateJobScreeningQuestionTypeDto) {
-    await this.checkExistingJobScreeningQuestionType({ name: dto.name });
+    await this.checkExistingJobScreeningQuestionType({ label: dto.label });
 
     const { deactivated, ...data } = dto;
 
@@ -63,9 +63,9 @@ export class JobScreeningQuestionTypesService {
       jobScreeningQuestionTypeId,
     );
 
-    if (dto.name) {
+    if (dto.label) {
       await this.checkExistingJobScreeningQuestionType(
-        { name: dto.name },
+        { label: dto.label },
         jobScreeningQuestionTypeId,
       );
     }
@@ -135,7 +135,7 @@ export class JobScreeningQuestionTypesService {
 
     if (existingJobScreeningQuestionType !== null) {
       throw new ConflictException(
-        'A screening question type with this name already exists',
+        'A screening question type with this label already exists',
       );
     }
   }
