@@ -1,4 +1,4 @@
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import {
   JobApplicationStatusEnum,
   JobContractTypeEnum,
@@ -76,7 +76,7 @@ export type JobScreeningOptionSeed = {
   label: string;
 };
 
-export type JobScreeningQuestionTypeSeed = {
+export type ScreeningQuestionSeed = {
   name: string;
   questionTemplate: string;
   inputType: JobScreeningQuestionInputType;
@@ -85,7 +85,7 @@ export type JobScreeningQuestionTypeSeed = {
 };
 
 export type JobScreeningSeed = {
-  // Name of a JobScreeningQuestionTypeSeed.
+  // Name of a ScreeningQuestionSeed.
   type: string;
   idealAnswers?: string[];
   min?: number;

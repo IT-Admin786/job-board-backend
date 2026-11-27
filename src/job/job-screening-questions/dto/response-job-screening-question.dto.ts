@@ -6,10 +6,10 @@ import {
   PublicJobScreeningQuestionOptionResponseDto,
 } from '@/job/job-screening-question-options/dto';
 import {
-  JobScreeningQuestionTypeResponseDto,
-  PublicJobScreeningQuestionTypeResponseDto,
-} from '@/job/job-screening-question-types/dto';
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+  PublicScreeningQuestionResponseDto,
+  ScreeningQuestionResponseDto,
+} from '@/job/screening-questions/dto';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import {
   BooleanField,
   NumberField,
@@ -26,7 +26,7 @@ export class PublicJobScreeningQuestionResponseDto {
   jobId: string;
 
   @UuidField({ nullable: true })
-  jobScreeningQuestionTypeId: string | null;
+  screeningQuestionId: string | null;
 
   @StringField({ example: 'Are you comfortable working weekends?' })
   question: string;
@@ -57,11 +57,11 @@ export class JobScreeningQuestionResponseDto extends IntersectionType(
 
 export class JobScreeningQuestionDetailResponseDto extends JobScreeningQuestionResponseDto {
   @ApiProperty({
-    type: PublicJobScreeningQuestionTypeResponseDto,
+    type: PublicScreeningQuestionResponseDto,
     nullable: true,
     description: 'Question type the question was created from. null when none',
   })
-  jobScreeningQuestionType: PublicJobScreeningQuestionTypeResponseDto | null;
+  screeningQuestion: PublicScreeningQuestionResponseDto | null;
 
   @ApiProperty({
     type: [PublicJobScreeningQuestionOptionResponseDto],
@@ -73,11 +73,11 @@ export class JobScreeningQuestionDetailResponseDto extends JobScreeningQuestionR
 
 export class JobScreeningQuestionSingleResponseDto extends JobScreeningQuestionResponseDto {
   @ApiProperty({
-    type: JobScreeningQuestionTypeResponseDto,
+    type: ScreeningQuestionResponseDto,
     nullable: true,
     description: 'Question type the question was created from. null when none',
   })
-  jobScreeningQuestionType: JobScreeningQuestionTypeResponseDto | null;
+  screeningQuestion: ScreeningQuestionResponseDto | null;
 
   @ApiProperty({
     type: [JobScreeningQuestionOptionResponseDto],

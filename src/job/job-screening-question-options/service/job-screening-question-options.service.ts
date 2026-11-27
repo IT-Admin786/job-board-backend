@@ -12,10 +12,10 @@ import {
 } from '@/job/job-screening-question-options/dto';
 import { JobScreeningQuestionOptionRepository } from '@/job/job-screening-question-options/repository';
 import { JobScreeningQuestionOptionFindOne } from '@/job/job-screening-question-options/types';
-import { OPTION_INPUT_TYPES } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { EmployerJobOwner } from '@/job/jobs/types';
+import { OPTION_INPUT_TYPES } from '@/job/screening-questions/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 // Every method takes an optional owner. Admin calls leave it undefined to

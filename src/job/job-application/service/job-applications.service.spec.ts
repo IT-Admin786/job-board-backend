@@ -33,11 +33,11 @@ import {
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import {

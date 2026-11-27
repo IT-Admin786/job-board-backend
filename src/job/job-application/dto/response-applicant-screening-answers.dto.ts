@@ -8,7 +8,7 @@ import { NumberField, UuidField } from '@/shared/decorators';
 // applicant's answers. The question type relation is not loaded here.
 export class ApplicantScreeningQuestionResponseDto extends OmitType(
   JobScreeningQuestionSingleResponseDto,
-  ['jobScreeningQuestionType'] as const,
+  ['screeningQuestion'] as const,
 ) {
   @ApiProperty({
     type: [JobApplicationQuestionAnswerResponseDto],

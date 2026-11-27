@@ -1,4 +1,4 @@
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types/common';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types/common';
 import { BooleanColumn, EnumColumn, StringColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity/base.entity';
 

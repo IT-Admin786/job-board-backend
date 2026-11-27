@@ -30,7 +30,9 @@ bash scripts/check-dev-sync.sh
 
 # 2. Make sure every existing migration has been run.
 echo "Checking for pending migrations..."
-if ! SHOW_OUTPUT=$(npm run --silent typeorm -- -d "$DATA_SOURCE" migration:show 2>&1); then
+# Transpile only: listing migrations doesn't need a type-check of the whole
+# project, which is what makes this step slow.
+if ! SHOW_OUTPUT=$(TS_NODE_TRANSPILE_ONLY=true npm run --silent typeorm -- -d "$DATA_SOURCE" migration:show 2>&1); then
   red "Could not check migration status:"
   echo "$SHOW_OUTPUT" >&2
   exit 1

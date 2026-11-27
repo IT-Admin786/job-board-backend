@@ -1,11 +1,11 @@
-import { JobScreeningQuestionTypeSeed } from '@/database/types/seed-data';
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import { ScreeningQuestionSeed } from '@/database/types/seed-data';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 
 /**
  * Reusable screening question types (with their default options) that admins
  * pick from when adding screening questions to a job.
  */
-export const JOB_SCREENING_QUESTION_TYPES: JobScreeningQuestionTypeSeed[] = [
+export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   {
     name: 'Work Authorization',
     questionTemplate:

@@ -7,9 +7,9 @@ import { JobApplicationQuestionAnswerRepository } from '@/job/job-application-qu
 import { JobApplicationQuestionAnswersService } from '@/job/job-application-question-answers/service';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 
 const JOB_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';

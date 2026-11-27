@@ -242,7 +242,7 @@ export class JobRepository {
         },
         staffManager: true,
         screeningQuestions: {
-          jobScreeningQuestionType: true,
+          screeningQuestion: true,
           options: true,
           idealAnswers: true,
         },

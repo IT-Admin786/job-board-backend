@@ -5,11 +5,6 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
-import { JobScreeningQuestionTypesService } from '@/job/job-screening-question-types/service';
-import {
-  JobScreeningQuestionInputType,
-  OPTION_INPUT_TYPES,
-} from '@/job/job-screening-question-types/types';
 import {
   CreateJobScreeningQuestionDto,
   CreateManyJobScreeningQuestionsDto,
@@ -26,6 +21,11 @@ import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
 import { EmployerJobOwner } from '@/job/jobs/types';
 import { isEmployerJobOwner } from '@/job/jobs/utils';
+import { ScreeningQuestionsService } from '@/job/screening-questions/service';
+import {
+  JobScreeningQuestionInputType,
+  OPTION_INPUT_TYPES,
+} from '@/job/screening-questions/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 // Every method takes an optional owner. Admin calls leave it undefined to
@@ -35,7 +35,7 @@ export class JobScreeningQuestionsService {
   constructor(
     private readonly jobScreeningQuestionRepository: JobScreeningQuestionRepository,
     private readonly jobsService: JobsService,
-    private readonly jobScreeningQuestionTypesService: JobScreeningQuestionTypesService,
+    private readonly screeningQuestionsService: ScreeningQuestionsService,
   ) {}
 
   async findByJobId(jobId: string) {
@@ -91,8 +91,8 @@ export class JobScreeningQuestionsService {
   async create(dto: CreateJobScreeningQuestionDto, owner?: EmployerJobOwner) {
     await this.checkJobAccess(dto.jobId, owner);
 
-    if (dto.jobScreeningQuestionTypeId) {
-      await this.checkQuestionTypes([dto.jobScreeningQuestionTypeId]);
+    if (dto.screeningQuestionId) {
+      await this.checkQuestion([dto.screeningQuestionId]);
     }
 
     await this.checkExistingJobScreeningQuestion({
@@ -125,9 +125,9 @@ export class JobScreeningQuestionsService {
 
     await this.checkJobAccess(jobId, owner);
 
-    await this.checkQuestionTypes(
-      questions.flatMap(({ jobScreeningQuestionTypeId }) =>
-        jobScreeningQuestionTypeId ? [jobScreeningQuestionTypeId] : [],
+    await this.checkQuestion(
+      questions.flatMap(({ screeningQuestionId }) =>
+        screeningQuestionId ? [screeningQuestionId] : [],
       ),
     );
 
@@ -182,11 +182,10 @@ export class JobScreeningQuestionsService {
     );
 
     if (
-      dto.jobScreeningQuestionTypeId &&
-      dto.jobScreeningQuestionTypeId !==
-        jobScreeningQuestion.jobScreeningQuestionTypeId
+      dto.screeningQuestionId &&
+      dto.screeningQuestionId !== jobScreeningQuestion.screeningQuestionId
     ) {
-      await this.checkQuestionTypes([dto.jobScreeningQuestionTypeId]);
+      await this.checkQuestion([dto.screeningQuestionId]);
     }
 
     if (dto.question) {
@@ -350,22 +349,22 @@ export class JobScreeningQuestionsService {
 
   // The type is only a reference to the template the question was created
   // from, but new questions can't point at an inactive one.
-  async checkQuestionTypes(jobScreeningQuestionTypeIds: string[]) {
-    const uniqueIds = [...new Set(jobScreeningQuestionTypeIds)];
+  async checkQuestion(screeningQuestionIds: string[]) {
+    const uniqueIds = [...new Set(screeningQuestionIds)];
 
     if (uniqueIds.length === 0) {
       return;
     }
 
-    const jobScreeningQuestionTypes =
-      await this.jobScreeningQuestionTypesService.findByIds(uniqueIds);
+    const screeningQuestions =
+      await this.screeningQuestionsService.findByIds(uniqueIds);
 
-    if (jobScreeningQuestionTypes.length !== uniqueIds.length) {
-      throw new BadRequestException('Screening question type not found');
+    if (screeningQuestions.length !== uniqueIds.length) {
+      throw new BadRequestException('Screening question not found');
     }
 
-    if (jobScreeningQuestionTypes.some((type) => type.deactivatedAt)) {
-      throw new BadRequestException('Screening question type is inactive');
+    if (screeningQuestions.some((type) => type.deactivatedAt)) {
+      throw new BadRequestException('Screening question is inactive');
     }
   }
 
