@@ -6,6 +6,7 @@ import {
   ScreeningQuestionCategoriesPublicController,
 } from './controller';
 import { ScreeningQuestionCategoryEntity } from './entity';
+import { ScreeningQuestionCategoryRepository } from './repository';
 import { ScreeningQuestionCategoriesService } from './service';
 
 @Module({
@@ -16,7 +17,10 @@ import { ScreeningQuestionCategoriesService } from './service';
     ScreeningQuestionCategoriesAdminController,
     ScreeningQuestionCategoriesPublicController,
   ],
-  providers: [ScreeningQuestionCategoriesService],
+  providers: [
+    ScreeningQuestionCategoriesService,
+    ScreeningQuestionCategoryRepository,
+  ],
   exports: [ScreeningQuestionCategoriesService],
 })
 export class ScreeningQuestionCategoriesModule {}
