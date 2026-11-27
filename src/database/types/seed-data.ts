@@ -56,6 +56,21 @@ export type JobProfileTemplatesSeed = {
   preferredQualifications: string[];
 };
 
+export type JobProfileScreeningQuestionSeed = {
+  // Placeholder until screening_question_id is mapped to its own table.
+  screeningQuestionId: string;
+  dealBreaker?: boolean;
+  isRequired?: boolean;
+  deactivated?: boolean;
+  idealAnswers?: string[];
+};
+
+export type JobProfileScreeningQuestionsSeed = {
+  // Name of a JobProfileSeed.
+  profile: string;
+  questions: JobProfileScreeningQuestionSeed[];
+};
+
 export type JobProfileSeed = {
   name: string;
   // Name of a JOB_CATEGORIES entry.
