@@ -1,7 +1,7 @@
 import { Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
-import { ScreeningQuestionTypeOptionEntity } from '@/job/screening-question-type-options/entity';
+import { ScreeningQuestionOptionEntity } from '@/job/screening-question-options/entity';
 import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import {
   DateColumn,
@@ -36,10 +36,10 @@ export class ScreeningQuestionsEntity extends BaseEntity {
   // Relations
 
   @OneToMany(
-    () => ScreeningQuestionTypeOptionEntity,
-    (typeOption) => typeOption.screeningQuestion,
+    () => ScreeningQuestionOptionEntity,
+    (option) => option.screeningQuestion,
   )
-  typeOptions: ScreeningQuestionTypeOptionEntity[];
+  options: ScreeningQuestionOptionEntity[];
 
   @OneToMany(
     () => JobScreeningQuestionEntity,

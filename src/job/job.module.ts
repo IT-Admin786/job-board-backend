@@ -24,7 +24,7 @@ import { JobScreeningIdealAnswersModule } from './job-screening-ideal-answers/jo
 import { JobScreeningQuestionOptionsModule } from './job-screening-question-options/job-screening-question-options.module';
 import { JobScreeningQuestionsModule } from './job-screening-questions/job-screening-questions.module';
 import { JobsModule } from './jobs/jobs.module';
-import { ScreeningQuestionTypeOptionsModule } from './screening-question-type-options/screening-question-type-options.module';
+import { ScreeningQuestionOptionsModule } from './screening-question-options/screening-question-options.module';
 import { ScreeningQuestionsModule } from './screening-questions/screening-questions.module';
 
 @Module({
@@ -55,7 +55,7 @@ import { ScreeningQuestionsModule } from './screening-questions/screening-questi
     JobApplicationAddressesModule,
     ScreeningQuestionsModule,
     JobScreeningQuestionOptionsModule,
-    ScreeningQuestionTypeOptionsModule,
+    ScreeningQuestionOptionsModule,
     JobScreeningQuestionsModule,
     JobScreeningIdealAnswersModule,
     JobProfileScreeningQuestionsModule,

@@ -1,6 +1,6 @@
-import { BooleanField, StringField, UuidField } from '@/shared/decorators';
+import { StringField, UuidField } from '@/shared/decorators';
 
-export class CreateScreeningQuestionTypeOptionDto {
+export class CreateScreeningQuestionOptionDto {
   @UuidField({
     description: 'Id of the screening question',
     example: '123e4567-e89b-12d3-a456-426614174000',
@@ -18,11 +18,4 @@ export class CreateScreeningQuestionTypeOptionDto {
     example: 'Yes',
   })
   label: string;
-
-  @BooleanField({
-    description: 'Deactivated status of the screening question type option',
-    example: false,
-    optional: true,
-  })
-  deactivated?: boolean;
 }

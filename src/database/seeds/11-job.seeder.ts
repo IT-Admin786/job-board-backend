@@ -331,7 +331,7 @@ export class JobSeeder implements Seeder {
   ) {
     const type = await typeRepository.findOne({
       where: { label: screening.type },
-      relations: { typeOptions: true },
+      relations: { options: true },
     });
 
     if (!type) {
@@ -349,7 +349,7 @@ export class JobSeeder implements Seeder {
         isRequired: screening.required ?? true,
         minValue: screening.min ?? null,
         maxValue: screening.max ?? null,
-        options: (type.typeOptions ?? []).map((option) => ({
+        options: (type.options ?? []).map((option) => ({
           value: option.value,
           label: option.label,
         })),

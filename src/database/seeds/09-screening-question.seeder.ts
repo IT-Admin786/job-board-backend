@@ -3,7 +3,7 @@ import type { Seeder } from 'typeorm-extension';
 
 import { SCREENING_QUESTIONS } from '@/database/data/job-screening.data';
 import { daysFromNow } from '@/database/utils/seed-helpers';
-import { ScreeningQuestionTypeOptionEntity } from '@/job/screening-question-type-options/entity';
+import { ScreeningQuestionOptionEntity } from '@/job/screening-question-options/entity';
 import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 
 /**
@@ -15,7 +15,7 @@ export class ScreeningQuestionSeeder implements Seeder {
   async run(dataSource: DataSource) {
     const typeRepository = dataSource.getRepository(ScreeningQuestionsEntity);
     const optionRepository = dataSource.getRepository(
-      ScreeningQuestionTypeOptionEntity,
+      ScreeningQuestionOptionEntity,
     );
 
     for (const typeSeed of SCREENING_QUESTIONS) {

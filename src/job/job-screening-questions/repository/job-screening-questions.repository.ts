@@ -118,7 +118,7 @@ export class JobScreeningQuestionRepository {
       .setFindOptions({
         relations: {
           screeningQuestion: {
-            typeOptions: true,
+            options: true,
           },
           options: true,
           idealAnswers: true,
