@@ -16,6 +16,12 @@ if [[ $# -lt 1 || -z "${1:-}" ]]; then
   exit 1
 fi
 
+if [[ $# -gt 1 ]]; then
+  red "Too many arguments: pass only the migration name."
+  echo "Usage: npm run migration:generate -- <migration-name>" >&2
+  exit 1
+fi
+
 if [[ "$1" == */* ]]; then
   red "Pass a bare migration name, not a path (e.g. add-job-tags)."
   exit 1

@@ -44,11 +44,9 @@ export class ScreeningQuestionRepository {
     const queryBuilder =
       this.repository.createQueryBuilder('screeningQuestion');
 
-    if (dto.label) {
-      queryBuilder.andWhere('screeningQuestion.label = :label', {
-        label: dto.label,
-      });
-    }
+    queryBuilder.andWhere('screeningQuestion.questionHash = :questionHash', {
+      questionHash: dto.questionHash,
+    });
 
     if (ignoreId) {
       queryBuilder.andWhere(
@@ -73,6 +71,16 @@ export class ScreeningQuestionRepository {
     return this.repository.findBy({
       screeningQuestionId: In(screeningQuestionIds),
     });
+  }
+
+  async hasOptions(screeningQuestionId: string) {
+    return this.repository
+      .createQueryBuilder('screeningQuestion')
+      .innerJoin('screeningQuestion.options', 'option')
+      .where('screeningQuestion.screeningQuestionId = :screeningQuestionId', {
+        screeningQuestionId,
+      })
+      .getExists();
   }
 
   async create(dto: ScreeningQuestionCreate) {

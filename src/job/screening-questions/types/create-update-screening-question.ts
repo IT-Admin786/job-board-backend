@@ -4,6 +4,7 @@ export type ScreeningQuestionCreate = Omit<
   CreateScreeningQuestionDto,
   'deactivated'
 > & {
+  questionHash: string;
   deactivatedAt: Date | null;
 };
 

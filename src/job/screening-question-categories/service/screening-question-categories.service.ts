@@ -116,6 +116,13 @@ export class ScreeningQuestionCategoriesService {
       throw new NotFoundException('Screening question category not found');
     }
 
+    // Names are only checked against rows that are not deleted, so the same
+    // name may have been added again since this one was deleted.
+    await this.checkExistingScreeningQuestionCategory(
+      { name: screeningQuestionCategory.name },
+      screeningQuestionCategoryId,
+    );
+
     return this.screeningQuestionCategoryRepository.restore(
       screeningQuestionCategoryId,
     );
