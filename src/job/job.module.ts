@@ -22,10 +22,10 @@ import { JobProfileTemplatesModule } from './job-profile-templates/job-profile-t
 import { JobProfilesModule } from './job-profiles/job-profiles.module';
 import { JobScreeningIdealAnswersModule } from './job-screening-ideal-answers/job-screening-ideal-answers.module';
 import { JobScreeningQuestionOptionsModule } from './job-screening-question-options/job-screening-question-options.module';
-import { JobScreeningQuestionTypeOptionsModule } from './job-screening-question-type-options/job-screening-question-type-options.module';
-import { JobScreeningQuestionTypesModule } from './job-screening-question-types/job-screening-question-types.module';
 import { JobScreeningQuestionsModule } from './job-screening-questions/job-screening-questions.module';
 import { JobsModule } from './jobs/jobs.module';
+import { ScreeningQuestionOptionsModule } from './screening-question-options/screening-question-options.module';
+import { ScreeningQuestionsModule } from './screening-questions/screening-questions.module';
 
 @Module({
   imports: [
@@ -53,9 +53,9 @@ import { JobsModule } from './jobs/jobs.module';
     JobEducationsModule,
     JobEmploymentHistoriesModule,
     JobApplicationAddressesModule,
-    JobScreeningQuestionTypesModule,
+    ScreeningQuestionsModule,
     JobScreeningQuestionOptionsModule,
-    JobScreeningQuestionTypeOptionsModule,
+    ScreeningQuestionOptionsModule,
     JobScreeningQuestionsModule,
     JobScreeningIdealAnswersModule,
     JobProfileScreeningQuestionsModule,

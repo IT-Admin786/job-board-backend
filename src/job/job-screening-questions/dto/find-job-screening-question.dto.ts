@@ -9,8 +9,8 @@ export class FindJobScreeningQuestionDto extends BaseFilterRequestDto {
   jobId?: string;
 
   @UuidField({
-    description: 'Filter by job screening question type id',
+    description: 'Filter by screening question id',
     optional: true,
   })
-  jobScreeningQuestionTypeId?: string;
+  screeningQuestionId?: string;
 }

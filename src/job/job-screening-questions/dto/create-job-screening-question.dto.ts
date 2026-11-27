@@ -1,7 +1,7 @@
 import { ApiProperty } from '@nestjs/swagger';
 import { IsArray, IsEnum, IsOptional, ValidateNested } from 'class-validator';
 
-import { JobScreeningQuestionInputType } from '@/job/job-screening-question-types/types';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import {
   BooleanField,
   JsonNested,
@@ -27,7 +27,7 @@ export class CreateJobScreeningQuestionDto {
     example: '123e4567-e89b-12d3-a456-426614174000',
     optional: true,
   })
-  jobScreeningQuestionTypeId?: string;
+  screeningQuestionId?: string;
 
   @StringField({
     description: 'Question to ask the applicant',

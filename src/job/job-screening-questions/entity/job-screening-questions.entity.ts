@@ -11,8 +11,8 @@ import {
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
-import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobEntity } from '@/job/jobs/entity';
+import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 import { UuidColumn } from '@/shared/decorators';
 import { BaseJobScreeningQuestionEntity } from '@/shared/entity';
 
@@ -25,8 +25,8 @@ export class JobScreeningQuestionEntity extends BaseJobScreeningQuestionEntity {
   @UuidColumn({ name: 'job_id' })
   jobId: string;
 
-  @UuidColumn({ name: 'job_screening_question_type_id', nullable: true })
-  jobScreeningQuestionTypeId: string | null;
+  @UuidColumn({ name: 'screening_question_id', nullable: true })
+  screeningQuestionId: string | null;
 
   // Accepted answer range of a numeric question. null means no limit.
   @Column({ name: 'min_value', type: 'double precision', nullable: true })
@@ -48,8 +48,8 @@ export class JobScreeningQuestionEntity extends BaseJobScreeningQuestionEntity {
     nullable: true,
     onDelete: 'RESTRICT',
   })
-  @JoinColumn({ name: 'job_screening_question_type_id' })
-  jobScreeningQuestionType: ScreeningQuestionsEntity | null;
+  @JoinColumn({ name: 'screening_question_id' })
+  screeningQuestion: ScreeningQuestionsEntity | null;
 
   @OneToMany(
     () => JobScreeningQuestionOptionEntity,

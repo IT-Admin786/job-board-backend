@@ -25,9 +25,9 @@ import { findDistrictAnchorSchool } from '@/database/utils/seed-queries';
 import { JobLanguageEntity } from '@/job/entity/job-languages.entity';
 import { JobCategoryEntity } from '@/job/job-categories/entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
-import { ScreeningQuestionsEntity } from '@/job/job-screening-question-types/entity';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobEntity } from '@/job/jobs/entity';
+import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 import {
   JobContractTypeEnum,
   JobLocationTypeEnum,
@@ -331,27 +331,25 @@ export class JobSeeder implements Seeder {
   ) {
     const type = await typeRepository.findOne({
       where: { label: screening.type },
-      relations: { typeOptions: true },
+      relations: { options: true },
     });
 
     if (!type) {
-      console.log(
-        `[WARN] Screening question type "${screening.type}" not found`,
-      );
+      console.log(`[WARN] Screening question "${screening.type}" not found`);
       return;
     }
 
     await questionRepository.save(
       questionRepository.create({
         jobId,
-        jobScreeningQuestionTypeId: type.screeningQuestionId,
+        screeningQuestionId: type.screeningQuestionId,
         question: type.question,
         questionInputType: type.inputType,
         dealBreaker: screening.dealBreaker ?? false,
         isRequired: screening.required ?? true,
         minValue: screening.min ?? null,
         maxValue: screening.max ?? null,
-        options: (type.typeOptions ?? []).map((option) => ({
+        options: (type.options ?? []).map((option) => ({
           value: option.value,
           label: option.label,
         })),

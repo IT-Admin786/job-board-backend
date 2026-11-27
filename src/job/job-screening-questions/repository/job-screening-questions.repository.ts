@@ -35,10 +35,10 @@ export class JobScreeningQuestionRepository {
       });
     }
 
-    if (dto.jobScreeningQuestionTypeId) {
+    if (dto.screeningQuestionId) {
       queryBuilder.andWhere(
-        'jobScreeningQuestion.jobScreeningQuestionTypeId = :jobScreeningQuestionTypeId',
-        { jobScreeningQuestionTypeId: dto.jobScreeningQuestionTypeId },
+        'jobScreeningQuestion.screeningQuestionId = :screeningQuestionId',
+        { screeningQuestionId: dto.screeningQuestionId },
       );
     }
 
@@ -117,8 +117,8 @@ export class JobScreeningQuestionRepository {
     return queryBuilder
       .setFindOptions({
         relations: {
-          jobScreeningQuestionType: {
-            typeOptions: true,
+          screeningQuestion: {
+            options: true,
           },
           options: true,
           idealAnswers: true,
@@ -179,7 +179,7 @@ export class JobScreeningQuestionRepository {
       .select([
         'jobScreeningQuestion.jobScreeningQuestionId',
         'jobScreeningQuestion.jobId',
-        'jobScreeningQuestion.jobScreeningQuestionTypeId',
+        'jobScreeningQuestion.screeningQuestionId',
         'jobScreeningQuestion.question',
         'jobScreeningQuestion.questionInputType',
         'jobScreeningQuestion.dealBreaker',
