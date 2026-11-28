@@ -17,6 +17,7 @@ import { JobBenefitTemplatesModule } from './job-benefit-templates/job-benefit-t
 import { JobCategoriesModule } from './job-categories/job-categories.module';
 import { JobEducationsModule } from './job-educations/job-educations.module';
 import { JobEmploymentHistoriesModule } from './job-employment-histories/job-employment-histories.module';
+import { JobProfileScreeningQuestionIdealAnswersModule } from './job-profile-screening-question-ideal-answers/job-profile-screening-question-ideal-answers.module';
 import { JobProfileScreeningQuestionsModule } from './job-profile-screening-questions/job-profile-screening-questions.module';
 import { JobProfileTemplatesModule } from './job-profile-templates/job-profile-templates.module';
 import { JobProfilesModule } from './job-profiles/job-profiles.module';
@@ -59,6 +60,7 @@ import { ScreeningQuestionsModule } from './screening-questions/screening-questi
     JobScreeningQuestionsModule,
     JobScreeningIdealAnswersModule,
     JobProfileScreeningQuestionsModule,
+    JobProfileScreeningQuestionIdealAnswersModule,
   ],
 })
 export class JobModule {}

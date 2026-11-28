@@ -1,6 +1,6 @@
 import { join } from 'path';
 import { ValidationPipe } from '@nestjs/common';
-import { NestFactory } from '@nestjs/core';
+import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
@@ -8,6 +8,7 @@ import { Logger } from 'nestjs-pino';
 
 import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
 import { AppModule } from './app.module';
+import { DatabaseConflictExceptionFilter } from './database-conflict-exception.filter';
 import { env } from './env';
 import { HttpExceptionFilter } from './global-exception.filter';
 
@@ -29,7 +30,10 @@ async function bootstrap() {
 
   app.setGlobalPrefix(`/api/${apiVersion}`);
 
-  app.useGlobalFilters(new HttpExceptionFilter());
+  app.useGlobalFilters(
+    new HttpExceptionFilter(),
+    new DatabaseConflictExceptionFilter(app.get(HttpAdapterHost).httpAdapter),
+  );
 
   // Global validation pipe
   app.useGlobalPipes(
