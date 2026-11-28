@@ -82,15 +82,25 @@ export class ScreeningQuestionsService {
       );
     }
 
+    // Job profile ideal answers are checked against the input type they were
+    // written for, so they are removed when it changes.
+    const inputTypeChanged =
+      dto.inputType !== undefined &&
+      dto.inputType !== screeningQuestion.inputType;
+
     const { deactivated, ...data } = dto;
 
-    return this.screeningQuestionRepository.update(screeningQuestion, {
-      ...data,
-      ...(questionHash && { questionHash }),
-      ...(deactivated !== undefined && {
-        deactivatedAt: deactivated ? new Date() : null,
-      }),
-    });
+    return this.screeningQuestionRepository.update(
+      screeningQuestion,
+      {
+        ...data,
+        ...(questionHash && { questionHash }),
+        ...(deactivated !== undefined && {
+          deactivatedAt: deactivated ? new Date() : null,
+        }),
+      },
+      inputTypeChanged,
+    );
   }
 
   async activate(screeningQuestionId: string) {
@@ -105,6 +115,19 @@ export class ScreeningQuestionsService {
 
   async delete(screeningQuestionId: string) {
     await this.findById(screeningQuestionId);
+
+    // The soft delete doesn't trigger the foreign key's ON DELETE RESTRICT,
+    // so the check is done here.
+    if (
+      await this.screeningQuestionRepository.isUsedByJobProfiles(
+        screeningQuestionId,
+      )
+    ) {
+      throw new BadRequestException(
+        'This screening question is used by job profiles, remove it from them before deleting it',
+      );
+    }
+
     return this.screeningQuestionRepository.delete(screeningQuestionId);
   }
 

@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -12,13 +13,15 @@ import {
 import { JobProfileScreeningQuestionsRepository } from '@/job/job-profile-screening-questions/repository';
 import { JobProfileScreeningQuestionFindOne } from '@/job/job-profile-screening-questions/types';
 import { JobProfilesService } from '@/job/job-profiles/service';
-import { handleForeignKeyNotFound } from '@/shared/utils';
+import { ScreeningQuestionsService } from '@/job/screening-questions/service';
+import { handleForeignKeyNotFound, validateIdealAnswer } from '@/shared/utils';
 
 @Injectable()
 export class JobProfileScreeningQuestionsService {
   constructor(
     private readonly jobProfileScreeningQuestionsRepository: JobProfileScreeningQuestionsRepository,
     private readonly jobProfilesService: JobProfilesService,
+    private readonly screeningQuestionsService: ScreeningQuestionsService,
   ) {}
 
   async findAll(dto: FindJobProfileScreeningQuestionDto) {
@@ -47,6 +50,8 @@ export class JobProfileScreeningQuestionsService {
       'Job profile not found',
     );
 
+    await this.checkScreeningQuestion(dto.screeningQuestionId);
+
     await this.checkExisting({
       jobProfileId: dto.jobProfileId,
       screeningQuestionId: dto.screeningQuestionId,
@@ -70,12 +75,23 @@ export class JobProfileScreeningQuestionsService {
 
     if (dto.jobProfileId) {
       const profile = await handleForeignKeyNotFound(
-        async () => await this.jobProfilesService.findById(dto.jobProfileId!),
+        async () => await this.jobProfilesService.findById(dto.jobProfileId),
         'Job profile not found',
       );
 
       // Keep the loaded relation in sync, or save() would write the old FK back.
       jobProfileScreeningQuestion.profile = profile;
+    }
+
+    const screeningQuestionChanged =
+      dto.screeningQuestionId !== undefined &&
+      dto.screeningQuestionId !==
+        jobProfileScreeningQuestion.screeningQuestionId;
+
+    if (screeningQuestionChanged) {
+      // Same as the profile: keep the loaded relation in sync with the new FK.
+      jobProfileScreeningQuestion.screeningQuestion =
+        await this.checkScreeningQuestion(dto.screeningQuestionId);
     }
 
     await this.checkExisting({
@@ -87,7 +103,19 @@ export class JobProfileScreeningQuestionsService {
       ignoreId: jobProfileScreeningQuestionId,
     });
 
-    const { deactivated, ...rest } = dto;
+    const { deactivated, idealAnswers, ...rest } = dto;
+
+    // The old answers were written for the old question, so a new question
+    // replaces them: with the ones sent, or with none.
+    const newIdealAnswers =
+      idealAnswers ?? (screeningQuestionChanged ? [] : undefined);
+
+    for (const idealAnswer of newIdealAnswers ?? []) {
+      validateIdealAnswer(
+        jobProfileScreeningQuestion.screeningQuestion.inputType,
+        idealAnswer,
+      );
+    }
 
     return this.jobProfileScreeningQuestionsRepository.update(
       jobProfileScreeningQuestion,
@@ -99,6 +127,7 @@ export class JobProfileScreeningQuestionsService {
             : null,
         }),
       },
+      newIdealAnswers,
     );
   }
 
@@ -141,6 +170,15 @@ export class JobProfileScreeningQuestionsService {
       throw new NotFoundException('Job profile screening question not found');
     }
 
+    // Its screening question may have been deleted since.
+    await handleForeignKeyNotFound(
+      async () =>
+        await this.screeningQuestionsService.findById(
+          jobProfileScreeningQuestion.screeningQuestionId,
+        ),
+      'Screening question not found',
+    );
+
     // Restoring would break the unique (profile, question) index if an
     // active row for the same pair was created after this one was deleted.
     await this.checkExisting({
@@ -155,6 +193,22 @@ export class JobProfileScreeningQuestionsService {
   }
 
   // utils
+
+  // New links can't point at an inactive screening question.
+  private async checkScreeningQuestion(screeningQuestionId: string) {
+    const screeningQuestion = await handleForeignKeyNotFound(
+      async () =>
+        await this.screeningQuestionsService.findById(screeningQuestionId),
+      'Screening question not found',
+    );
+
+    if (screeningQuestion.deactivatedAt) {
+      throw new BadRequestException('Screening question is inactive');
+    }
+
+    return screeningQuestion;
+  }
+
   private async checkExisting(dto: JobProfileScreeningQuestionFindOne) {
     const existing =
       await this.jobProfileScreeningQuestionsRepository.findOne(dto);

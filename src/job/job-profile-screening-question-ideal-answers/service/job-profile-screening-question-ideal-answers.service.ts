@@ -13,7 +13,7 @@ import { JobProfileScreeningQuestionIdealAnswersRepository } from '@/job/job-pro
 import { JobProfileScreeningQuestionIdealAnswerFindOne } from '@/job/job-profile-screening-question-ideal-answers/types';
 import { JobProfileScreeningQuestionsService } from '@/job/job-profile-screening-questions/service';
 import { UNIQUE_CONSTRAINT_MESSAGES } from '@/shared/constants';
-import { handleForeignKeyNotFound } from '@/shared/utils';
+import { handleForeignKeyNotFound, validateIdealAnswer } from '@/shared/utils';
 
 // Same message DatabaseConflictExceptionFilter sends when the unique index itself
 // rejects a duplicate (a concurrent insert that slipped past checkExisting).
@@ -46,16 +46,18 @@ export class JobProfileScreeningQuestionIdealAnswersService {
     return idealAnswer;
   }
 
-  // TODO: once screeningQuestionId is mapped to the screening question table,
-  // check the answer against the question's input type with
-  // validateIdealAnswer, like job-screening-ideal-answers does.
   async create(dto: CreateJobProfileScreeningQuestionIdealAnswerDto) {
-    await handleForeignKeyNotFound(
+    const jobProfileScreeningQuestion = await handleForeignKeyNotFound(
       async () =>
         await this.jobProfileScreeningQuestionsService.findOneById(
           dto.jobProfileScreeningQuestionId,
         ),
       'Job profile screening question not found',
+    );
+
+    validateIdealAnswer(
+      jobProfileScreeningQuestion.screeningQuestion.inputType,
+      dto.idealAnswer,
     );
 
     await this.checkExisting({
@@ -72,6 +74,16 @@ export class JobProfileScreeningQuestionIdealAnswersService {
   ) {
     const idealAnswer = await this.findOneById(
       jobProfileScreeningQuestionIdealAnswerId,
+    );
+
+    const jobProfileScreeningQuestion =
+      await this.jobProfileScreeningQuestionsService.findOneById(
+        idealAnswer.jobProfileScreeningQuestionId,
+      );
+
+    validateIdealAnswer(
+      jobProfileScreeningQuestion.screeningQuestion.inputType,
+      dto.idealAnswer,
     );
 
     await this.checkExisting({

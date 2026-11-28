@@ -157,11 +157,11 @@ export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
       if (Array.isArray(value)) {
         for (const val of value) {
           if (valueSet.has(val) && allowUniqueValues) continue;
-          trimmedValue.push(val?.trim());
+          trimmedValue.push(typeof val === 'string' ? val.trim() : val);
           valueSet.add(val);
         }
       } else {
-        trimmedValue = [value.trim()];
+        trimmedValue = typeof value === 'string' ? [value.trim()] : value;
       }
 
       return trimmedValue;
