@@ -1,5 +1,6 @@
-import { Entity, Index, PrimaryGeneratedColumn } from 'typeorm';
+import { Entity, Index, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 
+import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 import { DateColumn, NameColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -17,4 +18,12 @@ export class ScreeningQuestionCategoryEntity extends BaseEntity {
     nullable: true,
   })
   deactivatedAt: Date | null;
+
+  // Relations
+
+  @OneToMany(
+    () => ScreeningQuestionsEntity,
+    (screeningQuestion) => screeningQuestion.screeningQuestionCategory,
+  )
+  screeningQuestions: ScreeningQuestionsEntity[];
 }

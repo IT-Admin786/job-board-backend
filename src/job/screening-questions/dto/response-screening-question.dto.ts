@@ -1,11 +1,19 @@
 import { IntersectionType } from '@nestjs/swagger';
 
-import { DateField, NameField, StringField } from '@/shared/decorators';
+import {
+  DateField,
+  NameField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class PublicScreeningQuestionResponseDto {
-  @StringField({})
+  @UuidField({})
   screeningQuestionId: string;
+
+  @UuidField({ nullable: true })
+  screeningQuestionCategoryId: string | null;
 
   @NameField({
     example: 'Experience',
