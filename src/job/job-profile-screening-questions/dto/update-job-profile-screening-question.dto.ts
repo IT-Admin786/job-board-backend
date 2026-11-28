@@ -1,4 +1,6 @@
-import { BooleanField, UuidField } from '@/shared/decorators';
+import { IsNotEmpty, MaxLength } from 'class-validator';
+
+import { BooleanField, StringArrayField, UuidField } from '@/shared/decorators';
 
 export class UpdateJobProfileScreeningQuestionDto {
   @UuidField({
@@ -33,4 +35,14 @@ export class UpdateJobProfileScreeningQuestionDto {
     optional: true,
   })
   deactivated?: boolean;
+
+  @StringArrayField({
+    description:
+      'Ideal answers, checked against the input type of the screening question. When sent, they replace the existing ones. When the screening question changes and this is left out, the existing ones are removed.',
+    example: ['true'],
+    optional: true,
+  })
+  @IsNotEmpty({ each: true })
+  @MaxLength(255, { each: true })
+  idealAnswers?: string[];
 }

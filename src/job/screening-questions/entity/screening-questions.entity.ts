@@ -7,6 +7,7 @@ import {
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { ScreeningQuestionCategoryEntity } from '@/job/screening-question-categories/entity';
 import { ScreeningQuestionOptionEntity } from '@/job/screening-question-options/entity';
@@ -80,4 +81,10 @@ export class ScreeningQuestionsEntity extends BaseEntity {
     (question) => question.screeningQuestion,
   )
   questions: JobScreeningQuestionEntity[];
+
+  @OneToMany(
+    () => JobProfileScreeningQuestionEntity,
+    (profileQuestion) => profileQuestion.screeningQuestion,
+  )
+  jobProfileScreeningQuestions: JobProfileScreeningQuestionEntity[];
 }

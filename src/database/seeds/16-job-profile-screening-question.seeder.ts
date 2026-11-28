@@ -6,6 +6,7 @@ import { JobProfileScreeningQuestionSeed } from '@/database/types/seed-data';
 import { daysFromNow } from '@/database/utils/seed-helpers';
 import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
+import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 
 /**
  * Attaches the seeded screening questions to their job profiles.
@@ -14,6 +15,9 @@ import { JobProfileEntity } from '@/job/job-profiles/entity';
 export class JobProfileScreeningQuestionSeeder implements Seeder {
   async run(dataSource: DataSource) {
     const profileRepository = dataSource.getRepository(JobProfileEntity);
+    const screeningQuestionRepository = dataSource.getRepository(
+      ScreeningQuestionsEntity,
+    );
     const questionRepository = dataSource.getRepository(
       JobProfileScreeningQuestionEntity,
     );
@@ -31,7 +35,23 @@ export class JobProfileScreeningQuestionSeeder implements Seeder {
       }
 
       for (const questionSeed of profileSeed.questions) {
-        await this.createQuestion(questionRepository, profile, questionSeed);
+        const screeningQuestion = await screeningQuestionRepository.findOne({
+          where: { label: questionSeed.screeningQuestion },
+        });
+
+        // Created by ScreeningQuestionSeeder.
+        if (!screeningQuestion) {
+          throw new Error(
+            `Screening question "${questionSeed.screeningQuestion}" does not exist - run ScreeningQuestionSeeder first`,
+          );
+        }
+
+        await this.createQuestion(
+          questionRepository,
+          profile,
+          screeningQuestion,
+          questionSeed,
+        );
       }
     }
   }
@@ -39,10 +59,11 @@ export class JobProfileScreeningQuestionSeeder implements Seeder {
   private async createQuestion(
     repository: Repository<JobProfileScreeningQuestionEntity>,
     profile: JobProfileEntity,
+    screeningQuestion: ScreeningQuestionsEntity,
     questionSeed: JobProfileScreeningQuestionSeed,
   ) {
     const { jobProfileId } = profile;
-    const { screeningQuestionId } = questionSeed;
+    const { screeningQuestionId } = screeningQuestion;
 
     const existing = await repository.findOne({
       where: { jobProfileId, screeningQuestionId },

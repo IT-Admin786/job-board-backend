@@ -5,6 +5,7 @@ import { JOB_PROFILE_SCREENING_QUESTIONS } from '@/database/data/job-profile-scr
 import { JobProfileScreeningQuestionIdealAnswerEntity } from '@/job/job-profile-screening-question-ideal-answers/entity';
 import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
+import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 
 /**
  * Adds the ideal answers of the seeded job profile screening questions.
@@ -13,6 +14,9 @@ import { JobProfileEntity } from '@/job/job-profiles/entity';
 export class JobProfileScreeningQuestionIdealAnswerSeeder implements Seeder {
   async run(dataSource: DataSource) {
     const profileRepository = dataSource.getRepository(JobProfileEntity);
+    const screeningQuestionRepository = dataSource.getRepository(
+      ScreeningQuestionsEntity,
+    );
     const questionRepository = dataSource.getRepository(
       JobProfileScreeningQuestionEntity,
     );
@@ -32,18 +36,25 @@ export class JobProfileScreeningQuestionIdealAnswerSeeder implements Seeder {
       }
 
       for (const questionSeed of profileSeed.questions) {
-        const question = await questionRepository.findOne({
-          where: {
-            jobProfileId: profile.jobProfileId,
-            screeningQuestionId: questionSeed.screeningQuestionId,
-          },
+        const screeningQuestion = await screeningQuestionRepository.findOne({
+          where: { label: questionSeed.screeningQuestion },
         });
 
-        // Created by JobProfileScreeningQuestionSeeder, so a missing one
-        // means that seeder did not run first.
+        // Both are created by earlier seeders, so a missing one means
+        // ScreeningQuestionSeeder or JobProfileScreeningQuestionSeeder did
+        // not run first.
+        const question =
+          screeningQuestion &&
+          (await questionRepository.findOne({
+            where: {
+              jobProfileId: profile.jobProfileId,
+              screeningQuestionId: screeningQuestion.screeningQuestionId,
+            },
+          }));
+
         if (!question) {
           throw new Error(
-            `Screening question "${questionSeed.screeningQuestionId}" of "${profile.name}" does not exist - run JobProfileScreeningQuestionSeeder first`,
+            `Screening question "${questionSeed.screeningQuestion}" of "${profile.name}" does not exist - run ScreeningQuestionSeeder and JobProfileScreeningQuestionSeeder first`,
           );
         }
 

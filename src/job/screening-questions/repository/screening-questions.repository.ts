@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { In, Repository } from 'typeorm';
 
+import { JobProfileScreeningQuestionIdealAnswerEntity } from '@/job/job-profile-screening-question-ideal-answers/entity';
+import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
 import { FindScreeningQuestionDto } from '@/job/screening-questions/dto';
 import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 import {
@@ -83,17 +85,62 @@ export class ScreeningQuestionRepository {
       .getExists();
   }
 
+  // Soft-deleted job profile screening questions are left out of the join.
+  async isUsedByJobProfiles(screeningQuestionId: string) {
+    return this.repository
+      .createQueryBuilder('screeningQuestion')
+      .innerJoin(
+        'screeningQuestion.jobProfileScreeningQuestions',
+        'jobProfileScreeningQuestion',
+      )
+      .where('screeningQuestion.screeningQuestionId = :screeningQuestionId', {
+        screeningQuestionId,
+      })
+      .getExists();
+  }
+
   async create(dto: ScreeningQuestionCreate) {
     const newScreeningQuestion = this.repository.create(dto);
     return this.repository.save(newScreeningQuestion);
   }
 
+  // With removeJobProfileIdealAnswers, the ideal answers of every job profile
+  // screening question using this question (soft-deleted ones included) are
+  // deleted in the same transaction.
   async update(
     screeningQuestion: ScreeningQuestionsEntity,
     dto: ScreeningQuestionUpdate,
+    removeJobProfileIdealAnswers: boolean = false,
   ) {
-    this.repository.merge(screeningQuestion, dto);
-    return this.repository.save(screeningQuestion);
+    return this.repository.manager.transaction(async (manager) => {
+      manager.merge(ScreeningQuestionsEntity, screeningQuestion, dto);
+      const saved = await manager.save(screeningQuestion);
+
+      if (removeJobProfileIdealAnswers) {
+        const linkedQuestions = manager
+          .createQueryBuilder(
+            JobProfileScreeningQuestionEntity,
+            'jobProfileScreeningQuestion',
+          )
+          .withDeleted()
+          .select('jobProfileScreeningQuestion.jobProfileScreeningQuestionId')
+          .where(
+            'jobProfileScreeningQuestion.screeningQuestionId = :screeningQuestionId',
+          );
+
+        await manager
+          .createQueryBuilder()
+          .delete()
+          .from(JobProfileScreeningQuestionIdealAnswerEntity)
+          .where(
+            `job_profile_screening_question_id IN (${linkedQuestions.getQuery()})`,
+          )
+          .setParameters({ screeningQuestionId: saved.screeningQuestionId })
+          .execute();
+      }
+
+      return saved;
+    });
   }
 
   async deactivate(screeningQuestion: ScreeningQuestionsEntity) {

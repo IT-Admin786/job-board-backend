@@ -1,6 +1,8 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 
+import { JobProfileScreeningQuestionIdealAnswerResponseDto } from '@/job/job-profile-screening-question-ideal-answers/dto';
 import { JobProfileResponseDto } from '@/job/job-profiles/dto';
+import { ScreeningQuestionResponseDto } from '@/job/screening-questions/dto';
 import { BooleanField, DateField, UuidField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
@@ -22,6 +24,16 @@ export class JobProfileScreeningQuestionResponseDto extends BaseResponseDto {
 
   @ApiProperty({ type: JobProfileResponseDto })
   profile: JobProfileResponseDto;
+
+  @ApiProperty({ type: ScreeningQuestionResponseDto })
+  screeningQuestion: ScreeningQuestionResponseDto;
+
+  @ApiPropertyOptional({
+    type: [JobProfileScreeningQuestionIdealAnswerResponseDto],
+    description:
+      'Only returned by update, when the ideal answers were replaced',
+  })
+  idealAnswers?: JobProfileScreeningQuestionIdealAnswerResponseDto[];
 
   @DateField({ example: '2025-02-02' })
   deactivatedAt: Date | null;
