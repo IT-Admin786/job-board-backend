@@ -4,9 +4,11 @@ import {
   Index,
   JoinColumn,
   ManyToOne,
+  OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
 
+import { JobProfileScreeningQuestionIdealAnswerEntity } from '@/job/job-profile-screening-question-ideal-answers/entity/job-profile-screening-question-ideal-answers.entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
 import { BooleanColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
@@ -47,4 +49,13 @@ export class JobProfileScreeningQuestionEntity extends BaseEntity {
   })
   @JoinColumn({ name: 'job_profile_id' })
   profile: JobProfileEntity;
+
+  @OneToMany(
+    () => JobProfileScreeningQuestionIdealAnswerEntity,
+    (idealAnswer) => idealAnswer.jobProfileScreeningQuestion,
+    {
+      nullable: false,
+    },
+  )
+  idealAnswers: JobProfileScreeningQuestionIdealAnswerEntity[];
 }
