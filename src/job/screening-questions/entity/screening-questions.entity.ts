@@ -14,6 +14,10 @@ import { BaseEntity } from '@/shared/entity';
 @Entity({ schema: 'job', name: 'screening_questions' })
 @Index('IDX_SCREENING_QUESTIONS_DEACTIVATED_AT', ['deactivatedAt'])
 @Index('IDX_SCREENING_QUESTIONS_DELETED_AT', ['deletedAt'])
+@Index('UQ_SCREENING_QUESTIONS_QUESTION_HASH', ['questionHash'], {
+  unique: true,
+  where: `"deleted_at" IS NULL`,
+})
 export class ScreeningQuestionsEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'screening_question_id' })
   screeningQuestionId: string;
@@ -23,6 +27,10 @@ export class ScreeningQuestionsEntity extends BaseEntity {
 
   @StringColumn({ name: 'questions' })
   question: string;
+
+  // sha256 of the normalized question text, hex encoded. See hashScreeningQuestion.
+  @StringColumn({ name: 'question_hash', length: 64 })
+  questionHash: string;
 
   @EnumColumn({ name: 'input_type', enum: JobScreeningQuestionInputType })
   inputType: JobScreeningQuestionInputType;

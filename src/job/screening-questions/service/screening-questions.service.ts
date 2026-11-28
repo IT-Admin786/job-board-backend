@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -10,7 +11,11 @@ import {
   UpdateScreeningQuestionDto,
 } from '@/job/screening-questions/dto';
 import { ScreeningQuestionRepository } from '@/job/screening-questions/repository';
-import { ScreeningQuestionFindOne } from '@/job/screening-questions/types';
+import {
+  OPTION_INPUT_TYPES,
+  ScreeningQuestionFindOne,
+} from '@/job/screening-questions/types';
+import { hashScreeningQuestion } from '@/shared/utils';
 
 @Injectable()
 export class ScreeningQuestionsService {
@@ -41,12 +46,14 @@ export class ScreeningQuestionsService {
   }
 
   async create(dto: CreateScreeningQuestionDto) {
-    await this.checkExistingScreeningQuestion({ label: dto.label });
+    const questionHash = hashScreeningQuestion(dto.question);
+    await this.checkExistingScreeningQuestion({ questionHash });
 
     const { deactivated, ...data } = dto;
 
     return this.screeningQuestionRepository.create({
       ...data,
+      questionHash,
       deactivatedAt: deactivated ? new Date() : null,
     });
   }
@@ -54,10 +61,24 @@ export class ScreeningQuestionsService {
   async update(screeningQuestionId: string, dto: UpdateScreeningQuestionDto) {
     const screeningQuestion = await this.findById(screeningQuestionId);
 
-    if (dto.label) {
+    const questionHash = dto.question
+      ? hashScreeningQuestion(dto.question)
+      : undefined;
+
+    if (questionHash) {
       await this.checkExistingScreeningQuestion(
-        { label: dto.label },
+        { questionHash },
         screeningQuestionId,
+      );
+    }
+
+    if (
+      dto.inputType &&
+      !OPTION_INPUT_TYPES.includes(dto.inputType) &&
+      (await this.screeningQuestionRepository.hasOptions(screeningQuestionId))
+    ) {
+      throw new BadRequestException(
+        'Remove the options of this screening question before changing it to a type without options',
       );
     }
 
@@ -65,6 +86,7 @@ export class ScreeningQuestionsService {
 
     return this.screeningQuestionRepository.update(screeningQuestion, {
       ...data,
+      ...(questionHash && { questionHash }),
       ...(deactivated !== undefined && {
         deactivatedAt: deactivated ? new Date() : null,
       }),
@@ -96,6 +118,13 @@ export class ScreeningQuestionsService {
       throw new NotFoundException('Screening question not found');
     }
 
+    // The unique index only covers rows that are not deleted, so the same
+    // question may have been added again since this one was deleted.
+    await this.checkExistingScreeningQuestion(
+      { questionHash: screeningQuestion.questionHash },
+      screeningQuestionId,
+    );
+
     return this.screeningQuestionRepository.restore(screeningQuestionId);
   }
 
@@ -110,7 +139,7 @@ export class ScreeningQuestionsService {
 
     if (existingScreeningQuestion !== null) {
       throw new ConflictException(
-        'A screening question with this label already exists',
+        'A screening question with this question already exists',
       );
     }
   }

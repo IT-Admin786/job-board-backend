@@ -100,6 +100,12 @@ export class ScreeningQuestionOptionsService {
       throw new NotFoundException('Screening question option not found');
     }
 
+    // The question may have been deleted or changed to a type without options
+    // since this option was deleted.
+    await this.checkReferences({
+      screeningQuestionId: screeningQuestionOption.screeningQuestionId,
+    });
+
     // The unique index only covers rows that are not deleted, so the same value
     // may have been added again since this one was deleted.
     await this.checkExistingScreeningQuestionOption(
