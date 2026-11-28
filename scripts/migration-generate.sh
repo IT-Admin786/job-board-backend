@@ -3,8 +3,11 @@
 #   1. the current branch has every commit from origin/dev merged in
 #   2. the database has no pending (unrun) migrations
 #
-# Usage: npm run migration:generate -- <migration-name>
+# Usage: npm run migration:generate -- <migration-name> [typeorm options...]
 #   e.g. npm run migration:generate -- add-job-tags  (bare name only, no path)
+#        npm run migration:generate -- add-job-tags --dryrun
+# Anything after the name is passed to typeorm migration:generate as is
+# (--pretty, --dryrun, --check, --timestamp, ...).
 
 set -euo pipefail
 
@@ -12,13 +15,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 
 if [[ $# -lt 1 || -z "${1:-}" ]]; then
   red "Missing migration name."
-  echo "Usage: npm run migration:generate -- <migration-name>" >&2
-  exit 1
-fi
-
-if [[ $# -gt 1 ]]; then
-  red "Too many arguments: pass only the migration name."
-  echo "Usage: npm run migration:generate -- <migration-name>" >&2
+  echo "Usage: npm run migration:generate -- <migration-name> [typeorm options...]" >&2
   exit 1
 fi
 
@@ -28,6 +25,7 @@ if [[ "$1" == */* ]]; then
 fi
 
 NAME="$MIGRATIONS_DIR/$1"
+shift
 
 cd "$(git rev-parse --show-toplevel)"
 
@@ -54,4 +52,4 @@ fi
 green "No pending migrations."
 
 # 3. Generate.
-npm run --silent typeorm -- -d "$DATA_SOURCE" migration:generate "$NAME"
+npm run --silent typeorm -- -d "$DATA_SOURCE" migration:generate "$NAME" "$@"

@@ -5,6 +5,7 @@ import { SCREENING_QUESTIONS } from '@/database/data/job-screening.data';
 import { daysFromNow } from '@/database/utils/seed-helpers';
 import { ScreeningQuestionOptionEntity } from '@/job/screening-question-options/entity';
 import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
+import { OPTION_INPUT_TYPES } from '@/job/screening-questions/types';
 import { hashScreeningQuestion } from '@/shared/utils';
 
 /**
@@ -32,6 +33,18 @@ export class ScreeningQuestionSeeder implements Seeder {
             deactivatedAt: typeSeed.deactivated ? daysFromNow(-60) : null,
           }),
         ));
+
+      // An existing question with the same text keeps its own input type, which
+      // may not take options.
+      if (
+        typeSeed.options?.length &&
+        !OPTION_INPUT_TYPES.includes(type.inputType)
+      ) {
+        console.log(
+          `[WARN] Screening question "${type.label}" is ${type.inputType}, skipping its options`,
+        );
+        continue;
+      }
 
       for (const optionSeed of typeSeed.options ?? []) {
         const existing = await optionRepository.findOne({
