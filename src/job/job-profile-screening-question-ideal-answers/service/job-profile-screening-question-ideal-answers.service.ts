@@ -12,7 +12,13 @@ import {
 import { JobProfileScreeningQuestionIdealAnswersRepository } from '@/job/job-profile-screening-question-ideal-answers/repository';
 import { JobProfileScreeningQuestionIdealAnswerFindOne } from '@/job/job-profile-screening-question-ideal-answers/types';
 import { JobProfileScreeningQuestionsService } from '@/job/job-profile-screening-questions/service';
+import { UNIQUE_CONSTRAINT_MESSAGES } from '@/shared/constants';
 import { handleForeignKeyNotFound } from '@/shared/utils';
+
+// Same message DatabaseConflictExceptionFilter sends when the unique index itself
+// rejects a duplicate (a concurrent insert that slipped past checkExisting).
+const IDEAL_ANSWER_CONFLICT_MESSAGE =
+  UNIQUE_CONSTRAINT_MESSAGES.UQ_JOB_PROFILE_SCREENING_QUESTION_IDEAL_ANSWERS;
 
 @Injectable()
 export class JobProfileScreeningQuestionIdealAnswersService {
@@ -93,9 +99,7 @@ export class JobProfileScreeningQuestionIdealAnswersService {
     const existing = await this.idealAnswersRepository.findOne(dto);
 
     if (existing) {
-      throw new ConflictException(
-        'This ideal answer is already added to the screening question',
-      );
+      throw new ConflictException(IDEAL_ANSWER_CONFLICT_MESSAGE);
     }
   }
 }

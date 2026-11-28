@@ -10,6 +10,7 @@ import { QueryFailedError } from 'typeorm';
 import { FindContactDocumentDto } from '@/auth/contact-documents/dto';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
+import { UNIQUE_VIOLATION_CODE } from '@/shared/constants';
 import { FileUploadService } from '@/shared/modules';
 import {
   ContactDocumentTypeEnum,
@@ -21,7 +22,6 @@ import { candidateFolder } from '@/shared/utils';
 // Partial unique index allowing one primary resume per candidate (see the
 // entity and migration).
 const PRIMARY_RESUME_CONSTRAINT = 'UQ_CONTACT_DOCUMENTS_PRIMARY_RESUME';
-const UNIQUE_VIOLATION_CODE = '23505';
 
 const FOLDER_BY_TYPE: Record<ContactDocumentTypeEnum, FileUploadFolderEnum> = {
   [ContactDocumentTypeEnum.RESUME]: FileUploadFolderEnum.RESUMES,
