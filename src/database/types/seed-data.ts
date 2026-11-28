@@ -57,8 +57,8 @@ export type JobProfileTemplatesSeed = {
 };
 
 export type JobProfileScreeningQuestionSeed = {
-  // Placeholder until screening_question_id is mapped to its own table.
-  screeningQuestionId: string;
+  // Name of a ScreeningQuestionSeed.
+  screeningQuestion: string;
   dealBreaker?: boolean;
   isRequired?: boolean;
   deactivated?: boolean;

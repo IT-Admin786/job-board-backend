@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { JobProfileScreeningQuestionIdealAnswerEntity } from '@/job/job-profile-screening-question-ideal-answers/entity';
 import { FindJobProfileScreeningQuestionDto } from '@/job/job-profile-screening-questions/dto';
 import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
 import {
@@ -54,6 +55,8 @@ export class JobProfileScreeningQuestionsRepository {
       .setFindOptions({
         relations: {
           profile: true,
+          screeningQuestion: true,
+          idealAnswers: true,
         },
       })
       .getManyAndCount();
@@ -93,6 +96,7 @@ export class JobProfileScreeningQuestionsRepository {
       },
       relations: {
         profile: true,
+        screeningQuestion: true,
       },
       withDeleted,
     });
@@ -103,12 +107,41 @@ export class JobProfileScreeningQuestionsRepository {
     return this.repository.save(newJobProfileScreeningQuestion);
   }
 
+  // With idealAnswers, the question's ideal answers are replaced by them in
+  // the same transaction; without, they are left as they are.
   async update(
     jobProfileScreeningQuestion: JobProfileScreeningQuestionEntity,
     dto: JobProfileScreeningQuestionUpdate,
+    idealAnswers?: string[],
   ) {
-    this.repository.merge(jobProfileScreeningQuestion, dto);
-    return this.repository.save(jobProfileScreeningQuestion);
+    return this.repository.manager.transaction(async (manager) => {
+      manager.merge(
+        JobProfileScreeningQuestionEntity,
+        jobProfileScreeningQuestion,
+        dto,
+      );
+      const saved = await manager.save(jobProfileScreeningQuestion);
+
+      if (idealAnswers) {
+        const { jobProfileScreeningQuestionId } = saved;
+        const idealAnswerRepository = manager.getRepository(
+          JobProfileScreeningQuestionIdealAnswerEntity,
+        );
+
+        await idealAnswerRepository.delete({ jobProfileScreeningQuestionId });
+
+        saved.idealAnswers = await idealAnswerRepository.save(
+          idealAnswers.map((idealAnswer) =>
+            idealAnswerRepository.create({
+              jobProfileScreeningQuestionId,
+              idealAnswer,
+            }),
+          ),
+        );
+      }
+
+      return saved;
+    });
   }
 
   async deactivate(

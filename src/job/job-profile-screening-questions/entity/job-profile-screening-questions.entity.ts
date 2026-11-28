@@ -10,6 +10,7 @@ import {
 
 import { JobProfileScreeningQuestionIdealAnswerEntity } from '@/job/job-profile-screening-question-ideal-answers/entity/job-profile-screening-question-ideal-answers.entity';
 import { JobProfileEntity } from '@/job/job-profiles/entity';
+import { ScreeningQuestionsEntity } from '@/job/screening-questions/entity';
 import { BooleanColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -25,7 +26,6 @@ export class JobProfileScreeningQuestionEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'job_profile_screening_question_id' })
   jobProfileScreeningQuestionId: string;
 
-  // Plain uuid for now; it will be mapped to the screening question table later.
   @UuidColumn({ name: 'screening_question_id' })
   screeningQuestionId: string;
 
@@ -58,4 +58,15 @@ export class JobProfileScreeningQuestionEntity extends BaseEntity {
     },
   )
   idealAnswers: JobProfileScreeningQuestionIdealAnswerEntity[];
+
+  @ManyToOne(
+    () => ScreeningQuestionsEntity,
+    (question) => question.jobProfileScreeningQuestions,
+    {
+      nullable: false,
+      onDelete: 'RESTRICT',
+    },
+  )
+  @JoinColumn({ name: 'screening_question_id' })
+  screeningQuestion: ScreeningQuestionsEntity;
 }
