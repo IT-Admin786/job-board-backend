@@ -5,6 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { ScreeningQuestionCategoriesService } from '@/job/screening-question-categories/service';
 import {
   CreateScreeningQuestionDto,
   FindScreeningQuestionDto,
@@ -21,6 +22,7 @@ import { hashScreeningQuestion } from '@/shared/utils';
 export class ScreeningQuestionsService {
   constructor(
     private readonly screeningQuestionRepository: ScreeningQuestionRepository,
+    private readonly screeningQuestionCategoriesService: ScreeningQuestionCategoriesService,
   ) {}
 
   async findAll(dto: FindScreeningQuestionDto) {
@@ -49,6 +51,12 @@ export class ScreeningQuestionsService {
     const questionHash = hashScreeningQuestion(dto.question);
     await this.checkExistingScreeningQuestion({ questionHash });
 
+    if (dto.screeningQuestionCategoryId) {
+      await this.screeningQuestionCategoriesService.findById(
+        dto.screeningQuestionCategoryId,
+      );
+    }
+
     const { deactivated, ...data } = dto;
 
     return this.screeningQuestionRepository.create({
@@ -69,6 +77,12 @@ export class ScreeningQuestionsService {
       await this.checkExistingScreeningQuestion(
         { questionHash },
         screeningQuestionId,
+      );
+    }
+
+    if (dto.screeningQuestionCategoryId) {
+      await this.screeningQuestionCategoriesService.findById(
+        dto.screeningQuestionCategoryId,
       );
     }
 

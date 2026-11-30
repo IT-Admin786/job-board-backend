@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
+import { ScreeningQuestionCategoriesModule } from '@/job/screening-question-categories/screening-question-categories.module';
 import {
   ScreeningQuestionsAdminController,
   ScreeningQuestionsPublicController,
@@ -10,7 +11,10 @@ import { ScreeningQuestionRepository } from './repository';
 import { ScreeningQuestionsService } from './service';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([ScreeningQuestionsEntity], 'postgres')],
+  imports: [
+    TypeOrmModule.forFeature([ScreeningQuestionsEntity], 'postgres'),
+    ScreeningQuestionCategoriesModule,
+  ],
   controllers: [
     ScreeningQuestionsAdminController,
     ScreeningQuestionsPublicController,

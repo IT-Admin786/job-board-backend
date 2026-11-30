@@ -1,9 +1,22 @@
 import { IsEnum } from 'class-validator';
 
 import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
-import { BooleanField, NameField, StringField } from '@/shared/decorators';
+import {
+  BooleanField,
+  NameField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 
 export class CreateScreeningQuestionDto {
+  @UuidField({
+    description: 'Id of the screening question category',
+    example: '123e4567-e89b-12d3-a456-426614174000',
+    optional: true,
+    nullable: true,
+  })
+  screeningQuestionCategoryId?: string | null;
+
   @NameField({
     description: 'Label of the screening question',
     example: 'Experience',

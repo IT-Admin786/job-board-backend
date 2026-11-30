@@ -55,7 +55,7 @@ export class JobProfileScreeningQuestionsRepository {
       .setFindOptions({
         relations: {
           profile: true,
-          screeningQuestion: true,
+          screeningQuestion: { options: true },
           idealAnswers: true,
         },
       })
