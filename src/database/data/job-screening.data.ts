@@ -1,59 +1,84 @@
-import { ScreeningQuestionSeed } from '@/database/types/seed-data';
+import {
+  ScreeningQuestionCategorySeed,
+  ScreeningQuestionSeed,
+} from '@/database/types/seed-data';
 import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 
 /**
- * Reusable screening question types (with their default options) that admins
+ * Categories the screening questions are grouped under. The deactivated one
+ * has no questions.
+ */
+export const SCREENING_QUESTION_CATEGORIES: ScreeningQuestionCategorySeed[] = [
+  { name: 'Eligibility and Compliance' },
+  { name: 'Credentials and Certifications' },
+  { name: 'Experience' },
+  { name: 'Education and Skills' },
+  { name: 'Availability and Preferences' },
+  { name: 'Legacy Questions', deactivated: true },
+];
+
+/**
+ * Reusable screening question types (with their category and default options) that admins
  * pick from when adding screening questions to a job.
  */
 export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   {
     name: 'Work Authorization',
+    category: 'Eligibility and Compliance',
     questionTemplate:
       'Are you legally authorized to work in the United States?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Visa Sponsorship',
+    category: 'Eligibility and Compliance',
     questionTemplate:
       'Will you now or in the future require visa sponsorship for employment?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Valid Credential',
+    category: 'Credentials and Certifications',
     questionTemplate:
       'Do you currently hold a valid credential or license required for this role?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Background Check',
+    category: 'Eligibility and Compliance',
     questionTemplate:
       'Are you willing to complete a Live Scan fingerprint background check and TB clearance?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'IEP Experience',
+    category: 'Experience',
     questionTemplate: 'Have you written IEP goals or led an IEP meeting?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Years of Experience',
+    category: 'Experience',
     questionTemplate:
       'How many years of experience do you have working with students with disabilities?',
     inputType: JobScreeningQuestionInputType.NUMERIC,
   },
   {
     name: 'Caseload Size',
+    category: 'Experience',
     questionTemplate:
       'What is the largest caseload (number of students) you have managed?',
     inputType: JobScreeningQuestionInputType.NUMERIC,
   },
   {
     name: 'Available Start Date',
+    category: 'Availability and Preferences',
     questionTemplate: 'What is the earliest date you could start?',
     inputType: JobScreeningQuestionInputType.DATE,
   },
   {
     name: 'Highest Education Level',
+    category: 'Education and Skills',
     questionTemplate:
       'What is the highest level of education you have completed?',
     inputType: JobScreeningQuestionInputType.RADIO,
@@ -67,6 +92,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Schedule Preference',
+    category: 'Availability and Preferences',
     questionTemplate: 'Which schedule are you looking for?',
     inputType: JobScreeningQuestionInputType.RADIO,
     options: [
@@ -77,6 +103,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Program Settings',
+    category: 'Experience',
     questionTemplate: 'Which program settings have you worked in?',
     inputType: JobScreeningQuestionInputType.CHECKBOX,
     options: [
@@ -90,6 +117,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Professional Languages',
+    category: 'Education and Skills',
     questionTemplate:
       'Which languages can you use professionally with students and families?',
     inputType: JobScreeningQuestionInputType.CHECKBOX,
@@ -104,6 +132,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Credential Status',
+    category: 'Credentials and Certifications',
     questionTemplate: 'What is the status of your teaching credential?',
     inputType: JobScreeningQuestionInputType.RADIO,
     options: [
@@ -117,23 +146,27 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Credential Expiration Date',
+    category: 'Credentials and Certifications',
     questionTemplate: 'When does your current credential or license expire?',
     inputType: JobScreeningQuestionInputType.DATE,
   },
   {
     name: 'Special Education Credential',
+    category: 'Credentials and Certifications',
     questionTemplate:
       'Do you hold a special education credential, such as an Education Specialist (Mild/Moderate or Extensive Support Needs) credential?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Years of Classroom Teaching',
+    category: 'Experience',
     questionTemplate:
       'How many years of classroom teaching experience do you have?',
     inputType: JobScreeningQuestionInputType.NUMERIC,
   },
   {
     name: 'Grade Levels Taught',
+    category: 'Experience',
     questionTemplate: 'Which grade levels have you taught or supported?',
     inputType: JobScreeningQuestionInputType.CHECKBOX,
     options: [
@@ -146,6 +179,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Subject Areas',
+    category: 'Education and Skills',
     questionTemplate: 'Which subject areas are you qualified to teach?',
     inputType: JobScreeningQuestionInputType.CHECKBOX,
     options: [
@@ -162,6 +196,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Student Populations',
+    category: 'Experience',
     questionTemplate: 'Which student populations have you worked with?',
     inputType: JobScreeningQuestionInputType.CHECKBOX,
     options: [
@@ -185,6 +220,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Instructional Methods',
+    category: 'Education and Skills',
     questionTemplate:
       'Which instructional methods or programs are you trained in?',
     inputType: JobScreeningQuestionInputType.CHECKBOX,
@@ -200,12 +236,14 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Behavior Intervention Plans',
+    category: 'Experience',
     questionTemplate:
       'Have you written or implemented a Behavior Intervention Plan (BIP)?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Behavior Analysis Certification',
+    category: 'Credentials and Certifications',
     questionTemplate: 'Which behavior analysis certification do you hold?',
     inputType: JobScreeningQuestionInputType.RADIO,
     options: [
@@ -217,23 +255,27 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Crisis Intervention Training',
+    category: 'Credentials and Certifications',
     questionTemplate:
       'Are you currently certified in a crisis prevention and intervention program such as CPI or PCM?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'CPR and First Aid',
+    category: 'Credentials and Certifications',
     questionTemplate: 'Do you hold current CPR and First Aid certification?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Assessment Experience',
+    category: 'Experience',
     questionTemplate:
       'Have you administered standardized assessments (such as WJ-IV, WIAT or CELF) for special education eligibility?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'AAC Experience',
+    category: 'Experience',
     questionTemplate:
       'Which communication supports have you used with students?',
     inputType: JobScreeningQuestionInputType.CHECKBOX,
@@ -247,29 +289,34 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Paraprofessional Supervision',
+    category: 'Experience',
     questionTemplate:
       'Have you supervised or directed paraprofessionals or instructional aides?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Personal Care Support',
+    category: 'Experience',
     questionTemplate:
       'Are you comfortable assisting students with personal care needs such as toileting, feeding and lifting?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Mandated Reporter Training',
+    category: 'Eligibility and Compliance',
     questionTemplate: 'Have you completed mandated reporter training?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Extended School Year',
+    category: 'Availability and Preferences',
     questionTemplate:
       'Are you available to work during Extended School Year (ESY) in the summer?',
     inputType: JobScreeningQuestionInputType.BOOLEAN,
   },
   {
     name: 'Service Delivery Mode',
+    category: 'Availability and Preferences',
     questionTemplate: 'How would you prefer to deliver services?',
     inputType: JobScreeningQuestionInputType.RADIO,
     options: [
@@ -281,6 +328,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: 'Position Type',
+    category: 'Availability and Preferences',
     questionTemplate: 'Which type of position are you looking for?',
     inputType: JobScreeningQuestionInputType.RADIO,
     options: [
@@ -292,6 +340,7 @@ export const SCREENING_QUESTIONS: ScreeningQuestionSeed[] = [
   },
   {
     name: "Driver's License",
+    category: 'Eligibility and Compliance',
     questionTemplate:
       "Do you have a valid driver's license and reliable transportation between school sites?",
     inputType: JobScreeningQuestionInputType.BOOLEAN,

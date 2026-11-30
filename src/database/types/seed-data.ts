@@ -91,8 +91,15 @@ export type JobScreeningOptionSeed = {
   label: string;
 };
 
+export type ScreeningQuestionCategorySeed = {
+  name: string;
+  deactivated?: boolean;
+};
+
 export type ScreeningQuestionSeed = {
   name: string;
+  // Name of a ScreeningQuestionCategorySeed.
+  category: string;
   questionTemplate: string;
   inputType: JobScreeningQuestionInputType;
   options?: JobScreeningOptionSeed[];

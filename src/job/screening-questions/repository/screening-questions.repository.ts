@@ -22,8 +22,9 @@ export class ScreeningQuestionRepository {
   ) {}
 
   async findAll(dto: FindScreeningQuestionDto) {
-    const queryBuilder =
-      this.repository.createQueryBuilder('screeningQuestion');
+    const queryBuilder = this.repository
+      .createQueryBuilder('screeningQuestion')
+      .leftJoinAndSelect('screeningQuestion.options', 'option');
 
     if (dto.search) {
       queryBuilder.andWhere('screeningQuestion.label ILIKE :search', {

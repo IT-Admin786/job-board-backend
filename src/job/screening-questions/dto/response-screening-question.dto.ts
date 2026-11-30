@@ -1,5 +1,6 @@
-import { IntersectionType } from '@nestjs/swagger';
+import { ApiPropertyOptional, IntersectionType } from '@nestjs/swagger';
 
+import { PublicScreeningQuestionOptionResponseDto } from '@/job/screening-question-options/dto';
 import {
   DateField,
   NameField,
@@ -29,6 +30,12 @@ export class PublicScreeningQuestionResponseDto {
     example: 'number',
   })
   inputType: string;
+
+  @ApiPropertyOptional({
+    type: [PublicScreeningQuestionOptionResponseDto],
+    description: 'Options of a radio or checkbox question. Returned by lists',
+  })
+  options?: PublicScreeningQuestionOptionResponseDto[];
 }
 
 export class ScreeningQuestionResponseDto extends IntersectionType(
