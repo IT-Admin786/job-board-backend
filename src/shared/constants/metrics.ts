@@ -5,9 +5,6 @@ export const METRICS_REGISTRY = Symbol('METRICS_REGISTRY');
 // Prometheus, not API clients.
 export const METRICS_PATH = 'metrics';
 
-// Injection token for the bearer token Prometheus must send (METRICS_TOKEN).
-export const METRICS_TOKEN = Symbol('METRICS_TOKEN');
-
 // Route label for requests that matched no route (404s, scanners).
 export const METRICS_UNMATCHED_ROUTE = 'unmatched';
 

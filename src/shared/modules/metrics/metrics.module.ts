@@ -7,12 +7,10 @@ import {
 import { DiscoveryModule } from '@nestjs/core';
 import { collectDefaultMetrics, Registry } from 'prom-client';
 
-import { env } from '@/env';
 import {
   METRICS_MIDDLEWARE_ROUTE,
   METRICS_PATH,
   METRICS_REGISTRY,
-  METRICS_TOKEN,
 } from '@/shared/constants';
 import { DbPoolMetricsCollector } from './collectors/db-pool-metrics.collector';
 import { HttpMetricsMiddleware } from './collectors/http-metrics.middleware';
@@ -38,7 +36,6 @@ import { MetricsController } from './metrics.controller';
         return registry;
       },
     },
-    { provide: METRICS_TOKEN, useValue: env.METRICS_TOKEN },
     MetricsTokenGuard,
     QueueMetricsCollector,
     DbPoolMetricsCollector,

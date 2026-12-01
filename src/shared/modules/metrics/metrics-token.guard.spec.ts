@@ -5,7 +5,15 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 
+import { env } from '@/env';
 import { MetricsTokenGuard } from './metrics-token.guard';
+
+// A plain copy of env, so each test can set METRICS_TOKEN.
+jest.mock('@/env', () => {
+  const actual = jest.requireActual<typeof import('@/env')>('@/env');
+
+  return { env: { ...actual.env } };
+});
 
 const TOKEN =
   'a3f1c9e07b5d2486f0e1a9c7b3d5e2f4a6c8e0b2d4f6a8c0e2b4d6f8a0c2e4f6';
@@ -19,8 +27,16 @@ const contextWith = (authorization?: string) =>
   });
 
 describe('MetricsTokenGuard', () => {
+  const guard = new MetricsTokenGuard();
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   describe('when METRICS_TOKEN is set', () => {
-    const guard = new MetricsTokenGuard(TOKEN);
+    beforeEach(() => {
+      jest.replaceProperty(env, 'METRICS_TOKEN', TOKEN);
+    });
 
     it('allows a request with the right bearer token', () => {
       expect(guard.canActivate(contextWith(`Bearer ${TOKEN}`))).toBe(true);
@@ -52,7 +68,9 @@ describe('MetricsTokenGuard', () => {
   });
 
   describe('when METRICS_TOKEN is not set', () => {
-    const guard = new MetricsTokenGuard(undefined);
+    beforeEach(() => {
+      jest.replaceProperty(env, 'METRICS_TOKEN', undefined);
+    });
 
     it('answers 404, as if the endpoint did not exist', () => {
       expect(() => guard.canActivate(contextWith(`Bearer ${TOKEN}`))).toThrow(

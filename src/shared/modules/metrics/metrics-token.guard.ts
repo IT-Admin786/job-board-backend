@@ -2,14 +2,13 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import {
   CanActivate,
   ExecutionContext,
-  Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 
-import { METRICS_TOKEN } from '@/shared/constants';
+import { env } from '@/env';
 
 // Lets a request through only if it sends "Authorization: Bearer <token>"
 // with the configured METRICS_TOKEN.
@@ -18,13 +17,11 @@ import { METRICS_TOKEN } from '@/shared/constants';
 // every request reaches the app from 127.0.0.1.
 @Injectable()
 export class MetricsTokenGuard implements CanActivate {
-  constructor(
-    @Inject(METRICS_TOKEN) private readonly token: string | undefined,
-  ) {}
-
   canActivate(context: ExecutionContext): boolean {
+    const token = env.METRICS_TOKEN;
+
     // Metrics are off: act as if the endpoint did not exist.
-    if (!this.token) {
+    if (!token) {
       throw new NotFoundException();
     }
 
@@ -36,7 +33,7 @@ export class MetricsTokenGuard implements CanActivate {
     if (
       scheme.toLowerCase() !== 'bearer' ||
       !credentials ||
-      !this.matches(credentials)
+      !this.matches(credentials, token)
     ) {
       throw new UnauthorizedException();
     }
@@ -46,10 +43,8 @@ export class MetricsTokenGuard implements CanActivate {
 
   // Compares hashes in constant time, so response timing does not reveal how
   // much of a guessed token was right (and lengths never need to match).
-  private matches(credentials: string): boolean {
-    const expected = createHash('sha256')
-      .update(this.token ?? '')
-      .digest();
+  private matches(credentials: string, token: string): boolean {
+    const expected = createHash('sha256').update(token).digest();
     const received = createHash('sha256').update(credentials).digest();
 
     return timingSafeEqual(expected, received);

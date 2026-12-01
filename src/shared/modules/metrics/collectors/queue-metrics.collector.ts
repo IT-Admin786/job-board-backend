@@ -1,7 +1,7 @@
 import { WorkerHost } from '@nestjs/bullmq';
 import { Inject, Injectable, OnApplicationBootstrap } from '@nestjs/common';
 import { DiscoveryService } from '@nestjs/core';
-import { Job, Queue, Worker } from 'bullmq';
+import { FinishedStatus, Job, Queue, Worker } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import { Gauge, Histogram, Registry } from 'prom-client';
 
@@ -10,14 +10,12 @@ import {
   QUEUE_JOB_DURATION_BUCKETS,
   QUEUE_METRICS_READ_TIMEOUT_MS,
 } from '@/shared/constants';
-import { QueueJobResultEnum, QueueJobStateEnum } from '@/shared/types';
 import { withTimeout } from '@/shared/utils';
-
-const JOB_STATES = Object.values(QueueJobStateEnum);
 
 // BullMQ metrics for every registered queue and worker, found through Nest's
 // DiscoveryService, so new queues are covered without changes here:
-// - bullmq_queue_jobs: jobs per queue and state, read from Redis on scrape.
+// - bullmq_queue_jobs: jobs per queue and BullMQ job state, read from Redis
+//   on scrape.
 // - bullmq_job_duration_seconds: processing time of each finished attempt.
 @Injectable()
 export class QueueMetricsCollector implements OnApplicationBootstrap {
@@ -69,19 +67,14 @@ export class QueueMetricsCollector implements OnApplicationBootstrap {
 
   private observeWorker(worker: Worker) {
     worker.on('completed', (job: Job) =>
-      this.recordJob(
-        worker.name,
-        job,
-        QueueJobResultEnum.COMPLETED,
-        Date.now(),
-      ),
+      this.recordJob(worker.name, job, 'completed', Date.now()),
     );
 
     // job is undefined when the failure happened outside a job (e.g. a lock
     // could not be renewed); there is no duration to record then.
     worker.on('failed', (job: Job | undefined) => {
       if (job) {
-        this.recordJob(worker.name, job, QueueJobResultEnum.FAILED, Date.now());
+        this.recordJob(worker.name, job, 'failed', Date.now());
       }
     });
   }
@@ -92,7 +85,7 @@ export class QueueMetricsCollector implements OnApplicationBootstrap {
   private recordJob(
     queue: string,
     job: Job,
-    result: QueueJobResultEnum,
+    result: FinishedStatus,
     attemptEnd: number,
   ) {
     if (job.processedOn === undefined) {
@@ -132,21 +125,20 @@ export class QueueMetricsCollector implements OnApplicationBootstrap {
         return;
       }
 
-      JOB_STATES.forEach((state) =>
-        this.jobs.set(
-          { queue: result.queue, state },
-          result.counts[state] ?? 0,
-        ),
+      Object.entries(result.counts).forEach(([state, count]) =>
+        this.jobs.set({ queue: result.queue, state }, count),
       );
     });
   }
 
   private async readJobCounts(queue: Queue) {
     try {
+      // No states given: BullMQ counts every state it has (waiting, active,
+      // delayed, prioritized, waiting-children, completed, failed).
       // Bounded: prom-client waits for every collector before answering, so
       // a Redis that stops replying would otherwise hang the scrape.
       const counts = await withTimeout(
-        queue.getJobCounts(...JOB_STATES),
+        queue.getJobCounts(),
         QUEUE_METRICS_READ_TIMEOUT_MS,
         `Reading job counts timed out after ${QUEUE_METRICS_READ_TIMEOUT_MS}ms`,
       );

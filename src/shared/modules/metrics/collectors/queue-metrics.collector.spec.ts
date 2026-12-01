@@ -58,7 +58,7 @@ describe('QueueMetricsCollector', () => {
     collector.onApplicationBootstrap();
   });
 
-  it('reports job counts per queue and state on scrape', async () => {
+  it('reports the count of every BullMQ state per queue on scrape', async () => {
     jest.mocked(queue.getJobCounts).mockResolvedValue({
       waiting: 3,
       active: 1,
@@ -71,6 +71,11 @@ describe('QueueMetricsCollector', () => {
 
     const metrics = await registry.metrics();
 
+    // No states passed: BullMQ returns all of its own.
+    expect(queue.getJobCounts).toHaveBeenCalledWith();
+    expect(metrics).toContain(
+      'bullmq_queue_jobs{queue="notifications",state="waiting-children"} 0',
+    );
     expect(metrics).toContain(
       'bullmq_queue_jobs{queue="notifications",state="waiting"} 3',
     );
