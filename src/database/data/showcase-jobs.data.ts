@@ -21,13 +21,13 @@ const { HOURLY, YEARLY } = JobPayCycleEnum;
 const { OPEN, PENDING, PAUSED, ClOSED } = JobStatusEnum;
 
 const ELIGIBILITY: JobScreeningSeed[] = [
-  { type: 'Work Authorization', idealAnswers: ['yes'], dealBreaker: true },
-  { type: 'Background Check', idealAnswers: ['yes'], dealBreaker: true },
+  { type: 'Work Authorization', idealAnswers: ['true'], dealBreaker: true },
+  { type: 'Background Check', idealAnswers: ['true'], dealBreaker: true },
 ];
 
 const CREDENTIALED: JobScreeningSeed[] = [
   ...ELIGIBILITY,
-  { type: 'Valid Credential', idealAnswers: ['yes'], dealBreaker: true },
+  { type: 'Valid Credential', idealAnswers: ['true'], dealBreaker: true },
 ];
 
 const SCHOOL_YEAR_SCHEDULE =
@@ -60,7 +60,7 @@ export const SHOWCASE_JOBS: ShowcaseJobSeed[] = [
     screening: [
       ...CREDENTIALED,
       { type: 'Years of Experience', min: 1 },
-      { type: 'IEP Experience', idealAnswers: ['yes'] },
+      { type: 'IEP Experience', idealAnswers: ['true'] },
       {
         type: 'Program Settings',
         idealAnswers: ['resource', 'special_day_class'],
@@ -293,7 +293,7 @@ export const SHOWCASE_JOBS: ShowcaseJobSeed[] = [
     staffManager: 'priya.natarajan@example.com',
     screening: [
       ...CREDENTIALED,
-      { type: 'Visa Sponsorship', idealAnswers: ['no'] },
+      { type: 'Visa Sponsorship', idealAnswers: ['false'] },
     ],
   },
   {
@@ -343,7 +343,7 @@ export const SHOWCASE_JOBS: ShowcaseJobSeed[] = [
     staffManager: 'danielle.okafor@example.com',
     screening: [
       ...CREDENTIALED,
-      { type: 'IEP Experience', idealAnswers: ['yes'] },
+      { type: 'IEP Experience', idealAnswers: ['true'] },
       {
         type: 'Highest Education Level',
         idealAnswers: ['bachelor', 'master', 'doctorate'],
@@ -487,7 +487,7 @@ export const SHOWCASE_JOBS: ShowcaseJobSeed[] = [
     staffManager: 'danielle.okafor@example.com',
     screening: [
       ...CREDENTIALED,
-      { type: 'IEP Experience', idealAnswers: ['yes'] },
+      { type: 'IEP Experience', idealAnswers: ['true'] },
     ],
   },
   {

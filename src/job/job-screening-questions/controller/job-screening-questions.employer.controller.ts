@@ -121,7 +121,7 @@ export class JobScreeningQuestionsEmployerController {
   @Put('job-profile')
   @ApiOperation({
     summary:
-      "Replace the suggested screening questions on the employer's job with a job profile's questions",
+      "Replace all screening questions on the employer's job with a job profile's questions",
   })
   @ApiPaginationResponse(
     JobScreeningQuestionResponseDto,

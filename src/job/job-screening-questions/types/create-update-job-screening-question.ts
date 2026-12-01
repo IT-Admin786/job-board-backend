@@ -24,11 +24,3 @@ export interface JobScreeningQuestionAnswerValues {
   minValue?: number | null;
   maxValue?: number | null;
 }
-
-// Answer values of a new question, as saved.
-export interface JobScreeningQuestionCreateAnswerValues {
-  options?: { value: string; label: string }[];
-  idealAnswers?: { idealAnswer: string }[];
-  minValue?: number | null;
-  maxValue?: number | null;
-}

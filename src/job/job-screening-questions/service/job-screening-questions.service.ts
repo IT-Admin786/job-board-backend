@@ -19,7 +19,6 @@ import { JobScreeningQuestionRepository } from '@/job/job-screening-questions/re
 import {
   JobScreeningQuestionAnswerValues,
   JobScreeningQuestionCreate,
-  JobScreeningQuestionCreateAnswerValues,
   JobScreeningQuestionFindOne,
 } from '@/job/job-screening-questions/types';
 import { JobEntity } from '@/job/jobs/entity';
@@ -177,9 +176,8 @@ export class JobScreeningQuestionsService {
     return this.jobScreeningQuestionRepository.createMany(data);
   }
 
-  // Swaps the job's questions added from a screening question for the job
-  // profile's questions, in one transaction. The employer's own questions are
-  // kept, and profile questions worded like one of them are skipped.
+  // Replaces every question of the job with the job profile's questions, in
+  // one transaction.
   async replaceWithJobProfile(
     dto: ReplaceJobProfileScreeningQuestionsDto,
     owner?: EmployerJobOwner,
@@ -188,32 +186,17 @@ export class JobScreeningQuestionsService {
 
     await this.checkJobAccess(jobId, owner);
 
-    const [jobQuestions, profileQuestions] = await Promise.all([
-      this.jobScreeningQuestionRepository.findByJobId(jobId),
-      this.jobProfileScreeningQuestionsService.findActiveByJobProfileId(
+    const profileQuestions =
+      await this.jobProfileScreeningQuestionsService.findActiveByJobProfileId(
         jobProfileId,
+      );
+
+    return this.jobScreeningQuestionRepository.replaceAll(
+      jobId,
+      profileQuestions.map((profileQuestion) =>
+        this.getJobProfileQuestionData(jobId, profileQuestion),
       ),
-    ]);
-
-    const addedWordings = new Set(
-      jobQuestions
-        .filter(({ screeningQuestionId }) => !screeningQuestionId)
-        .map(({ question }) => question),
     );
-
-    const data = profileQuestions.flatMap((profileQuestion) => {
-      const question = this.getJobProfileQuestionData(jobId, profileQuestion);
-
-      if (!question || addedWordings.has(question.question)) {
-        return [];
-      }
-
-      addedWordings.add(question.question);
-
-      return [question];
-    });
-
-    return this.jobScreeningQuestionRepository.replaceSuggested(jobId, data);
   }
 
   async update(
@@ -357,69 +340,30 @@ export class JobScreeningQuestionsService {
 
   // ====== Helper functions ======
 
-  // A job profile question as a new job question. Options keep their label as
-  // the value, the way the employer wizard saves them, so ideal answers stored
-  // as option values become labels. A numeric ideal answer is the lowest
-  // accepted value, and a boolean one becomes yes or no. Date questions, and
-  // ones that fail validation, are left out.
+  // A job profile question copied as a new job question. The wording, input
+  // type and options come from its screening question.
   getJobProfileQuestionData(
     jobId: string,
     profileQuestion: JobProfileScreeningQuestionEntity,
-  ): JobScreeningQuestionCreate | null {
-    const { screeningQuestion, dealBreaker } = profileQuestion;
-    const { inputType, options } = screeningQuestion;
-    const idealAnswers = profileQuestion.idealAnswers.map(
-      ({ idealAnswer }) => idealAnswer,
-    );
-    let answerValues: JobScreeningQuestionCreateAnswerValues;
-
-    switch (inputType) {
-      case JobScreeningQuestionInputType.RADIO:
-      case JobScreeningQuestionInputType.CHECKBOX:
-        answerValues = {
-          options: options.map(({ label }) => ({ value: label, label })),
-          idealAnswers: idealAnswers.map((idealAnswer) => ({
-            idealAnswer:
-              options.find(({ value }) => value === idealAnswer)?.label ??
-              idealAnswer,
-          })),
-        };
-        break;
-      case JobScreeningQuestionInputType.NUMERIC: {
-        const minValue = Number.parseInt(idealAnswers[0] ?? '', 10);
-
-        answerValues = {
-          minValue: Number.isNaN(minValue) ? null : minValue,
-          maxValue: null,
-          idealAnswers: [],
-        };
-        break;
-      }
-      case JobScreeningQuestionInputType.BOOLEAN:
-        answerValues = {
-          idealAnswers: [
-            { idealAnswer: idealAnswers[0] === 'false' ? 'no' : 'yes' },
-          ],
-        };
-        break;
-      default:
-        return null;
-    }
-
-    try {
-      this.validateAnswerValues(inputType, answerValues);
-    } catch {
-      return null;
-    }
+  ): JobScreeningQuestionCreate {
+    const { screeningQuestion } = profileQuestion;
 
     return {
-      ...answerValues,
       jobId,
       screeningQuestionId: screeningQuestion.screeningQuestionId,
       question: screeningQuestion.question,
-      questionInputType: inputType,
-      dealBreaker,
-      isRequired: true,
+      questionInputType: screeningQuestion.inputType,
+      dealBreaker: profileQuestion.dealBreaker,
+      isRequired: profileQuestion.isRequired,
+      minValue: profileQuestion.minValue,
+      maxValue: profileQuestion.maxValue,
+      options: screeningQuestion.options.map(({ value, label }) => ({
+        value,
+        label,
+      })),
+      idealAnswers: profileQuestion.idealAnswers.map(({ idealAnswer }) => ({
+        idealAnswer,
+      })),
     };
   }
 
@@ -457,7 +401,8 @@ export class JobScreeningQuestionsService {
     }
   }
 
-  // Options are only for radio and checkbox, min/max only for numeric.
+  // Options are only for radio and checkbox, min/max only for numeric, and
+  // boolean ideal answers are 'true' or 'false'.
   // Values must be unique within the request.
   validateAnswerValues(
     questionInputType: JobScreeningQuestionInputType,
@@ -486,6 +431,17 @@ export class JobScreeningQuestionsService {
         .size !== idealAnswers.length
     ) {
       throw new BadRequestException('Ideal answers must be unique');
+    }
+
+    if (
+      questionInputType === JobScreeningQuestionInputType.BOOLEAN &&
+      idealAnswers?.some(
+        ({ idealAnswer }) => idealAnswer !== 'true' && idealAnswer !== 'false',
+      )
+    ) {
+      throw new BadRequestException(
+        "Ideal answers of a boolean question must be 'true' or 'false'",
+      );
     }
 
     if (

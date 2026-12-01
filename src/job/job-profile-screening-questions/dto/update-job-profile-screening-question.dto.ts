@@ -1,6 +1,11 @@
 import { IsNotEmpty, MaxLength } from 'class-validator';
 
-import { BooleanField, StringArrayField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  NumberField,
+  StringArrayField,
+  UuidField,
+} from '@/shared/decorators';
 
 export class UpdateJobProfileScreeningQuestionDto {
   @UuidField({
@@ -28,6 +33,24 @@ export class UpdateJobProfileScreeningQuestionDto {
     optional: true,
   })
   isRequired?: boolean;
+
+  @NumberField({
+    description:
+      'Lowest accepted answer of a numeric question. null for no lower limit',
+    example: 2,
+    optional: true,
+    nullable: true,
+  })
+  minValue?: number | null;
+
+  @NumberField({
+    description:
+      'Highest accepted answer of a numeric question. null for no upper limit',
+    example: 10,
+    optional: true,
+    nullable: true,
+  })
+  maxValue?: number | null;
 
   @BooleanField({
     description: 'Deactivated status of the job profile screening question',
