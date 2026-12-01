@@ -12,6 +12,8 @@ import { SchoolModule } from './school/school.module';
 import {
   EmailModule,
   FileUploadModule,
+  HealthModule,
+  MetricsModule,
   NotificationModule,
   QueueModule,
 } from './shared/modules';
@@ -49,6 +51,8 @@ import { SubscriptionModule } from './subscription/subscription.module';
     NotificationModule,
     BlogModule,
     LoggingModule,
+    HealthModule,
+    MetricsModule,
   ],
 })
 export class AppModule {}

@@ -11,3 +11,4 @@ export * from './excel-import';
 export * from './excel-export';
 export * from './logging';
 export * from './notification';
+export * from './metrics';

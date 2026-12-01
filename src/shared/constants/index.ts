@@ -10,3 +10,5 @@ export * from './job';
 export * from './auth';
 export * from './notification';
 export * from './database';
+export * from './health';
+export * from './metrics';
