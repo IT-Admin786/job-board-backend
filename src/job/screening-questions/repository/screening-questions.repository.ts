@@ -32,6 +32,15 @@ export class ScreeningQuestionRepository {
       });
     }
 
+    if (dto.categoryId) {
+      queryBuilder.andWhere(
+        'screeningQuestion.screeningQuestionCategoryId = :screeningQuestionCategoryId',
+        {
+          screeningQuestionCategoryId: dto.categoryId,
+        },
+      );
+    }
+
     if (dto.status === ActiveStatusEnum.INACTIVE) {
       queryBuilder.andWhere('screeningQuestion.deactivatedAt IS NOT NULL');
     } else if (dto.status !== ActiveStatusEnum.ALL) {
