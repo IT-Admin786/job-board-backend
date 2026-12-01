@@ -200,6 +200,11 @@ export const serverSchema = {
   LOG_LEVEL: z.enum(LogLevelEnum).default(LogLevelEnum.DEBUG),
   LOG_DIR: stringSchema.min(1).default('./logs'),
 
+  // Metrics (Prometheus) - see src/shared/modules/metrics. GET /metrics only
+  // answers requests sending "Authorization: Bearer <METRICS_TOKEN>". Unset
+  // means metrics are off and /metrics answers 404.
+  METRICS_TOKEN: stringSchema.min(32).optional(),
+
   // Redis - backs the BullMQ queues (see src/shared/modules/queue).
   REDIS_HOST: stringSchema.min(1).default('localhost'),
   REDIS_PORT: z.coerce.number().int().positive().default(6379),
