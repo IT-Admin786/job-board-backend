@@ -22,6 +22,7 @@ const JOB_STATES = Object.values(QueueJobStateEnum);
 @Injectable()
 export class QueueMetricsCollector implements OnApplicationBootstrap {
   private queues: Queue[] = [];
+  private inFlightCollection: Promise<void> | undefined;
   private readonly jobs: Gauge<'queue' | 'state'>;
   private readonly jobDuration: Histogram<'queue' | 'result'>;
 
@@ -106,34 +107,60 @@ export class QueueMetricsCollector implements OnApplicationBootstrap {
     );
   }
 
-  private async collectJobCounts() {
-    // Drops states of queues that could not be read this time, instead of
+  // Scrapes that arrive while a collection is running (a second Prometheus,
+  // a manual curl) share it instead of starting another round of Redis reads.
+  private collectJobCounts(): Promise<void> {
+    this.inFlightCollection ??= this.readAndApplyJobCounts().finally(() => {
+      this.inFlightCollection = undefined;
+    });
+
+    return this.inFlightCollection;
+  }
+
+  // All queues are read first and the gauge is replaced in one synchronous
+  // step, so a scrape never exposes a half-cleared or half-filled gauge.
+  private async readAndApplyJobCounts() {
+    const results = await Promise.all(
+      this.queues.map((queue) => this.readJobCounts(queue)),
+    );
+
+    // Queues that could not be read this time are left out instead of
     // reporting stale numbers.
     this.jobs.reset();
+    results.forEach((result) => {
+      if (!result) {
+        return;
+      }
 
-    await Promise.all(
-      this.queues.map(async (queue) => {
-        try {
-          // Bounded: prom-client waits for every collector before answering,
-          // so a Redis that stops replying would otherwise hang the scrape.
-          const counts = await withTimeout(
-            queue.getJobCounts(...JOB_STATES),
-            QUEUE_METRICS_READ_TIMEOUT_MS,
-            `Reading job counts timed out after ${QUEUE_METRICS_READ_TIMEOUT_MS}ms`,
-          );
+      JOB_STATES.forEach((state) =>
+        this.jobs.set(
+          { queue: result.queue, state },
+          result.counts[state] ?? 0,
+        ),
+      );
+    });
+  }
 
-          JOB_STATES.forEach((state) =>
-            this.jobs.set({ queue: queue.name, state }, counts[state] ?? 0),
-          );
-        } catch (error: unknown) {
-          // Redis is down or too slow. The readiness check and Redis alerts
-          // report that.
-          this.logger.debug(
-            { err: error, queue: queue.name },
-            'Could not read queue job counts',
-          );
-        }
-      }),
-    );
+  private async readJobCounts(queue: Queue) {
+    try {
+      // Bounded: prom-client waits for every collector before answering, so
+      // a Redis that stops replying would otherwise hang the scrape.
+      const counts = await withTimeout(
+        queue.getJobCounts(...JOB_STATES),
+        QUEUE_METRICS_READ_TIMEOUT_MS,
+        `Reading job counts timed out after ${QUEUE_METRICS_READ_TIMEOUT_MS}ms`,
+      );
+
+      return { queue: queue.name, counts };
+    } catch (error: unknown) {
+      // Redis is down or too slow. The readiness check and Redis alerts
+      // report that.
+      this.logger.debug(
+        { err: error, queue: queue.name },
+        'Could not read queue job counts',
+      );
+
+      return undefined;
+    }
   }
 }

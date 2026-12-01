@@ -38,7 +38,8 @@ describe('QueueMetricsCollector', () => {
     // Passes `instanceof Queue` without connecting to Redis.
     queue = Object.assign(Object.create(Queue.prototype) as Queue, {
       name: 'notifications',
-      getJobCounts: jest.fn(),
+      // An empty answer by default; tests that need counts set their own.
+      getJobCounts: jest.fn().mockResolvedValue({}),
     });
     workerHost = new FakeWorkerHost();
 
@@ -89,6 +90,36 @@ describe('QueueMetricsCollector', () => {
     const metrics = await registry.metrics();
 
     expect(metrics).not.toContain('bullmq_queue_jobs{');
+  });
+
+  it('shares one Redis read between overlapping scrapes, and both see every queue', async () => {
+    let answerRedis!: (counts: Record<string, number>) => void;
+    jest.mocked(queue.getJobCounts).mockReturnValue(
+      new Promise((resolve) => {
+        answerRedis = resolve;
+      }),
+    );
+
+    const firstScrape = registry.metrics();
+    const secondScrape = registry.metrics();
+    answerRedis({
+      waiting: 3,
+      active: 1,
+      delayed: 0,
+      prioritized: 0,
+      'waiting-children': 0,
+      completed: 40,
+      failed: 2,
+    });
+    const [first, second] = await Promise.all([firstScrape, secondScrape]);
+
+    expect(queue.getJobCounts).toHaveBeenCalledTimes(1);
+    expect(first).toContain(
+      'bullmq_queue_jobs{queue="notifications",state="waiting"} 3',
+    );
+    expect(second).toContain(
+      'bullmq_queue_jobs{queue="notifications",state="waiting"} 3',
+    );
   });
 
   it('records the processing time of completed jobs', async () => {
