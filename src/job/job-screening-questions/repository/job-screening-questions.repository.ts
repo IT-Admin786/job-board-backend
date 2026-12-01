@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, SelectQueryBuilder } from 'typeorm';
+import { In, IsNull, Not, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { JobScreeningIdealAnswerEntity } from '@/job/job-screening-ideal-answers/entity';
 import { JobScreeningQuestionOptionEntity } from '@/job/job-screening-question-options/entity';
@@ -256,6 +256,22 @@ export class JobScreeningQuestionRepository {
         .getRepository(JobScreeningQuestionEntity)
         .save(jobScreeningQuestion);
     });
+  }
+
+  // Drops the job's questions added from a screening question and saves the
+  // new ones in one transaction. The employer's own questions are kept.
+  async replaceSuggested(jobId: string, data: JobScreeningQuestionCreate[]) {
+    await this.repository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(JobScreeningQuestionEntity);
+
+      await repository.softDelete({
+        jobId,
+        screeningQuestionId: Not(IsNull()),
+      });
+      await repository.save(repository.create(data));
+    });
+
+    return this.findByJobId(jobId);
   }
 
   async delete(jobScreeningQuestionId: string) {

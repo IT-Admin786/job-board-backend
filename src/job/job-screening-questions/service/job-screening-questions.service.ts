@@ -5,16 +5,21 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
+import { JobProfileScreeningQuestionsService } from '@/job/job-profile-screening-questions/service';
 import {
   CreateJobScreeningQuestionDto,
   CreateManyJobScreeningQuestionsDto,
   DeleteManyJobScreeningQuestionsDto,
   FindJobScreeningQuestionDto,
+  ReplaceJobProfileScreeningQuestionsDto,
   UpdateJobScreeningQuestionDto,
 } from '@/job/job-screening-questions/dto';
 import { JobScreeningQuestionRepository } from '@/job/job-screening-questions/repository';
 import {
   JobScreeningQuestionAnswerValues,
+  JobScreeningQuestionCreate,
+  JobScreeningQuestionCreateAnswerValues,
   JobScreeningQuestionFindOne,
 } from '@/job/job-screening-questions/types';
 import { JobEntity } from '@/job/jobs/entity';
@@ -36,6 +41,7 @@ export class JobScreeningQuestionsService {
     private readonly jobScreeningQuestionRepository: JobScreeningQuestionRepository,
     private readonly jobsService: JobsService,
     private readonly screeningQuestionsService: ScreeningQuestionsService,
+    private readonly jobProfileScreeningQuestionsService: JobProfileScreeningQuestionsService,
   ) {}
 
   async findByJobId(jobId: string) {
@@ -169,6 +175,45 @@ export class JobScreeningQuestionsService {
     });
 
     return this.jobScreeningQuestionRepository.createMany(data);
+  }
+
+  // Swaps the job's questions added from a screening question for the job
+  // profile's questions, in one transaction. The employer's own questions are
+  // kept, and profile questions worded like one of them are skipped.
+  async replaceWithJobProfile(
+    dto: ReplaceJobProfileScreeningQuestionsDto,
+    owner?: EmployerJobOwner,
+  ) {
+    const { jobId, jobProfileId } = dto;
+
+    await this.checkJobAccess(jobId, owner);
+
+    const [jobQuestions, profileQuestions] = await Promise.all([
+      this.jobScreeningQuestionRepository.findByJobId(jobId),
+      this.jobProfileScreeningQuestionsService.findActiveByJobProfileId(
+        jobProfileId,
+      ),
+    ]);
+
+    const addedWordings = new Set(
+      jobQuestions
+        .filter(({ screeningQuestionId }) => !screeningQuestionId)
+        .map(({ question }) => question),
+    );
+
+    const data = profileQuestions.flatMap((profileQuestion) => {
+      const question = this.getJobProfileQuestionData(jobId, profileQuestion);
+
+      if (!question || addedWordings.has(question.question)) {
+        return [];
+      }
+
+      addedWordings.add(question.question);
+
+      return [question];
+    });
+
+    return this.jobScreeningQuestionRepository.replaceSuggested(jobId, data);
   }
 
   async update(
@@ -312,26 +357,70 @@ export class JobScreeningQuestionsService {
 
   // ====== Helper functions ======
 
-  // The wordings, of those given, the job already has. Matched exactly, as
-  // createMany does when it rejects duplicates.
-  async findAddedQuestions(
+  // A job profile question as a new job question. Options keep their label as
+  // the value, the way the employer wizard saves them, so ideal answers stored
+  // as option values become labels. A numeric ideal answer is the lowest
+  // accepted value, and a boolean one becomes yes or no. Date questions, and
+  // ones that fail validation, are left out.
+  getJobProfileQuestionData(
     jobId: string,
-    questions: string[],
-    owner?: EmployerJobOwner,
-  ): Promise<Set<string>> {
-    await this.checkJobAccess(jobId, owner);
+    profileQuestion: JobProfileScreeningQuestionEntity,
+  ): JobScreeningQuestionCreate | null {
+    const { screeningQuestion, dealBreaker } = profileQuestion;
+    const { inputType, options } = screeningQuestion;
+    const idealAnswers = profileQuestion.idealAnswers.map(
+      ({ idealAnswer }) => idealAnswer,
+    );
+    let answerValues: JobScreeningQuestionCreateAnswerValues;
 
-    if (questions.length === 0) {
-      return new Set();
+    switch (inputType) {
+      case JobScreeningQuestionInputType.RADIO:
+      case JobScreeningQuestionInputType.CHECKBOX:
+        answerValues = {
+          options: options.map(({ label }) => ({ value: label, label })),
+          idealAnswers: idealAnswers.map((idealAnswer) => ({
+            idealAnswer:
+              options.find(({ value }) => value === idealAnswer)?.label ??
+              idealAnswer,
+          })),
+        };
+        break;
+      case JobScreeningQuestionInputType.NUMERIC: {
+        const minValue = Number.parseInt(idealAnswers[0] ?? '', 10);
+
+        answerValues = {
+          minValue: Number.isNaN(minValue) ? null : minValue,
+          maxValue: null,
+          idealAnswers: [],
+        };
+        break;
+      }
+      case JobScreeningQuestionInputType.BOOLEAN:
+        answerValues = {
+          idealAnswers: [
+            { idealAnswer: idealAnswers[0] === 'false' ? 'no' : 'yes' },
+          ],
+        };
+        break;
+      default:
+        return null;
     }
 
-    const existingQuestions =
-      await this.jobScreeningQuestionRepository.findByQuestions(
-        jobId,
-        questions,
-      );
+    try {
+      this.validateAnswerValues(inputType, answerValues);
+    } catch {
+      return null;
+    }
 
-    return new Set(existingQuestions.map(({ question }) => question));
+    return {
+      ...answerValues,
+      jobId,
+      screeningQuestionId: screeningQuestion.screeningQuestionId,
+      question: screeningQuestion.question,
+      questionInputType: inputType,
+      dealBreaker,
+      isRequired: true,
+    };
   }
 
   async checkJobAccess(jobId: string, owner?: EmployerJobOwner) {

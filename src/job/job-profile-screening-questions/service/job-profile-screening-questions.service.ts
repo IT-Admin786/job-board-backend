@@ -44,6 +44,14 @@ export class JobProfileScreeningQuestionsService {
     return jobProfileScreeningQuestion;
   }
 
+  async findActiveByJobProfileId(jobProfileId: string) {
+    await this.jobProfilesService.findById(jobProfileId);
+
+    return this.jobProfileScreeningQuestionsRepository.findActiveByJobProfileId(
+      jobProfileId,
+    );
+  }
+
   async create(dto: CreateJobProfileScreeningQuestionDto) {
     await handleForeignKeyNotFound(
       async () => await this.jobProfilesService.findById(dto.jobProfileId),

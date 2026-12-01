@@ -17,6 +17,7 @@ import {
   FindJobScreeningQuestionDto,
   JobScreeningQuestionDetailResponseDto,
   JobScreeningQuestionResponseDto,
+  ReplaceJobProfileScreeningQuestionsDto,
   UpdateJobScreeningQuestionDto,
 } from '@/job/job-screening-questions/dto';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
@@ -114,6 +115,33 @@ export class JobScreeningQuestionsEmployerController {
     return {
       success: true,
       message: 'Screening questions deleted',
+    };
+  }
+
+  @Put('job-profile')
+  @ApiOperation({
+    summary:
+      "Replace the suggested screening questions on the employer's job with a job profile's questions",
+  })
+  @ApiPaginationResponse(
+    JobScreeningQuestionResponseDto,
+    'Screening questions replaced',
+  )
+  async replaceWithJobProfile(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Body() dto: ReplaceJobProfileScreeningQuestionsDto,
+  ): Promise<ApiPaginationResponseDto<JobScreeningQuestionResponseDto>> {
+    const jobScreeningQuestions =
+      await this.jobScreeningQuestionsService.replaceWithJobProfile(
+        dto,
+        await this.jobsService.getEmployerJobOwner(currentEmployer),
+      );
+
+    return {
+      success: true,
+      message: 'Screening questions replaced',
+      data: jobScreeningQuestions,
+      total: jobScreeningQuestions.length,
     };
   }
 
