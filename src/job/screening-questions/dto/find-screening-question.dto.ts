@@ -9,7 +9,7 @@ export class FindScreeningQuestionDto extends BaseFilterRequestDto {
     description: 'Filter by screening question category id',
     optional: true,
   })
-  screeningQuestionCategoryId?: string;
+  categoryId?: string;
 
   @StatusField({ optional: true })
   status?: ActiveStatusEnum;

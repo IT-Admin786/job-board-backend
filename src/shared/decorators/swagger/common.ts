@@ -184,7 +184,7 @@ export function UuidArrayField<T extends string[]>(options: FieldOptions<T>) {
   );
 }
 
-export function UuidField(options: FieldOptions) {
+export function UuidField(options: FieldOptions = {}) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example || 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
     description: options.description,

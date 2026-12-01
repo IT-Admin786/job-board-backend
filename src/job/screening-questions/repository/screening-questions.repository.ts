@@ -32,10 +32,12 @@ export class ScreeningQuestionRepository {
       });
     }
 
-    if (dto.screeningQuestionCategoryId) {
+    if (dto.categoryId) {
       queryBuilder.andWhere(
         'screeningQuestion.screeningQuestionCategoryId = :screeningQuestionCategoryId',
-        { screeningQuestionCategoryId: dto.screeningQuestionCategoryId },
+        {
+          screeningQuestionCategoryId: dto.categoryId,
+        },
       );
     }
 
