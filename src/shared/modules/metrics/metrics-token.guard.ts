@@ -33,7 +33,11 @@ export class MetricsTokenGuard implements CanActivate {
       ' ',
     );
 
-    if (scheme !== 'Bearer' || !credentials || !this.matches(credentials)) {
+    if (
+      scheme.toLowerCase() !== 'bearer' ||
+      !credentials ||
+      !this.matches(credentials)
+    ) {
       throw new UnauthorizedException();
     }
 

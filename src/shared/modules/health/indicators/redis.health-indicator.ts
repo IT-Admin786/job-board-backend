@@ -6,6 +6,7 @@ import {
   HEALTH_CHECK_TIMEOUT_MS,
   HEALTH_REDIS_CLIENT,
 } from '@/shared/constants';
+import { withTimeout } from '@/shared/utils';
 
 // Pings Redis (which backs the BullMQ queues) for the readiness check.
 @Injectable()
@@ -29,29 +30,18 @@ export class RedisHealthIndicator implements OnModuleDestroy {
     }
   }
 
-  async onModuleDestroy() {
-    await this.redis.quit();
+  // disconnect(), not quit(): quit() waits for Redis to reply, and with
+  // enableOfflineQueue off it throws while reconnecting, which would abort
+  // Nest's shutdown. This client only sends PING, so nothing is lost.
+  onModuleDestroy() {
+    this.redis.disconnect();
   }
 
   private async pingWithTimeout() {
-    let timer: NodeJS.Timeout | undefined;
-
-    const timeout = new Promise<never>((_, reject) => {
-      timer = setTimeout(
-        () =>
-          reject(
-            new Error(
-              `Redis ping timed out after ${HEALTH_CHECK_TIMEOUT_MS}ms`,
-            ),
-          ),
-        HEALTH_CHECK_TIMEOUT_MS,
-      );
-    });
-
-    try {
-      await Promise.race([this.redis.ping(), timeout]);
-    } finally {
-      clearTimeout(timer);
-    }
+    await withTimeout(
+      this.redis.ping(),
+      HEALTH_CHECK_TIMEOUT_MS,
+      `Redis ping timed out after ${HEALTH_CHECK_TIMEOUT_MS}ms`,
+    );
   }
 }

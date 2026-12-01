@@ -7,6 +7,7 @@ import { Job, Queue, Worker } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 import { Registry } from 'prom-client';
 
+import { QUEUE_METRICS_READ_TIMEOUT_MS } from '@/shared/constants';
 import { QueueMetricsCollector } from './queue-metrics.collector';
 
 // A WorkerHost whose worker is a plain event emitter, so tests can emit the
@@ -113,6 +114,43 @@ describe('QueueMetricsCollector', () => {
     expect(metrics).toContain(
       'bullmq_job_duration_seconds_count{queue="notifications",result="failed"} 1',
     );
+  });
+
+  it('records failed attempts that will be retried, which have no finishedOn', async () => {
+    jest.spyOn(Date, 'now').mockReturnValue(1_500);
+    const job = { processedOn: 1_000, finishedOn: undefined } as Job;
+
+    workerHost.fakeWorker.emit('failed', job);
+    jest.mocked(Date.now).mockRestore();
+
+    const metrics = await registry.metrics();
+    expect(metrics).toContain(
+      'bullmq_job_duration_seconds_sum{queue="notifications",result="failed"} 0.5',
+    );
+    expect(metrics).toContain(
+      'bullmq_job_duration_seconds_count{queue="notifications",result="failed"} 1',
+    );
+  });
+
+  it('ignores jobs that never started processing', async () => {
+    const job = { processedOn: undefined, finishedOn: 2_000 } as Job;
+
+    workerHost.fakeWorker.emit('failed', job);
+
+    const metrics = await registry.metrics();
+    expect(metrics).not.toContain('bullmq_job_duration_seconds_count{');
+  });
+
+  it('leaves out a queue whose Redis stops answering instead of hanging the scrape', async () => {
+    jest.useFakeTimers();
+    jest.mocked(queue.getJobCounts).mockReturnValue(new Promise(() => {}));
+
+    const scrape = registry.metrics();
+    await jest.advanceTimersByTimeAsync(QUEUE_METRICS_READ_TIMEOUT_MS);
+    const metrics = await scrape;
+    jest.useRealTimers();
+
+    expect(metrics).not.toContain('bullmq_queue_jobs{');
   });
 
   it('ignores failures that happened outside a job', async () => {

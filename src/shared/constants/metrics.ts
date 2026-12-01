@@ -24,3 +24,8 @@ export const HTTP_DURATION_BUCKETS = [
 export const QUEUE_JOB_DURATION_BUCKETS = [
   0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 30, 60, 120,
 ];
+
+// How long a scrape waits for one queue's job counts from Redis before leaving
+// that queue out. Well under Prometheus' scrape_timeout (10s by default), so a
+// stuck Redis never holds back the rest of the metrics.
+export const QUEUE_METRICS_READ_TIMEOUT_MS = 2000;

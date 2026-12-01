@@ -8,8 +8,10 @@ import { Gauge, Histogram, Registry } from 'prom-client';
 import {
   METRICS_REGISTRY,
   QUEUE_JOB_DURATION_BUCKETS,
+  QUEUE_METRICS_READ_TIMEOUT_MS,
 } from '@/shared/constants';
 import { QueueJobResultEnum, QueueJobStateEnum } from '@/shared/types';
+import { withTimeout } from '@/shared/utils';
 
 const JOB_STATES = Object.values(QueueJobStateEnum);
 
@@ -66,26 +68,41 @@ export class QueueMetricsCollector implements OnApplicationBootstrap {
 
   private observeWorker(worker: Worker) {
     worker.on('completed', (job: Job) =>
-      this.recordJob(worker.name, job, QueueJobResultEnum.COMPLETED),
+      this.recordJob(
+        worker.name,
+        job,
+        QueueJobResultEnum.COMPLETED,
+        Date.now(),
+      ),
     );
 
     // job is undefined when the failure happened outside a job (e.g. a lock
     // could not be renewed); there is no duration to record then.
     worker.on('failed', (job: Job | undefined) => {
       if (job) {
-        this.recordJob(worker.name, job, QueueJobResultEnum.FAILED);
+        this.recordJob(worker.name, job, QueueJobResultEnum.FAILED, Date.now());
       }
     });
   }
 
-  private recordJob(queue: string, job: Job, result: QueueJobResultEnum) {
-    if (job.processedOn === undefined || job.finishedOn === undefined) {
+  // BullMQ sets finishedOn only when a job is done for good. A failed attempt
+  // that will be retried has none, so the time the event arrived (attemptEnd)
+  // stands in for it.
+  private recordJob(
+    queue: string,
+    job: Job,
+    result: QueueJobResultEnum,
+    attemptEnd: number,
+  ) {
+    if (job.processedOn === undefined) {
       return;
     }
 
+    const finishedOn = job.finishedOn ?? attemptEnd;
+
     this.jobDuration.observe(
       { queue, result },
-      (job.finishedOn - job.processedOn) / 1000,
+      (finishedOn - job.processedOn) / 1000,
     );
   }
 
@@ -97,13 +114,20 @@ export class QueueMetricsCollector implements OnApplicationBootstrap {
     await Promise.all(
       this.queues.map(async (queue) => {
         try {
-          const counts = await queue.getJobCounts(...JOB_STATES);
+          // Bounded: prom-client waits for every collector before answering,
+          // so a Redis that stops replying would otherwise hang the scrape.
+          const counts = await withTimeout(
+            queue.getJobCounts(...JOB_STATES),
+            QUEUE_METRICS_READ_TIMEOUT_MS,
+            `Reading job counts timed out after ${QUEUE_METRICS_READ_TIMEOUT_MS}ms`,
+          );
 
           JOB_STATES.forEach((state) =>
             this.jobs.set({ queue: queue.name, state }, counts[state] ?? 0),
           );
         } catch (error: unknown) {
-          // Redis is down. The readiness check and Redis alerts report that.
+          // Redis is down or too slow. The readiness check and Redis alerts
+          // report that.
           this.logger.debug(
             { err: error, queue: queue.name },
             'Could not read queue job counts',

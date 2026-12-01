@@ -59,11 +59,10 @@ describe('RedisHealthIndicator', () => {
     });
   });
 
-  it('closes the Redis connection on shutdown', async () => {
-    redis.quit.mockResolvedValue('OK');
+  it('closes the Redis connection on shutdown without waiting for Redis', () => {
+    indicator.onModuleDestroy();
 
-    await indicator.onModuleDestroy();
-
-    expect(redis.quit).toHaveBeenCalledTimes(1);
+    expect(redis.disconnect).toHaveBeenCalledTimes(1);
+    expect(redis.quit).not.toHaveBeenCalled();
   });
 });
