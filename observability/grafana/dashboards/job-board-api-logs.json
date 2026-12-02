@@ -1,7 +1,7 @@
 {
   "uid": "job-board-api-logs",
   "title": "Job Board API logs",
-  "description": "Search the API's logs by environment, level, text and request ID.",
+  "description": "Search the API's logs by environment, level, text and request ID. \"Contains text\" matches literally and \"Request ID\" is a regex; quotes in either are fine.",
   "tags": [
     "job-board",
     "logs"
@@ -163,7 +163,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (level) (count_over_time({service_name=\"job-board-api\", env=~\"$env\", level=~\"$level\"} |= \"$search\" | request_id=~\"$request_id\" [$__auto]))",
+          "expr": "sum by (level) (count_over_time({service_name=\"job-board-api\", env=~\"$env\", level=~\"$level\"} |= ${search:json} | request_id=~${request_id:json} [$__auto]))",
           "refId": "A",
           "legendFormat": "{{level}}"
         }
@@ -240,7 +240,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "{service_name=\"job-board-api\", env=~\"$env\", level=~\"$level\"} |= \"$search\" | request_id=~\"$request_id\"",
+          "expr": "{service_name=\"job-board-api\", env=~\"$env\", level=~\"$level\"} |= ${search:json} | request_id=~${request_id:json}",
           "refId": "A",
           "queryType": "range"
         }

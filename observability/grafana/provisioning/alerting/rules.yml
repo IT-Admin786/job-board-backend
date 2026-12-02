@@ -3,6 +3,9 @@
 # (see contact-points.yml). Thresholds are starting points: tune them here.
 #
 # Each rule: A = the query, B = its latest value, C = the threshold.
+# "Above the limit" rules end in "or on() vector(0)": when there is nothing
+# to count (no traffic, no errors, no failed jobs) the query returns 0
+# instead of no data, so a quiet system evaluates as normal and never mails.
 # There is no dollar sign anywhere in this file on purpose: Grafana would
 # read it as an environment variable when loading the file.
 
@@ -65,7 +68,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: 'changes(process_start_time_seconds{job="job-board-api"}[15m])'
+              expr: '(changes(process_start_time_seconds{job="job-board-api"}[15m])) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -99,7 +102,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: '(sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api", status_code=~"5.."}[5m])) / sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api"}[5m]))) and on (env) (sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api"}[5m])) > 0.1)'
+              expr: '((sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api", status_code=~"5.."}[5m])) / sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api"}[5m]))) and on (env) (sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api"}[5m])) > 0.1)) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -133,7 +136,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: 'histogram_quantile(0.95, sum by (env, le) (rate(http_request_duration_seconds_bucket{job="job-board-api", route!="unmatched"}[5m]))) and on (env) (sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api"}[5m])) > 0.1)'
+              expr: '(histogram_quantile(0.95, sum by (env, le) (rate(http_request_duration_seconds_bucket{job="job-board-api", route!="unmatched"}[5m]))) and on (env) (sum by (env) (rate(http_request_duration_seconds_count{job="job-board-api"}[5m])) > 0.1)) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -167,7 +170,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: 'max by (env) (db_pool_connections{job="job-board-api", state="waiting"})'
+              expr: '(max by (env) (db_pool_connections{job="job-board-api", state="waiting"})) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -201,7 +204,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: 'max by (env) (nodejs_eventloop_lag_p99_seconds{job="job-board-api"})'
+              expr: '(max by (env) (nodejs_eventloop_lag_p99_seconds{job="job-board-api"})) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -235,7 +238,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: 'max by (env) (process_resident_memory_bytes{job="job-board-api"})'
+              expr: '(max by (env) (process_resident_memory_bytes{job="job-board-api"})) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -269,7 +272,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: 'sum by (env, queue) (bullmq_queue_jobs{job="job-board-api", state="waiting"})'
+              expr: '(sum by (env, queue) (bullmq_queue_jobs{job="job-board-api", state="waiting"})) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -303,7 +306,7 @@ groups:
             relativeTimeRange: { from: 300, to: 0 }
             model:
               refId: A
-              expr: 'sum by (env, queue) (increase(bullmq_job_duration_seconds_count{job="job-board-api", result="failed"}[15m]))'
+              expr: '(sum by (env, queue) (increase(bullmq_job_duration_seconds_count{job="job-board-api", result="failed"}[15m]))) or on() vector(0)'
               instant: true
           - refId: B
             datasourceUid: __expr__
@@ -337,8 +340,8 @@ groups:
             relativeTimeRange: { from: 600, to: 0 }
             model:
               refId: A
-              expr: 'sum by (env) (count_over_time({service_name="job-board-api", level=~"error|fatal"}[5m]))'
-              queryType: range
+              expr: '(sum by (env) (count_over_time({service_name="job-board-api", level=~"error|fatal"}[5m]))) or on() vector(0)'
+              queryType: instant
           - refId: B
             datasourceUid: __expr__
             model:

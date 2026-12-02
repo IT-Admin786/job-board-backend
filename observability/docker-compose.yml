@@ -80,6 +80,10 @@ services:
       GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
       GF_SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:?set SMTP_FROM_ADDRESS in observability/.env}
       GF_SMTP_FROM_NAME: Job Board Monitoring
+      # Refuse to log in unless the connection is encrypted first. The default
+      # (opportunistic) sends the password in clear text if an attacker strips
+      # the server's STARTTLS offer. Needs port 587 (STARTTLS).
+      GF_SMTP_STARTTLS_POLICY: MandatoryStartTLS
       # Read by contact-points.yml.
       ALERT_EMAIL: ${ALERT_EMAIL:?set ALERT_EMAIL in observability/.env}
     volumes:
