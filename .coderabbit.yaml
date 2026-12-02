@@ -18,6 +18,129 @@ reviews:
         - Performance: unnecessary loops or database queries, N+1 query patterns, large memory allocations.
         - Tests: new behaviour should have tests; changed behaviour should have updated tests.
         - Readability: clear names, no dead code, comments where intent isn't obvious.
+        - Conventions in AGENTS.md: kebab-case file names, PascalCase classes, camelCase variables and functions,
+          CONSTANT_CASE constants and enum keys, `@/` alias imports (relative only for the same or a child directory),
+          installed packages imported before local imports.
         Don't comment on pure formatting that a linter would catch. Don't invent problems.
+
+    - path: "src/**/controller/*.controller.ts"
+      instructions: |
+        Controller checklist:
+        - File is named `{module-name}-{admin|public|employer}.controller.ts`; the class uses `@Controller` and `@ApiTags`.
+        - Admin controllers use `@StaffAuth()`; employer-facing controllers use `@EmployerAuth()`, both from
+          `@/shared/modules/authentication/decorator`. Flag any non-public route without an auth decorator.
+        - Controllers hold response logic only: no business logic, no repository or query builder access.
+        - Each method calls one service method and returns `{ success, message, data }` (plus `total` for lists).
+        - Return types use response DTOs (`ApiResponseDto<XResponseDto>`, `ApiPaginationResponseDto<XResponseDto>`), never entities.
+        - Messages are short, human-friendly phrases (e.g. "Job updated"), not "Job-entity updated successfully".
+        - Path ids use `UuidParam` / `IntParam` from `@/shared/decorators`, never a bare `@Param`.
+        - Query params and bodies are typed with DTOs (`@Query() dto: FindXDto`, `@Body() dto: CreateXDto`).
+        - Every endpoint has `@ApiOperation` and a swagger response decorator from `@/shared/decorators`:
+          `ApiCreatedSuccessResponse` for create, `ApiSuccessResponse` for find-one/update/activate/deactivate,
+          `ApiPaginationResponse` for find-all, `ApiSuccessResponseNoData` for remove/restore.
+        - Static routes are declared before or cannot be shadowed by parameterised routes (e.g. `:id` swallowing `recent`),
+          including routes of other controllers sharing the same prefix.
+        - Responses that need auth must not be marked publicly cacheable (`Cache-Control: public` / `s-maxage`).
+
+    - path: "src/**/service/*.service.ts"
+      instructions: |
+        Service checklist:
+        - Holds business logic only; data access goes through the repository, not inline query builders or `DataSource` calls.
+        - Create, update, remove, restore, activate and deactivate first load the record and throw `NotFoundException` when missing.
+        - Uniqueness checks on update exclude the current record's id.
+        - Foreign keys in create/update DTOs are validated (e.g. via `handleForeignKeyNotFound`) before saving.
+        - Employer-scoped operations verify ownership (the record belongs to the current employer / their school)
+          and respond with `NotFoundException`, not `ForbiddenException`, for records they don't own.
+        - Remove is a soft delete (`deletedAt`), never a hard delete.
+        - Throws Nest HTTP exceptions with clear messages; no swallowed errors or bare `throw new Error`.
+        - Multi-step writes that must succeed together run in a transaction.
+        - No N+1 patterns: no awaited repository calls inside loops when one query can do it.
+        - Calls to external services handle non-OK responses and failures explicitly.
+        - Secrets and config come from `env`, never hardcoded.
+        - If there are better cleaner approaches that increase readability suggest them, no spaghetti code.
+        - Requests to Database should be kept to a minimum with max at 20 per method.
+
+    - path: "src/**/repository/*.repository.ts"
+      instructions: |
+        Repository checklist:
+        - Only data access: no HTTP exceptions about business rules, no calls to other services.
+        - Each endpoint has a matching repository method (e.g. `findAll` for the findAll endpoint).
+        - Find-all filters are added to the query builder conditionally, only when the filter is set.
+        - Page size is capped with `MAX_PAGE_LIMIT` (100) and defaults to `DEFAULT_PAGE_LIMIT`; pagination uses `paginate`.
+        - User input reaches SQL only through bound parameters, never string interpolation (including sort columns:
+          map sort keys to a whitelist).
+        - Updates use `this.repository.merge` and then save.
+        - A plain `findById` (no relations, supports `withDeleted`) is used for update/delete/restore; relations are loaded
+          in a separate `findOneById` for the find-one endpoint, because a loaded ManyToOne relation overrides a changed FK id on save.
+        - Soft-deleted rows are excluded unless the method deliberately includes them.
+        - Joins select only the relations needed; no loading of whole relation trees for a count or existence check.
+        - Brackets whenever necessary so that conditions do not have dependencies that are not needed.
+
+    - path: "src/**/dto/*.dto.ts"
+      instructions: |
+        DTO checklist:
+        - Fields use the shared field decorators from `@/shared/decorators` where one fits, so validation and swagger
+          docs come from one place; flag raw class-validator + `@ApiProperty` pairs that a shared decorator covers.
+        - UUID fields (including in response DTOs) use `UuidField`, not `StringField`.
+        - Optional fields are marked optional in both validation and swagger.
+        - Find DTOs validate every query param, including pagination, sort and filters.
+        - Update DTOs derive from the create DTO (`PartialType` / `OmitType`) instead of repeating fields.
+        - Response DTOs build on `ApiResponseDto`, `ApiPaginationResponseDto` and `BaseResponseDto` from `@/shared/dto`
+          and never expose sensitive columns (password hashes, tokens).
+        - DTOs are exported from the folder's `index.ts`.
+
+    - path: "src/**/entity/*.entity.ts"
+      instructions: |
+        Entity checklist:
+        - Class name is singular, table name is plural, file is `{entity-name}.entity.ts`.
+        - Extends at least one shared base entity; uses `BaseAddressEntity` when it has a full address
+          (with country, state and city relations on both sides).
+        - Primary key is a uuid.
+        - Column and relation names are snake_case in the database.
+        - Uses the matching shared column decorators (`@NameColumn`, `@EmailColumn`, `@MobileColumn`, ...).
+        - Has a `deletedAt` index named `IDX_{schema-entity_name}_DELETED_AT`; other indexes and constraints only when asked for.
+        - Every foreign-key relation has a `@JoinColumn`; relations sit at the bottom of the class.
+        - Records created by employers have no `deactivatedAt`; admin-managed master data keeps it.
+        - Entity is exported from the entity folder's `index.ts` and registered in its table module.
+        - A schema change in an entity comes with a generated migration in the same PR.
+
+    - path: "src/**/*.module.ts"
+      instructions: |
+        Module checklist:
+        - `TypeOrmModule.forFeature` names the data source explicitly.
+        - The module exports its service only, never the entity or repository.
+        - Table modules are imported into their schema module.
+        - Every controller, service and repository in the folder is registered.
+        - No circular imports; flag any `forwardRef` added without a clear reason.
+
+    - path: "src/**/types/*.ts"
+      instructions: |
+        Types checklist:
+        - No type that only aliases a DTO; use the DTO directly. Types that `Omit`/`Pick`/extend a DTO are fine.
+        - Enums use CONSTANT_CASE keys; shared enums live in `src/shared/types`, module-only ones in the module's `types`.
+        - Types are exported from the folder's `index.ts`.
+
+    - path: "src/migrations/*.ts"
+      instructions: |
+        Migration checklist:
+        - Generated with `npm run migration:generate`, not hand-written: name is `{timestamp}-{kebab-name}.ts`
+          and the SQL matches TypeORM's generated style.
+        - `down` reverses `up` exactly, in reverse order.
+        - Matches the entity changes in the same PR; no unrelated schema changes.
+        - Already-merged migrations are never edited; changes go in a new migration.
+
+    - path: "src/**/*.spec.ts"
+      instructions: |
+        Spec checklist:
+        - Dependencies are mocked with `createMock` from `@golevelup/ts-jest` via `Test.createTestingModule`.
+        - Tests assert behaviour (returned values, exceptions, calls with the right arguments), not just that a mock was called.
+        - No real network, database or filesystem calls in unit tests.
+        - Test names say what is expected (`it('throws NotFoundException when the job is not the employer's')`).
+        - No `.only`, skipped tests, or commented-out tests.
+knowledge_base:
+  code_guidelines:
+    enabled: true
+    filePatterns:
+      - "AGENTS.md"
 chat:
   auto_reply: true
