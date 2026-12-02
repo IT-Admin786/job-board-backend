@@ -31,6 +31,23 @@
 $ npm install
 ```
 
+## Local services (Postgres, Redis, pgAdmin)
+
+`docker-compose.yml` starts them for local development. It reads the
+passwords from your `.env` (copied from `.env.example`):
+
+- `DB_PASSWORD`: Postgres superuser password, applied when the data folder is
+  first created.
+- `REDIS_PASSWORD`: Redis password (`openssl rand -hex 24`). The API uses the
+  same value to connect.
+
+```bash
+$ docker compose up -d
+```
+
+All ports are bound to `127.0.0.1`, so the services are not reachable from
+other machines.
+
 ## Compile and run the project
 
 ```bash
