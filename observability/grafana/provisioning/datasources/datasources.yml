@@ -1,0 +1,22 @@
+# Connects Grafana to Prometheus and Loki on start, so nothing has to be set
+# up by hand. The fixed uids let dashboards and alerts (phase 3) refer to them.
+
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://127.0.0.1:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      timeInterval: 15s
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://127.0.0.1:3100
+    editable: false
