@@ -1,0 +1,76 @@
+// Ships the job board API's log files to Loki.
+//
+// The apps write JSON lines (pino) to <LOG_DIR>/application.<date>.<n>.log.
+// errors.*.log is skipped: every line in it is also in application.*.log.
+// docker-compose.yml mounts each instance's LOG_DIR at /logs/<env>.
+
+local.file_match "app" {
+  path_targets = [
+    {"__path__" = "/logs/prod/application.*.log", "env" = "prod"},
+    {"__path__" = "/logs/dev/application.*.log", "env" = "dev"},
+  ]
+}
+
+loki.source.file "app" {
+  targets    = local.file_match.app.targets
+  forward_to = [loki.process.app.receiver]
+}
+
+loki.process "app" {
+  stage.json {
+    expressions = {
+      level        = "level",
+      time         = "time",
+      service_name = "name",
+      request_id   = "requestId",
+    }
+  }
+
+  // Use the time the app wrote, not the time Alloy read the line.
+  stage.timestamp {
+    source = "time"
+    format = "UnixMs"
+  }
+
+  // On first start Alloy reads the old files too; Loki would reject lines
+  // past the 14-day retention, so drop them here.
+  stage.drop {
+    older_than          = "336h"
+    drop_counter_reason = "older_than_retention"
+  }
+
+  // pino writes levels as numbers.
+  stage.template {
+    source   = "level"
+    template = `{{ if eq .Value "10" }}trace{{ else if eq .Value "20" }}debug{{ else if eq .Value "30" }}info{{ else if eq .Value "40" }}warn{{ else if eq .Value "50" }}error{{ else if eq .Value "60" }}fatal{{ else }}unknown{{ end }}`
+  }
+
+  // Labels are for the few values you filter by: env, level, service_name.
+  stage.labels {
+    values = {
+      level        = "",
+      service_name = "",
+    }
+  }
+
+  // The correlation ID is unique per request: searchable, but not a label,
+  // which would create a new stream per request and slow Loki down.
+  stage.structured_metadata {
+    values = {
+      request_id = "",
+    }
+  }
+
+  // The file name changes every day and adds nothing env does not.
+  stage.label_drop {
+    values = ["filename"]
+  }
+
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://127.0.0.1:3100/loki/api/v1/push"
+  }
+}
