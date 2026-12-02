@@ -111,7 +111,8 @@ with one `env: dev` entry at your local `PORT`.
   `docker-compose.yml`), logs 14 days (`retention_period` in `loki/loki.yml`).
 - **First start:** Alloy reads existing log files from the beginning; lines
   older than 14 days are dropped.
-- **Labels on logs:** `env`, `level`, `service_name`. `request_id` (the
+- **Labels on logs:** `env`, `level`, `service_name`, `filename` (one stream
+  per file, so old files read on first start are not rejected). `request_id` (the
   `x-correlation-id` response header) is structured metadata: filter with
   `| request_id="..."` after the stream selector.
 - **What is measured:** the apps' own `/metrics` (process CPU and memory, GC,

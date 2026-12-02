@@ -61,10 +61,10 @@ loki.process "app" {
     }
   }
 
-  // The file name changes every day and adds nothing env does not.
-  stage.label_drop {
-    values = ["filename"]
-  }
+  // filename stays a label on purpose: it gives each file its own stream.
+  // Loki accepts a line at most 1h older than the newest line in its stream,
+  // and on first start Alloy reads several days' files at once; sharing one
+  // stream, older days' lines would be rejected as "entry too far behind".
 
   forward_to = [loki.write.local.receiver]
 }
