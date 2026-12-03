@@ -83,6 +83,68 @@ describe('JobRepository Integration Test', () => {
     });
   });
 
+  describe('last activity', () => {
+    it('sets it when a job is created', async () => {
+      const saveSpy = jest
+        .spyOn(ormRepository, 'save')
+        .mockResolvedValue({ jobId: 'job-1' } as JobEntity);
+      const createSpy = jest
+        .spyOn(ormRepository, 'create')
+        .mockImplementation((data) => data as JobEntity);
+
+      await repository.create({ title: 'Teacher' } as never);
+
+      const [created] = createSpy.mock.calls[0] as [Partial<JobEntity>];
+      expect(created.title).toBe('Teacher');
+      expect(created.lastActivityAt).toBeInstanceOf(Date);
+      expect(saveSpy).toHaveBeenCalled();
+    });
+
+    it('sets it when a job is updated', async () => {
+      const job = { jobId: 'job-1' } as JobEntity;
+      const mergeSpy = jest.spyOn(ormRepository, 'merge');
+      jest.spyOn(ormRepository, 'save').mockResolvedValue(job);
+      jest.spyOn(ormRepository, 'findOne').mockResolvedValue(job);
+
+      await repository.update(job, { title: 'Teacher' });
+
+      const [mergedJob, dto, activity] = mergeSpy.mock.calls[0] as [
+        JobEntity,
+        Partial<JobEntity>,
+        Partial<JobEntity>,
+      ];
+      expect(mergedJob).toBe(job);
+      expect(dto).toEqual({ title: 'Teacher' });
+      expect(activity.lastActivityAt).toBeInstanceOf(Date);
+    });
+
+    it('sets it to the deletion time when a job is deleted', async () => {
+      const job = { jobId: 'job-1' } as JobEntity;
+      const saveSpy = jest.spyOn(ormRepository, 'save').mockResolvedValue(job);
+
+      await repository.delete(job);
+
+      expect(saveSpy).toHaveBeenCalledWith(
+        expect.objectContaining({ lastActivityAt: job.deletedAt }),
+      );
+      expect(job.lastActivityAt).toBeInstanceOf(Date);
+    });
+
+    it('sets it on opening a job without bumping updated_at', async () => {
+      const updateSpy = jest.spyOn(ormRepository, 'update');
+
+      await repository.touchLastActivity('job-1');
+
+      const [criteria, values] = updateSpy.mock.calls[0] as [
+        unknown,
+        { lastActivityAt: () => string; updatedAt: () => string },
+      ];
+      expect(criteria).toEqual({ jobId: 'job-1' });
+      expect(values.lastActivityAt()).toBe('CURRENT_TIMESTAMP');
+      expect(values.updatedAt()).toBe('"updated_at"');
+    });
+  });
+
   describe('findEmployerJobPerformance', () => {
     const schoolId = '40d625c5-3af1-46ee-8ab9-4414825fb7c6';
     const owner = { schoolId, managerId: 'contact-1' };
@@ -251,6 +313,64 @@ describe('JobRepository Integration Test', () => {
       );
       expect(queryBuilder.offset).toHaveBeenCalledWith(10);
       expect(queryBuilder.limit).toHaveBeenCalledWith(5);
+    });
+
+    it('returns the last activity and the latest application date', async () => {
+      const lastActivityAt = new Date('2026-01-10T09:00:00Z');
+      const lastAppliedAt = new Date('2026-01-12T15:00:00Z');
+      const queryBuilder = mockQueryBuilder(
+        [
+          {
+            jobId: 'job-1',
+            totalApplicants: '1',
+            lastActivityAt,
+            lastAppliedAt,
+          },
+        ],
+        1,
+      );
+
+      const [data] = await repository.findEmployerJobPerformance(owner, {});
+
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+        'job.lastActivityAt',
+        'lastActivityAt',
+      );
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+        'MAX(jobApplication.appliedAt)',
+        'lastAppliedAt',
+      );
+      expect(data[0]).toEqual(
+        expect.objectContaining({ lastActivityAt, lastAppliedAt }),
+      );
+    });
+
+    it('sorts by last activity when requested', async () => {
+      const queryBuilder = mockQueryBuilder([], 0);
+
+      await repository.findEmployerJobPerformance(owner, {
+        sortBy: JobPerformanceSortByEnum.LAST_ACTIVITY,
+      });
+
+      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+        'job.lastActivityAt',
+        'DESC',
+        'NULLS LAST',
+      );
+    });
+
+    it('sorts by the latest application when requested', async () => {
+      const queryBuilder = mockQueryBuilder([], 0);
+
+      await repository.findEmployerJobPerformance(owner, {
+        sortBy: JobPerformanceSortByEnum.LAST_APPLIED,
+      });
+
+      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+        '"lastAppliedAt"',
+        'DESC',
+        'NULLS LAST',
+      );
     });
 
     it('sorts by applicant count when requested', async () => {

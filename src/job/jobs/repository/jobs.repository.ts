@@ -402,13 +402,16 @@ export class JobRepository {
   }
 
   async create(dto: CreateJobData): Promise<JobEntity> {
-    const newJobEntity = this.repository.create(dto);
+    const newJobEntity = this.repository.create({
+      ...dto,
+      lastActivityAt: new Date(),
+    });
     const newJob = await this.repository.save(newJobEntity);
     return (await this.findById(newJob.jobId)) || newJob;
   }
 
   async update(job: JobEntity, dto: UpdateJobDto) {
-    this.repository.merge(job, dto);
+    this.repository.merge(job, dto, { lastActivityAt: new Date() });
     const updatedJob = await this.repository.save(job);
 
     const foundJob = await this.findById(updatedJob.jobId);
@@ -422,12 +425,26 @@ export class JobRepository {
 
   async delete(job: JobEntity) {
     job.deletedAt = new Date();
+    job.lastActivityAt = job.deletedAt;
     return this.repository.save(job);
   }
 
   async restore(job: JobEntity) {
     job.deletedAt = null;
+    job.lastActivityAt = new Date();
     return this.repository.save(job);
+  }
+
+  // For opening a job, which isn't an edit: updated_at is set to itself so
+  // TypeORM doesn't bump it.
+  async touchLastActivity(jobId: string) {
+    await this.repository.update(
+      { jobId },
+      {
+        lastActivityAt: () => 'CURRENT_TIMESTAMP',
+        updatedAt: () => '"updated_at"',
+      },
+    );
   }
 
   // ====== Helper functions ======
@@ -513,9 +530,11 @@ export class JobRepository {
       .addSelect('job.status', 'status')
       .addSelect('job.postedOn', 'postedOn')
       .addSelect('job.expiresAt', 'expiresAt')
+      .addSelect('job.lastActivityAt', 'lastActivityAt')
       .addSelect('school.schoolId', 'schoolId')
       .addSelect('school.verifiedAt', 'schoolVerifiedAt')
       .addSelect('COUNT(jobApplication.jobApplicationId)', 'totalApplicants')
+      .addSelect('MAX(jobApplication.appliedAt)', 'lastAppliedAt')
       .groupBy('job.jobId')
       .addGroupBy('school.schoolId');
 
@@ -525,6 +544,12 @@ export class JobRepository {
         break;
       case JobPerformanceSortByEnum.EXPIRING_SOON:
         queryBuilder.orderBy('job.expiresAt', 'ASC', 'NULLS LAST');
+        break;
+      case JobPerformanceSortByEnum.LAST_ACTIVITY:
+        queryBuilder.orderBy('job.lastActivityAt', 'DESC', 'NULLS LAST');
+        break;
+      case JobPerformanceSortByEnum.LAST_APPLIED:
+        queryBuilder.orderBy('"lastAppliedAt"', 'DESC', 'NULLS LAST');
         break;
     }
 
