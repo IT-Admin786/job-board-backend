@@ -441,7 +441,7 @@ export class JobRepository {
     await this.repository.update(
       { jobId },
       {
-        lastActivityAt: () => 'CURRENT_TIMESTAMP',
+        lastActivityAt: new Date(),
         updatedAt: () => '"updated_at"',
       },
     );

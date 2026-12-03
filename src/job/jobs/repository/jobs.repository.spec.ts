@@ -137,10 +137,10 @@ describe('JobRepository Integration Test', () => {
 
       const [criteria, values] = updateSpy.mock.calls[0] as [
         unknown,
-        { lastActivityAt: () => string; updatedAt: () => string },
+        { lastActivityAt: Date; updatedAt: () => string },
       ];
       expect(criteria).toEqual({ jobId: 'job-1' });
-      expect(values.lastActivityAt()).toBe('CURRENT_TIMESTAMP');
+      expect(values.lastActivityAt).toBeInstanceOf(Date);
       expect(values.updatedAt()).toBe('"updated_at"');
     });
   });

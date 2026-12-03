@@ -38,6 +38,7 @@ export class JobPerformanceResponseDto {
 
   @DateField({
     example: '2026-01-15T10:30:00.000Z',
+    nullable: true,
     description:
       'last time the job was created, updated, deleted, restored or opened by its employer',
   })
@@ -46,6 +47,7 @@ export class JobPerformanceResponseDto {
   @DateField({
     example: '2026-01-20T08:00:00.000Z',
     description: 'when the latest applicant applied; null without applicants',
+    nullable: true,
   })
   lastAppliedAt: string | null;
 
