@@ -416,6 +416,34 @@ describe('JobsService', () => {
       ).resolves.toEqual({ ...job, similarJobs: [] });
     });
 
+    it("records the preview as the job's last activity", async () => {
+      jest.spyOn(jobRepository, 'findDetailById').mockResolvedValue({
+        jobId: 'job-1',
+        schoolId: 'school-1',
+        applicantsCount: 0,
+      } as JobEntity & { applicantsCount: number });
+      jest.spyOn(jobRepository, 'findSimilar').mockResolvedValue([]);
+      const touchSpy = jest.spyOn(jobRepository, 'touchLastActivity');
+
+      await service.findEmployerJobPreview(employer, 'job-1');
+
+      expect(touchSpy).toHaveBeenCalledWith('job-1');
+    });
+
+    it("doesn't record activity on another school's job", async () => {
+      jest.spyOn(jobRepository, 'findDetailById').mockResolvedValue({
+        jobId: 'job-1',
+        schoolId: 'school-2',
+        applicantsCount: 0,
+      } as JobEntity & { applicantsCount: number });
+      const touchSpy = jest.spyOn(jobRepository, 'touchLastActivity');
+
+      await expect(
+        service.findEmployerJobPreview(employer, 'job-1'),
+      ).rejects.toThrow('Job not found');
+      expect(touchSpy).not.toHaveBeenCalled();
+    });
+
     it("rejects another school's job as not found", async () => {
       jest.spyOn(jobRepository, 'findDetailById').mockResolvedValue({
         jobId: 'job-1',
@@ -446,6 +474,18 @@ describe('JobsService', () => {
       await expect(
         service.findOwnEmployerJob(employer, 'job-1'),
       ).resolves.toEqual({ jobId: 'job-1', schoolId: 'school-1' });
+    });
+
+    it('records opening the job as its last activity', async () => {
+      jest.spyOn(jobRepository, 'findEmployerJobById').mockResolvedValue({
+        jobId: 'job-1',
+        schoolId: 'school-1',
+      } as JobEntity);
+      const touchSpy = jest.spyOn(jobRepository, 'touchLastActivity');
+
+      await service.findOwnEmployerJob(employer, 'job-1');
+
+      expect(touchSpy).toHaveBeenCalledWith('job-1');
     });
 
     it("rejects another school's job as not found", async () => {
