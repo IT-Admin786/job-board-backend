@@ -1055,6 +1055,99 @@ describe('JobApplicationsService', () => {
     });
   });
 
+  describe('findCandidateApplications', () => {
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      jobId: JOB_ID,
+      status: JobApplicationStatusEnum.SHORTLISTED,
+      appliedAt: new Date('2026-10-01T10:30:00.000Z'),
+      updatedAt: new Date('2026-10-03T08:00:00.000Z'),
+      job: {
+        jobId: JOB_ID,
+        title: 'Special Education Teacher',
+        school: { name: 'Meridian School', logoUrl: null },
+        address: { city: 'Austin', state: 'Texas' },
+      },
+    } as unknown as JobApplicationEntity;
+
+    it("returns the candidate's applications as the repository loads them", async () => {
+      const dto = {
+        status: JobApplicationStatusEnum.SHORTLISTED,
+        page: 2,
+        limit: 1,
+      };
+      jobApplicationRepository.findCandidateApplications.mockResolvedValue([
+        [jobApplication],
+        3,
+      ]);
+
+      const result = await service.findCandidateApplications(OWNER, dto);
+
+      expect(
+        jobApplicationRepository.findCandidateApplications,
+      ).toHaveBeenCalledWith(OWNER_ID, dto);
+      expect(result).toEqual({ data: [jobApplication], total: 3 });
+    });
+  });
+
+  describe('countCandidateApplicationsByStatus', () => {
+    it('returns the count of each status and their total', async () => {
+      jobApplicationRepository.countCandidateApplicationsByStatus.mockResolvedValue(
+        [
+          { status: JobApplicationStatusEnum.APPLIED, count: '5' },
+          { status: JobApplicationStatusEnum.SHORTLISTED, count: '4' },
+          { status: JobApplicationStatusEnum.HIRED, count: '2' },
+          { status: JobApplicationStatusEnum.REJECTED, count: '4' },
+        ],
+      );
+
+      const result = await service.countCandidateApplicationsByStatus(OWNER);
+
+      expect(
+        jobApplicationRepository.countCandidateApplicationsByStatus,
+      ).toHaveBeenCalledWith(OWNER_ID);
+      expect(result).toEqual({
+        all: 15,
+        applied: 5,
+        shortlisted: 4,
+        hired: 2,
+        rejected: 4,
+      });
+    });
+
+    it('returns 0 for statuses the candidate has no application in', async () => {
+      jobApplicationRepository.countCandidateApplicationsByStatus.mockResolvedValue(
+        [{ status: JobApplicationStatusEnum.APPLIED, count: '2' }],
+      );
+
+      const result = await service.countCandidateApplicationsByStatus(OWNER);
+
+      expect(result).toEqual({
+        all: 2,
+        applied: 2,
+        shortlisted: 0,
+        hired: 0,
+        rejected: 0,
+      });
+    });
+
+    it('returns all zeros when the candidate has no applications', async () => {
+      jobApplicationRepository.countCandidateApplicationsByStatus.mockResolvedValue(
+        [],
+      );
+
+      const result = await service.countCandidateApplicationsByStatus(OWNER);
+
+      expect(result).toEqual({
+        all: 0,
+        applied: 0,
+        shortlisted: 0,
+        hired: 0,
+        rejected: 0,
+      });
+    });
+  });
+
   describe('findApplicantDetails', () => {
     const employer = {
       schoolId: 'school-1',

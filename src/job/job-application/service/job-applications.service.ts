@@ -21,6 +21,7 @@ import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
   FindApplicantsDto,
+  FindCandidateApplicationsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
   UpdateJobApplicationDto,
@@ -30,6 +31,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   ApplicationFile,
+  CandidateApplicationStatusCounts,
   JobApplicationConflictInput,
   JobApplicationSubmission,
   UpdateCandidateFieldsInput,
@@ -173,6 +175,44 @@ export class JobApplicationsService {
     const [data, total] = await this.jobApplicationRepository.findAll(dto);
 
     return { data, total };
+  }
+
+  async findCandidateApplications(
+    candidate: ContactEntity,
+    dto: FindCandidateApplicationsDto,
+  ) {
+    const [data, total] =
+      await this.jobApplicationRepository.findCandidateApplications(
+        candidate.contactId,
+        dto,
+      );
+
+    return { data, total };
+  }
+
+  // Every status is present, with 0 when the candidate has none in it.
+  async countCandidateApplicationsByStatus(
+    candidate: ContactEntity,
+  ): Promise<CandidateApplicationStatusCounts> {
+    const rows =
+      await this.jobApplicationRepository.countCandidateApplicationsByStatus(
+        candidate.contactId,
+      );
+    const counts: CandidateApplicationStatusCounts = {
+      all: 0,
+      [JobApplicationStatusEnum.APPLIED]: 0,
+      [JobApplicationStatusEnum.SHORTLISTED]: 0,
+      [JobApplicationStatusEnum.HIRED]: 0,
+      [JobApplicationStatusEnum.REJECTED]: 0,
+    };
+
+    for (const row of rows) {
+      const count = Number(row.count);
+      counts[row.status] = count;
+      counts.all += count;
+    }
+
+    return counts;
   }
 
   // Applicants to the employer's jobs: those of their school plus every job
