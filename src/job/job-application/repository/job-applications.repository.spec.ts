@@ -424,10 +424,9 @@ describe('JobApplicationRepository', () => {
 
     const mockQueryBuilder = () => {
       const queryBuilder = {
-        select: jest.fn(),
         addSelect: jest.fn(),
-        innerJoin: jest.fn(),
-        leftJoin: jest.fn(),
+        innerJoinAndSelect: jest.fn(),
+        leftJoinAndSelect: jest.fn(),
         where: jest.fn(),
         andWhere: jest.fn(),
         orderBy: jest.fn(),
@@ -436,10 +435,9 @@ describe('JobApplicationRepository', () => {
         take: jest.fn(),
         getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
       };
-      queryBuilder.select.mockReturnValue(queryBuilder);
       queryBuilder.addSelect.mockReturnValue(queryBuilder);
-      queryBuilder.innerJoin.mockReturnValue(queryBuilder);
-      queryBuilder.leftJoin.mockReturnValue(queryBuilder);
+      queryBuilder.innerJoinAndSelect.mockReturnValue(queryBuilder);
+      queryBuilder.leftJoinAndSelect.mockReturnValue(queryBuilder);
       queryBuilder.where.mockReturnValue(queryBuilder);
       queryBuilder.andWhere.mockReturnValue(queryBuilder);
       queryBuilder.orderBy.mockReturnValue(queryBuilder);
@@ -473,17 +471,27 @@ describe('JobApplicationRepository', () => {
 
       await repository.findCandidateApplications(CONTACT_ID, {});
 
-      expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
         'jobApplication.job',
         'job',
       );
-      expect(queryBuilder.leftJoin).toHaveBeenCalledWith(
+      expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
         'job.school',
         'school',
       );
-      expect(queryBuilder.leftJoin).toHaveBeenCalledWith(
+      expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
         'job.address',
         'address',
+      );
+    });
+
+    it('loads updatedAt for the last updated date', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findCandidateApplications(CONTACT_ID, {});
+
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+        'jobApplication.updatedAt',
       );
     });
 

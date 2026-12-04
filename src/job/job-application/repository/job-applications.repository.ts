@@ -338,17 +338,20 @@ export class JobApplicationRepository {
     return queryBuilder.getManyAndCount();
   }
 
-  // The candidate's own applications, newest first. Only the columns the
-  // listing shows are loaded; drafts aren't applications yet.
+  // The candidate's own applications with their job, school and address,
+  // newest first; drafts aren't applications yet.
   async findCandidateApplications(
     contactId: string,
     dto: FindCandidateApplicationsDto,
   ): Promise<[JobApplicationEntity[], number]> {
     const queryBuilder = this.repository
       .createQueryBuilder('jobApplication')
-      .innerJoin('jobApplication.job', 'job')
-      .leftJoin('job.school', 'school')
-      .leftJoin('job.address', 'address')
+      // updatedAt is select: false on BaseEntity; the listing shows it as
+      // "Last updated".
+      .addSelect('jobApplication.updatedAt')
+      .innerJoinAndSelect('jobApplication.job', 'job')
+      .leftJoinAndSelect('job.school', 'school')
+      .leftJoinAndSelect('job.address', 'address')
       .where('jobApplication.contactId = :contactId', { contactId })
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,

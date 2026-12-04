@@ -24,7 +24,6 @@ import {
   JobApplicationsService,
   ResumeService,
 } from '@/job/job-application/service';
-import { CandidateApplicationStatusCounts } from '@/job/job-application/types';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
@@ -68,7 +67,7 @@ export class JobApplicationsCandidateController {
   async findAll(
     @Query() dto: FindCandidateApplicationsDto,
     @CurrentContact() candidate: ContactEntity,
-  ): Promise<ApiPaginationResponseDto<JobApplicationEntity>> {
+  ): Promise<ApiPaginationResponseDto<CandidateApplicationResponseDto>> {
     const { data, total } =
       await this.jobApplicationService.findCandidateApplications(
         candidate,
@@ -94,7 +93,7 @@ export class JobApplicationsCandidateController {
   )
   async countByStatus(
     @CurrentContact() candidate: ContactEntity,
-  ): Promise<ApiResponseDto<CandidateApplicationStatusCounts>> {
+  ): Promise<ApiResponseDto<CandidateApplicationStatusCountsResponseDto>> {
     const counts =
       await this.jobApplicationService.countCandidateApplicationsByStatus(
         candidate,
