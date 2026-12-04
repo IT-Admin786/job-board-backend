@@ -419,6 +419,112 @@ describe('JobApplicationRepository', () => {
     });
   });
 
+  describe('findCandidateApplications', () => {
+    const CONTACT_ID = 'c3d4e5f6-0000-4000-8000-000000000001';
+
+    const mockQueryBuilder = () => {
+      const queryBuilder = {
+        addSelect: jest.fn(),
+        innerJoinAndSelect: jest.fn(),
+        leftJoinAndSelect: jest.fn(),
+        where: jest.fn(),
+        andWhere: jest.fn(),
+        orderBy: jest.fn(),
+        addOrderBy: jest.fn(),
+        skip: jest.fn(),
+        take: jest.fn(),
+        getManyAndCount: jest.fn().mockResolvedValue([[], 0]),
+      };
+      queryBuilder.addSelect.mockReturnValue(queryBuilder);
+      queryBuilder.innerJoinAndSelect.mockReturnValue(queryBuilder);
+      queryBuilder.leftJoinAndSelect.mockReturnValue(queryBuilder);
+      queryBuilder.where.mockReturnValue(queryBuilder);
+      queryBuilder.andWhere.mockReturnValue(queryBuilder);
+      queryBuilder.orderBy.mockReturnValue(queryBuilder);
+      queryBuilder.addOrderBy.mockReturnValue(queryBuilder);
+      queryBuilder.skip.mockReturnValue(queryBuilder);
+      queryBuilder.take.mockReturnValue(queryBuilder);
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(queryBuilder as never);
+      return queryBuilder;
+    };
+
+    it("scopes to the candidate's own applications and excludes drafts", async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findCandidateApplications(CONTACT_ID, {});
+
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'jobApplication.contactId = :contactId',
+        { contactId: CONTACT_ID },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledTimes(1);
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.status != :draftStatus',
+        { draftStatus: JobApplicationStatusEnum.DRAFT },
+      );
+    });
+
+    it('loads the job with its school and address', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findCandidateApplications(CONTACT_ID, {});
+
+      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
+        'jobApplication.job',
+        'job',
+      );
+      expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
+        'job.school',
+        'school',
+      );
+      expect(queryBuilder.leftJoinAndSelect).toHaveBeenCalledWith(
+        'job.address',
+        'address',
+      );
+    });
+
+    it('loads updatedAt for the last updated date', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findCandidateApplications(CONTACT_ID, {});
+
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith(
+        'jobApplication.updatedAt',
+      );
+    });
+
+    it('filters by status', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findCandidateApplications(CONTACT_ID, {
+        status: JobApplicationStatusEnum.HIRED,
+      });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.status = :status',
+        { status: JobApplicationStatusEnum.HIRED },
+      );
+    });
+
+    it('orders newest applied first with a stable tie-breaker', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findCandidateApplications(CONTACT_ID, {});
+
+      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+        'jobApplication.appliedAt',
+        'DESC',
+        'NULLS LAST',
+      );
+      expect(queryBuilder.addOrderBy).toHaveBeenCalledWith(
+        'jobApplication.jobApplicationId',
+        'ASC',
+      );
+    });
+  });
+
   describe('findApplicantDetails', () => {
     const owner: EmployerJobOwner = {
       schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',

@@ -2,14 +2,19 @@ import {
   BadRequestException,
   Body,
   Controller,
+  Get,
   Post,
   Put,
+  Query,
 } from '@nestjs/common';
 import { ApiForbiddenResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  CandidateApplicationResponseDto,
+  CandidateApplicationStatusCountsResponseDto,
   CreateJobApplicationDto,
+  FindCandidateApplicationsDto,
   ResumeUploadResponseDto,
   UpdateJobApplicationDto,
   UploadResumeDto,
@@ -22,6 +27,7 @@ import {
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
+  ApiPaginationResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
   UploadedFile,
@@ -30,7 +36,7 @@ import {
   UploadFileFields,
   UuidParam,
 } from '@/shared/decorators';
-import { ApiResponseDto } from '@/shared/dto';
+import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import {
   ContactAuth,
   CurrentContact,
@@ -47,6 +53,58 @@ export class JobApplicationsCandidateController {
     private readonly resumeService: ResumeService,
     private readonly jobApplicationService: JobApplicationsService,
   ) {}
+
+  @Get()
+  @ApiOperation({
+    summary: "List the logged-in candidate's applications, newest first",
+    description:
+      'Drafts are left out. search matches the job title or school name.',
+  })
+  @ApiPaginationResponse(
+    CandidateApplicationResponseDto,
+    'Job applications fetched successfully',
+  )
+  async findAll(
+    @Query() dto: FindCandidateApplicationsDto,
+    @CurrentContact() candidate: ContactEntity,
+  ): Promise<ApiPaginationResponseDto<CandidateApplicationResponseDto>> {
+    const { data, total } =
+      await this.jobApplicationService.findCandidateApplications(
+        candidate,
+        dto,
+      );
+
+    return {
+      success: true,
+      message: 'Job applications fetched successfully',
+      data,
+      total,
+    };
+  }
+
+  @Get('status-counts')
+  @ApiOperation({
+    summary:
+      "Count the logged-in candidate's applications per status, for the listing tabs",
+  })
+  @ApiSuccessResponse(
+    CandidateApplicationStatusCountsResponseDto,
+    'Job application counts fetched successfully',
+  )
+  async countByStatus(
+    @CurrentContact() candidate: ContactEntity,
+  ): Promise<ApiResponseDto<CandidateApplicationStatusCountsResponseDto>> {
+    const counts =
+      await this.jobApplicationService.countCandidateApplicationsByStatus(
+        candidate,
+      );
+
+    return {
+      success: true,
+      message: 'Job application counts fetched successfully',
+      data: counts,
+    };
+  }
 
   @Post()
   @ApiOperation({

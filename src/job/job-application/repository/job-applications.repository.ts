@@ -9,6 +9,7 @@ import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
   FindApplicantsDto,
+  FindCandidateApplicationsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
   UpdateJobApplicationDto,
@@ -18,6 +19,7 @@ import {
   ApplicantSortByEnum,
   ApplicationFile,
   AttachFilesFunction,
+  CandidateApplicationStatusCountRow,
   CreateJobApplicationInput,
   FindOneJobApplication,
   JobApplicationConflictInput,
@@ -334,6 +336,72 @@ export class JobApplicationRepository {
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder.getManyAndCount();
+  }
+
+  // The candidate's own applications with their job, school and address,
+  // newest first; drafts aren't applications yet.
+  async findCandidateApplications(
+    contactId: string,
+    dto: FindCandidateApplicationsDto,
+  ): Promise<[JobApplicationEntity[], number]> {
+    const queryBuilder = this.repository
+      .createQueryBuilder('jobApplication')
+      // updatedAt is select: false on BaseEntity; the listing shows it as
+      // "Last updated".
+      .addSelect('jobApplication.updatedAt')
+      .innerJoinAndSelect('jobApplication.job', 'job')
+      .leftJoinAndSelect('job.school', 'school')
+      .leftJoinAndSelect('job.address', 'address')
+      .where('jobApplication.contactId = :contactId', { contactId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      });
+
+    if (dto.status) {
+      queryBuilder.andWhere('jobApplication.status = :status', {
+        status: dto.status,
+      });
+    }
+
+    if (dto.search) {
+      const search = `%${dto.search}%`;
+
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.orWhere('job.title ILIKE :search', { search }).orWhere(
+            'school.name ILIKE :search',
+            { search },
+          );
+        }),
+      );
+    }
+
+    queryBuilder
+      .orderBy('jobApplication.appliedAt', 'DESC', 'NULLS LAST')
+      // Unique tie-breaker so pages stay stable.
+      .addOrderBy('jobApplication.jobApplicationId', 'ASC');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
+  // Same scope as findCandidateApplications, counted per status for the
+  // listing's tabs.
+  async countCandidateApplicationsByStatus(
+    contactId: string,
+  ): Promise<CandidateApplicationStatusCountRow[]> {
+    return this.repository
+      .createQueryBuilder('jobApplication')
+      .innerJoin('jobApplication.job', 'job')
+      .select('jobApplication.status', 'status')
+      .addSelect('COUNT(*)', 'count')
+      .where('jobApplication.contactId = :contactId', { contactId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      })
+      .groupBy('jobApplication.status')
+      .getRawMany<CandidateApplicationStatusCountRow>();
   }
 
   async findAll(dto: FindJobApplicationDto) {
