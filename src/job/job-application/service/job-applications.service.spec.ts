@@ -13,6 +13,7 @@ import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
+import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
@@ -245,6 +246,7 @@ describe('JobApplicationsService', () => {
       jobApplicationId: JOB_APPLICATION_ID,
       activityType: JobApplicationActivityTypeEnum.APPLIED,
       description: 'Application received',
+      status: JobApplicationStatusEnum.APPLIED,
     });
   };
 
@@ -1090,6 +1092,113 @@ describe('JobApplicationsService', () => {
     });
   });
 
+  describe('findCandidateApplicationDetails', () => {
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      contactId: OWNER_ID,
+      status: JobApplicationStatusEnum.SHORTLISTED,
+      yearsOfExperience: '4.5',
+      job: { jobId: JOB_ID, title: 'Special Education Teacher' },
+    } as unknown as JobApplicationEntity;
+    const screeningQuestion = {
+      jobScreeningQuestionId: 'question-1',
+      question: 'Are you authorized to work in the United States?',
+      applicationAnswers: [{ answerLabel: 'Yes', answerValue: 'true' }],
+    } as unknown as JobScreeningQuestionEntity;
+    const appliedStep = {
+      jobApplicationActivityId: 'activity-1',
+      activityType: JobApplicationActivityTypeEnum.APPLIED,
+      status: JobApplicationStatusEnum.APPLIED,
+    } as JobApplicationActivityEntity;
+
+    it('returns the application with its screening answers and timeline', async () => {
+      jobApplicationRepository.findCandidateApplicationDetails.mockResolvedValue(
+        jobApplication,
+      );
+      jobScreeningQuestionsService.findAnsweredForCandidate.mockResolvedValue([
+        screeningQuestion,
+      ]);
+      jobApplicationActivitiesService.findCandidateTimeline.mockResolvedValue([
+        appliedStep,
+      ]);
+
+      const result = await service.findCandidateApplicationDetails(
+        OWNER,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(
+        jobApplicationRepository.findCandidateApplicationDetails,
+      ).toHaveBeenCalledWith(OWNER_ID, JOB_APPLICATION_ID);
+      expect(
+        jobScreeningQuestionsService.findAnsweredForCandidate,
+      ).toHaveBeenCalledWith(JOB_APPLICATION_ID);
+      expect(
+        jobApplicationActivitiesService.findCandidateTimeline,
+      ).toHaveBeenCalledWith(JOB_APPLICATION_ID);
+      expect(result).toEqual({
+        ...jobApplication,
+        screeningQuestions: [screeningQuestion],
+        timeline: [appliedStep],
+      });
+    });
+
+    it("throws when the application isn't the candidate's, a draft or missing", async () => {
+      jobApplicationRepository.findCandidateApplicationDetails.mockResolvedValue(
+        null,
+      );
+      jobScreeningQuestionsService.findAnsweredForCandidate.mockResolvedValue([
+        screeningQuestion,
+      ]);
+      jobApplicationActivitiesService.findCandidateTimeline.mockResolvedValue([
+        appliedStep,
+      ]);
+
+      await expect(
+        service.findCandidateApplicationDetails(OWNER, JOB_APPLICATION_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findCandidateSimilarJobs', () => {
+    it('finds jobs similar to the job of the application', async () => {
+      const job = { jobId: JOB_ID, jobCategoryId: 'category-1' } as JobEntity;
+      const similarJob = { jobId: 'job-2' } as JobEntity;
+      jobApplicationRepository.findCandidateApplicationJob.mockResolvedValue(
+        job,
+      );
+      jobsService.findSimilarJobs.mockResolvedValue({
+        data: [similarJob],
+        total: 1,
+      });
+
+      const result = await service.findCandidateSimilarJobs(
+        OWNER,
+        JOB_APPLICATION_ID,
+        { limit: 3 },
+      );
+
+      expect(
+        jobApplicationRepository.findCandidateApplicationJob,
+      ).toHaveBeenCalledWith(OWNER_ID, JOB_APPLICATION_ID);
+      expect(jobsService.findSimilarJobs).toHaveBeenCalledWith(job, {
+        limit: 3,
+      });
+      expect(result).toEqual({ data: [similarJob], total: 1 });
+    });
+
+    it("throws without looking up jobs when the application isn't the candidate's", async () => {
+      jobApplicationRepository.findCandidateApplicationJob.mockResolvedValue(
+        null,
+      );
+
+      await expect(
+        service.findCandidateSimilarJobs(OWNER, JOB_APPLICATION_ID, {}),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobsService.findSimilarJobs).not.toHaveBeenCalled();
+    });
+  });
+
   describe('countCandidateApplicationsByStatus', () => {
     it('returns the count of each status and their total', async () => {
       jobApplicationRepository.countCandidateApplicationsByStatus.mockResolvedValue(
@@ -1805,6 +1914,7 @@ describe('JobApplicationsService', () => {
           jobApplicationId: JOB_APPLICATION_ID,
           activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
           description: 'Moved to Shortlisted',
+          status: JobApplicationStatusEnum.SHORTLISTED,
           performedBy: null,
         },
       );

@@ -63,6 +63,12 @@ export class JobScreeningQuestionsService {
     return jobScreeningQuestion;
   }
 
+  async findAnsweredForCandidate(jobApplicationId: string) {
+    return this.jobScreeningQuestionRepository.findAnsweredForCandidate(
+      jobApplicationId,
+    );
+  }
+
   async findByIds(jobScreeningQuestionIds: string[], jobApplicationId: string) {
     return this.jobScreeningQuestionRepository.findByIds(
       jobScreeningQuestionIds,

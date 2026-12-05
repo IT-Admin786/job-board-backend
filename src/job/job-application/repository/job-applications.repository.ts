@@ -386,6 +386,72 @@ export class JobApplicationRepository {
     return queryBuilder.getManyAndCount();
   }
 
+  // One of the candidate's own applications with its job, school, address
+  // and current resume / cover letter. Attachments leave out the parsed
+  // resume data, which can be large and isn't shown.
+  async findCandidateApplicationDetails(
+    contactId: string,
+    jobApplicationId: string,
+  ) {
+    return this.repository
+      .createQueryBuilder('jobApplication')
+      .addSelect('jobApplication.updatedAt')
+      .innerJoinAndSelect('jobApplication.job', 'job')
+      .leftJoinAndSelect('job.school', 'school')
+      .leftJoinAndSelect('job.address', 'address')
+      .leftJoin('jobApplication.resume', 'resume')
+      .addSelect([
+        'resume.jobAttachmentId',
+        'resume.name',
+        'resume.attachmentUrl',
+        'resume.mimeType',
+        'resume.size',
+        'resume.createdAt',
+      ])
+      .leftJoin('jobApplication.coverLetter', 'coverLetter')
+      .addSelect([
+        'coverLetter.jobAttachmentId',
+        'coverLetter.name',
+        'coverLetter.attachmentUrl',
+        'coverLetter.mimeType',
+        'coverLetter.size',
+        'coverLetter.createdAt',
+      ])
+      .where('jobApplication.jobApplicationId = :jobApplicationId', {
+        jobApplicationId,
+      })
+      .andWhere('jobApplication.contactId = :contactId', { contactId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      })
+      .getOne();
+  }
+
+  // Just what findSimilar needs from the job of one of the candidate's own
+  // applications: its id, category and location.
+  async findCandidateApplicationJob(
+    contactId: string,
+    jobApplicationId: string,
+  ) {
+    const jobApplication = await this.repository
+      .createQueryBuilder('jobApplication')
+      .select('jobApplication.jobApplicationId')
+      .innerJoin('jobApplication.job', 'job')
+      .addSelect(['job.jobId', 'job.jobCategoryId'])
+      .leftJoin('job.address', 'address')
+      .addSelect(['address.addressId', 'address.location'])
+      .where('jobApplication.jobApplicationId = :jobApplicationId', {
+        jobApplicationId,
+      })
+      .andWhere('jobApplication.contactId = :contactId', { contactId })
+      .andWhere('jobApplication.status != :draftStatus', {
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+      })
+      .getOne();
+
+    return jobApplication?.job ?? null;
+  }
+
   // Same scope as findCandidateApplications, counted per status for the
   // listing's tabs.
   async countCandidateApplicationsByStatus(

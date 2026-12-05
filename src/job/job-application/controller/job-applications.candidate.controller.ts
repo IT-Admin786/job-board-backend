@@ -11,6 +11,7 @@ import { ApiForbiddenResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  CandidateApplicationDetailsResponseDto,
   CandidateApplicationResponseDto,
   CandidateApplicationStatusCountsResponseDto,
   CreateJobApplicationDto,
@@ -25,6 +26,7 @@ import {
   ResumeService,
 } from '@/job/job-application/service';
 import { toResumeUploadResponseDto } from '@/job/job-application/utils';
+import { FindSimilarJobsDto, JobResponseDto } from '@/job/jobs/dto';
 import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
   ApiPaginationResponse,
@@ -103,6 +105,60 @@ export class JobApplicationsCandidateController {
       success: true,
       message: 'Job application counts fetched successfully',
       data: counts,
+    };
+  }
+
+  @Get(':jobApplicationId')
+  @ApiOperation({
+    summary: "Find one of the logged-in candidate's applications",
+    description:
+      "Everything the application detail page shows: the job with its school and address, the submitted details, resume and cover letter, the answered screening questions and the timeline. Drafts and other candidates' applications are not found.",
+  })
+  @ApiSuccessResponse(
+    CandidateApplicationDetailsResponseDto,
+    'Job application fetched successfully',
+  )
+  async findOne(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @CurrentContact() candidate: ContactEntity,
+  ): Promise<ApiResponseDto<CandidateApplicationDetailsResponseDto>> {
+    const jobApplication =
+      await this.jobApplicationService.findCandidateApplicationDetails(
+        candidate,
+        jobApplicationId,
+      );
+
+    return {
+      success: true,
+      message: 'Job application fetched successfully',
+      data: jobApplication,
+    };
+  }
+
+  @Get(':jobApplicationId/similar-jobs')
+  @ApiOperation({
+    summary: 'Find open jobs similar to the job of a candidate application',
+    description:
+      'Same category, within 25 miles, nearest first. Works when the applied job is closed.',
+  })
+  @ApiPaginationResponse(JobResponseDto, 'Similar jobs fetched successfully')
+  async findSimilarJobs(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Query() dto: FindSimilarJobsDto,
+    @CurrentContact() candidate: ContactEntity,
+  ): Promise<ApiPaginationResponseDto<JobResponseDto>> {
+    const { data, total } =
+      await this.jobApplicationService.findCandidateSimilarJobs(
+        candidate,
+        jobApplicationId,
+        dto,
+      );
+
+    return {
+      success: true,
+      message: 'Similar jobs fetched successfully',
+      data,
+      total,
     };
   }
 
