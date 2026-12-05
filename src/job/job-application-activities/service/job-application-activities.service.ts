@@ -15,6 +15,7 @@ export class JobApplicationActivitiesService {
   async record(input: RecordJobApplicationActivityInput) {
     return this.jobApplicationActivityRepository.create({
       ...input,
+      status: input.status ?? null,
       performedBy: input.performedBy ?? null,
     });
   }
@@ -27,5 +28,11 @@ export class JobApplicationActivitiesService {
       );
 
     return { data, total };
+  }
+
+  async findCandidateTimeline(jobApplicationId: string) {
+    return this.jobApplicationActivityRepository.findCandidateTimeline(
+      jobApplicationId,
+    );
   }
 }

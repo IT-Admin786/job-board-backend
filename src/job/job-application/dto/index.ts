@@ -16,3 +16,4 @@ export * from './response-applicant-documents.dto';
 export * from './find-applicant-documents.dto';
 export * from './find-candidate-applications.dto';
 export * from './response-candidate-application.dto';
+export * from './response-candidate-application-details.dto';

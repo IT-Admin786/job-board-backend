@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { In, Repository } from 'typeorm';
 
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
-import { RecordJobApplicationActivityInput } from '@/job/job-application-activities/types';
+import {
+  CANDIDATE_TIMELINE_ACTIVITY_TYPES,
+  RecordJobApplicationActivityInput,
+} from '@/job/job-application-activities/types';
 import { SortOrderEnum } from '@/job/job-application/types';
 import { paginate } from '@/shared/utils';
 
@@ -37,5 +40,23 @@ export class JobApplicationActivityRepository {
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
     return queryBuilder.getManyAndCount();
+  }
+
+  // Oldest first. Only the steps a candidate sees (never notes) and only the
+  // columns the timeline shows.
+  async findCandidateTimeline(jobApplicationId: string) {
+    return this.repository.find({
+      select: {
+        jobApplicationActivityId: true,
+        activityType: true,
+        status: true,
+        createdAt: true,
+      },
+      where: {
+        jobApplicationId,
+        activityType: In(CANDIDATE_TIMELINE_ACTIVITY_TYPES),
+      },
+      order: { createdAt: 'ASC', jobApplicationActivityId: 'ASC' },
+    });
   }
 }

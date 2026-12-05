@@ -10,6 +10,7 @@ import {
 import { ContactEntity } from '@/auth/contacts/entity/contacts.entity';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import { JobApplicationEntity } from '@/job/job-application/entity/job-applications.entity';
+import { JobApplicationStatusEnum } from '@/job/types';
 import { StringColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 
@@ -35,6 +36,16 @@ export class JobApplicationActivityEntity extends BaseEntity {
     enum: JobApplicationActivityTypeEnum,
   })
   activityType: JobApplicationActivityTypeEnum;
+
+  // The status the application moved to: set on applied and status_changed
+  // activities, null on the others.
+  @Column({
+    name: 'status',
+    type: 'enum',
+    enum: JobApplicationStatusEnum,
+    nullable: true,
+  })
+  status: JobApplicationStatusEnum | null;
 
   @StringColumn({ name: 'description' })
   description: string;
