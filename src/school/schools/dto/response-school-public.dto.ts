@@ -1,10 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 
-import { NumberField, StringField } from '@/shared/decorators';
+import { NumberField, StringField, UuidField } from '@/shared/decorators';
 import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
 
 export class SchoolPublicAddressResponseDto {
-  @StringField({ description: 'address id' })
+  @UuidField({ description: 'address id' })
   addressId: string;
 
   @StringField({ description: 'city', example: 'Austin' })
@@ -18,7 +18,7 @@ export class SchoolPublicAddressResponseDto {
 }
 
 export class SchoolPublicDistrictResponseDto {
-  @StringField({ description: 'district id' })
+  @UuidField({ description: 'district id' })
   districtId: string;
 
   @StringField({ description: 'district name' })
@@ -26,7 +26,7 @@ export class SchoolPublicDistrictResponseDto {
 }
 
 export class SchoolPublicResponseDto {
-  @StringField({ description: 'school id' })
+  @UuidField({ description: 'school id' })
   schoolId: string;
 
   @StringField({ description: 'name' })
@@ -69,14 +69,15 @@ export class SchoolPublicResponseDto {
   @NumberField({ description: 'open jobs of the school', example: 4 })
   openJobsCount: number;
 
-  @StringField({ description: 'district id' })
+  @UuidField({ description: 'district id' })
   districtId: string;
 
-  @StringField({ description: 'address id', nullable: true })
+  @UuidField({ description: 'address id', nullable: true })
   addressId: string | null;
 
-  @ApiProperty({ type: SchoolPublicDistrictResponseDto })
-  district: SchoolPublicDistrictResponseDto;
+  // null when the district is soft-deleted.
+  @ApiProperty({ type: SchoolPublicDistrictResponseDto, nullable: true })
+  district: SchoolPublicDistrictResponseDto | null;
 
   @ApiProperty({ type: SchoolPublicAddressResponseDto, nullable: true })
   address: SchoolPublicAddressResponseDto | null;

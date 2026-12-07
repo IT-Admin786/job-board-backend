@@ -1,5 +1,6 @@
 import { IsEnum, IsInt } from 'class-validator';
 
+import { POSTGRES_MAX_INT } from '@/shared/constants';
 import {
   NumberField,
   StringArrayField,
@@ -65,13 +66,14 @@ export class CreateSchoolDto {
     example: [SchoolLevelEnum.ELEMENTARY, SchoolLevelEnum.MIDDLE],
   })
   @IsEnum(SchoolLevelEnum, { each: true })
-  levels?: SchoolLevelEnum[];
+  levels?: SchoolLevelEnum[] | null;
 
   @NumberField({
     description: 'number of students',
     optional: true,
     example: 540,
     minimum: 0,
+    maximum: POSTGRES_MAX_INT,
   })
   @IsInt()
   studentCount?: number;

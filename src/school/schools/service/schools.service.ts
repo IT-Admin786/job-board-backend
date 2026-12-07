@@ -210,6 +210,8 @@ export class SchoolsService {
 
     return await this.schoolRepository.create({
       ...dto,
+      // The levels column is NOT NULL: an explicit null means no levels.
+      levels: dto.levels ?? [],
       verifiedAt: new Date(),
       createdBy: staff.staffId,
     });
@@ -249,7 +251,12 @@ export class SchoolsService {
       );
     }
 
-    return this.schoolRepository.update(school, dto);
+    // The levels column is NOT NULL: an explicit null clears the levels, an
+    // omitted value leaves them unchanged.
+    return this.schoolRepository.update(school, {
+      ...dto,
+      levels: dto.levels === null ? [] : dto.levels,
+    });
   }
 
   async delete(schoolId: string) {

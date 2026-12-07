@@ -5,11 +5,7 @@ import { Brackets, In, Repository } from 'typeorm';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobStatusEnum } from '@/job/types';
-import {
-  FindSchoolDto,
-  FindSchoolPublicDto,
-  UpdateSchoolDto,
-} from '@/school/schools/dto';
+import { FindSchoolDto, FindSchoolPublicDto } from '@/school/schools/dto';
 import { SchoolEntity } from '@/school/schools/entity';
 import {
   FindSchoolParams,
@@ -17,6 +13,7 @@ import {
   SchoolFindOne,
   SchoolPublicSummary,
   SchoolState,
+  SchoolUpdate,
   SchoolWithTeamCount,
 } from '@/school/schools/types';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
@@ -325,7 +322,7 @@ export class SchoolRepository {
     return this.repository.save(newSchool);
   }
 
-  async update(school: SchoolEntity, dto: UpdateSchoolDto) {
+  async update(school: SchoolEntity, dto: SchoolUpdate) {
     this.repository.merge(school, dto);
     return this.repository.save(school);
   }
