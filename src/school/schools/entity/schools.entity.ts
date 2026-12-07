@@ -6,15 +6,18 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
+  VirtualColumn,
 } from 'typeorm';
 
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
+import { JobStatusEnum } from '@/job/types';
 import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 import { UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
+import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
 
 @Entity({ schema: 'school', name: 'schools' })
 @Index('IDX_SCHOOL_SCHOOLS_DELETED_AT', ['deletedAt'])
@@ -65,6 +68,34 @@ export class SchoolEntity extends BaseEntity {
 
   @UuidColumn({ name: 'created_by', nullable: true })
   createdBy: string | null;
+
+  @Column({ name: 'type', type: 'enum', enum: SchoolTypeEnum, nullable: true })
+  type: SchoolTypeEnum | null;
+
+  @Column({
+    name: 'levels',
+    type: 'enum',
+    enum: SchoolLevelEnum,
+    array: true,
+    default: '{}',
+  })
+  levels: SchoolLevelEnum[];
+
+  @Column({ name: 'student_count', type: 'int', nullable: true })
+  studentCount: number | null;
+
+  @Column({ name: 'cover_image_url', type: 'text', nullable: true })
+  coverImageUrl: string | null;
+
+  // Open, non-deleted jobs of the school. Computed on read, not stored, and
+  // only loaded when a query selects it.
+  @VirtualColumn({
+    type: 'int',
+    select: false,
+    query: (alias) =>
+      `SELECT COUNT(*)::int FROM "job"."jobs" job WHERE job.school_id = ${alias}.school_id AND job.status = '${JobStatusEnum.OPEN}' AND job.deleted_at IS NULL`,
+  })
+  openJobsCount?: number;
 
   // Relations
 

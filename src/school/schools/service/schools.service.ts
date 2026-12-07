@@ -14,6 +14,7 @@ import {
   CreateEmployerSchoolDto,
   CreateSchoolDto,
   FindSchoolDto,
+  FindSchoolPublicDto,
   UpdateSchoolDto,
 } from '@/school/schools/dto';
 import { SchoolRepository } from '@/school/schools/repository';
@@ -127,6 +128,20 @@ export class SchoolsService {
     });
 
     return { data: schools, total };
+  }
+
+  async findAllPublic(dto: FindSchoolPublicDto) {
+    const [schools, total] = await this.schoolRepository.findAllPublic(dto);
+
+    return { data: schools, total };
+  }
+
+  async getPublicSummary() {
+    return this.schoolRepository.getPublicSummary();
+  }
+
+  async findPublicStates() {
+    return this.schoolRepository.findPublicStates();
   }
 
   async findById(schoolId: string) {

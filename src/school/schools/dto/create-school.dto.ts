@@ -1,4 +1,13 @@
-import { StringField, UrlField, UuidField } from '@/shared/decorators';
+import { IsEnum, IsInt } from 'class-validator';
+
+import {
+  NumberField,
+  StringArrayField,
+  StringField,
+  UrlField,
+  UuidField,
+} from '@/shared/decorators';
+import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
 
 export class CreateSchoolDto {
   @UuidField({ description: 'district id' })
@@ -40,4 +49,37 @@ export class CreateSchoolDto {
 
   @UuidField({ description: 'address id', optional: true })
   addressId?: string;
+
+  @StringField({
+    description: 'school type',
+    optional: true,
+    example: SchoolTypeEnum.PUBLIC,
+    enum: SchoolTypeEnum,
+  })
+  @IsEnum(SchoolTypeEnum)
+  type?: SchoolTypeEnum;
+
+  @StringArrayField({
+    description: 'grade levels the school serves',
+    optional: true,
+    example: [SchoolLevelEnum.ELEMENTARY, SchoolLevelEnum.MIDDLE],
+  })
+  @IsEnum(SchoolLevelEnum, { each: true })
+  levels?: SchoolLevelEnum[];
+
+  @NumberField({
+    description: 'number of students',
+    optional: true,
+    example: 540,
+    minimum: 0,
+  })
+  @IsInt()
+  studentCount?: number;
+
+  @UrlField({
+    description: 'cover image url',
+    example: 'https://example.com/cover.png',
+    optional: true,
+  })
+  coverImageUrl?: string;
 }
