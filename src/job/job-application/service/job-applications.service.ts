@@ -118,7 +118,14 @@ export class JobApplicationsService {
       files.coverLetter,
     );
 
-    return this.submitIfReady(created);
+    try {
+      return await this.submitIfReady(created);
+    } catch (error) {
+      // The draft would otherwise block applying again with the same email or
+      // mobile (checkForConflict). Nothing is deleted once it's submitted.
+      await this.jobApplicationRepository.deleteDraft(created.jobApplicationId);
+      throw error;
+    }
   }
 
   // Only the logged-in candidate the application belongs to may update it.

@@ -1,11 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository } from 'typeorm';
 
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import {
   CANDIDATE_TIMELINE_ACTIVITY_TYPES,
+  JobApplicationActivityTypeEnum,
   RecordJobApplicationActivityInput,
 } from '@/job/job-application-activities/types';
 import { SortOrderEnum } from '@/job/job-application/types';
@@ -44,19 +45,34 @@ export class JobApplicationActivityRepository {
 
   // Oldest first. Only the steps a candidate sees (never notes) and only the
   // columns the timeline shows.
+  // Activities saved in one transaction share created_at (a first review
+  // that also changes the status), so ties are ordered by the step they are
+  // in the application's life: applied, then reviewed, then status changes.
   async findCandidateTimeline(jobApplicationId: string) {
-    return this.repository.find({
-      select: {
-        jobApplicationActivityId: true,
-        activityType: true,
-        status: true,
-        createdAt: true,
-      },
-      where: {
+    return this.repository
+      .createQueryBuilder('activity')
+      .select([
+        'activity.jobApplicationActivityId',
+        'activity.activityType',
+        'activity.status',
+        'activity.createdAt',
+      ])
+      .where('activity.jobApplicationId = :jobApplicationId', {
         jobApplicationId,
-        activityType: In(CANDIDATE_TIMELINE_ACTIVITY_TYPES),
-      },
-      order: { createdAt: 'ASC', jobApplicationActivityId: 'ASC' },
-    });
+      })
+      .andWhere('activity.activityType IN (:...activityTypes)', {
+        activityTypes: CANDIDATE_TIMELINE_ACTIVITY_TYPES,
+      })
+      .orderBy('activity.createdAt', 'ASC')
+      .addOrderBy(
+        `CASE activity.activityType WHEN :appliedType THEN 0 WHEN :reviewedType THEN 1 ELSE 2 END`,
+        'ASC',
+      )
+      .addOrderBy('activity.jobApplicationActivityId', 'ASC')
+      .setParameters({
+        appliedType: JobApplicationActivityTypeEnum.APPLIED,
+        reviewedType: JobApplicationActivityTypeEnum.REVIEWED,
+      })
+      .getMany();
   }
 }

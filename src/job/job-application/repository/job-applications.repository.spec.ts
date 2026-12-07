@@ -5,9 +5,11 @@ import { EntityManager, Repository } from 'typeorm';
 
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
+import { CreateJobApplicationDto } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   ApplicantSortByEnum,
+  ApplicationFile,
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
@@ -688,17 +690,83 @@ describe('JobApplicationRepository', () => {
     });
 
     it('inserts no activity when the status update adds none', async () => {
-      await repository.updateStatus(
-        jobApplicationId,
-        {
-          status: JobApplicationStatusEnum.HIRED,
-          reviewedAt: new Date('2026-12-01T00:00:00.000Z'),
-        },
-        [],
-      );
+      const update = {
+        status: JobApplicationStatusEnum.HIRED,
+        remark: 'Strong references',
+        reviewedAt: new Date('2026-12-01T00:00:00.000Z'),
+      };
 
-      expect(manager.update).toHaveBeenCalled();
+      await repository.updateStatus(jobApplicationId, update, []);
+
+      expect(manager.update).toHaveBeenCalledWith(
+        JobApplicationEntity,
+        { jobApplicationId },
+        update,
+      );
       expect(manager.insert).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('createPublic', () => {
+    const jobApplicationId = '6f1d2c3b-4a5e-4f60-8a71-9b0c1d2e3f40';
+    const createDto = {
+      jobId: '2c3d4e5f-6a7b-4c8d-9e0f-1a2b3c4d5e6f',
+      email: 'candidate@example.com',
+    } as CreateJobApplicationDto;
+    const resume = { originalname: 'resume.pdf' } as ApplicationFile;
+
+    it('deletes the draft and rethrows when attaching the files fails', async () => {
+      const jobApplication = {
+        jobApplicationId,
+        status: JobApplicationStatusEnum.DRAFT,
+      } as JobApplicationEntity;
+      jest.spyOn(ormRepository, 'create').mockReturnValue(jobApplication);
+      jest.spyOn(ormRepository, 'save').mockResolvedValue(jobApplication);
+      const remove = jest.spyOn(ormRepository, 'delete');
+      const failure = new Error('upload failed');
+      const attachFiles = jest.fn().mockRejectedValue(failure);
+
+      await expect(
+        repository.createPublic(createDto, attachFiles, resume),
+      ).rejects.toBe(failure);
+      expect(remove).toHaveBeenCalledWith({
+        jobApplicationId,
+        status: JobApplicationStatusEnum.DRAFT,
+      });
+    });
+
+    it('keeps the application when the files are attached', async () => {
+      const jobApplication = {
+        jobApplicationId,
+        status: JobApplicationStatusEnum.DRAFT,
+      } as JobApplicationEntity;
+      jest.spyOn(ormRepository, 'create').mockReturnValue(jobApplication);
+      jest.spyOn(ormRepository, 'save').mockResolvedValue(jobApplication);
+      const remove = jest.spyOn(ormRepository, 'delete');
+      const attachFiles = jest.fn().mockResolvedValue(undefined);
+
+      await expect(
+        repository.createPublic(createDto, attachFiles, resume),
+      ).resolves.toBe(jobApplication);
+      expect(attachFiles).toHaveBeenCalledWith(
+        jobApplication,
+        resume,
+        undefined,
+      );
+      expect(remove).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('deleteDraft', () => {
+    it('deletes the application only while it is a draft', async () => {
+      const remove = jest.spyOn(ormRepository, 'delete');
+
+      await repository.deleteDraft('6f1d2c3b-4a5e-4f60-8a71-9b0c1d2e3f40');
+
+      expect(remove).toHaveBeenCalledWith({
+        jobApplicationId: '6f1d2c3b-4a5e-4f60-8a71-9b0c1d2e3f40',
+        status: JobApplicationStatusEnum.DRAFT,
+      });
     });
   });
 });

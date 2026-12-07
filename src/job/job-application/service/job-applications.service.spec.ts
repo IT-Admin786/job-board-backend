@@ -545,6 +545,35 @@ describe('JobApplicationsService', () => {
 
       expectNotSubmitted();
       expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
+      expect(jobApplicationRepository.deleteDraft).not.toHaveBeenCalled();
+    });
+
+    it('deletes the draft and rethrows when submitting fails, so the candidate can apply again', async () => {
+      const jobApplication = createJobApplication();
+      mockCreatePublic(jobApplication);
+      mockSuccessfulUploads();
+      const failure = new Error('activity insert failed');
+      jobApplicationRepository.submit.mockRejectedValueOnce(failure);
+
+      await expect(
+        service.saveJobApplication(createDto, createFile('resume.pdf')),
+      ).rejects.toBe(failure);
+      expect(jobApplicationRepository.deleteDraft).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+      );
+      expect(
+        jobApplicationNotificationsService.notifySubmitted,
+      ).not.toHaveBeenCalled();
+    });
+
+    it('keeps a submitted application', async () => {
+      mockCreatePublic(createJobApplication());
+      mockSuccessfulUploads();
+
+      await service.saveJobApplication(createDto, createFile('resume.pdf'));
+
+      expectSubmitted();
+      expect(jobApplicationRepository.deleteDraft).not.toHaveBeenCalled();
     });
 
     it('attaches both resume and cover letter to their own folders', async () => {

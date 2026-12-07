@@ -1,7 +1,7 @@
 import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { In, Repository } from 'typeorm';
+import { Repository, SelectQueryBuilder } from 'typeorm';
 
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
@@ -31,27 +31,84 @@ describe('JobApplicationActivityRepository', () => {
   });
 
   describe('findCandidateTimeline', () => {
-    it('finds only applied, reviewed and status changes, oldest first', async () => {
-      const find = jest.spyOn(ormRepository, 'find').mockResolvedValue([]);
+    const appliedStep = {
+      jobApplicationActivityId: 'activity-1',
+      activityType: JobApplicationActivityTypeEnum.APPLIED,
+    } as JobApplicationActivityEntity;
 
-      await repository.findCandidateTimeline(JOB_APPLICATION_ID);
+    const mockQueryBuilder = () => {
+      const queryBuilder = {
+        select: jest.fn(),
+        where: jest.fn(),
+        andWhere: jest.fn(),
+        orderBy: jest.fn(),
+        addOrderBy: jest.fn(),
+        setParameters: jest.fn(),
+        getMany: jest.fn().mockResolvedValue([appliedStep]),
+      };
+      queryBuilder.select.mockReturnValue(queryBuilder);
+      queryBuilder.where.mockReturnValue(queryBuilder);
+      queryBuilder.andWhere.mockReturnValue(queryBuilder);
+      queryBuilder.orderBy.mockReturnValue(queryBuilder);
+      queryBuilder.addOrderBy.mockReturnValue(queryBuilder);
+      queryBuilder.setParameters.mockReturnValue(queryBuilder);
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(
+          queryBuilder as unknown as SelectQueryBuilder<JobApplicationActivityEntity>,
+        );
 
-      expect(find).toHaveBeenCalledWith({
-        select: {
-          jobApplicationActivityId: true,
-          activityType: true,
-          status: true,
-          createdAt: true,
-        },
-        where: {
-          jobApplicationId: JOB_APPLICATION_ID,
-          activityType: In([
+      return queryBuilder;
+    };
+
+    it('finds only applied, reviewed and status changes of the application', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await expect(
+        repository.findCandidateTimeline(JOB_APPLICATION_ID),
+      ).resolves.toEqual([appliedStep]);
+
+      expect(queryBuilder.select).toHaveBeenCalledWith([
+        'activity.jobApplicationActivityId',
+        'activity.activityType',
+        'activity.status',
+        'activity.createdAt',
+      ]);
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'activity.jobApplicationId = :jobApplicationId',
+        { jobApplicationId: JOB_APPLICATION_ID },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'activity.activityType IN (:...activityTypes)',
+        {
+          activityTypes: [
             JobApplicationActivityTypeEnum.APPLIED,
             JobApplicationActivityTypeEnum.REVIEWED,
             JobApplicationActivityTypeEnum.STATUS_CHANGED,
-          ]),
+          ],
         },
-        order: { createdAt: 'ASC', jobApplicationActivityId: 'ASC' },
+      );
+    });
+
+    it('orders oldest first, then applied, reviewed, status change for activities saved together', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findCandidateTimeline(JOB_APPLICATION_ID);
+
+      expect(queryBuilder.orderBy).toHaveBeenCalledWith(
+        'activity.createdAt',
+        'ASC',
+      );
+      expect(queryBuilder.addOrderBy.mock.calls).toEqual([
+        [
+          'CASE activity.activityType WHEN :appliedType THEN 0 WHEN :reviewedType THEN 1 ELSE 2 END',
+          'ASC',
+        ],
+        ['activity.jobApplicationActivityId', 'ASC'],
+      ]);
+      expect(queryBuilder.setParameters).toHaveBeenCalledWith({
+        appliedType: JobApplicationActivityTypeEnum.APPLIED,
+        reviewedType: JobApplicationActivityTypeEnum.REVIEWED,
       });
     });
   });

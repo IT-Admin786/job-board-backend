@@ -540,9 +540,24 @@ export class JobApplicationRepository {
       this.repository.create(createDto),
     );
 
-    await attachFiles(jobApplication, resume, coverLetter);
+    try {
+      await attachFiles(jobApplication, resume, coverLetter);
 
-    return this.repository.save(jobApplication);
+      return await this.repository.save(jobApplication);
+    } catch (error) {
+      // A half-saved draft would block applying again with the same email.
+      await this.deleteDraft(jobApplication.jobApplicationId);
+      throw error;
+    }
+  }
+
+  // Removes an application that never got submitted, with its attachments,
+  // address and answers (cascaded). A submitted application is left as is.
+  async deleteDraft(jobApplicationId: string) {
+    await this.repository.delete({
+      jobApplicationId,
+      status: JobApplicationStatusEnum.DRAFT,
+    });
   }
 
   async updatePublic(
