@@ -7,7 +7,6 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UpdateResult } from 'typeorm';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -119,7 +118,7 @@ describe('JobApplicationsService', () => {
       (_jobApplicationId: string, submission: JobApplicationSubmission) => {
         Object.assign(jobApplication, submission);
 
-        return Promise.resolve(createMock<UpdateResult>());
+        return Promise.resolve();
       },
     );
 
@@ -241,18 +240,18 @@ describe('JobApplicationsService', () => {
     expect(jobApplicationRepository.submit).toHaveBeenCalledWith(
       JOB_APPLICATION_ID,
       expectedSubmission,
+      {
+        jobApplicationId: JOB_APPLICATION_ID,
+        activityType: JobApplicationActivityTypeEnum.APPLIED,
+        description: 'Application received',
+        status: JobApplicationStatusEnum.APPLIED,
+        performedBy: null,
+      },
     );
-    expect(jobApplicationActivitiesService.record).toHaveBeenCalledWith({
-      jobApplicationId: JOB_APPLICATION_ID,
-      activityType: JobApplicationActivityTypeEnum.APPLIED,
-      description: 'Application received',
-      status: JobApplicationStatusEnum.APPLIED,
-    });
   };
 
   const expectNotSubmitted = () => {
     expect(jobApplicationRepository.submit).not.toHaveBeenCalled();
-    expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
     expect(
       jobApplicationNotificationsService.notifySubmitted,
     ).not.toHaveBeenCalled();
@@ -1157,6 +1156,12 @@ describe('JobApplicationsService', () => {
       await expect(
         service.findCandidateApplicationDetails(OWNER, JOB_APPLICATION_ID),
       ).rejects.toThrow(NotFoundException);
+      expect(
+        jobScreeningQuestionsService.findAnsweredForCandidate,
+      ).not.toHaveBeenCalled();
+      expect(
+        jobApplicationActivitiesService.findCandidateTimeline,
+      ).not.toHaveBeenCalled();
     });
   });
 
@@ -1899,24 +1904,29 @@ describe('JobApplicationsService', () => {
         remark: 'Good fit',
       });
 
-      expect(jobApplicationActivitiesService.record).toHaveBeenNthCalledWith(
-        1,
+      expect(jobApplicationRepository.updateStatus).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
         {
-          jobApplicationId: JOB_APPLICATION_ID,
-          activityType: JobApplicationActivityTypeEnum.REVIEWED,
-          description: 'Application reviewed',
-          performedBy: null,
-        },
-      );
-      expect(jobApplicationActivitiesService.record).toHaveBeenNthCalledWith(
-        2,
-        {
-          jobApplicationId: JOB_APPLICATION_ID,
-          activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
-          description: 'Moved to Shortlisted',
           status: JobApplicationStatusEnum.SHORTLISTED,
-          performedBy: null,
+          remark: 'Good fit',
+          reviewedAt: expect.any(Date) as Date,
         },
+        [
+          {
+            jobApplicationId: JOB_APPLICATION_ID,
+            activityType: JobApplicationActivityTypeEnum.REVIEWED,
+            description: 'Application reviewed',
+            status: null,
+            performedBy: null,
+          },
+          {
+            jobApplicationId: JOB_APPLICATION_ID,
+            activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
+            description: 'Moved to Shortlisted',
+            status: JobApplicationStatusEnum.SHORTLISTED,
+            performedBy: null,
+          },
+        ],
       );
     });
 
@@ -1929,11 +1939,20 @@ describe('JobApplicationsService', () => {
         }),
       );
 
+      const reviewedAt = new Date('2026-10-01T00:00:00.000Z');
       await service.updateStatus(JOB_APPLICATION_ID, {
         status: JobApplicationStatusEnum.SHORTLISTED,
       });
 
-      expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.updateStatus).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+        {
+          status: JobApplicationStatusEnum.SHORTLISTED,
+          remark: null,
+          reviewedAt,
+        },
+        [],
+      );
     });
 
     it('throws NotFoundException for a missing application', async () => {
@@ -1945,7 +1964,6 @@ describe('JobApplicationsService', () => {
         }),
       ).rejects.toThrow(NotFoundException);
       expect(jobApplicationRepository.updateStatus).not.toHaveBeenCalled();
-      expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
     });
   });
 });

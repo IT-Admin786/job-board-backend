@@ -13,7 +13,10 @@ import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
-import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
+import {
+  JobApplicationActivityTypeEnum,
+  RecordJobApplicationActivityInput,
+} from '@/job/job-application-activities/types';
 import {
   ApplicantDetailsResponseDto,
   ApplicantScreeningAnswersResponseDto,
@@ -192,18 +195,24 @@ export class JobApplicationsService {
     return { data, total };
   }
 
-  // Everything the detail page shows in one call. The three queries run in
-  // parallel; the screening answers and timeline are only returned once the
-  // application is found to be the candidate's.
+  // Everything the detail page shows in one call. The application is looked
+  // up with the candidate's id first, so the screening answers and timeline
+  // are only read (in parallel) for the candidate's own application.
   async findCandidateApplicationDetails(
     candidate: ContactEntity,
     jobApplicationId: string,
   ): Promise<CandidateApplicationDetails> {
-    const [jobApplication, screeningQuestions, timeline] = await Promise.all([
-      this.jobApplicationRepository.findCandidateApplicationDetails(
+    const jobApplication =
+      await this.jobApplicationRepository.findCandidateApplicationDetails(
         candidate.contactId,
         jobApplicationId,
-      ),
+      );
+
+    if (!jobApplication) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    const [screeningQuestions, timeline] = await Promise.all([
       this.jobScreeningQuestionsService.findAnsweredForCandidate(
         jobApplicationId,
       ),
@@ -211,10 +220,6 @@ export class JobApplicationsService {
         jobApplicationId,
       ),
     ]);
-
-    if (!jobApplication) {
-      throw new NotFoundException('Job-application not found');
-    }
 
     return {
       ...jobApplication,
@@ -477,13 +482,15 @@ export class JobApplicationsService {
   ) {
     const jobApplication = await this.findOneOrFail(jobApplicationId);
 
-    await this.jobApplicationRepository.updateStatus(jobApplicationId, {
-      status: dto.status,
-      remark: dto.remark ?? jobApplication.remark,
-      reviewedAt: jobApplication.reviewedAt ?? new Date(),
-    });
-
-    await this.recordStatusUpdateActivities(jobApplication, dto);
+    await this.jobApplicationRepository.updateStatus(
+      jobApplicationId,
+      {
+        status: dto.status,
+        remark: dto.remark ?? jobApplication.remark,
+        reviewedAt: jobApplication.reviewedAt ?? new Date(),
+      },
+      this.buildStatusUpdateActivities(jobApplication, dto),
+    );
     await this.jobApplicationNotificationsService.notifyStatusChanged(
       jobApplication,
       dto.status,
@@ -504,16 +511,14 @@ export class JobApplicationsService {
       jobApplicationId,
     );
 
-    await this.jobApplicationRepository.updateStatus(jobApplicationId, {
-      status: dto.status,
-      remark: dto.remark ?? jobApplication.remark,
-      reviewedAt: jobApplication.reviewedAt ?? new Date(),
-    });
-
-    await this.recordStatusUpdateActivities(
-      jobApplication,
-      dto,
-      employer.contactId,
+    await this.jobApplicationRepository.updateStatus(
+      jobApplicationId,
+      {
+        status: dto.status,
+        remark: dto.remark ?? jobApplication.remark,
+        reviewedAt: jobApplication.reviewedAt ?? new Date(),
+      },
+      this.buildStatusUpdateActivities(jobApplication, dto, employer.contactId),
     );
     await this.jobApplicationNotificationsService.notifyStatusChanged(
       jobApplication,
@@ -523,25 +528,29 @@ export class JobApplicationsService {
     return this.findById(jobApplicationId);
   }
 
-  // performedBy is null for the admin API, which has no logged-in contact.
-  private async recordStatusUpdateActivities(
+  // The activities a status update adds: a review on the first one, and a
+  // status change when the status moves. performedBy is null for the admin
+  // API, which has no logged-in contact.
+  private buildStatusUpdateActivities(
     jobApplication: JobApplicationEntity,
     dto: UpdateJobApplicationStatusDto,
     performedBy: string | null = null,
-  ) {
+  ): RecordJobApplicationActivityInput[] {
     const { jobApplicationId } = jobApplication;
+    const activities: RecordJobApplicationActivityInput[] = [];
 
     if (!jobApplication.reviewedAt) {
-      await this.jobApplicationActivitiesService.record({
+      activities.push({
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.REVIEWED,
         description: 'Application reviewed',
+        status: null,
         performedBy,
       });
     }
 
     if (jobApplication.status !== dto.status) {
-      await this.jobApplicationActivitiesService.record({
+      activities.push({
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
         description: `Moved to ${capitalize(dto.status)}`,
@@ -549,6 +558,8 @@ export class JobApplicationsService {
         performedBy,
       });
     }
+
+    return activities;
   }
 
   // Once submitted, the candidate can't change the application or its
@@ -569,13 +580,12 @@ export class JobApplicationsService {
       appliedAt: new Date(),
     };
 
-    await this.jobApplicationRepository.submit(jobApplicationId, submission);
-
-    await this.jobApplicationActivitiesService.record({
+    await this.jobApplicationRepository.submit(jobApplicationId, submission, {
       jobApplicationId,
       activityType: JobApplicationActivityTypeEnum.APPLIED,
       description: 'Application received',
       status: JobApplicationStatusEnum.APPLIED,
+      performedBy: null,
     });
 
     await this.jobApplicationNotificationsService.notifySubmitted(

@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
 
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
+import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
+import { RecordJobApplicationActivityInput } from '@/job/job-application-activities/types';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import {
@@ -630,15 +632,37 @@ export class JobApplicationRepository {
     });
   }
 
-  async submit(jobApplicationId: string, submission: JobApplicationSubmission) {
-    return this.repository.update({ jobApplicationId }, submission);
+  // The submission and its timeline activity are saved together, so the
+  // candidate's timeline never misses the applied step.
+  async submit(
+    jobApplicationId: string,
+    submission: JobApplicationSubmission,
+    activity: RecordJobApplicationActivityInput,
+  ) {
+    await this.repository.manager.transaction(async (manager) => {
+      await manager.update(
+        JobApplicationEntity,
+        { jobApplicationId },
+        submission,
+      );
+      await manager.insert(JobApplicationActivityEntity, activity);
+    });
   }
 
+  // The status and its activities are saved together: a status change can't
+  // be stored without its timeline entry.
   async updateStatus(
     jobApplicationId: string,
     dto: JobApplicationStatusUpdate,
+    activities: RecordJobApplicationActivityInput[],
   ) {
-    return this.repository.update({ jobApplicationId }, dto);
+    await this.repository.manager.transaction(async (manager) => {
+      await manager.update(JobApplicationEntity, { jobApplicationId }, dto);
+
+      if (activities.length > 0) {
+        await manager.insert(JobApplicationActivityEntity, activities);
+      }
+    });
   }
 
   // Screening answers submitted with the application.

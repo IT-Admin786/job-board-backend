@@ -1,8 +1,10 @@
 import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
+import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
+import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   ApplicantSortByEnum,
@@ -614,6 +616,89 @@ describe('JobApplicationRepository', () => {
       ]) {
         expect(selected).not.toContain(column);
       }
+    });
+  });
+
+  describe('transactional writes', () => {
+    const jobApplicationId = '6f1d2c3b-4a5e-4f60-8a71-9b0c1d2e3f40';
+    let manager: jest.Mocked<EntityManager>;
+
+    beforeEach(() => {
+      manager = createMock<EntityManager>();
+      const transaction = jest.fn(
+        (work: (transactionManager: EntityManager) => Promise<unknown>) =>
+          work(manager),
+      );
+      Object.defineProperty(ormRepository, 'manager', {
+        value: { transaction },
+      });
+    });
+
+    it('submits the application and records the applied activity in one transaction', async () => {
+      const submission = {
+        status: JobApplicationStatusEnum.APPLIED,
+        appliedAt: new Date('2026-12-01T00:00:00.000Z'),
+      };
+      const activity = {
+        jobApplicationId,
+        activityType: JobApplicationActivityTypeEnum.APPLIED,
+        description: 'Application received',
+        status: JobApplicationStatusEnum.APPLIED,
+        performedBy: null,
+      };
+
+      await repository.submit(jobApplicationId, submission, activity);
+
+      expect(manager.update).toHaveBeenCalledWith(
+        JobApplicationEntity,
+        { jobApplicationId },
+        submission,
+      );
+      expect(manager.insert).toHaveBeenCalledWith(
+        JobApplicationActivityEntity,
+        activity,
+      );
+    });
+
+    it('updates the status and records its activities in one transaction', async () => {
+      const update = {
+        status: JobApplicationStatusEnum.HIRED,
+        remark: null,
+        reviewedAt: new Date('2026-12-01T00:00:00.000Z'),
+      };
+      const statusChanged = {
+        jobApplicationId,
+        activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
+        description: 'Moved to Hired',
+        status: JobApplicationStatusEnum.HIRED,
+        performedBy: null,
+      };
+
+      await repository.updateStatus(jobApplicationId, update, [statusChanged]);
+
+      expect(manager.update).toHaveBeenCalledWith(
+        JobApplicationEntity,
+        { jobApplicationId },
+        update,
+      );
+      expect(manager.insert).toHaveBeenCalledWith(
+        JobApplicationActivityEntity,
+        [statusChanged],
+      );
+    });
+
+    it('inserts no activity when the status update adds none', async () => {
+      await repository.updateStatus(
+        jobApplicationId,
+        {
+          status: JobApplicationStatusEnum.HIRED,
+          reviewedAt: new Date('2026-12-01T00:00:00.000Z'),
+        },
+        [],
+      );
+
+      expect(manager.update).toHaveBeenCalled();
+      expect(manager.insert).not.toHaveBeenCalled();
     });
   });
 });
