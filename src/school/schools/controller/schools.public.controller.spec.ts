@@ -3,8 +3,8 @@ import { BadRequestException, ValidationPipe } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { FindSchoolPublicDto } from '@/school/schools/dto';
-import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolsService } from '@/school/schools/service';
+import { SchoolWithOpenJobsCount } from '@/school/schools/types';
 import {
   SchoolLevelEnum,
   SchoolSortByEnum,
@@ -58,7 +58,10 @@ describe('SchoolsPublicController', () => {
 
   describe('findAll', () => {
     it('passes the parsed query to the service and returns its page', async () => {
-      const school = { schoolId: 'school-1' } as SchoolEntity;
+      const school = {
+        schoolId: 'school-1',
+        openJobsCount: 2,
+      } as SchoolWithOpenJobsCount;
       schoolsService.findAllPublic.mockResolvedValue({
         data: [school],
         total: 1,
@@ -98,20 +101,6 @@ describe('SchoolsPublicController', () => {
         success: true,
         message: 'School summary fetched successfully',
         data: { totalSchools: 14, totalOpenJobs: 62 },
-      });
-    });
-  });
-
-  describe('findStates', () => {
-    it('returns the states from the service', async () => {
-      schoolsService.findPublicStates.mockResolvedValue([
-        { state: 'Texas', stateCode: 'TX' },
-      ]);
-
-      await expect(controller.findStates()).resolves.toEqual({
-        success: true,
-        message: 'School states fetched successfully',
-        data: [{ state: 'Texas', stateCode: 'TX' }],
       });
     });
   });
@@ -219,6 +208,18 @@ describe('SchoolsPublicController', () => {
       await expect(
         parseQuery({ search: 'oak', stateCode: 'TX' }),
       ).resolves.toEqual({ search: 'oak', stateCode: 'TX' });
+    });
+
+    it('keeps the zip code', async () => {
+      await expect(parseQuery({ zipCode: '77002' })).resolves.toEqual({
+        zipCode: '77002',
+      });
+    });
+
+    it('trims the zip code', async () => {
+      await expect(parseQuery({ zipCode: ' 77002 ' })).resolves.toEqual({
+        zipCode: '77002',
+      });
     });
 
     it('rejects an unknown query parameter', async () => {

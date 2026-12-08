@@ -140,10 +140,6 @@ export class SchoolsService {
     return this.schoolRepository.getPublicSummary();
   }
 
-  async findPublicStates() {
-    return this.schoolRepository.findPublicStates();
-  }
-
   async findById(schoolId: string) {
     const school = await this.schoolRepository.findById(schoolId);
 

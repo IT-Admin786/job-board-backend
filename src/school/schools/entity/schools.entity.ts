@@ -6,13 +6,12 @@ import {
   ManyToOne,
   OneToMany,
   PrimaryGeneratedColumn,
-  VirtualColumn,
 } from 'typeorm';
 
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
-import { JobStatusEnum } from '@/job/types';
+import { JobEntity } from '@/job/jobs/entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 import { UuidColumn } from '@/shared/decorators';
@@ -87,16 +86,6 @@ export class SchoolEntity extends BaseEntity {
   @Column({ name: 'cover_image_url', type: 'text', nullable: true })
   coverImageUrl: string | null;
 
-  // Open, non-deleted jobs of the school. Computed on read, not stored, and
-  // only loaded when a query selects it.
-  @VirtualColumn({
-    type: 'int',
-    select: false,
-    query: (alias) =>
-      `SELECT COUNT(*)::int FROM "job"."jobs" job WHERE job.school_id = ${alias}.school_id AND job.status = '${JobStatusEnum.OPEN}' AND job.deleted_at IS NULL`,
-  })
-  openJobsCount?: number;
-
   // Relations
 
   @ManyToOne(() => AddressEntity, (address) => address.schools, {
@@ -138,4 +127,7 @@ export class SchoolEntity extends BaseEntity {
     },
   )
   jobEmploymentHistories: JobEmploymentHistoryEntity[] | null;
+
+  @OneToMany(() => JobEntity, (job) => job.school)
+  jobs: JobEntity[];
 }

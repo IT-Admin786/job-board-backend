@@ -5,16 +5,13 @@ import {
   FindSchoolPublicDto,
   SchoolPublicResponseDto,
   SchoolPublicSummaryResponseDto,
-  SchoolStateResponseDto,
 } from '@/school/schools/dto';
-import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolsService } from '@/school/schools/service';
-import { SchoolPublicSummary, SchoolState } from '@/school/schools/types';
 import {
-  ApiPaginationResponse,
-  ApiSuccessArrayResponse,
-  ApiSuccessResponse,
-} from '@/shared/decorators';
+  SchoolPublicSummary,
+  SchoolWithOpenJobsCount,
+} from '@/school/schools/types';
+import { ApiPaginationResponse, ApiSuccessResponse } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('schools')
@@ -32,7 +29,7 @@ export class SchoolsPublicController {
   )
   async findAll(
     @Query() dto: FindSchoolPublicDto,
-  ): Promise<ApiPaginationResponseDto<SchoolEntity>> {
+  ): Promise<ApiPaginationResponseDto<SchoolWithOpenJobsCount>> {
     const { data, total } = await this.schoolsService.findAllPublic(dto);
 
     return {
@@ -58,21 +55,6 @@ export class SchoolsPublicController {
       success: true,
       message: 'School summary fetched successfully',
       data: summary,
-    };
-  }
-
-  @Get('states')
-  @ApiOperation({
-    summary: 'Get the states that have listed schools, for the state filter',
-  })
-  @ApiSuccessArrayResponse(SchoolStateResponseDto)
-  async findStates(): Promise<ApiResponseDto<SchoolState[]>> {
-    const states = await this.schoolsService.findPublicStates();
-
-    return {
-      success: true,
-      message: 'School states fetched successfully',
-      data: states,
     };
   }
 }

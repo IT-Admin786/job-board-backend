@@ -12,22 +12,13 @@ import {
   SchoolCreate,
   SchoolFindOne,
   SchoolPublicSummary,
-  SchoolState,
   SchoolUpdate,
+  SchoolWithOpenJobsCount,
   SchoolWithTeamCount,
 } from '@/school/schools/types';
-import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { EMPLOYER_ROLE } from '@/shared/constants/role';
 import { SchoolSortByEnum } from '@/shared/types';
-import { paginate } from '@/shared/utils';
-
-// Same open job rule as the openJobsCount virtual column.
-const SCHOOL_HAS_OPEN_JOB = `EXISTS (
-  SELECT 1 FROM "job"."jobs" "openJob"
-  WHERE "openJob"."school_id" = "school"."school_id"
-  AND "openJob"."status" = :openStatus
-  AND "openJob"."deleted_at" IS NULL
-)`;
+import { getRadialWhereClause, paginate } from '@/shared/utils';
 
 @Injectable()
 export class SchoolRepository {
@@ -84,34 +75,23 @@ export class SchoolRepository {
   }
 
   // Verified schools only: the ones employers added stay out until staff
-  // verify them. Only the columns the public listing shows are selected.
-  async findAllPublic(dto: FindSchoolPublicDto) {
+  // verify them. Each school comes with the number of its open jobs.
+  async findAllPublic(
+    dto: FindSchoolPublicDto,
+  ): Promise<[SchoolWithOpenJobsCount[], number]> {
     const queryBuilder = this.repository
       .createQueryBuilder('school')
-      .leftJoin('school.address', 'address')
-      .leftJoin('school.district', 'district')
-      .select([
-        'school.schoolId',
-        'school.name',
-        'school.slug',
-        'school.description',
-        'school.website',
-        'school.logoUrl',
-        'school.coverImageUrl',
-        'school.type',
-        'school.levels',
-        'school.studentCount',
-        'school.openJobsCount',
-        'school.districtId',
-        'school.addressId',
-        'district.districtId',
-        'district.name',
-        'address.addressId',
-        'address.city',
-        'address.state',
-        'address.stateCode',
-      ])
-      .where('school.verifiedAt IS NOT NULL');
+      .leftJoinAndSelect('school.address', 'address')
+      .leftJoinAndSelect('school.district', 'district')
+      .addSelect((subQuery) => {
+        return subQuery
+          .select('COUNT(*)', 'count')
+          .from(JobEntity, 'job')
+          .where('job.schoolId = school.schoolId')
+          .andWhere('job.status = :openStatus');
+      }, 'open_jobs_count')
+      .where('school.verifiedAt IS NOT NULL')
+      .setParameter('openStatus', JobStatusEnum.OPEN);
 
     if (dto.search) {
       queryBuilder.andWhere(
@@ -131,6 +111,23 @@ export class SchoolRepository {
       });
     }
 
+    // A school without an address has no zip code, so it is left out.
+    if (dto.zipCode) {
+      queryBuilder.andWhere('address.zipCode = :zipCode', {
+        zipCode: dto.zipCode,
+      });
+    }
+
+    // A school without an address has no location, so it is left out.
+    if (dto.coordinates) {
+      getRadialWhereClause(
+        queryBuilder,
+        'address.location',
+        dto.coordinates,
+        dto.radialDistanceInMiles,
+      );
+    }
+
     if (dto.types?.length) {
       queryBuilder.andWhere('school.type IN (:...types)', {
         types: dto.types,
@@ -144,15 +141,19 @@ export class SchoolRepository {
       );
     }
 
+    // Keeps only schools with an open job. The join can repeat a school once
+    // per open job; paginate's skip/take and getCount count each school once.
     if (dto.isHiringOnly) {
-      queryBuilder.andWhere(SCHOOL_HAS_OPEN_JOB, {
-        openStatus: JobStatusEnum.OPEN,
-      });
+      queryBuilder.innerJoin(
+        'school.jobs',
+        'openJob',
+        'openJob.status = :openStatus',
+      );
     }
 
     switch (dto.sortBy ?? SchoolSortByEnum.MOST_OPEN_JOBS) {
       case SchoolSortByEnum.MOST_OPEN_JOBS:
-        queryBuilder.orderBy('"school_openJobsCount"', 'DESC');
+        queryBuilder.orderBy('open_jobs_count', 'DESC');
         break;
       case SchoolSortByEnum.LARGEST:
         queryBuilder.orderBy('school.studentCount', 'DESC', 'NULLS LAST');
@@ -164,17 +165,25 @@ export class SchoolRepository {
     // Also the tie-breaker so pages stay stable.
     queryBuilder.addOrderBy('school.name', 'ASC').addOrderBy('school.schoolId');
 
-    // Address and district are many-to-one, so rows never repeat and
-    // offset/limit pages correctly. paginate()'s skip/take would wrap the
-    // query and lose the order on the computed open jobs count.
-    const limit = Math.min(
-      Math.max(dto.limit || DEFAULT_PAGE_LIMIT, 0),
-      MAX_PAGE_LIMIT,
-    );
-    const page = Math.max(dto.page || 0, 1);
-    queryBuilder.offset((page - 1) * limit).limit(limit);
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
-    return queryBuilder.getManyAndCount();
+    const total = await queryBuilder.getCount();
+    const { entities, raw } = await queryBuilder.getRawAndEntities<{
+      school_school_id: string;
+      open_jobs_count: string;
+    }>();
+
+    const openJobsCounts = new Map(
+      raw.map((row) => [row.school_school_id, Number(row.open_jobs_count)]),
+    );
+
+    return [
+      entities.map((school) => ({
+        ...school,
+        openJobsCount: openJobsCounts.get(school.schoolId) ?? 0,
+      })),
+      total,
+    ];
   }
 
   // Totals for the public school listing header.
@@ -192,21 +201,6 @@ export class SchoolRepository {
       .getCount();
 
     return { totalSchools, totalOpenJobs };
-  }
-
-  // States that have at least one listed school, for the state filter.
-  async findPublicStates(): Promise<SchoolState[]> {
-    return this.repository
-      .createQueryBuilder('school')
-      .innerJoin('school.address', 'address')
-      .select('address.state', 'state')
-      .addSelect('address.stateCode', 'stateCode')
-      .where('school.verifiedAt IS NOT NULL')
-      .andWhere('address.stateCode IS NOT NULL')
-      .groupBy('address.state')
-      .addGroupBy('address.stateCode')
-      .orderBy('address.state', 'ASC')
-      .getRawMany<SchoolState>();
   }
 
   async exists(dto: SchoolFindOne, ignoreId?: string) {
