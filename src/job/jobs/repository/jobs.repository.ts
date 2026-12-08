@@ -15,6 +15,7 @@ import {
   EMPLOYER_JOB_SCOPE,
   EmployerDashboardSummary,
   EmployerJobOwner,
+  FindApplicationsForJobDto,
   JobPerformance,
   JobPerformanceSortByEnum,
 } from '@/job/jobs/types';
@@ -394,6 +395,24 @@ export class JobRepository {
       .orderBy('screeningQuestion.createdAt', 'ASC')
       .addOrderBy('option.createdAt', 'ASC')
       .getOne();
+  }
+
+  async findJobApplicationsForEmployer(dto: FindApplicationsForJobDto) {
+    const applicationRepository =
+      this.repository.manager.getRepository(JobApplicationEntity);
+
+    const queryBuilder =
+      applicationRepository.createQueryBuilder('application');
+
+    queryBuilder
+      .where('application.jobId = :jobId', { jobId: dto.job.jobId })
+      .andWhere('application.status <> :status', {
+        status: JobApplicationStatusEnum.DRAFT,
+      });
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
   }
 
   // Soft-deleted jobs are ignored, matching the partial unique slug index.

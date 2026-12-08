@@ -1,4 +1,5 @@
 import {
+  BadGatewayException,
   BadRequestException,
   Injectable,
   NotFoundException,
@@ -9,6 +10,7 @@ import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
 import { slugify } from '@/database/utils/slugify';
+import { env } from '@/env';
 import { JobCategoriesService } from '@/job/job-categories/service';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import {
@@ -18,6 +20,7 @@ import {
   FindJobPerformanceDto,
   FindJobPublicDto,
   FindSimilarJobsDto,
+  JobEmployerResponseDto,
   UpdateJobDto,
   UpdatePublicJobDto,
 } from '@/job/jobs/dto';
@@ -118,6 +121,44 @@ export class JobsService {
     const similarJobs = await this.jobRepository.findSimilar(job);
 
     return { ...job, similarJobs };
+  }
+
+  async getStaticMapForJob(jobId: string) {
+    const job = await this.findById(jobId);
+
+    const url = new URL(env.LOCATION_IQ_STATIC_MAP_URL);
+    const searchParams = url.searchParams;
+
+    const [longitude, latitude] = job.address.location?.coordinates ?? [];
+
+    if (!(longitude && latitude)) {
+      throw new NotFoundException('Location not found');
+    }
+    const coordinates = `${latitude},${longitude}`;
+
+    const queries: Record<string, string> = {
+      key: env.LOCATION_IQ_ACCESS_TOKEN,
+      center: coordinates,
+      zoom: '16',
+      format: 'jpg',
+      size: '800x600',
+      markers: `icon:large-red-cutout|${coordinates}`,
+    };
+
+    Object.entries(queries).forEach(([key, value]) => {
+      searchParams.set(key, value);
+    });
+
+    const response = await fetch(url);
+
+    if (!response.ok) {
+      throw new BadGatewayException('Map could not be generated');
+    }
+
+    return {
+      buffer: Buffer.from(await response.arrayBuffer()),
+      contentType: response.headers.get('content-type') ?? 'image/jpeg',
+    };
   }
 
   // The job as candidates would see it, whatever its status, for its employer.
@@ -331,7 +372,7 @@ export class JobsService {
   async findOwnEmployerJob(
     employer: ContactEntity,
     jobId: string,
-  ): Promise<JobEmployer> {
+  ): Promise<JobEmployerResponseDto> {
     const job = await this.jobRepository.findEmployerJobById(jobId);
 
     if (!job || !(await this.isEmployerJob(employer, job))) {
@@ -344,7 +385,17 @@ export class JobsService {
       ...jobForEmployer
     } = job;
 
-    return jobForEmployer;
+    const [recentApplications] =
+      await this.jobRepository.findJobApplicationsForEmployer({
+        job,
+        page: 1,
+        limit: 5,
+      });
+
+    return {
+      job: jobForEmployer,
+      recentApplications,
+    };
   }
 
   async findEmployerJob(jobId: string): Promise<JobEmployer> {

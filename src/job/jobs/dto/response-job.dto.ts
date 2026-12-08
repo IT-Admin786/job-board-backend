@@ -3,6 +3,7 @@ import { IsArray, IsEnum } from 'class-validator';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
 import { StaffResponseDto } from '@/auth/staffs/dto';
+import { JobApplicationResponseDto } from '@/job/job-application/dto/response-job-application.dto';
 import { JobCategoryResponseDto } from '@/job/job-categories/dto';
 import { JobProfileResponseDto } from '@/job/job-profiles/dto';
 import { JobScreeningQuestionSingleResponseDto } from '@/job/job-screening-questions/dto';
@@ -179,7 +180,7 @@ export class JobSingleResponseDto extends JobResponseDto {
 }
 
 // Job as the employer sees it, without the admin-only manager fields.
-export class JobEmployerResponseDto extends OmitType(JobResponseDto, [
+export class JobEmployerDto extends OmitType(JobResponseDto, [
   'managerId',
   'staffManagerId',
 ] as const) {
@@ -188,6 +189,18 @@ export class JobEmployerResponseDto extends OmitType(JobResponseDto, [
 
   @ApiProperty({ type: SchoolResponseDto, nullable: true })
   school: SchoolResponseDto | null;
+}
+
+export class JobEmployerResponseDto {
+  @ApiProperty({
+    type: JobEmployerDto,
+  })
+  job: JobEmployerDto;
+
+  @ApiProperty({
+    type: () => [JobApplicationResponseDto],
+  })
+  recentApplications: JobApplicationResponseDto[];
 }
 
 export class JobPublicDetailResponseDto extends JobResponseDto {

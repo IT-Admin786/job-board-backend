@@ -1,5 +1,7 @@
+import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsEnum } from 'class-validator';
 
+import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import {
   DateField,
@@ -48,13 +50,17 @@ export class JobApplicationResponseDto extends BaseResponseDto {
   })
   primaryMobile?: string | null;
 
-  @UrlField({
-    optional: true,
+  @ApiPropertyOptional({
+    type: JobAttachmentEntity,
+    nullable: true,
   })
-  coverLetter?: string | null;
+  coverLetter?: JobAttachmentEntity | null;
 
-  @UrlField({ example: 'https://example.com/resume.pdf', optional: true })
-  resume?: string | null;
+  @ApiPropertyOptional({
+    type: JobAttachmentEntity,
+    nullable: true,
+  })
+  resume?: JobAttachmentEntity | null;
 
   @UrlField({
     example: 'https://www.linkedin.com/in/john-doe',

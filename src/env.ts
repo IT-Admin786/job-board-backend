@@ -57,6 +57,7 @@ export const serverSchema = {
 
   LOCATION_IQ_ACCESS_TOKEN: stringSchema,
   LOCATION_IQ_BASE_API_URL: z.url().trim(),
+  LOCATION_IQ_STATIC_MAP_URL: z.url().trim(),
 
   ALLOWED_ORIGINS: z
     .string()

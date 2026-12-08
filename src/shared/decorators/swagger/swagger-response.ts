@@ -3,6 +3,7 @@ import {
   ApiCreatedResponse,
   ApiExtraModels,
   ApiOkResponse,
+  ApiProduces,
   getSchemaPath,
 } from '@nestjs/swagger';
 
@@ -52,6 +53,26 @@ export function ApiSuccessResponseNoData(description: string) {
             $ref: getSchemaPath(ApiResponseDto),
           },
         ],
+      },
+    }),
+  );
+}
+
+type ApiJpgResponseType = {
+  description?: string;
+};
+export function ApiJpegResponse({ description }: ApiJpgResponseType) {
+  return applyDecorators(
+    ApiProduces('image/jpeg'),
+    ApiOkResponse({
+      description,
+      content: {
+        'image/jpg': {
+          schema: {
+            type: 'string',
+            format: 'binary',
+          },
+        },
       },
     }),
   );

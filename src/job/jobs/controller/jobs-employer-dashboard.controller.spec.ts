@@ -64,17 +64,18 @@ describe('JobsController', () => {
 
   it("returns the employer's job", async () => {
     const employer = { schoolId: 'school-1' } as ContactEntity;
-    const job = { jobId: 'job-1', title: 'Teacher' } as Awaited<
-      ReturnType<JobsService['findOwnEmployerJob']>
-    >;
+    const data = {
+      job: { jobId: 'job-1', title: 'Teacher' },
+      recentApplications: [{ jobApplicationId: 'application-1' }],
+    } as unknown as Awaited<ReturnType<JobsService['findOwnEmployerJob']>>;
     const findSpy = jest
       .spyOn(jobsService, 'findOwnEmployerJob')
-      .mockResolvedValue(job);
+      .mockResolvedValue(data);
 
     await expect(controller.findOne(employer, 'job-1')).resolves.toEqual({
       success: true,
       message: 'Job fetched successfully',
-      data: job,
+      data,
     });
     expect(findSpy).toHaveBeenCalledWith(employer, 'job-1');
   });
