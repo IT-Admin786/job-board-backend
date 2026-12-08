@@ -83,15 +83,28 @@ export class SchoolRepository {
       .createQueryBuilder('school')
       .leftJoinAndSelect('school.address', 'address')
       .leftJoinAndSelect('school.district', 'district')
-      .addSelect((subQuery) => {
-        return subQuery
-          .select('COUNT(*)', 'count')
-          .from(JobEntity, 'job')
-          .where('job.schoolId = school.schoolId')
-          .andWhere('job.status = :openStatus');
-      }, 'open_jobs_count')
+      .addSelect('COUNT(openJob.jobId)', 'open_jobs_count')
       .where('school.verifiedAt IS NOT NULL')
-      .setParameter('openStatus', JobStatusEnum.OPEN);
+      .setParameter('openStatus', JobStatusEnum.OPEN)
+      // One row per school; address and district are one per school too.
+      .groupBy('school.schoolId')
+      .addGroupBy('address.addressId')
+      .addGroupBy('district.districtId');
+
+    // Hiring only: the inner join drops schools without an open job.
+    if (dto.isHiringOnly) {
+      queryBuilder.innerJoin(
+        'school.jobs',
+        'openJob',
+        'openJob.status = :openStatus',
+      );
+    } else {
+      queryBuilder.leftJoin(
+        'school.jobs',
+        'openJob',
+        'openJob.status = :openStatus',
+      );
+    }
 
     if (dto.search) {
       queryBuilder.andWhere(
@@ -138,16 +151,6 @@ export class SchoolRepository {
       queryBuilder.andWhere(
         'school.levels && CAST(:levels AS "school"."schools_levels_enum"[])',
         { levels: dto.levels },
-      );
-    }
-
-    // Keeps only schools with an open job. The join can repeat a school once
-    // per open job; paginate's skip/take and getCount count each school once.
-    if (dto.isHiringOnly) {
-      queryBuilder.innerJoin(
-        'school.jobs',
-        'openJob',
-        'openJob.status = :openStatus',
       );
     }
 
