@@ -172,6 +172,8 @@ export class JobsService {
       throw new NotFoundException('Job not found');
     }
 
+    await this.jobRepository.touchLastActivity(jobId);
+
     const similarJobs = await this.jobRepository.findSimilar(job);
 
     return { ...job, similarJobs };
@@ -378,6 +380,8 @@ export class JobsService {
     if (!job || !(await this.isEmployerJob(employer, job))) {
       throw new NotFoundException('Job not found');
     }
+
+    await this.jobRepository.touchLastActivity(jobId);
 
     const {
       managerId: _managerId,

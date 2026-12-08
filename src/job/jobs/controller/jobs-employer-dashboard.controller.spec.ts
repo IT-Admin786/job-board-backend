@@ -9,6 +9,7 @@ import {
   JobPerformanceResponseDto,
 } from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
+import { JobPerformanceSortByEnum } from '@/job/jobs/types';
 import { JobStatusEnum } from '@/job/types';
 import { JobsEmployerController } from './jobs-employer-dashboard.controller';
 
@@ -44,6 +45,8 @@ describe('JobsController', () => {
         totalApplicants: 2,
         postedOn: null,
         expiresAt: null,
+        lastActivityAt: null,
+        lastAppliedAt: null,
         school: null,
       },
     ];
@@ -108,6 +111,18 @@ describe('JobsController', () => {
     it('accepts a known job status', async () => {
       await expect(
         validateQuery({ status: JobStatusEnum.OPEN }),
+      ).resolves.toHaveLength(0);
+    });
+
+    it('accepts the last activity sort', async () => {
+      await expect(
+        validateQuery({ sortBy: JobPerformanceSortByEnum.LAST_ACTIVITY }),
+      ).resolves.toHaveLength(0);
+    });
+
+    it('accepts the last applied sort', async () => {
+      await expect(
+        validateQuery({ sortBy: JobPerformanceSortByEnum.LAST_APPLIED }),
       ).resolves.toHaveLength(0);
     });
 

@@ -4,9 +4,17 @@ import { Module } from '@nestjs/common';
 import { LoggerModule } from 'nestjs-pino';
 
 import { env } from '@/env';
+import { HEALTH_PATH, METRICS_PATH } from '@/shared/constants';
 import { isDev } from '@/shared/utils';
 
 const logDirectory = resolve(env.LOG_DIR);
+
+// Health probes and Prometheus scrapes run every few seconds; logging each
+// one would bury real traffic.
+const unloggedPathPrefixes = [
+  `/api/${env.API_VERSION}/${HEALTH_PATH}`,
+  `/${METRICS_PATH}`,
+];
 
 @Module({
   imports: [
@@ -14,8 +22,12 @@ const logDirectory = resolve(env.LOG_DIR);
       pinoHttp: {
         name: env.SERVICE_NAME,
 
-        // Don't log request bodies by default.
-        autoLogging: true,
+        // Don't log request bodies by default. Skip health probes and
+        // metrics scrapes.
+        autoLogging: {
+          ignore: (req) =>
+            unloggedPathPrefixes.some((prefix) => req.url?.startsWith(prefix)),
+        },
 
         level: env.LOG_LEVEL,
 

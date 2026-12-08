@@ -355,12 +355,14 @@ export class JobApplicationSeeder implements Seeder {
       activityType: JobApplicationActivityTypeEnum,
       description: string,
       createdAt: Date,
+      status: JobApplicationStatusEnum | null = null,
       performedBy: string | null = null,
     ) =>
       manager.create(JobApplicationActivityEntity, {
         jobApplicationId,
         activityType,
         description,
+        status,
         performedBy,
         createdAt,
       });
@@ -370,6 +372,7 @@ export class JobApplicationSeeder implements Seeder {
         JobApplicationActivityTypeEnum.APPLIED,
         'Application received',
         submittedAt,
+        JobApplicationStatusEnum.APPLIED,
       ),
     ];
 
@@ -388,6 +391,7 @@ export class JobApplicationSeeder implements Seeder {
             JobApplicationActivityTypeEnum.STATUS_CHANGED,
             'Moved to Shortlisted',
             reviewedAt,
+            JobApplicationStatusEnum.SHORTLISTED,
           ),
         );
       }
@@ -403,6 +407,7 @@ export class JobApplicationSeeder implements Seeder {
                   HOUR_MS,
             ),
           ),
+          seed.status,
         ),
       );
     }
@@ -427,6 +432,7 @@ export class JobApplicationSeeder implements Seeder {
             JobApplicationActivityTypeEnum.NOTE_ADDED,
             'Note added',
             notedAt,
+            null,
             job.managerId,
           ),
         );

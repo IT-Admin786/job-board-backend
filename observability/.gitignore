@@ -1,0 +1,4 @@
+.env
+secrets/
+prometheus/targets/app.yml
+alloy/no-logs

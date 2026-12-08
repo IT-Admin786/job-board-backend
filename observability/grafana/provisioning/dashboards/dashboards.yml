@@ -1,0 +1,15 @@
+# Loads every dashboard JSON in grafana/dashboards into the "Job Board" folder.
+# They are managed here, not in the UI: edits made in Grafana cannot be saved
+# over them. To change one, use "Save as" for a copy, or edit the JSON file.
+
+apiVersion: 1
+
+providers:
+  - name: job-board
+    folder: Job Board
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/dashboards

@@ -21,6 +21,7 @@ import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
   FindApplicantsDto,
+  FindCandidateApplicationsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
   UpdateJobApplicationDto,
@@ -30,6 +31,8 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   ApplicationFile,
+  CandidateApplicationDetails,
+  CandidateApplicationStatusCounts,
   JobApplicationConflictInput,
   JobApplicationSubmission,
   UpdateCandidateFieldsInput,
@@ -37,6 +40,7 @@ import {
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
+import { FindSimilarJobsDto } from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
 import { isEmployerJobOwner } from '@/job/jobs/utils';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
@@ -173,6 +177,97 @@ export class JobApplicationsService {
     const [data, total] = await this.jobApplicationRepository.findAll(dto);
 
     return { data, total };
+  }
+
+  async findCandidateApplications(
+    candidate: ContactEntity,
+    dto: FindCandidateApplicationsDto,
+  ) {
+    const [data, total] =
+      await this.jobApplicationRepository.findCandidateApplications(
+        candidate.contactId,
+        dto,
+      );
+
+    return { data, total };
+  }
+
+  // Everything the detail page shows in one call. The three queries run in
+  // parallel; the screening answers and timeline are only returned once the
+  // application is found to be the candidate's.
+  async findCandidateApplicationDetails(
+    candidate: ContactEntity,
+    jobApplicationId: string,
+  ): Promise<CandidateApplicationDetails> {
+    const [jobApplication, screeningQuestions, timeline] = await Promise.all([
+      this.jobApplicationRepository.findCandidateApplicationDetails(
+        candidate.contactId,
+        jobApplicationId,
+      ),
+      this.jobScreeningQuestionsService.findAnsweredForCandidate(
+        jobApplicationId,
+      ),
+      this.jobApplicationActivitiesService.findCandidateTimeline(
+        jobApplicationId,
+      ),
+    ]);
+
+    if (!jobApplication) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    return {
+      ...jobApplication,
+      // Postgres decimals are returned as strings.
+      yearsOfExperience: jobApplication.yearsOfExperience as unknown as
+        string | null,
+      screeningQuestions,
+      timeline,
+    };
+  }
+
+  // Open jobs near the applied job in its category; kept apart from the
+  // details so the page doesn't wait on them.
+  async findCandidateSimilarJobs(
+    candidate: ContactEntity,
+    jobApplicationId: string,
+    dto: FindSimilarJobsDto,
+  ) {
+    const job = await this.jobApplicationRepository.findCandidateApplicationJob(
+      candidate.contactId,
+      jobApplicationId,
+    );
+
+    if (!job) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    return this.jobsService.findSimilarJobs(job, dto);
+  }
+
+  // Every status is present, with 0 when the candidate has none in it.
+  async countCandidateApplicationsByStatus(
+    candidate: ContactEntity,
+  ): Promise<CandidateApplicationStatusCounts> {
+    const rows =
+      await this.jobApplicationRepository.countCandidateApplicationsByStatus(
+        candidate.contactId,
+      );
+    const counts: CandidateApplicationStatusCounts = {
+      all: 0,
+      [JobApplicationStatusEnum.APPLIED]: 0,
+      [JobApplicationStatusEnum.SHORTLISTED]: 0,
+      [JobApplicationStatusEnum.HIRED]: 0,
+      [JobApplicationStatusEnum.REJECTED]: 0,
+    };
+
+    for (const row of rows) {
+      const count = Number(row.count);
+      counts[row.status] = count;
+      counts.all += count;
+    }
+
+    return counts;
   }
 
   // Applicants to the employer's jobs: those of their school plus every job
@@ -450,6 +545,7 @@ export class JobApplicationsService {
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
         description: `Moved to ${capitalize(dto.status)}`,
+        status: dto.status,
         performedBy,
       });
     }
@@ -479,6 +575,7 @@ export class JobApplicationsService {
       jobApplicationId,
       activityType: JobApplicationActivityTypeEnum.APPLIED,
       description: 'Application received',
+      status: JobApplicationStatusEnum.APPLIED,
     });
 
     await this.jobApplicationNotificationsService.notifySubmitted(

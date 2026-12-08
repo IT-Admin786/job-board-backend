@@ -1,3 +1,20 @@
+# Local development services: Postgres, Redis, pgAdmin, Affinda parser.
+#
+# Passwords come from the app's .env next to this file (Compose reads it
+# automatically), so the app and these services always agree:
+#   DB_PASSWORD     -> Postgres superuser password (only used when the data
+#                      folder is first created)
+#   REDIS_PASSWORD  -> Redis password
+# Every port is published on 127.0.0.1 only: reachable from this machine,
+# not from the network.
+#
+# Upgrading from before the "name:" below was added: the old containers
+# belong to the project "job-board-backend" and hold the same container
+# names. Remove them once (data in ~/docker is kept):
+#   docker compose -p job-board-backend down
+
+name: job-board-setup
+
 services:
   # Self-hosted Affinda Resume Parser — see AffindaResumeParserService.
   # AFFINDA_LICENSE_TOKEN belongs to this container only; the API never
@@ -9,22 +26,19 @@ services:
     environment:
       AFFINDA_LICENSE_TOKEN: ${AFFINDA_LICENSE_TOKEN:-}
     ports:
-      - '8080:8080'
+      - '127.0.0.1:8080:8080'
     restart: unless-stopped
 
-# When this app itself also runs inside this Compose network, point
-# AFFINDA_RESUME_PARSER_URL at the service name instead of localhost:
-#   AFFINDA_RESUME_PARSER_URL=http://affinda-parser:8080
   postgres:
     image: postgis/postgis:17-3.6-alpine
     container_name: postgres_local
     restart: unless-stopped
     environment:
       POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?set DB_PASSWORD in .env}
       POSTGRES_DB: aoap_db
     ports:
-      - "5436:5432"
+      - "127.0.0.1:5432:5432"
     volumes:
       - "~/docker/postgres_data:/var/lib/postgresql/data"
       # This folder will hold all your .sql backup files
@@ -78,31 +92,33 @@ services:
   #   networks:
   #     - pgnet
   #
-  # redis:
-  #   image: redis:8.0
-  #   container_name: redis_local
-  #   restart: unless-stopped
-  #   ports:
-  #     - "6379:6379"
-  #   command:
-  #     - redis-server
-  #     - --save 60 1
-  #     - --appendonly yes
-  #     - --requirepass password
-  #   volumes:
-  #     - "~/docker/redis_data:/data"
-  #   networks:
-  #     - pgnet
+
+  redis:
+    image: redis:8.0
+    container_name: redis_local
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:6379:6379"
+    command:
+      - redis-server
+      - --save 60 1
+      - --appendonly yes
+      - --requirepass
+      - ${REDIS_PASSWORD:?set REDIS_PASSWORD in .env}
+    volumes:
+      - "~/docker/redis_data:/data"
+    networks:
+      - pgnet
 
   pgadmin:
     image: dpage/pgadmin4
     container_name: pgadmin4
-    restart: unless-stopped
+    restart: always
     environment:
       PGADMIN_DEFAULT_EMAIL: admin@example.com
       PGADMIN_DEFAULT_PASSWORD: adminpassword
     ports:
-      - "5050:80"
+      - "127.0.0.1:5050:80"
     depends_on:
       - postgres
     networks:

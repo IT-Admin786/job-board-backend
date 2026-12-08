@@ -1,12 +1,15 @@
 import { join } from 'path';
-import { ValidationPipe } from '@nestjs/common';
+import { RequestMethod, ValidationPipe } from '@nestjs/common';
 import { HttpAdapterHost, NestFactory } from '@nestjs/core';
 import { NestExpressApplication } from '@nestjs/platform-express';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import cookieParser from 'cookie-parser';
 import { Logger } from 'nestjs-pino';
 
-import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
+import {
+  FILE_UPLOAD_LOCAL_STATIC_PATH,
+  METRICS_PATH,
+} from '@/shared/constants';
 import { AppModule } from './app.module';
 import { DatabaseConflictExceptionFilter } from './database-conflict-exception.filter';
 import { env } from './env';
@@ -19,6 +22,11 @@ async function bootstrap() {
 
   app.useLogger(app.get(Logger));
 
+  // Runs the onModuleDestroy/onApplicationShutdown hooks on SIGTERM/SIGINT so
+  // BullMQ workers finish in-flight jobs and DB/Redis connections close
+  // cleanly when the process manager (PM2, systemd, ...) restarts the app.
+  app.enableShutdownHooks();
+
   app.useStaticAssets(join(process.cwd(), env.FILE_UPLOAD_LOCAL_PATH), {
     prefix: FILE_UPLOAD_LOCAL_STATIC_PATH,
   });
@@ -28,7 +36,10 @@ async function bootstrap() {
 
   const apiVersion = env.API_VERSION;
 
-  app.setGlobalPrefix(`/api/${apiVersion}`);
+  // /metrics stays outside the prefix: it is for Prometheus, not API clients.
+  app.setGlobalPrefix(`/api/${apiVersion}`, {
+    exclude: [{ path: METRICS_PATH, method: RequestMethod.GET }],
+  });
 
   app.useGlobalFilters(
     new HttpExceptionFilter(),

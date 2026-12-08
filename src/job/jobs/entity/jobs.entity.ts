@@ -139,6 +139,11 @@ export class JobEntity extends BaseEntity {
   @Column({ name: 'featured', type: 'boolean', default: false })
   featured: boolean;
 
+  // Last time the job was created, updated, deleted, restored or opened
+  // by its employer.
+  @Column({ name: 'last_activity_at', type: 'timestamp', nullable: true })
+  lastActivityAt: Date | null;
+
   // Relations
 
   @ManyToOne(() => JobCategoryEntity, (category) => category.jobs, {

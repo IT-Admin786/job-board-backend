@@ -5,6 +5,7 @@ import { JobApplicationActivityEntity } from '@/job/job-application-activities/e
 import { JobApplicationActivityRepository } from '@/job/job-application-activities/repository';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import { SortOrderEnum } from '@/job/job-application/types';
+import { JobApplicationStatusEnum } from '@/job/types';
 import { JobApplicationActivitiesService } from './job-application-activities.service';
 
 const JOB_APPLICATION_ID = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
@@ -55,8 +56,24 @@ describe('JobApplicationActivitiesService', () => {
         jobApplicationId: JOB_APPLICATION_ID,
         activityType: JobApplicationActivityTypeEnum.APPLIED,
         description: 'Application received',
+        status: null,
         performedBy: null,
       });
+    });
+
+    it('keeps the status the application moved to when given', async () => {
+      await service.record({
+        jobApplicationId: JOB_APPLICATION_ID,
+        activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
+        description: 'Moved to Hired',
+        status: JobApplicationStatusEnum.HIRED,
+      });
+
+      expect(jobApplicationActivityRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          status: JobApplicationStatusEnum.HIRED,
+        }),
+      );
     });
 
     it('keeps the performer when given', async () => {
@@ -92,6 +109,28 @@ describe('JobApplicationActivitiesService', () => {
       expect(
         jobApplicationActivityRepository.findAllByJobApplicationId,
       ).toHaveBeenCalledWith(JOB_APPLICATION_ID, dto);
+    });
+  });
+
+  describe('findCandidateTimeline', () => {
+    it("returns the repository's timeline for the job application", async () => {
+      const steps = [
+        {
+          jobApplicationActivityId: 'activity-1',
+          activityType: JobApplicationActivityTypeEnum.APPLIED,
+          status: JobApplicationStatusEnum.APPLIED,
+        } as JobApplicationActivityEntity,
+      ];
+      jobApplicationActivityRepository.findCandidateTimeline.mockResolvedValue(
+        steps,
+      );
+
+      await expect(
+        service.findCandidateTimeline(JOB_APPLICATION_ID),
+      ).resolves.toBe(steps);
+      expect(
+        jobApplicationActivityRepository.findCandidateTimeline,
+      ).toHaveBeenCalledWith(JOB_APPLICATION_ID);
     });
   });
 });

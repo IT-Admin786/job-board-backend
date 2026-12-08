@@ -5,3 +5,4 @@ export * from './resume.types';
 export * from './recent-applicant';
 export * from './applicant';
 export * from './notification';
+export * from './candidate-application';

@@ -183,6 +183,33 @@ export class JobScreeningQuestionRepository {
       .getMany();
   }
 
+  // The questions an application answered with its answers, for the
+  // candidate. Whether an answer is ideal, the ideal answers and the numeric
+  // range are not selected so they never reach the candidate.
+  async findAnsweredForCandidate(jobApplicationId: string) {
+    return this.repository
+      .createQueryBuilder('jobScreeningQuestion')
+      .select([
+        'jobScreeningQuestion.jobScreeningQuestionId',
+        'jobScreeningQuestion.question',
+        'jobScreeningQuestion.questionInputType',
+      ])
+      .innerJoin(
+        'jobScreeningQuestion.applicationAnswers',
+        'applicationAnswer',
+        'applicationAnswer.jobApplicationId = :jobApplicationId',
+        { jobApplicationId },
+      )
+      .addSelect([
+        'applicationAnswer.jobApplicationQuestionAnswerId',
+        'applicationAnswer.answerLabel',
+        'applicationAnswer.answerValue',
+      ])
+      .orderBy('jobScreeningQuestion.createdAt', 'ASC')
+      .addOrderBy('applicationAnswer.createdAt', 'ASC')
+      .getMany();
+  }
+
   // Questions an applicant answers, only on open jobs. Ideal answers and the
   // numeric range are not selected so they never reach the applicant.
   async findForApplicant(jobId: string) {

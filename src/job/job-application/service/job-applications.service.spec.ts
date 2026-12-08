@@ -13,6 +13,7 @@ import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
+import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
@@ -245,6 +246,7 @@ describe('JobApplicationsService', () => {
       jobApplicationId: JOB_APPLICATION_ID,
       activityType: JobApplicationActivityTypeEnum.APPLIED,
       description: 'Application received',
+      status: JobApplicationStatusEnum.APPLIED,
     });
   };
 
@@ -1055,6 +1057,206 @@ describe('JobApplicationsService', () => {
     });
   });
 
+  describe('findCandidateApplications', () => {
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      jobId: JOB_ID,
+      status: JobApplicationStatusEnum.SHORTLISTED,
+      appliedAt: new Date('2026-10-01T10:30:00.000Z'),
+      updatedAt: new Date('2026-10-03T08:00:00.000Z'),
+      job: {
+        jobId: JOB_ID,
+        title: 'Special Education Teacher',
+        school: { name: 'Meridian School', logoUrl: null },
+        address: { city: 'Austin', state: 'Texas' },
+      },
+    } as unknown as JobApplicationEntity;
+
+    it("returns the candidate's applications as the repository loads them", async () => {
+      const dto = {
+        status: JobApplicationStatusEnum.SHORTLISTED,
+        page: 2,
+        limit: 1,
+      };
+      jobApplicationRepository.findCandidateApplications.mockResolvedValue([
+        [jobApplication],
+        3,
+      ]);
+
+      const result = await service.findCandidateApplications(OWNER, dto);
+
+      expect(
+        jobApplicationRepository.findCandidateApplications,
+      ).toHaveBeenCalledWith(OWNER_ID, dto);
+      expect(result).toEqual({ data: [jobApplication], total: 3 });
+    });
+  });
+
+  describe('findCandidateApplicationDetails', () => {
+    const jobApplication = {
+      jobApplicationId: JOB_APPLICATION_ID,
+      contactId: OWNER_ID,
+      status: JobApplicationStatusEnum.SHORTLISTED,
+      yearsOfExperience: '4.5',
+      job: { jobId: JOB_ID, title: 'Special Education Teacher' },
+    } as unknown as JobApplicationEntity;
+    const screeningQuestion = {
+      jobScreeningQuestionId: 'question-1',
+      question: 'Are you authorized to work in the United States?',
+      applicationAnswers: [{ answerLabel: 'Yes', answerValue: 'true' }],
+    } as unknown as JobScreeningQuestionEntity;
+    const appliedStep = {
+      jobApplicationActivityId: 'activity-1',
+      activityType: JobApplicationActivityTypeEnum.APPLIED,
+      status: JobApplicationStatusEnum.APPLIED,
+    } as JobApplicationActivityEntity;
+
+    it('returns the application with its screening answers and timeline', async () => {
+      jobApplicationRepository.findCandidateApplicationDetails.mockResolvedValue(
+        jobApplication,
+      );
+      jobScreeningQuestionsService.findAnsweredForCandidate.mockResolvedValue([
+        screeningQuestion,
+      ]);
+      jobApplicationActivitiesService.findCandidateTimeline.mockResolvedValue([
+        appliedStep,
+      ]);
+
+      const result = await service.findCandidateApplicationDetails(
+        OWNER,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(
+        jobApplicationRepository.findCandidateApplicationDetails,
+      ).toHaveBeenCalledWith(OWNER_ID, JOB_APPLICATION_ID);
+      expect(
+        jobScreeningQuestionsService.findAnsweredForCandidate,
+      ).toHaveBeenCalledWith(JOB_APPLICATION_ID);
+      expect(
+        jobApplicationActivitiesService.findCandidateTimeline,
+      ).toHaveBeenCalledWith(JOB_APPLICATION_ID);
+      expect(result).toEqual({
+        ...jobApplication,
+        screeningQuestions: [screeningQuestion],
+        timeline: [appliedStep],
+      });
+    });
+
+    it("throws when the application isn't the candidate's, a draft or missing", async () => {
+      jobApplicationRepository.findCandidateApplicationDetails.mockResolvedValue(
+        null,
+      );
+      jobScreeningQuestionsService.findAnsweredForCandidate.mockResolvedValue([
+        screeningQuestion,
+      ]);
+      jobApplicationActivitiesService.findCandidateTimeline.mockResolvedValue([
+        appliedStep,
+      ]);
+
+      await expect(
+        service.findCandidateApplicationDetails(OWNER, JOB_APPLICATION_ID),
+      ).rejects.toThrow(NotFoundException);
+    });
+  });
+
+  describe('findCandidateSimilarJobs', () => {
+    it('finds jobs similar to the job of the application', async () => {
+      const job = { jobId: JOB_ID, jobCategoryId: 'category-1' } as JobEntity;
+      const similarJob = { jobId: 'job-2' } as JobEntity;
+      jobApplicationRepository.findCandidateApplicationJob.mockResolvedValue(
+        job,
+      );
+      jobsService.findSimilarJobs.mockResolvedValue({
+        data: [similarJob],
+        total: 1,
+      });
+
+      const result = await service.findCandidateSimilarJobs(
+        OWNER,
+        JOB_APPLICATION_ID,
+        { limit: 3 },
+      );
+
+      expect(
+        jobApplicationRepository.findCandidateApplicationJob,
+      ).toHaveBeenCalledWith(OWNER_ID, JOB_APPLICATION_ID);
+      expect(jobsService.findSimilarJobs).toHaveBeenCalledWith(job, {
+        limit: 3,
+      });
+      expect(result).toEqual({ data: [similarJob], total: 1 });
+    });
+
+    it("throws without looking up jobs when the application isn't the candidate's", async () => {
+      jobApplicationRepository.findCandidateApplicationJob.mockResolvedValue(
+        null,
+      );
+
+      await expect(
+        service.findCandidateSimilarJobs(OWNER, JOB_APPLICATION_ID, {}),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobsService.findSimilarJobs).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('countCandidateApplicationsByStatus', () => {
+    it('returns the count of each status and their total', async () => {
+      jobApplicationRepository.countCandidateApplicationsByStatus.mockResolvedValue(
+        [
+          { status: JobApplicationStatusEnum.APPLIED, count: '5' },
+          { status: JobApplicationStatusEnum.SHORTLISTED, count: '4' },
+          { status: JobApplicationStatusEnum.HIRED, count: '2' },
+          { status: JobApplicationStatusEnum.REJECTED, count: '4' },
+        ],
+      );
+
+      const result = await service.countCandidateApplicationsByStatus(OWNER);
+
+      expect(
+        jobApplicationRepository.countCandidateApplicationsByStatus,
+      ).toHaveBeenCalledWith(OWNER_ID);
+      expect(result).toEqual({
+        all: 15,
+        applied: 5,
+        shortlisted: 4,
+        hired: 2,
+        rejected: 4,
+      });
+    });
+
+    it('returns 0 for statuses the candidate has no application in', async () => {
+      jobApplicationRepository.countCandidateApplicationsByStatus.mockResolvedValue(
+        [{ status: JobApplicationStatusEnum.APPLIED, count: '2' }],
+      );
+
+      const result = await service.countCandidateApplicationsByStatus(OWNER);
+
+      expect(result).toEqual({
+        all: 2,
+        applied: 2,
+        shortlisted: 0,
+        hired: 0,
+        rejected: 0,
+      });
+    });
+
+    it('returns all zeros when the candidate has no applications', async () => {
+      jobApplicationRepository.countCandidateApplicationsByStatus.mockResolvedValue(
+        [],
+      );
+
+      const result = await service.countCandidateApplicationsByStatus(OWNER);
+
+      expect(result).toEqual({
+        all: 0,
+        applied: 0,
+        shortlisted: 0,
+        hired: 0,
+        rejected: 0,
+      });
+    });
+  });
+
   describe('findApplicantDetails', () => {
     const employer = {
       schoolId: 'school-1',
@@ -1712,6 +1914,7 @@ describe('JobApplicationsService', () => {
           jobApplicationId: JOB_APPLICATION_ID,
           activityType: JobApplicationActivityTypeEnum.STATUS_CHANGED,
           description: 'Moved to Shortlisted',
+          status: JobApplicationStatusEnum.SHORTLISTED,
           performedBy: null,
         },
       );

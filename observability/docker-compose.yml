@@ -1,0 +1,106 @@
+# Observability stack for the job board API: metrics (Prometheus),
+# logs (Alloy -> Loki) and Grafana to look at both. See README.md.
+#
+# Every service uses the host network and listens on 127.0.0.1 only, so:
+# - Prometheus reaches the PM2 apps at localhost, with no Docker networking in
+#   between.
+# - Nothing here is reachable from the internet. Use an SSH tunnel for Grafana.
+
+name: job-board-observability
+
+services:
+  # Collects numbers from the apps every 15s, keeps 15 days.
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=15d
+      - --web.listen-address=127.0.0.1:9090
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/targets:/etc/prometheus/targets:ro
+      - prometheus-data:/prometheus
+    secrets:
+      - metrics_token
+
+  # Stores logs for 14 days.
+  loki:
+    image: grafana/loki:3.5.3
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - -config.file=/etc/loki/loki.yml
+    volumes:
+      - ./loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki-data:/loki
+
+  # Follows the apps' log files and ships each line to Loki. A log folder that
+  # is not set falls back to an empty folder, so prod-only or dev-only works.
+  alloy:
+    image: grafana/alloy:v1.10.1
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - run
+      - --server.http.listen-addr=127.0.0.1:12345
+      - --storage.path=/var/lib/alloy/data
+      - /etc/alloy/config.alloy
+    volumes:
+      - ./alloy/config.alloy:/etc/alloy/config.alloy:ro
+      - ${PROD_LOG_DIR:-./alloy/no-logs}:/logs/prod:ro
+      - ${DEV_LOG_DIR:-./alloy/no-logs}:/logs/dev:ro
+      - alloy-data:/var/lib/alloy/data
+    depends_on:
+      - loki
+
+  # The screen: charts from Prometheus, logs from Loki.
+  grafana:
+    image: grafana/grafana:12.1.1
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      GF_SERVER_HTTP_ADDR: 127.0.0.1
+      GF_SERVER_HTTP_PORT: 3030
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set GRAFANA_ADMIN_PASSWORD in observability/.env}
+      GF_USERS_ALLOW_SIGN_UP: 'false'
+      GF_AUTH_ANONYMOUS_ENABLED: 'false'
+      GF_ANALYTICS_REPORTING_ENABLED: 'false'
+      GF_ANALYTICS_CHECK_FOR_UPDATES: 'false'
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: 'false'
+      # Links in alert emails point here (the SSH tunnel address).
+      GF_SERVER_ROOT_URL: http://localhost:3030/
+      # Alert emails (grafana/provisioning/alerting).
+      GF_SMTP_ENABLED: 'true'
+      GF_SMTP_HOST: ${SMTP_HOST:?set SMTP_HOST in observability/.env}:${SMTP_PORT:-587}
+      GF_SMTP_USER: ${SMTP_USER:-}
+      GF_SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      GF_SMTP_FROM_ADDRESS: ${SMTP_FROM_ADDRESS:?set SMTP_FROM_ADDRESS in observability/.env}
+      GF_SMTP_FROM_NAME: Job Board Monitoring
+      # Refuse to log in unless the connection is encrypted first. The default
+      # (opportunistic) sends the password in clear text if an attacker strips
+      # the server's STARTTLS offer. Needs port 587 (STARTTLS).
+      GF_SMTP_STARTTLS_POLICY: MandatoryStartTLS
+      # Read by contact-points.yml.
+      ALERT_EMAIL: ${ALERT_EMAIL:?set ALERT_EMAIL in observability/.env}
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/etc/grafana/dashboards:ro
+      - grafana-data:/var/lib/grafana
+    depends_on:
+      - prometheus
+      - loki
+
+# The token the apps expect on GET /metrics (METRICS_TOKEN in the app's .env).
+secrets:
+  metrics_token:
+    file: ./secrets/metrics-token
+
+volumes:
+  prometheus-data:
+  loki-data:
+  alloy-data:
+  grafana-data:

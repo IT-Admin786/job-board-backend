@@ -1,0 +1,13 @@
+# Copy to app.yml (git-ignored) and keep only the instances running on this
+# machine. Each address is the app's PORT. The env label tells prod and dev
+# apart in Grafana and matches the env label on their logs.
+#
+# Prometheus re-reads this file on change; no restart needed.
+
+- targets: ['127.0.0.1:3000']
+  labels:
+    env: prod
+
+- targets: ['127.0.0.1:3001']
+  labels:
+    env: dev
