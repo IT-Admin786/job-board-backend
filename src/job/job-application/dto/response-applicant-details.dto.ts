@@ -1,5 +1,7 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
 
+import { ContactEducationResponseDto } from '@/auth/contact-educations/dto';
+import { ContactEmploymentHistoryResponseDto } from '@/auth/contact-employment-histories/dto';
 import { PreferredContactMethod } from '@/job/job-application/types';
 import {
   BooleanField,
@@ -48,9 +50,40 @@ export class ApplicantReviewerResponseDto {
   lastName: string | null;
 }
 
+export class ApplicantWorkExperienceResponseDto extends PickType(
+  ContactEmploymentHistoryResponseDto,
+  [
+    'contactEmploymentHistoryId',
+    'title',
+    'schoolName',
+    'employerName',
+    'employerCity',
+    'employerState',
+    'fromDate',
+    'toDate',
+    'currentlyWorking',
+    'description',
+  ] as const,
+) {}
+
+export class ApplicantEducationResponseDto extends PickType(
+  ContactEducationResponseDto,
+  [
+    'contactEducationId',
+    'educationLevel',
+    'nameOfSchool',
+    'typeOfSchool',
+    'degree',
+    'state',
+    'graduationDate',
+    'isCurrentlyPersuing',
+  ] as const,
+) {}
+
+// Fields shared by the employer and candidate application details.
 // resume/coverLetter are urls on JobApplicationResponseDto; here they are
 // the full attachment objects.
-export class ApplicantDetailsResponseDto extends OmitType(
+export class ApplicantProfileResponseDto extends OmitType(
   JobApplicationResponseDto,
   ['resume', 'coverLetter'] as const,
 ) {
@@ -105,4 +138,45 @@ export class ApplicantDetailsResponseDto extends OmitType(
 
   @ApiProperty({ type: ApplicantReviewerResponseDto, nullable: true })
   reviewer: ApplicantReviewerResponseDto | null;
+}
+
+// Summary, key skills, availability, work mode and salary aren't captured
+// on the application yet and are returned as null.
+export class ApplicantDetailsResponseDto extends ApplicantProfileResponseDto {
+  @StringField({
+    example:
+      'Special education teacher with 6 years of experience supporting students with diverse learning needs.',
+    nullable: true,
+  })
+  summary: string | null;
+
+  @ApiProperty({
+    type: [String],
+    nullable: true,
+    example: ['IEP planning', 'Behavior management', 'ABA'],
+  })
+  keySkills: string[] | null;
+
+  @StringField({ example: 'Immediately', nullable: true })
+  availability: string | null;
+
+  @StringField({ example: 'Hybrid', nullable: true })
+  workModePreference: string | null;
+
+  @StringField({ example: '$60,000 - $70,000', nullable: true })
+  salaryExpectation: string | null;
+
+  @StringField({
+    example: 'New York, NY, United States, 10001',
+    nullable: true,
+  })
+  address: string | null;
+
+  // From the applicant's contact profile; empty for guest applicants.
+  @ApiProperty({ type: [ApplicantWorkExperienceResponseDto] })
+  workExperience: ApplicantWorkExperienceResponseDto[];
+
+  // From the applicant's contact profile; empty for guest applicants.
+  @ApiProperty({ type: [ApplicantEducationResponseDto] })
+  education: ApplicantEducationResponseDto[];
 }

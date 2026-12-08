@@ -543,6 +543,8 @@ describe('JobApplicationRepository', () => {
         'leftJoinAndSelect',
         'where',
         'andWhere',
+        'orderBy',
+        'addOrderBy',
       ]) {
         queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
       }
@@ -590,6 +592,8 @@ describe('JobApplicationRepository', () => {
       );
       expect(queryBuilder.leftJoinAndSelect.mock.calls).toEqual([
         ['jobApplication.contact', 'contact'],
+        ['contact.employmentHistories', 'employmentHistory'],
+        ['contact.educations', 'education'],
         ['jobApplication.reviewer', 'reviewer'],
         ['jobApplication.resume', 'resume'],
         ['jobApplication.coverLetter', 'coverLetter'],

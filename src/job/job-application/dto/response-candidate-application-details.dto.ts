@@ -8,7 +8,7 @@ import { JobApplicationStatusEnum } from '@/job/types';
 import { DateField, StringField } from '@/shared/decorators';
 import {
   ApplicantAttachmentResponseDto,
-  ApplicantDetailsResponseDto,
+  ApplicantProfileResponseDto,
 } from './response-applicant-details.dto';
 import {
   CandidateApplicationAddressResponseDto,
@@ -82,7 +82,7 @@ export class CandidateApplicationTimelineStepResponseDto extends PickType(
 }
 
 export class CandidateApplicationDetailsResponseDto extends OmitType(
-  ApplicantDetailsResponseDto,
+  ApplicantProfileResponseDto,
   ['job', 'reviewer', 'profilePicture', 'resume', 'coverLetter'] as const,
 ) {
   @ApiProperty({
