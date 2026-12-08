@@ -8,12 +8,6 @@ export const onlyAlphaNumericWithSpaces = /^[a-zA-Z0-9\s]+$/;
 
 export const onlyNumeric = /^[0-9]+$/;
 
-// A zip/postal code, also while it is still being typed: US/MX digits (with
-// an optional ZIP+4 part) or a Canadian code starting with its
-// letter-digit-letter area.
-export const postalCodeSearch =
-  /^(\d{1,5}(-\d{0,4})?|[a-z]\d[a-z](\s?\d([a-z]\d?)?)?)$/i;
-
 export const slugRegex = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export const regexEscapePattern = /[.*+?^${}()|[\]\\]/g;
