@@ -1316,8 +1316,65 @@ describe('JobApplicationsService', () => {
         coverLetter: null,
         reviewer: null,
         job: { jobId: JOB_ID, title: 'Special Education Teacher' },
+        summary: null,
+        keySkills: null,
+        availability: null,
+        workModePreference: null,
+        salaryExpectation: null,
+        address: null,
+        workExperience: [],
+        education: [],
       });
       expect(result).not.toHaveProperty('contact');
+    });
+
+    it("returns the address and the contact's work experience and education", async () => {
+      const workExperience = {
+        contactEmploymentHistoryId: 'history-1',
+        title: 'Speech Language Pathologist',
+        schoolName: 'Bothell High School',
+        employerName: 'Northshore School District',
+        employerCity: 'Bothell',
+        employerState: 'Washington',
+        fromDate: '2025-08-15',
+        toDate: null,
+        currentlyWorking: true,
+        description: 'Conduct speech and language assessments.',
+      };
+      const education = {
+        contactEducationId: 'education-1',
+        educationLevel: 'Graduate',
+        nameOfSchool: 'University of Washington',
+        typeOfSchool: 'Public University',
+        degree: 'M.S. Speech and Hearing Sciences',
+        state: 'Washington',
+        graduationDate: '2025-05-20',
+        isCurrentlyPersuing: false,
+      };
+      jobApplicationRepository.findApplicantDetails.mockResolvedValue({
+        ...jobApplication,
+        city: 'Seattle',
+        state: 'Washington',
+        country: null,
+        postalCode: '98105',
+        contact: {
+          contactId: 'contact-1',
+          profileUrl: null,
+          employmentHistories: [
+            { ...workExperience, supervisorEmail: 'jane@school.com' },
+          ],
+          educations: [{ ...education, gpa: '3.75' }],
+        },
+      } as unknown as JobApplicationEntity);
+
+      const result = await service.findApplicantDetails(
+        employer,
+        JOB_APPLICATION_ID,
+      );
+
+      expect(result.address).toBe('Seattle, Washington, 98105');
+      expect(result.workExperience).toEqual([workExperience]);
+      expect(result.education).toEqual([education]);
     });
 
     it('returns a null profile picture when the applicant has no contact', async () => {
