@@ -14,3 +14,9 @@ export type JobEmployer = Omit<
   JobEntity,
   'managerId' | 'staffManagerId' | 'manager' | 'staffManager'
 >;
+
+export type FindApplicationsForJobDto = {
+  job: JobEntity;
+  page: number;
+  limit: number;
+};

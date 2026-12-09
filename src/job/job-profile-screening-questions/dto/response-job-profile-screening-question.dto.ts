@@ -3,7 +3,12 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { JobProfileScreeningQuestionIdealAnswerResponseDto } from '@/job/job-profile-screening-question-ideal-answers/dto';
 import { JobProfileResponseDto } from '@/job/job-profiles/dto';
 import { ScreeningQuestionResponseDto } from '@/job/screening-questions/dto';
-import { BooleanField, DateField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  DateField,
+  NumberField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
 
 export class JobProfileScreeningQuestionResponseDto extends BaseResponseDto {
@@ -21,6 +26,12 @@ export class JobProfileScreeningQuestionResponseDto extends BaseResponseDto {
 
   @BooleanField({ example: false })
   isRequired: boolean;
+
+  @NumberField({ example: 2, nullable: true })
+  minValue: number | null;
+
+  @NumberField({ example: 10, nullable: true })
+  maxValue: number | null;
 
   @ApiProperty({ type: JobProfileResponseDto })
   profile: JobProfileResponseDto;

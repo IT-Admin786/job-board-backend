@@ -15,6 +15,7 @@ import {
   EMPLOYER_JOB_SCOPE,
   EmployerDashboardSummary,
   EmployerJobOwner,
+  FindApplicationsForJobDto,
   JobPerformance,
   JobPerformanceSortByEnum,
 } from '@/job/jobs/types';
@@ -46,7 +47,7 @@ export class JobRepository {
   async count(dto: FindJobDto) {
     const queryBuilder = this.repository.createQueryBuilder('job');
 
-    if (dto.schoolId) {
+    if (dto.schoolId != null) {
       queryBuilder.andWhere('job.schoolId = :schoolId', {
         schoolId: dto.schoolId,
       });
@@ -54,7 +55,7 @@ export class JobRepository {
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
 
-    if (dto.status) {
+    if (dto.status != null) {
       queryBuilder.andWhere('job.status = :status', { status: dto.status });
     }
 
@@ -64,7 +65,7 @@ export class JobRepository {
   async findAll(dto: FindJobDto) {
     const queryBuilder = this.repository.createQueryBuilder('job');
 
-    if (dto.schoolId) {
+    if (dto.schoolId != null) {
       queryBuilder.andWhere('job.schoolId = :schoolId', {
         schoolId: dto.schoolId,
       });
@@ -72,11 +73,11 @@ export class JobRepository {
 
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
 
-    if (dto.status) {
+    if (dto.status != null) {
       queryBuilder.andWhere('job.status = :status', { status: dto.status });
     }
 
-    if (dto.jobProfileId) {
+    if (dto.jobProfileId != null) {
       queryBuilder.andWhere('job.jobProfileId = :jobProfileId', {
         jobProfileId: dto.jobProfileId,
       });
@@ -107,25 +108,25 @@ export class JobRepository {
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
     const payBy = dto.payBy ?? JobShowPayByEnum.HOURLY;
 
-    if (dto.contractType) {
+    if (dto.contractType != null) {
       queryBuilder.andWhere('job.contractType IN (:...contractType)', {
         contractType: dto.contractType,
       });
     }
 
-    if (dto.locationType) {
+    if (dto.locationType != null) {
       queryBuilder.andWhere('job.locationType IN (:...locationType)', {
         locationType: dto.locationType,
       });
     }
 
-    if (dto.postedDateAfter) {
+    if (dto.postedDateAfter != null) {
       queryBuilder.andWhere('job.postedOn >= :postedDateAfter', {
         postedDateAfter: dto.postedDateAfter,
       });
     }
 
-    if (dto.featured) {
+    if (dto.featured != null) {
       if (dto.featured === BooleanStatusEnum.TRUE) {
         queryBuilder.andWhere('job.featured = TRUE');
       } else if (dto.featured === BooleanStatusEnum.FALSE) {
@@ -194,7 +195,7 @@ export class JobRepository {
       );
     }
 
-    if (dto.sortBy) {
+    if (dto.sortBy != null) {
       switch (dto.sortBy) {
         case JobSortByEnum.MOST_RECENT:
           queryBuilder.orderBy('job.createdAt', 'DESC');
@@ -309,9 +310,9 @@ export class JobRepository {
       }, 'applicantsCount')
       .getRawAndEntities();
 
-    const job = entities[0];
+    const job = entities.at(0);
 
-    if (!job) {
+    if (job === undefined) {
       return null;
     }
 
@@ -325,7 +326,7 @@ export class JobRepository {
   }
 
   async findSimilar(job: JobEntity, limit: number = 3) {
-    if (!job.address?.location) {
+    if (job.address?.location == null) {
       return [];
     }
 
@@ -396,6 +397,25 @@ export class JobRepository {
       .getOne();
   }
 
+  async findJobApplicationsForEmployer(dto: FindApplicationsForJobDto) {
+    const applicationRepository =
+      this.repository.manager.getRepository(JobApplicationEntity);
+
+    const queryBuilder =
+      applicationRepository.createQueryBuilder('application');
+
+    queryBuilder
+      .where('application.jobId = :jobId', { jobId: dto.job.jobId })
+      .andWhere('application.status <> :status', {
+        status: JobApplicationStatusEnum.DRAFT,
+      })
+      .orderBy('application.appliedAt', 'DESC', 'NULLS LAST');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
   // Soft-deleted jobs are ignored, matching the partial unique slug index.
   async slugExists(slug: string) {
     return this.repository.exists({ where: { slug } });
@@ -407,7 +427,7 @@ export class JobRepository {
       lastActivityAt: new Date(),
     });
     const newJob = await this.repository.save(newJobEntity);
-    return (await this.findById(newJob.jobId)) || newJob;
+    return (await this.findById(newJob.jobId)) ?? newJob;
   }
 
   async update(job: JobEntity, dto: UpdateJobDto) {
@@ -416,7 +436,7 @@ export class JobRepository {
 
     const foundJob = await this.findById(updatedJob.jobId);
 
-    if (!foundJob) {
+    if (foundJob == null) {
       throw new InternalServerErrorException();
     }
 
@@ -504,13 +524,13 @@ export class JobRepository {
       .createQueryBuilder('job')
       .where(EMPLOYER_JOB_SCOPE, owner);
 
-    if (dto.search) {
+    if (dto.search != null && dto.search !== '') {
       queryBuilder.andWhere('job.title ILIKE :title', {
         title: `%${dto.search}%`,
       });
     }
 
-    if (dto.status) {
+    if (dto.status != null) {
       queryBuilder.andWhere('job.status = :status', { status: dto.status });
     }
 
@@ -559,10 +579,13 @@ export class JobRepository {
     // paginate() sets skip/take, which getRawMany ignores once the query has
     // a join, so the same page maths goes through offset/limit instead.
     const limit = Math.min(
-      Math.max(dto.limit || DEFAULT_PAGE_LIMIT, 0),
+      Math.max(
+        dto.limit != null && dto.limit !== 0 ? dto.limit : DEFAULT_PAGE_LIMIT,
+        0,
+      ),
       MAX_PAGE_LIMIT,
     );
-    const page = Math.max(dto.page || 0, 1);
+    const page = Math.max(dto.page ?? 0, 1);
     queryBuilder.offset((page - 1) * limit).limit(limit);
 
     const rows = await queryBuilder.getRawMany<
@@ -577,7 +600,7 @@ export class JobRepository {
       rows.map(({ schoolId, schoolVerifiedAt, totalApplicants, ...row }) => ({
         ...row,
         totalApplicants: Number(totalApplicants),
-        school: schoolId ? { verifiedAt: schoolVerifiedAt } : null,
+        school: schoolId != null ? { verifiedAt: schoolVerifiedAt } : null,
       })),
       total,
     ];
@@ -588,19 +611,19 @@ export class JobRepository {
     alias: string,
     dto: FindJobPublicDto,
   ) {
-    if (dto.search) {
+    if (dto.search != null && dto.search !== '') {
       queryBuilder.andWhere(`${alias}.title ILIKE :title`, {
         title: `%${dto.search}%`,
       });
     }
 
-    if (dto.jobCategoryId) {
+    if (dto.jobCategoryId != null) {
       queryBuilder.andWhere(`${alias}.jobCategoryId  = :jobCategoryId`, {
         jobCategoryId: dto.jobCategoryId,
       });
     }
 
-    if (dto.coordinates) {
+    if (dto.coordinates != null) {
       const hasAddressJoin = queryBuilder.expressionMap.aliases.some(
         (a) => a.name === 'address',
       );

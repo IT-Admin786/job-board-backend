@@ -5,6 +5,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
 import { StaffsService } from '@/auth/staffs/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
+import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobCategoriesService } from '@/job/job-categories/service';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import { JobEntity } from '@/job/jobs/entity';
@@ -463,17 +464,32 @@ describe('JobsService', () => {
       schoolId: 'school-1',
     } as ContactEntity;
 
-    it("returns the employer's school job without manager ids", async () => {
-      jest.spyOn(jobRepository, 'findEmployerJobById').mockResolvedValue({
+    it("returns the employer's school job without manager ids and its recent applications", async () => {
+      const job = {
         jobId: 'job-1',
         schoolId: 'school-1',
         managerId: 'contact-2',
         staffManagerId: 'staff-1',
-      } as JobEntity);
+      } as JobEntity;
+      const recentApplications = [
+        { jobApplicationId: 'application-1' },
+      ] as JobApplicationEntity[];
+      jest.spyOn(jobRepository, 'findEmployerJobById').mockResolvedValue(job);
+      const applicationsSpy = jest
+        .spyOn(jobRepository, 'findJobApplicationsForEmployer')
+        .mockResolvedValue([recentApplications, 1]);
 
       await expect(
         service.findOwnEmployerJob(employer, 'job-1'),
-      ).resolves.toEqual({ jobId: 'job-1', schoolId: 'school-1' });
+      ).resolves.toEqual({
+        job: { jobId: 'job-1', schoolId: 'school-1' },
+        recentApplications,
+      });
+      expect(applicationsSpy).toHaveBeenCalledWith({
+        job,
+        page: 1,
+        limit: 5,
+      });
     });
 
     it('records opening the job as its last activity', async () => {

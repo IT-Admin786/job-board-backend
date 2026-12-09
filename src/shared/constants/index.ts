@@ -12,3 +12,4 @@ export * from './notification';
 export * from './database';
 export * from './health';
 export * from './metrics';
+export * from './fetch';

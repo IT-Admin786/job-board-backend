@@ -1,4 +1,4 @@
-import { BooleanField, UuidField } from '@/shared/decorators';
+import { BooleanField, NumberField, UuidField } from '@/shared/decorators';
 
 export class CreateJobProfileScreeningQuestionDto {
   @UuidField({
@@ -26,6 +26,24 @@ export class CreateJobProfileScreeningQuestionDto {
     optional: true,
   })
   isRequired?: boolean;
+
+  @NumberField({
+    description:
+      'Lowest accepted answer of a numeric question. null for no lower limit',
+    example: 2,
+    optional: true,
+    nullable: true,
+  })
+  minValue?: number | null;
+
+  @NumberField({
+    description:
+      'Highest accepted answer of a numeric question. null for no upper limit',
+    example: 10,
+    optional: true,
+    nullable: true,
+  })
+  maxValue?: number | null;
 
   @BooleanField({
     description: 'Deactivated status of the job profile screening question',

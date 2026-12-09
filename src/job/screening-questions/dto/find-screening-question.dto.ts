@@ -1,16 +1,22 @@
+import { OmitType } from '@nestjs/swagger';
+
 import { StatusField, UuidField } from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 import { ActiveStatusEnum } from '@/shared/types';
 
 export class FindScreeningQuestionDto extends BaseFilterRequestDto {
+  @UuidField({
+    description: 'Filter by screening question category id',
+    optional: true,
+  })
+  categoryId?: string;
+
   @StatusField({ optional: true })
   status?: ActiveStatusEnum;
-
-  @UuidField({ optional: true })
-  categoryId?: string;
 }
 
-export class FindScreeningQuestionPublicDto extends BaseFilterRequestDto {
-  @UuidField({ optional: true })
-  categoryId?: string;
-}
+// Employers only see active screening questions, so there is no status filter.
+export class FindScreeningQuestionPublicDto extends OmitType(
+  FindScreeningQuestionDto,
+  ['status'] as const,
+) {}

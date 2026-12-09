@@ -18,6 +18,6 @@ export class ApplicantResponseDto extends JobApplicationResponseDto {
   @StringField({ example: 'United States', nullable: true })
   country: string | null;
 
-  @ApiProperty({ type: JobResponseDto })
+  @ApiProperty({ type: () => JobResponseDto })
   job: JobResponseDto;
 }

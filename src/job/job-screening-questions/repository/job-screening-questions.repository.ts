@@ -150,15 +150,27 @@ export class JobScreeningQuestionRepository {
 
   // Questions by id with their options, ideal answers and the answers of
   // the given application, in the order they were added.
+  // Includes deleted questions, so answers given before a question was
+  // deleted or replaced still show and are scored. withDeleted() also
+  // lifts the filter on the joins, so their deleted rows are left out by hand.
   async findByIds(jobScreeningQuestionIds: string[], jobApplicationId: string) {
     return this.repository
       .createQueryBuilder('jobScreeningQuestion')
-      .leftJoinAndSelect('jobScreeningQuestion.options', 'option')
-      .leftJoinAndSelect('jobScreeningQuestion.idealAnswers', 'idealAnswer')
+      .withDeleted()
+      .leftJoinAndSelect(
+        'jobScreeningQuestion.options',
+        'option',
+        'option.deletedAt IS NULL',
+      )
+      .leftJoinAndSelect(
+        'jobScreeningQuestion.idealAnswers',
+        'idealAnswer',
+        'idealAnswer.deletedAt IS NULL',
+      )
       .leftJoinAndSelect(
         'jobScreeningQuestion.applicationAnswers',
         'applicantAnswer',
-        'applicantAnswer.jobApplicationId = :jobApplicationId',
+        'applicantAnswer.jobApplicationId = :jobApplicationId AND applicantAnswer.deletedAt IS NULL',
         { jobApplicationId },
       )
       .where(
@@ -283,6 +295,24 @@ export class JobScreeningQuestionRepository {
         .getRepository(JobScreeningQuestionEntity)
         .save(jobScreeningQuestion);
     });
+  }
+
+  // Drops all of the job's questions and saves the new ones in one transaction.
+  async replaceAll(jobId: string, data: JobScreeningQuestionCreate[]) {
+    await this.repository.manager.transaction(async (manager) => {
+      // Replacements of one job run one at a time, so a second one deletes
+      // the rows the first inserted instead of leaving both sets.
+      await manager.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [
+        `job_screening_questions:${jobId}`,
+      ]);
+
+      const repository = manager.getRepository(JobScreeningQuestionEntity);
+
+      await repository.softDelete({ jobId });
+      await repository.save(repository.create(data));
+    });
+
+    return this.findByJobId(jobId);
   }
 
   async delete(jobScreeningQuestionId: string) {

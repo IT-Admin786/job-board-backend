@@ -14,6 +14,7 @@ import { JobProfileScreeningQuestionsRepository } from '@/job/job-profile-screen
 import { JobProfileScreeningQuestionFindOne } from '@/job/job-profile-screening-questions/types';
 import { JobProfilesService } from '@/job/job-profiles/service';
 import { ScreeningQuestionsService } from '@/job/screening-questions/service';
+import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import { handleForeignKeyNotFound, validateIdealAnswer } from '@/shared/utils';
 
 @Injectable()
@@ -44,13 +45,25 @@ export class JobProfileScreeningQuestionsService {
     return jobProfileScreeningQuestion;
   }
 
+  async findActiveByJobProfileId(jobProfileId: string) {
+    await this.jobProfilesService.findById(jobProfileId);
+
+    return this.jobProfileScreeningQuestionsRepository.findActiveByJobProfileId(
+      jobProfileId,
+    );
+  }
+
   async create(dto: CreateJobProfileScreeningQuestionDto) {
     await handleForeignKeyNotFound(
       async () => await this.jobProfilesService.findById(dto.jobProfileId),
       'Job profile not found',
     );
 
-    await this.checkScreeningQuestion(dto.screeningQuestionId);
+    const screeningQuestion = await this.checkScreeningQuestion(
+      dto.screeningQuestionId,
+    );
+
+    this.checkRange(screeningQuestion.inputType, dto.minValue, dto.maxValue);
 
     await this.checkExisting({
       jobProfileId: dto.jobProfileId,
@@ -105,10 +118,28 @@ export class JobProfileScreeningQuestionsService {
 
     const { deactivated, idealAnswers, ...rest } = dto;
 
-    // The old answers were written for the old question, so a new question
-    // replaces them: with the ones sent, or with none.
+    // The old answers and range were written for the old question, so a new
+    // question replaces them: with the ones sent, or with none.
     const newIdealAnswers =
       idealAnswers ?? (screeningQuestionChanged ? [] : undefined);
+    const minValue =
+      dto.minValue !== undefined
+        ? dto.minValue
+        : screeningQuestionChanged
+          ? null
+          : jobProfileScreeningQuestion.minValue;
+    const maxValue =
+      dto.maxValue !== undefined
+        ? dto.maxValue
+        : screeningQuestionChanged
+          ? null
+          : jobProfileScreeningQuestion.maxValue;
+
+    this.checkRange(
+      jobProfileScreeningQuestion.screeningQuestion.inputType,
+      minValue,
+      maxValue,
+    );
 
     for (const idealAnswer of newIdealAnswers ?? []) {
       validateIdealAnswer(
@@ -121,6 +152,8 @@ export class JobProfileScreeningQuestionsService {
       jobProfileScreeningQuestion,
       {
         ...rest,
+        minValue,
+        maxValue,
         ...(deactivated !== undefined && {
           deactivatedAt: deactivated
             ? (jobProfileScreeningQuestion.deactivatedAt ?? new Date())
@@ -207,6 +240,31 @@ export class JobProfileScreeningQuestionsService {
     }
 
     return screeningQuestion;
+  }
+
+  // Min/max are only for numeric questions.
+  private checkRange(
+    inputType: JobScreeningQuestionInputType,
+    minValue?: number | null,
+    maxValue?: number | null,
+  ) {
+    const hasMin = minValue !== undefined && minValue !== null;
+    const hasMax = maxValue !== undefined && maxValue !== null;
+
+    if (
+      (hasMin || hasMax) &&
+      inputType !== JobScreeningQuestionInputType.NUMERIC
+    ) {
+      throw new BadRequestException(
+        'Min and max values are only allowed for numeric questions',
+      );
+    }
+
+    if (hasMin && hasMax && minValue > maxValue) {
+      throw new BadRequestException(
+        'Min value cannot be greater than max value',
+      );
+    }
   }
 
   private async checkExisting(dto: JobProfileScreeningQuestionFindOne) {

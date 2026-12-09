@@ -1359,7 +1359,7 @@ describe('JobApplicationsService', () => {
         {
           jobScreeningIdealAnswerId: 'ideal-1',
           jobScreeningQuestionId: 'question-1',
-          idealAnswer: 'yes',
+          idealAnswer: 'true',
         },
       ],
     } as unknown as JobScreeningQuestionEntity;
@@ -1416,7 +1416,7 @@ describe('JobApplicationsService', () => {
       }) as JobApplicationQuestionAnswerEntity;
 
     it('loads the answered questions by id with their answers and scores them', async () => {
-      const yesAnswer = answer('question-1', 'yes', true);
+      const yesAnswer = answer('question-1', 'true', true);
       const rangeAnswer = answer('question-2', '10', false);
       const questions = [
         { ...booleanQuestion, applicationAnswers: [yesAnswer] },
@@ -1491,7 +1491,7 @@ describe('JobApplicationsService', () => {
         jobScreeningQuestionId: 'question-5',
         idealAnswers: [],
       } as unknown as JobScreeningQuestionEntity;
-      const openAnswer = answer('question-5', 'no', false);
+      const openAnswer = answer('question-5', 'false', false);
 
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
       jobApplicationRepository.findQuestionAnswers.mockResolvedValue([

@@ -5,16 +5,20 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 
+import { JobProfileScreeningQuestionEntity } from '@/job/job-profile-screening-questions/entity';
+import { JobProfileScreeningQuestionsService } from '@/job/job-profile-screening-questions/service';
 import {
   CreateJobScreeningQuestionDto,
   CreateManyJobScreeningQuestionsDto,
   DeleteManyJobScreeningQuestionsDto,
   FindJobScreeningQuestionDto,
+  ReplaceJobProfileScreeningQuestionsDto,
   UpdateJobScreeningQuestionDto,
 } from '@/job/job-screening-questions/dto';
 import { JobScreeningQuestionRepository } from '@/job/job-screening-questions/repository';
 import {
   JobScreeningQuestionAnswerValues,
+  JobScreeningQuestionCreate,
   JobScreeningQuestionFindOne,
 } from '@/job/job-screening-questions/types';
 import { JobEntity } from '@/job/jobs/entity';
@@ -36,6 +40,7 @@ export class JobScreeningQuestionsService {
     private readonly jobScreeningQuestionRepository: JobScreeningQuestionRepository,
     private readonly jobsService: JobsService,
     private readonly screeningQuestionsService: ScreeningQuestionsService,
+    private readonly jobProfileScreeningQuestionsService: JobProfileScreeningQuestionsService,
   ) {}
 
   async findByJobId(jobId: string) {
@@ -175,6 +180,29 @@ export class JobScreeningQuestionsService {
     });
 
     return this.jobScreeningQuestionRepository.createMany(data);
+  }
+
+  // Replaces every question of the job with the job profile's questions, in
+  // one transaction.
+  async replaceWithJobProfile(
+    dto: ReplaceJobProfileScreeningQuestionsDto,
+    owner?: EmployerJobOwner,
+  ) {
+    const { jobId, jobProfileId } = dto;
+
+    await this.checkJobAccess(jobId, owner);
+
+    const profileQuestions =
+      await this.jobProfileScreeningQuestionsService.findActiveByJobProfileId(
+        jobProfileId,
+      );
+
+    return this.jobScreeningQuestionRepository.replaceAll(
+      jobId,
+      profileQuestions.map((profileQuestion) =>
+        this.getJobProfileQuestionData(jobId, profileQuestion),
+      ),
+    );
   }
 
   async update(
@@ -318,26 +346,31 @@ export class JobScreeningQuestionsService {
 
   // ====== Helper functions ======
 
-  // The wordings, of those given, the job already has. Matched exactly, as
-  // createMany does when it rejects duplicates.
-  async findAddedQuestions(
+  // A job profile question copied as a new job question. The wording, input
+  // type and options come from its screening question.
+  getJobProfileQuestionData(
     jobId: string,
-    questions: string[],
-    owner?: EmployerJobOwner,
-  ): Promise<Set<string>> {
-    await this.checkJobAccess(jobId, owner);
+    profileQuestion: JobProfileScreeningQuestionEntity,
+  ): JobScreeningQuestionCreate {
+    const { screeningQuestion } = profileQuestion;
 
-    if (questions.length === 0) {
-      return new Set();
-    }
-
-    const existingQuestions =
-      await this.jobScreeningQuestionRepository.findByQuestions(
-        jobId,
-        questions,
-      );
-
-    return new Set(existingQuestions.map(({ question }) => question));
+    return {
+      jobId,
+      screeningQuestionId: screeningQuestion.screeningQuestionId,
+      question: screeningQuestion.question,
+      questionInputType: screeningQuestion.inputType,
+      dealBreaker: profileQuestion.dealBreaker,
+      isRequired: profileQuestion.isRequired,
+      minValue: profileQuestion.minValue,
+      maxValue: profileQuestion.maxValue,
+      options: screeningQuestion.options.map(({ value, label }) => ({
+        value,
+        label,
+      })),
+      idealAnswers: profileQuestion.idealAnswers.map(({ idealAnswer }) => ({
+        idealAnswer,
+      })),
+    };
   }
 
   async checkJobAccess(jobId: string, owner?: EmployerJobOwner) {
@@ -374,7 +407,8 @@ export class JobScreeningQuestionsService {
     }
   }
 
-  // Options are only for radio and checkbox, min/max only for numeric.
+  // Options are only for radio and checkbox, min/max only for numeric, and
+  // boolean ideal answers are 'true' or 'false'.
   // Values must be unique within the request.
   validateAnswerValues(
     questionInputType: JobScreeningQuestionInputType,
@@ -403,6 +437,17 @@ export class JobScreeningQuestionsService {
         .size !== idealAnswers.length
     ) {
       throw new BadRequestException('Ideal answers must be unique');
+    }
+
+    if (
+      questionInputType === JobScreeningQuestionInputType.BOOLEAN &&
+      idealAnswers?.some(
+        ({ idealAnswer }) => idealAnswer !== 'true' && idealAnswer !== 'false',
+      )
+    ) {
+      throw new BadRequestException(
+        "Ideal answers of a boolean question must be 'true' or 'false'",
+      );
     }
 
     if (
