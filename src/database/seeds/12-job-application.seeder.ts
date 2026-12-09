@@ -465,9 +465,8 @@ export class JobApplicationSeeder implements Seeder {
       return null;
     }
 
-    return Math.max(
-      1,
-      Math.round((Date.now() - earliest) / (365 * 24 * HOUR_MS)),
+    return String(
+      Math.max(1, Math.round((Date.now() - earliest) / (365 * 24 * HOUR_MS))),
     );
   }
 }
