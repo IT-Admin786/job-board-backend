@@ -1,4 +1,4 @@
-import { Controller, Get, Query } from '@nestjs/common';
+import { Controller, Get, Header, Query, StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
@@ -10,9 +10,11 @@ import {
 import { JobsService } from '@/job/jobs/service';
 import { JobDetail } from '@/job/jobs/types';
 import {
+  ApiJpegResponse,
   ApiPaginationResponse,
   ApiSuccessResponse,
   SlugParam,
+  UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
@@ -24,6 +26,18 @@ export class JobsPublicController {
   @Get()
   async findAll(@Query() dto: FindJobPublicDto) {
     return await this.jobService.findAllPublic(dto);
+  }
+  @Get(':jobId/static-map')
+  @ApiOperation({
+    summary: 'Get a static map image for the job',
+  })
+  @Header('Cache-Control', 'private, max-age=86400')
+  @ApiJpegResponse({ description: 'A static map image' })
+  async getStaticMapImage(@UuidParam('jobId') jobId: string) {
+    const { buffer, contentType } =
+      await this.jobService.getStaticMapForJob(jobId);
+
+    return new StreamableFile(buffer, { type: contentType });
   }
 
   @Get(':slug')

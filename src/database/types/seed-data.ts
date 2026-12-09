@@ -63,6 +63,9 @@ export type JobProfileScreeningQuestionSeed = {
   isRequired?: boolean;
   deactivated?: boolean;
   idealAnswers?: string[];
+  // Accepted range of a numeric question.
+  minValue?: number;
+  maxValue?: number;
 };
 
 export type JobProfileScreeningQuestionsSeed = {

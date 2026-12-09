@@ -34,7 +34,7 @@ export class JobApplicationsAdminController {
   )
   async findAll(
     @Query() dto: FindJobApplicationDto,
-  ): Promise<ApiPaginationResponseDto<JobApplicationEntity>> {
+  ): Promise<ApiPaginationResponseDto<JobApplicationResponseDto>> {
     const { data, total } = await this.jobApplicationsService.findAll(dto);
 
     return {

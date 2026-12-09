@@ -6,6 +6,7 @@ import {
   CreatePublicJobDto,
   EmployerDashboardSummaryResponseDto,
   FindJobPerformanceDto,
+  JobEmployerDto,
   JobEmployerResponseDto,
   JobPerformanceResponseDto,
   JobPublicDetailResponseDto,
@@ -90,7 +91,7 @@ export class JobsEmployerController {
     @CurrentContact() currentEmployer: ContactEntity,
     @UuidParam('jobId') jobId: string,
   ): Promise<ApiResponseDto<JobEmployerResponseDto>> {
-    const job = await this.jobsService.findOwnEmployerJob(
+    const data = await this.jobsService.findOwnEmployerJob(
       currentEmployer,
       jobId,
     );
@@ -98,7 +99,7 @@ export class JobsEmployerController {
     return {
       success: true,
       message: 'Job fetched successfully',
-      data: job,
+      data: data,
     };
   }
 
@@ -132,11 +133,11 @@ export class JobsEmployerController {
     summary:
       "Post a job for the logged in employer's school, or without a school when IS_SCHOOL_REQUIRED_TO_POST_JOB is off",
   })
-  @ApiCreatedSuccessResponse(JobEmployerResponseDto, 'Job posted')
+  @ApiCreatedSuccessResponse(JobEmployerDto, 'Job posted')
   async create(
     @CurrentContact() currentEmployer: ContactEntity,
     @Body() dto: CreatePublicJobDto,
-  ): Promise<ApiResponseDto<JobEmployerResponseDto>> {
+  ): Promise<ApiResponseDto<JobEmployerDto>> {
     const { message, job } = await this.jobsService.createForEmployer(
       currentEmployer,
       dto,
@@ -151,12 +152,12 @@ export class JobsEmployerController {
 
   @Put(':jobId')
   @ApiOperation({ summary: 'Update a job of the logged in employer' })
-  @ApiSuccessResponse(JobEmployerResponseDto, 'Job updated')
+  @ApiSuccessResponse(JobEmployerDto, 'Job updated')
   async update(
     @CurrentContact() currentEmployer: ContactEntity,
     @UuidParam('jobId') jobId: string,
     @Body() dto: UpdatePublicJobDto,
-  ): Promise<ApiResponseDto<JobEmployerResponseDto>> {
+  ): Promise<ApiResponseDto<JobEmployerDto>> {
     const job = await this.jobsService.updateForEmployer(
       currentEmployer,
       jobId,

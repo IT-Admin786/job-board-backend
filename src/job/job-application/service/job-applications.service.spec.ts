@@ -1289,7 +1289,7 @@ describe('JobApplicationsService', () => {
       job: { jobId: JOB_ID, title: 'Special Education Teacher' },
     } as unknown as JobApplicationEntity;
 
-    it("queries within the employer's jobs and flattens the profile picture", async () => {
+    it("queries within the employer's jobs and returns the application with its contact", async () => {
       jobApplicationRepository.findApplicantDetails.mockResolvedValue(
         jobApplication,
       );
@@ -1305,33 +1305,7 @@ describe('JobApplicationsService', () => {
         { schoolId: 'school-1', managerId: 'contact-1' },
         JOB_APPLICATION_ID,
       );
-      expect(result).toEqual({
-        jobApplicationId: JOB_APPLICATION_ID,
-        jobId: JOB_ID,
-        firstName: 'Irshad',
-        yearsOfExperience: '4.5',
-        status: JobApplicationStatusEnum.APPLIED,
-        profilePicture: 'https://example.com/p.jpg',
-        resume,
-        coverLetter: null,
-        reviewer: null,
-        job: { jobId: JOB_ID, title: 'Special Education Teacher' },
-      });
-      expect(result).not.toHaveProperty('contact');
-    });
-
-    it('returns a null profile picture when the applicant has no contact', async () => {
-      jobApplicationRepository.findApplicantDetails.mockResolvedValue({
-        ...jobApplication,
-        contact: null,
-      });
-
-      const result = await service.findApplicantDetails(
-        employer,
-        JOB_APPLICATION_ID,
-      );
-
-      expect(result.profilePicture).toBeNull();
+      expect(result).toBe(jobApplication);
     });
 
     it("throws NotFoundException when the application is not for the employer's jobs", async () => {
@@ -1385,7 +1359,7 @@ describe('JobApplicationsService', () => {
         {
           jobScreeningIdealAnswerId: 'ideal-1',
           jobScreeningQuestionId: 'question-1',
-          idealAnswer: 'yes',
+          idealAnswer: 'true',
         },
       ],
     } as unknown as JobScreeningQuestionEntity;
@@ -1442,7 +1416,7 @@ describe('JobApplicationsService', () => {
       }) as JobApplicationQuestionAnswerEntity;
 
     it('loads the answered questions by id with their answers and scores them', async () => {
-      const yesAnswer = answer('question-1', 'yes', true);
+      const yesAnswer = answer('question-1', 'true', true);
       const rangeAnswer = answer('question-2', '10', false);
       const questions = [
         { ...booleanQuestion, applicationAnswers: [yesAnswer] },
@@ -1517,7 +1491,7 @@ describe('JobApplicationsService', () => {
         jobScreeningQuestionId: 'question-5',
         idealAnswers: [],
       } as unknown as JobScreeningQuestionEntity;
-      const openAnswer = answer('question-5', 'no', false);
+      const openAnswer = answer('question-5', 'false', false);
 
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
       jobApplicationRepository.findQuestionAnswers.mockResolvedValue([

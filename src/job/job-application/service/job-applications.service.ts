@@ -218,9 +218,6 @@ export class JobApplicationsService {
 
     return {
       ...jobApplication,
-      // Postgres decimals are returned as strings.
-      yearsOfExperience: jobApplication.yearsOfExperience as unknown as
-        string | null,
       screeningQuestions,
       timeline,
     };
@@ -316,18 +313,7 @@ export class JobApplicationsService {
       throw new NotFoundException('Job-application not found');
     }
 
-    // contact is only joined for the profile picture.
-    const { contact, yearsOfExperience, ...details } = jobApplication;
-
-    return {
-      ...details,
-      // Postgres decimals are returned as strings.
-      yearsOfExperience: yearsOfExperience as unknown as string | null,
-      profilePicture: contact?.profileUrl ?? null,
-      resume: jobApplication.resume ?? null,
-      coverLetter: jobApplication.coverLetter ?? null,
-      reviewer: jobApplication.reviewer ?? null,
-    };
+    return jobApplication;
   }
 
   // Same school scoping as findApplicantDetails. Only questions the

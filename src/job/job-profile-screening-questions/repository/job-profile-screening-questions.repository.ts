@@ -102,6 +102,30 @@ export class JobProfileScreeningQuestionsRepository {
     });
   }
 
+  // Active questions of a profile whose screening question is active too,
+  // with the options and ideal answers a job copies from them.
+  async findActiveByJobProfileId(jobProfileId: string) {
+    return this.repository
+      .createQueryBuilder('jobProfileScreeningQuestion')
+      .innerJoinAndSelect(
+        'jobProfileScreeningQuestion.screeningQuestion',
+        'screeningQuestion',
+      )
+      .leftJoinAndSelect('screeningQuestion.options', 'option')
+      .leftJoinAndSelect(
+        'jobProfileScreeningQuestion.idealAnswers',
+        'idealAnswer',
+      )
+      .where('jobProfileScreeningQuestion.jobProfileId = :jobProfileId', {
+        jobProfileId,
+      })
+      .andWhere('jobProfileScreeningQuestion.deactivatedAt IS NULL')
+      .andWhere('screeningQuestion.deactivatedAt IS NULL')
+      .orderBy('jobProfileScreeningQuestion.createdAt', 'ASC')
+      .addOrderBy('option.createdAt', 'ASC')
+      .getMany();
+  }
+
   async create(dto: JobProfileScreeningQuestionCreate) {
     const newJobProfileScreeningQuestion = this.repository.create(dto);
     return this.repository.save(newJobProfileScreeningQuestion);

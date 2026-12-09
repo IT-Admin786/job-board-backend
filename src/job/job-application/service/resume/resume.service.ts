@@ -546,7 +546,7 @@ export class ResumeService {
     if (data.country) fields.country = data.country;
     if (data.postalCode) fields.postalCode = data.postalCode;
     if (data.yearsOfExperience !== null) {
-      fields.yearsOfExperience = data.yearsOfExperience;
+      fields.yearsOfExperience = String(data.yearsOfExperience);
     }
 
     const dob = safeDateParse(data.dob);

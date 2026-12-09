@@ -79,6 +79,8 @@ export class JobProfileScreeningQuestionSeeder implements Seeder {
         screeningQuestionId,
         dealBreaker: questionSeed.dealBreaker ?? false,
         isRequired: questionSeed.isRequired ?? false,
+        minValue: questionSeed.minValue ?? null,
+        maxValue: questionSeed.maxValue ?? null,
         deactivatedAt: questionSeed.deactivated ? daysFromNow(-30) : null,
       }),
     );

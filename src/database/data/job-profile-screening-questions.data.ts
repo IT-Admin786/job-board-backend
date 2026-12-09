@@ -30,7 +30,7 @@ export const JOB_PROFILE_SCREENING_QUESTIONS: JobProfileScreeningQuestionsSeed[]
         },
         {
           screeningQuestion: 'Years of Experience',
-          idealAnswers: ['2', '3', '5'],
+          minValue: 2,
         },
         {
           screeningQuestion: 'Available Start Date',
@@ -55,7 +55,8 @@ export const JOB_PROFILE_SCREENING_QUESTIONS: JobProfileScreeningQuestionsSeed[]
         {
           screeningQuestion: 'Caseload Size',
           isRequired: true,
-          idealAnswers: ['40', '55'],
+          minValue: 40,
+          maxValue: 55,
         },
         {
           screeningQuestion: 'Available Start Date',
@@ -74,7 +75,7 @@ export const JOB_PROFILE_SCREENING_QUESTIONS: JobProfileScreeningQuestionsSeed[]
         },
         {
           screeningQuestion: 'Years of Experience',
-          idealAnswers: ['1'],
+          minValue: 1,
         },
         {
           screeningQuestion: 'IEP Experience',
@@ -94,7 +95,7 @@ export const JOB_PROFILE_SCREENING_QUESTIONS: JobProfileScreeningQuestionsSeed[]
         },
         {
           screeningQuestion: 'Caseload Size',
-          idealAnswers: ['60'],
+          minValue: 60,
         },
       ],
     },
@@ -169,7 +170,7 @@ export const JOB_PROFILE_SCREENING_QUESTIONS: JobProfileScreeningQuestionsSeed[]
         },
         {
           screeningQuestion: 'Caseload Size',
-          idealAnswers: ['30'],
+          minValue: 30,
         },
         {
           screeningQuestion: 'Service Delivery Mode',
@@ -241,7 +242,7 @@ export const JOB_PROFILE_SCREENING_QUESTIONS: JobProfileScreeningQuestionsSeed[]
         },
         {
           screeningQuestion: 'Years of Classroom Teaching',
-          idealAnswers: ['2'],
+          minValue: 2,
         },
         {
           screeningQuestion: 'Grade Levels Taught',
@@ -265,7 +266,7 @@ export const JOB_PROFILE_SCREENING_QUESTIONS: JobProfileScreeningQuestionsSeed[]
         },
         {
           screeningQuestion: 'Years of Experience',
-          idealAnswers: ['5'],
+          minValue: 5,
         },
         {
           screeningQuestion: 'Highest Education Level',
