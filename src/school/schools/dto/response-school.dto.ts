@@ -2,8 +2,9 @@ import { ApiProperty } from '@nestjs/swagger';
 
 import { AddressResponseDto } from '@/school/addresses/dto';
 import { DistrictResponseWithoutAddressDto } from '@/school/districts/dto';
-import { DateField, StringField } from '@/shared/decorators';
+import { DateField, NumberField, StringField } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
+import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
 
 export class SchoolResponseDto extends BaseResponseDto {
   @StringField({ description: 'school id' })
@@ -48,6 +49,28 @@ export class SchoolResponseDto extends BaseResponseDto {
     nullable: true,
   })
   verifiedAt: Date | null;
+
+  @StringField({
+    description: 'school type',
+    nullable: true,
+    enum: SchoolTypeEnum,
+    example: SchoolTypeEnum.PUBLIC,
+  })
+  type: SchoolTypeEnum | null;
+
+  @ApiProperty({
+    description: 'grade levels the school serves',
+    enum: SchoolLevelEnum,
+    isArray: true,
+    example: [SchoolLevelEnum.ELEMENTARY],
+  })
+  levels: SchoolLevelEnum[];
+
+  @NumberField({ description: 'number of students', nullable: true })
+  studentCount: number | null;
+
+  @StringField({ description: 'cover image url', nullable: true })
+  coverImageUrl: string | null;
 
   @ApiProperty({ type: AddressResponseDto })
   address: AddressResponseDto;

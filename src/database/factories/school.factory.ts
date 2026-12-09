@@ -3,6 +3,13 @@ import { setSeederFactory } from 'typeorm-extension';
 import { UsSchoolSeed } from '@/database/types/us-school-destrict';
 import { buildLogoUrl } from '@/database/utils/seed-helpers';
 import { SchoolEntity } from '@/school/schools/entity';
+import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
+
+const SCHOOL_LEVELS: Record<UsSchoolSeed['level'], SchoolLevelEnum> = {
+  elementary: SchoolLevelEnum.ELEMENTARY,
+  middle: SchoolLevelEnum.MIDDLE,
+  high: SchoolLevelEnum.HIGH,
+};
 
 type SchoolFactoryMeta = {
   school: UsSchoolSeed;
@@ -32,6 +39,9 @@ setSeederFactory(SchoolEntity, (meta) => {
   school.districtId = districtId;
   school.addressId = addressId;
   school.verifiedAt = new Date();
+  // The seed data only has public schools.
+  school.type = SchoolTypeEnum.PUBLIC;
+  school.levels = [SCHOOL_LEVELS[seed.level]];
 
   return school;
 });

@@ -2,16 +2,20 @@ import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { StaffEntity } from '@/auth/staffs/entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { AddressesService } from '@/school/addresses/service';
 import { DistrictsService } from '@/school/districts/service';
 import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolRepository } from '@/school/schools/repository';
 import { ProfileCompletion, ProfileSectionEnum } from '@/school/schools/types';
+import { SchoolLevelEnum } from '@/shared/types';
 import { SchoolsService } from './schools.service';
 
 const SCHOOL_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
 const EMPLOYER_ID = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+const STAFF_ID = '5e6f7a8b-9c0d-4e1f-8a2b-3c4d5e6f7a8b';
+const DISTRICT_ID = 'f759f5f3-8e13-4ca1-8555-7c3386db6590';
 
 const createAddress = (overrides: Partial<AddressEntity> = {}): AddressEntity =>
   ({
@@ -85,6 +89,82 @@ describe('SchoolsService', () => {
 
   it('should be defined', () => {
     expect(service).toBeDefined();
+  });
+
+  describe('create', () => {
+    const staff = { staffId: STAFF_ID } as StaffEntity;
+    const newSchool = {
+      districtId: DISTRICT_ID,
+      name: 'Meridian School',
+      slug: 'meridian-school',
+    };
+
+    beforeEach(() => {
+      schoolRepository.exists.mockResolvedValue(null);
+      schoolRepository.create.mockResolvedValue(createSchool());
+    });
+
+    it('stores an explicit null levels as no levels', async () => {
+      await service.create({ ...newSchool, levels: null }, staff);
+
+      expect(schoolRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ levels: [] }),
+      );
+    });
+
+    it('stores no levels when levels are not sent', async () => {
+      await service.create(newSchool, staff);
+
+      expect(schoolRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ levels: [] }),
+      );
+    });
+
+    it('stores the levels sent', async () => {
+      await service.create(
+        { ...newSchool, levels: [SchoolLevelEnum.MIDDLE] },
+        staff,
+      );
+
+      expect(schoolRepository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ levels: [SchoolLevelEnum.MIDDLE] }),
+      );
+    });
+  });
+
+  describe('update', () => {
+    beforeEach(() => {
+      schoolRepository.findById.mockResolvedValue(createSchool());
+      schoolRepository.exists.mockResolvedValue(null);
+      schoolRepository.update.mockResolvedValue(createSchool());
+    });
+
+    it('clears the levels on an explicit null', async () => {
+      await service.update(SCHOOL_ID, { levels: null });
+
+      expect(schoolRepository.update).toHaveBeenCalledWith(
+        expect.objectContaining({ schoolId: SCHOOL_ID }),
+        { levels: [] },
+      );
+    });
+
+    it('leaves the levels unchanged when they are not sent', async () => {
+      await service.update(SCHOOL_ID, { description: 'New description' });
+
+      expect(schoolRepository.update).toHaveBeenCalledWith(
+        expect.objectContaining({ schoolId: SCHOOL_ID }),
+        { description: 'New description', levels: undefined },
+      );
+    });
+
+    it('stores the levels sent', async () => {
+      await service.update(SCHOOL_ID, { levels: [SchoolLevelEnum.HIGH] });
+
+      expect(schoolRepository.update).toHaveBeenCalledWith(
+        expect.objectContaining({ schoolId: SCHOOL_ID }),
+        { levels: [SchoolLevelEnum.HIGH] },
+      );
+    });
   });
 
   describe('findEmployerSchool', () => {

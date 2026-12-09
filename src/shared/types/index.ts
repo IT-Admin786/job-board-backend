@@ -12,3 +12,4 @@ export * from './excel-export';
 export * from './logging';
 export * from './notification';
 export * from './metrics';
+export * from './school';

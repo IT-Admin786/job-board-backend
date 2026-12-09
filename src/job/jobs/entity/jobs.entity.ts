@@ -180,7 +180,7 @@ export class JobEntity extends BaseEntity {
   @JoinColumn({ name: 'address_id' })
   address: AddressEntity;
 
-  @ManyToOne(() => SchoolEntity, {
+  @ManyToOne(() => SchoolEntity, (school) => school.jobs, {
     nullable: true,
     onDelete: 'RESTRICT',
   })

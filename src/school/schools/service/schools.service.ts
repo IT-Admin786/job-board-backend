@@ -14,6 +14,7 @@ import {
   CreateEmployerSchoolDto,
   CreateSchoolDto,
   FindSchoolDto,
+  FindSchoolPublicDto,
   UpdateSchoolDto,
 } from '@/school/schools/dto';
 import { SchoolRepository } from '@/school/schools/repository';
@@ -129,6 +130,16 @@ export class SchoolsService {
     return { data: schools, total };
   }
 
+  async findAllPublic(dto: FindSchoolPublicDto) {
+    const [schools, total] = await this.schoolRepository.findAllPublic(dto);
+
+    return { data: schools, total };
+  }
+
+  async getPublicSummary() {
+    return this.schoolRepository.getPublicSummary();
+  }
+
   async findById(schoolId: string) {
     const school = await this.schoolRepository.findById(schoolId);
 
@@ -195,6 +206,8 @@ export class SchoolsService {
 
     return await this.schoolRepository.create({
       ...dto,
+      // The levels column is NOT NULL: an explicit null means no levels.
+      levels: dto.levels ?? [],
       verifiedAt: new Date(),
       createdBy: staff.staffId,
     });
@@ -234,7 +247,12 @@ export class SchoolsService {
       );
     }
 
-    return this.schoolRepository.update(school, dto);
+    // The levels column is NOT NULL: an explicit null clears the levels, an
+    // omitted value leaves them unchanged.
+    return this.schoolRepository.update(school, {
+      ...dto,
+      levels: dto.levels === null ? [] : dto.levels,
+    });
   }
 
   async delete(schoolId: string) {

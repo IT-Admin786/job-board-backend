@@ -11,10 +11,12 @@ import {
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
+import { JobEntity } from '@/job/jobs/entity';
 import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 import { UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
+import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
 
 @Entity({ schema: 'school', name: 'schools' })
 @Index('IDX_SCHOOL_SCHOOLS_DELETED_AT', ['deletedAt'])
@@ -66,6 +68,24 @@ export class SchoolEntity extends BaseEntity {
   @UuidColumn({ name: 'created_by', nullable: true })
   createdBy: string | null;
 
+  @Column({ name: 'type', type: 'enum', enum: SchoolTypeEnum, nullable: true })
+  type: SchoolTypeEnum | null;
+
+  @Column({
+    name: 'levels',
+    type: 'enum',
+    enum: SchoolLevelEnum,
+    array: true,
+    default: '{}',
+  })
+  levels: SchoolLevelEnum[];
+
+  @Column({ name: 'student_count', type: 'int', nullable: true })
+  studentCount: number | null;
+
+  @Column({ name: 'cover_image_url', type: 'text', nullable: true })
+  coverImageUrl: string | null;
+
   // Relations
 
   @ManyToOne(() => AddressEntity, (address) => address.schools, {
@@ -107,4 +127,7 @@ export class SchoolEntity extends BaseEntity {
     },
   )
   jobEmploymentHistories: JobEmploymentHistoryEntity[] | null;
+
+  @OneToMany(() => JobEntity, (job) => job.school)
+  jobs: JobEntity[];
 }

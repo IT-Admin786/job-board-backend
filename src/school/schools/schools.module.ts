@@ -3,7 +3,11 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AddressesModule } from '@/school/addresses/addresses.module';
 import { DistrictsModule } from '@/school/districts/districts.module';
-import { SchoolsController, SchoolsEmployerController } from './controller';
+import {
+  SchoolsController,
+  SchoolsEmployerController,
+  SchoolsPublicController,
+} from './controller';
 import { SchoolEntity } from './entity';
 import { SchoolRepository } from './repository';
 import { SchoolsService } from './service';
@@ -14,7 +18,11 @@ import { SchoolsService } from './service';
     AddressesModule,
     DistrictsModule,
   ],
-  controllers: [SchoolsController, SchoolsEmployerController],
+  controllers: [
+    SchoolsController,
+    SchoolsEmployerController,
+    SchoolsPublicController,
+  ],
   providers: [SchoolsService, SchoolRepository],
   exports: [SchoolsService],
 })
