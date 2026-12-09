@@ -13,6 +13,7 @@ import {
 import { AppModule } from './app.module';
 import { DatabaseConflictExceptionFilter } from './database-conflict-exception.filter';
 import { env } from './env';
+import { FetchExceptionFilter } from './fetch-exception.filter';
 import { HttpExceptionFilter } from './global-exception.filter';
 
 async function bootstrap() {
@@ -44,6 +45,7 @@ async function bootstrap() {
   app.useGlobalFilters(
     new HttpExceptionFilter(),
     new DatabaseConflictExceptionFilter(app.get(HttpAdapterHost).httpAdapter),
+    new FetchExceptionFilter(app.get(HttpAdapterHost).httpAdapter),
   );
 
   // Global validation pipe

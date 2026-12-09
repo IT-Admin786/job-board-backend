@@ -67,7 +67,7 @@ export function ApiJpegResponse({ description }: ApiJpgResponseType) {
     ApiOkResponse({
       description,
       content: {
-        'image/jpg': {
+        'image/jpeg': {
           schema: {
             type: 'string',
             format: 'binary',

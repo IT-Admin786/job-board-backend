@@ -103,7 +103,7 @@ export class JobsService {
   async findById(jobId: string) {
     const job = await this.jobRepository.findById(jobId);
 
-    if (!job) {
+    if (job == null) {
       throw new NotFoundException('Job not found');
     }
 
@@ -113,10 +113,11 @@ export class JobsService {
   // A job at a school staff haven't verified yet stays hidden from candidates.
   async findBySlugPublic(slug: string): Promise<JobDetail> {
     const job = await this.jobRepository.findBySlug(slug);
-
-    if (!job || (job.schoolId && !job.school?.verifiedAt)) {
+    if (job == null) {
       throw new NotFoundException('Job not found');
     }
+
+    this.isJobPublicallyAvailable(job);
 
     const similarJobs = await this.jobRepository.findSimilar(job);
 
@@ -126,12 +127,14 @@ export class JobsService {
   async getStaticMapForJob(jobId: string) {
     const job = await this.findById(jobId);
 
+    this.isJobPublicallyAvailable(job);
+
     const url = new URL(env.LOCATION_IQ_STATIC_MAP_URL);
     const searchParams = url.searchParams;
 
     const [longitude, latitude] = job.address.location?.coordinates ?? [];
 
-    if (!(longitude && latitude)) {
+    if (!(longitude !== undefined && latitude !== undefined)) {
       throw new NotFoundException('Location not found');
     }
     const coordinates = `${latitude},${longitude}`;
@@ -149,16 +152,26 @@ export class JobsService {
       searchParams.set(key, value);
     });
 
-    const response = await fetch(url);
+    try {
+      const response = await fetch(url);
 
-    if (!response.ok) {
+      if (!response.ok) {
+        throw new BadGatewayException('Map could not be generated');
+      }
+
+      return {
+        buffer: Buffer.from(await response.arrayBuffer()),
+        contentType: response.headers.get('content-type') ?? 'image/jpeg',
+      };
+    } catch (error) {
+      if (error instanceof BadGatewayException) {
+        throw error;
+      }
+
+      // fetch() or reading the body rejected: LocationIQ is unreachable or
+      // dropped the connection.
       throw new BadGatewayException('Map could not be generated');
     }
-
-    return {
-      buffer: Buffer.from(await response.arrayBuffer()),
-      contentType: response.headers.get('content-type') ?? 'image/jpeg',
-    };
   }
 
   // The job as candidates would see it, whatever its status, for its employer.
@@ -168,7 +181,7 @@ export class JobsService {
   ): Promise<JobDetail> {
     const job = await this.jobRepository.findDetailById(jobId);
 
-    if (!job || !(await this.isEmployerJob(employer, job))) {
+    if (job == null || !(await this.isEmployerJob(employer, job))) {
       throw new NotFoundException('Job not found');
     }
 
@@ -227,10 +240,10 @@ export class JobsService {
 
     const school = await this.findJobSchool(employer, schoolId);
 
-    if (!address && !school?.addressId) {
+    if (address == null && school?.addressId == null) {
       throw new BadRequestException('Add a location for the job');
     }
-    if (!school?.verifiedAt) {
+    if (school?.verifiedAt == null) {
       message = `${dto.title} is awaiting verification, before going live`;
     }
 
@@ -252,9 +265,10 @@ export class JobsService {
 
     // Created only after the other checks pass, so a rejected job leaves no
     // orphan address behind.
-    const addressId = address
-      ? (await this.addressService.create(address)).addressId
-      : school!.addressId!;
+    const addressId =
+      address != null
+        ? (await this.addressService.create(address)).addressId
+        : school!.addressId!;
 
     const job = await this.jobRepository.create({ ...data, addressId });
 
@@ -269,7 +283,7 @@ export class JobsService {
   ): Promise<JobEmployer> {
     const job = await this.jobRepository.findById(jobId);
 
-    if (!job || !(await this.isEmployerJob(employer, job))) {
+    if (job == null || !(await this.isEmployerJob(employer, job))) {
       throw new NotFoundException('Job not found');
     }
 
@@ -282,38 +296,39 @@ export class JobsService {
     // The first move out of pending is when the job gets posted. The slug is
     // kept on a title change so shared links keep working.
     const postedOn =
-      status && status !== JobStatusEnum.PENDING
+      status != null && status !== JobStatusEnum.PENDING
         ? (safeDateFormat(job.postedOn ?? new Date()) ?? undefined)
         : undefined;
     const data: UpdateJobDto = {
       ...rest,
-      jobCategoryId: rest.jobProfileId
-        ? await this.findProfileCategoryId(rest.jobProfileId)
-        : undefined,
+      jobCategoryId:
+        rest.jobProfileId != null
+          ? await this.findProfileCategoryId(rest.jobProfileId)
+          : undefined,
       postedOn,
       expiresAt: rest.expiresAt ?? safeDateFormat(job.expiresAt) ?? undefined,
     };
 
     await this.commonJobValidations(data, job);
 
-    if (address) {
+    if (address != null) {
       // A new address, since the current one may be shared with the school.
       job.address = await this.addressService.create(address);
       data.addressId = job.address.addressId;
 
       // An employer without a school only has a school on the job while it's
       // placed at that school.
-      if (!employer.schoolId) {
+      if (employer.schoolId == null) {
         job.school = null;
         job.schoolId = null;
       }
-    } else if (useSchoolAddress) {
+    } else if (useSchoolAddress === true) {
       const school = await this.findJobSchool(
         employer,
         schoolId ?? job.schoolId ?? undefined,
       );
 
-      if (!school?.address) {
+      if (school?.address == null) {
         throw new BadRequestException('Pick a school that has an address');
       }
 
@@ -344,7 +359,7 @@ export class JobsService {
     useSchoolAddress?: boolean,
     schoolId?: string,
   ) {
-    if (address && (useSchoolAddress || schoolId)) {
+    if (address != null && (useSchoolAddress === true || schoolId != null)) {
       throw new BadRequestException(
         'Send either an address or a school, not both',
       );
@@ -354,15 +369,15 @@ export class JobsService {
   // An employer with a school always posts at it; one without a school may
   // pick any school for the job.
   async findJobSchool(employer: ContactEntity, schoolId?: string) {
-    if (employer.schoolId) {
-      if (schoolId && schoolId !== employer.schoolId) {
+    if (employer.schoolId != null) {
+      if (schoolId != null && schoolId !== employer.schoolId) {
         throw new BadRequestException('Jobs can only be posted at your school');
       }
 
       return this.schoolService.findById(employer.schoolId);
     }
 
-    if (!schoolId) return null;
+    if (schoolId == null) return null;
 
     return handleForeignKeyNotFound(
       () => this.schoolService.findById(schoolId),
@@ -377,7 +392,7 @@ export class JobsService {
   ): Promise<JobEmployerResponseDto> {
     const job = await this.jobRepository.findEmployerJobById(jobId);
 
-    if (!job || !(await this.isEmployerJob(employer, job))) {
+    if (job == null || !(await this.isEmployerJob(employer, job))) {
       throw new NotFoundException('Job not found');
     }
 
@@ -405,7 +420,7 @@ export class JobsService {
   async findEmployerJob(jobId: string): Promise<JobEmployer> {
     const job = await this.jobRepository.findEmployerJobById(jobId);
 
-    if (!job) {
+    if (job == null) {
       throw new NotFoundException('Job not found');
     }
 
@@ -440,7 +455,7 @@ export class JobsService {
   ) {
     const isSchoolRequired = await this.isSchoolRequiredToPostJob();
 
-    if (isSchoolRequired && !employer.schoolId) {
+    if (isSchoolRequired && employer.schoolId == null) {
       throw new BadRequestException(message);
     }
 
@@ -456,7 +471,8 @@ export class JobsService {
   }
 
   async generateUniqueSlug(title: string) {
-    const baseSlug = slugify(title) || 'job';
+    const slugifiedTitle = slugify(title);
+    const baseSlug = slugifiedTitle !== '' ? slugifiedTitle : 'job';
     let slug = baseSlug;
     let suffix = 1;
 
@@ -484,7 +500,7 @@ export class JobsService {
   async restore(jobId: string) {
     const job = await this.jobRepository.findById(jobId, true);
 
-    if (!job) {
+    if (job == null) {
       throw new NotFoundException('Job not found');
     }
 
@@ -493,74 +509,74 @@ export class JobsService {
 
   async commonJobValidations<T extends UpdateJobDto>(dto: T, job?: JobEntity) {
     await handleForeignKeyNotFound(async () => {
-      if (dto?.addressId) {
+      if (dto.addressId != null) {
         const address = await this.addressService.findById(dto.addressId);
-        if (job) job.address = address;
+        if (job != null) job.address = address;
         return address;
       }
     }, 'Address not found');
 
     await handleForeignKeyNotFound(async () => {
-      if (dto.jobCategoryId) {
+      if (dto.jobCategoryId != null) {
         const jobCategory = await this.jobCategoryService.findById(
           dto.jobCategoryId,
         );
-        if (job) job.category = jobCategory;
+        if (job != null) job.category = jobCategory;
         return jobCategory;
       }
     }, 'Job Category not found');
 
     await handleForeignKeyNotFound(async () => {
-      if (dto.managerId) {
+      if (dto.managerId != null) {
         const manager = await this.contactService.findOneById(dto.managerId);
-        if (job) job.manager = manager;
+        if (job != null) job.manager = manager;
         return manager;
       }
     }, 'Manager not found');
 
     await handleForeignKeyNotFound(async () => {
-      if (dto.staffManagerId) {
+      if (dto.staffManagerId != null) {
         const staffManager = await this.staffService.findOneById(
           dto.staffManagerId,
         );
 
-        if (job) job.staffManager = staffManager;
+        if (job != null) job.staffManager = staffManager;
 
         return staffManager;
       }
     }, 'Staff Manager not found');
 
     await handleForeignKeyNotFound(async () => {
-      if (dto.jobProfileId) {
+      if (dto.jobProfileId != null) {
         const jobProfile = await this.jobProfileService.findById(
           dto.jobProfileId,
         );
-        if (job) job.profile = jobProfile;
+        if (job != null) job.profile = jobProfile;
 
         return jobProfile;
       }
     }, 'Job Profile not found');
 
     await handleForeignKeyNotFound(async () => {
-      if (dto.schoolId) {
+      if (dto.schoolId != null) {
         const school = await this.schoolService.findById(dto.schoolId);
-        if (job) job.school = school;
+        if (job != null) job.school = school;
         return school;
       }
     }, 'School not found');
 
     if (
-      dto.postedOn &&
-      dto.expiresAt &&
+      dto.postedOn != null &&
+      dto.expiresAt != null &&
       new Date(dto.postedOn) > new Date(dto.expiresAt)
     ) {
       throw new BadRequestException(
         'Posted date cannot be after expiration date',
       );
     } else if (
-      dto.status &&
+      dto.status != null &&
       dto.status !== JobStatusEnum.PENDING &&
-      !dto.postedOn
+      dto.postedOn == null
     ) {
       throw new BadRequestException(
         'Posted date is required for non-pending jobs',
@@ -597,10 +613,16 @@ export class JobsService {
     );
     const expiringSoonDays = Number(configValue);
 
-    return configValue?.trim() &&
+    return (configValue?.trim() ?? '') !== '' &&
       Number.isSafeInteger(expiringSoonDays) &&
       expiringSoonDays >= 0
       ? expiringSoonDays
       : 7;
+  }
+
+  isJobPublicallyAvailable(job: JobEntity) {
+    if (job.schoolId != null && job.school?.verifiedAt == null) {
+      throw new NotFoundException('Job not found');
+    }
   }
 }
