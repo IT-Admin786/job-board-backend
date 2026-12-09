@@ -603,21 +603,28 @@ export class JobApplicationRepository {
     owner: EmployerJobOwner,
     jobApplicationId: string,
   ) {
-    return this.repository
-      .createQueryBuilder('jobApplication')
-      .innerJoinAndSelect('jobApplication.job', 'job')
-      .leftJoinAndSelect('jobApplication.contact', 'contact')
-      .leftJoinAndSelect('jobApplication.reviewer', 'reviewer')
-      .leftJoinAndSelect('jobApplication.resume', 'resume')
-      .leftJoinAndSelect('jobApplication.coverLetter', 'coverLetter')
-      .where('jobApplication.jobApplicationId = :jobApplicationId', {
-        jobApplicationId,
-      })
-      .andWhere(EMPLOYER_JOB_SCOPE, owner)
-      .andWhere('jobApplication.status != :draftStatus', {
-        draftStatus: JobApplicationStatusEnum.DRAFT,
-      })
-      .getOne();
+    return (
+      this.repository
+        .createQueryBuilder('jobApplication')
+        .innerJoinAndSelect('jobApplication.job', 'job')
+        .leftJoinAndSelect('jobApplication.contact', 'contact')
+        .leftJoinAndSelect('contact.employmentHistories', 'employmentHistory')
+        .leftJoinAndSelect('contact.educations', 'education')
+        .leftJoinAndSelect('jobApplication.reviewer', 'reviewer')
+        .leftJoinAndSelect('jobApplication.resume', 'resume')
+        .leftJoinAndSelect('jobApplication.coverLetter', 'coverLetter')
+        .where('jobApplication.jobApplicationId = :jobApplicationId', {
+          jobApplicationId,
+        })
+        .andWhere(EMPLOYER_JOB_SCOPE, owner)
+        .andWhere('jobApplication.status != :draftStatus', {
+          draftStatus: JobApplicationStatusEnum.DRAFT,
+        })
+        // Most recent work and education first.
+        .orderBy('employmentHistory.fromDate', 'DESC', 'NULLS LAST')
+        .addOrderBy('education.graduationDate', 'DESC', 'NULLS FIRST')
+        .getOne()
+    );
   }
 
   async findById(jobApplicationId: string, withDeleted: boolean = false) {

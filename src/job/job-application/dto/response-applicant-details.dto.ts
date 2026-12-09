@@ -1,5 +1,7 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
 
+import { ContactEducationResponseDto } from '@/auth/contact-educations/dto';
+import { ContactEmploymentHistoryResponseDto } from '@/auth/contact-employment-histories/dto';
 import { PreferredContactMethod } from '@/job/job-application/types';
 import {
   BooleanField,
@@ -48,9 +50,40 @@ export class ApplicantReviewerResponseDto {
   lastName: string | null;
 }
 
+export class ApplicantWorkExperienceResponseDto extends PickType(
+  ContactEmploymentHistoryResponseDto,
+  [
+    'contactEmploymentHistoryId',
+    'title',
+    'schoolName',
+    'employerName',
+    'employerCity',
+    'employerState',
+    'fromDate',
+    'toDate',
+    'currentlyWorking',
+    'description',
+  ] as const,
+) {}
+
+export class ApplicantEducationResponseDto extends PickType(
+  ContactEducationResponseDto,
+  [
+    'contactEducationId',
+    'educationLevel',
+    'nameOfSchool',
+    'typeOfSchool',
+    'degree',
+    'state',
+    'graduationDate',
+    'isCurrentlyPersuing',
+  ] as const,
+) {}
+
+// Fields shared by the employer and candidate application details.
 // resume/coverLetter are urls on JobApplicationResponseDto; here they are
 // the full attachment objects.
-export class ApplicantDetailsResponseDto extends OmitType(
+export class ApplicantProfileResponseDto extends OmitType(
   JobApplicationResponseDto,
   ['resume', 'coverLetter'] as const,
 ) {
@@ -59,9 +92,6 @@ export class ApplicantDetailsResponseDto extends OmitType(
 
   @StringField({ example: '9998887776', nullable: true })
   alternateMobile: string | null;
-
-  @UrlField({ example: 'https://example.com/profile.jpg', nullable: true })
-  profilePicture: string | null;
 
   // Postgres decimals are returned as strings, like ApplicantResponseDto.
   @StringField({ example: '6', nullable: true })
@@ -105,4 +135,21 @@ export class ApplicantDetailsResponseDto extends OmitType(
 
   @ApiProperty({ type: ApplicantReviewerResponseDto, nullable: true })
   reviewer: ApplicantReviewerResponseDto | null;
+}
+
+export class ApplicantContactResponseDto {
+  @UrlField({ example: 'https://example.com/profile.jpg', nullable: true })
+  profileUrl: string | null;
+
+  @ApiProperty({ type: [ApplicantWorkExperienceResponseDto], nullable: true })
+  employmentHistories: ApplicantWorkExperienceResponseDto[] | null;
+
+  @ApiProperty({ type: [ApplicantEducationResponseDto], nullable: true })
+  educations: ApplicantEducationResponseDto[] | null;
+}
+
+export class ApplicantDetailsResponseDto extends ApplicantProfileResponseDto {
+  // The applicant's contact profile; null for guest applicants.
+  @ApiProperty({ type: ApplicantContactResponseDto, nullable: true })
+  contact: ApplicantContactResponseDto | null;
 }
