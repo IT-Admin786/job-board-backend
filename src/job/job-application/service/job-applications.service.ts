@@ -328,61 +328,8 @@ export class JobApplicationsService {
       resume: jobApplication.resume ?? null,
       coverLetter: jobApplication.coverLetter ?? null,
       reviewer: jobApplication.reviewer ?? null,
-      summary: null,
-      keySkills: null,
-      availability: null,
-      workModePreference: null,
-      salaryExpectation: null,
-      address:
-        [details.city, details.state, details.country, details.postalCode]
-          .filter(Boolean)
-          .join(', ') || null,
-      workExperience: (contact?.employmentHistories ?? []).map(
-        ({
-          contactEmploymentHistoryId,
-          title,
-          schoolName,
-          employerName,
-          employerCity,
-          employerState,
-          fromDate,
-          toDate,
-          currentlyWorking,
-          description,
-        }) => ({
-          contactEmploymentHistoryId,
-          title,
-          schoolName,
-          employerName,
-          employerCity,
-          employerState,
-          fromDate,
-          toDate,
-          currentlyWorking,
-          description,
-        }),
-      ),
-      education: (contact?.educations ?? []).map(
-        ({
-          contactEducationId,
-          educationLevel,
-          nameOfSchool,
-          typeOfSchool,
-          degree,
-          state,
-          graduationDate,
-          isCurrentlyPersuing,
-        }) => ({
-          contactEducationId,
-          educationLevel,
-          nameOfSchool,
-          typeOfSchool,
-          degree,
-          state,
-          graduationDate,
-          isCurrentlyPersuing,
-        }),
-      ),
+      workExperience: contact?.employmentHistories ?? [],
+      education: contact?.educations ?? [],
     };
   }
 

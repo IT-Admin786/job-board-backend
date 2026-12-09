@@ -1316,19 +1316,13 @@ describe('JobApplicationsService', () => {
         coverLetter: null,
         reviewer: null,
         job: { jobId: JOB_ID, title: 'Special Education Teacher' },
-        summary: null,
-        keySkills: null,
-        availability: null,
-        workModePreference: null,
-        salaryExpectation: null,
-        address: null,
         workExperience: [],
         education: [],
       });
       expect(result).not.toHaveProperty('contact');
     });
 
-    it("returns the address and the contact's work experience and education", async () => {
+    it("returns the contact's work experience and education", async () => {
       const workExperience = {
         contactEmploymentHistoryId: 'history-1',
         title: 'Speech Language Pathologist',
@@ -1353,17 +1347,11 @@ describe('JobApplicationsService', () => {
       };
       jobApplicationRepository.findApplicantDetails.mockResolvedValue({
         ...jobApplication,
-        city: 'Seattle',
-        state: 'Washington',
-        country: null,
-        postalCode: '98105',
         contact: {
           contactId: 'contact-1',
           profileUrl: null,
-          employmentHistories: [
-            { ...workExperience, supervisorEmail: 'jane@school.com' },
-          ],
-          educations: [{ ...education, gpa: '3.75' }],
+          employmentHistories: [workExperience],
+          educations: [education],
         },
       } as unknown as JobApplicationEntity);
 
@@ -1372,7 +1360,6 @@ describe('JobApplicationsService', () => {
         JOB_APPLICATION_ID,
       );
 
-      expect(result.address).toBe('Seattle, Washington, 98105');
       expect(result.workExperience).toEqual([workExperience]);
       expect(result.education).toEqual([education]);
     });

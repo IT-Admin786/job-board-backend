@@ -140,38 +140,7 @@ export class ApplicantProfileResponseDto extends OmitType(
   reviewer: ApplicantReviewerResponseDto | null;
 }
 
-// Summary, key skills, availability, work mode and salary aren't captured
-// on the application yet and are returned as null.
 export class ApplicantDetailsResponseDto extends ApplicantProfileResponseDto {
-  @StringField({
-    example:
-      'Special education teacher with 6 years of experience supporting students with diverse learning needs.',
-    nullable: true,
-  })
-  summary: string | null;
-
-  @ApiProperty({
-    type: [String],
-    nullable: true,
-    example: ['IEP planning', 'Behavior management', 'ABA'],
-  })
-  keySkills: string[] | null;
-
-  @StringField({ example: 'Immediately', nullable: true })
-  availability: string | null;
-
-  @StringField({ example: 'Hybrid', nullable: true })
-  workModePreference: string | null;
-
-  @StringField({ example: '$60,000 - $70,000', nullable: true })
-  salaryExpectation: string | null;
-
-  @StringField({
-    example: 'New York, NY, United States, 10001',
-    nullable: true,
-  })
-  address: string | null;
-
   // From the applicant's contact profile; empty for guest applicants.
   @ApiProperty({ type: [ApplicantWorkExperienceResponseDto] })
   workExperience: ApplicantWorkExperienceResponseDto[];
