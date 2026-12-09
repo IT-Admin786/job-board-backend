@@ -32,36 +32,40 @@ export class ContactRepository {
   ) {}
 
   async findConflict(fields: ContactUniqueFields, ignoreId?: string) {
-    const emailCount = fields.emails?.length;
-    const mobileCount = fields.mobiles?.length;
+    const emailCount = fields.emails?.length ?? 0;
+    const mobileCount = fields.mobiles?.length ?? 0;
 
-    if (!emailCount && !mobileCount && !fields.linkedinUrl) {
+    if (
+      emailCount === 0 &&
+      mobileCount === 0 &&
+      (fields.linkedinUrl ?? '') === ''
+    ) {
       return false;
     }
 
     const queryBuilder = this.repository.createQueryBuilder('contact');
 
-    if (emailCount) {
+    if (emailCount > 0) {
       queryBuilder.leftJoin('contact.emails', 'emails');
     }
 
-    if (mobileCount) {
+    if (mobileCount > 0) {
       queryBuilder.leftJoin('contact.mobiles', 'mobiles');
     }
 
     queryBuilder.andWhere(
       new Brackets((qb) => {
-        if (emailCount) {
+        if (emailCount > 0) {
           qb.orWhere('emails.email IN (:...emails)', { emails: fields.emails });
         }
 
-        if (mobileCount) {
+        if (mobileCount > 0) {
           qb.orWhere('mobiles.mobile IN (:...mobiles)', {
             mobiles: fields.mobiles,
           });
         }
 
-        if (fields.linkedinUrl) {
+        if ((fields.linkedinUrl ?? '') !== '') {
           qb.orWhere('contact.linkedinUrl = :linkedinUrl', {
             linkedinUrl: fields.linkedinUrl,
           });
@@ -69,7 +73,7 @@ export class ContactRepository {
       }),
     );
 
-    if (ignoreId) {
+    if ((ignoreId ?? '') !== '') {
       queryBuilder.andWhere('contact.contactId != :ignoreId', { ignoreId });
     }
 
@@ -108,7 +112,7 @@ export class ContactRepository {
     queryBuilder: SelectQueryBuilder<ContactEntity>,
     dto: Omit<FindContactDto, 'page' | 'limit'>,
   ) {
-    if (dto.search) {
+    if ((dto.search ?? '') !== '') {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -123,13 +127,13 @@ export class ContactRepository {
       );
     }
 
-    if (dto.roleId) {
+    if ((dto.roleId ?? '') !== '') {
       queryBuilder.andWhere('contact.roleId = :roleId', {
         roleId: dto.roleId,
       });
     }
 
-    if (dto.gender) {
+    if (dto.gender != null) {
       queryBuilder.andWhere('contact.gender = :gender', {
         gender: dto.gender,
       });
@@ -178,6 +182,33 @@ export class ContactRepository {
     });
   }
 
+  // The contact with everything the candidate profile page shows. Soft-deleted
+  // rows of the relations are left out.
+  findProfileById(id: string) {
+    return this.repository.findOne({
+      where: {
+        contactId: id,
+      },
+      relations: {
+        emails: true,
+        mobiles: true,
+        role: true,
+        school: true,
+        addresses: true,
+        educations: true,
+        employmentHistories: true,
+        certifications: true,
+        languages: true,
+        documents: true,
+      },
+      order: {
+        educations: { graduationDate: 'DESC' },
+        employmentHistories: { fromDate: 'DESC' },
+        documents: { createdAt: 'DESC' },
+      },
+    });
+  }
+
   findByEmail(email: string) {
     return this.repository.findOne({
       where: {
@@ -220,7 +251,7 @@ export class ContactRepository {
         const newContact = manager.create(ContactEntity, dto);
         const savedContact = await manager.save(newContact);
 
-        if (onCreateEmailsAndMobiles) {
+        if (onCreateEmailsAndMobiles != null) {
           await onCreateEmailsAndMobiles(
             manager,
             savedContact,
@@ -255,15 +286,15 @@ export class ContactRepository {
       // The loaded role relation would win over a changed roleId on save.
       await manager.save(ContactEntity, { ...rest, ...dto });
 
-      const emails = emailsAndMobiles.emails || [];
-      const mobiles = emailsAndMobiles.mobiles || [];
+      const emails = emailsAndMobiles.emails ?? [];
+      const mobiles = emailsAndMobiles.mobiles ?? [];
       const newEmails: string[] = [];
       const newMobiles: string[] = [];
       const removingEmailsId: string[] = [];
       const removingMobilesId: string[] = [];
 
-      if (emails.length) {
-        const currentEmails = contactEmails || [];
+      if (emails.length > 0) {
+        const currentEmails = contactEmails ?? [];
 
         const existingEmails: Set<string> = new Set();
 
@@ -284,8 +315,8 @@ export class ContactRepository {
         }
       }
 
-      if (mobiles.length) {
-        const currentMobiles = contactMobiles || [];
+      if (mobiles.length > 0) {
+        const currentMobiles = contactMobiles ?? [];
 
         const existingMobiles: Set<string> = new Set();
 
@@ -307,8 +338,8 @@ export class ContactRepository {
       }
 
       if (
-        (removingEmailsId.length || removingMobilesId.length) &&
-        onRemoveEmailsAndMobiles
+        (removingEmailsId.length > 0 || removingMobilesId.length > 0) &&
+        onRemoveEmailsAndMobiles != null
       ) {
         await onRemoveEmailsAndMobiles(manager, {
           emailIds: removingEmailsId,
@@ -316,7 +347,10 @@ export class ContactRepository {
         });
       }
 
-      if ((newEmails.length || newMobiles.length) && onCreateEmailsAndMobiles) {
+      if (
+        (newEmails.length > 0 || newMobiles.length > 0) &&
+        onCreateEmailsAndMobiles != null
+      ) {
         await onCreateEmailsAndMobiles(manager, contact, {
           emails: newEmails,
           mobiles: newMobiles,

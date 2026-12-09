@@ -1,8 +1,13 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { ConflictException } from '@nestjs/common';
+import {
+  ConflictException,
+  ForbiddenException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
 
+import { UpdateCandidateProfileDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import { EmailsService } from '@/auth/emails/service';
@@ -193,6 +198,174 @@ describe('ContactsService', () => {
       ).rejects.toThrow(ConflictException);
 
       expect(repository.create).not.toHaveBeenCalled();
+    });
+  });
+  describe('Candidate profile', () => {
+    const candidateRole = { name: 'candidate' } as RoleEntity;
+    const employerRole = { name: 'employer' } as RoleEntity;
+
+    const candidate = () =>
+      ({
+        contactId: 'contact-1',
+        firstName: 'John',
+        lastName: 'Doe',
+        role: candidateRole,
+        emails: [],
+        mobiles: [],
+      }) as unknown as ContactEntity;
+
+    describe('findCandidateProfile', () => {
+      it('returns the profile with its relations', async () => {
+        const profile = {
+          ...candidate(),
+          educations: [],
+          employmentHistories: [],
+        } as unknown as ContactEntity;
+        repository.findProfileById.mockResolvedValue(profile);
+
+        await expect(service.findCandidateProfile('contact-1')).resolves.toBe(
+          profile,
+        );
+        expect(repository.findProfileById).toHaveBeenCalledWith('contact-1');
+      });
+
+      it('throws when the contact is missing', async () => {
+        repository.findProfileById.mockResolvedValue(null);
+
+        await expect(service.findCandidateProfile('contact-1')).rejects.toThrow(
+          NotFoundException,
+        );
+      });
+
+      it('rejects an employer', async () => {
+        repository.findProfileById.mockResolvedValue({
+          ...candidate(),
+          role: employerRole,
+        });
+
+        await expect(service.findCandidateProfile('contact-1')).rejects.toThrow(
+          ForbiddenException,
+        );
+      });
+    });
+
+    describe('updateCandidateProfile', () => {
+      beforeEach(() => {
+        repository.findProfileById.mockResolvedValue(candidate());
+      });
+
+      it('updates only the fields sent', async () => {
+        const contact = candidate();
+        repository.findOneById.mockResolvedValue(contact);
+
+        await service.updateCandidateProfile('contact-1', {
+          firstName: 'Jane',
+          bio: 'SPED teacher',
+        });
+
+        expect(repository.update).toHaveBeenCalledWith(
+          contact,
+          { firstName: 'Jane', bio: 'SPED teacher' },
+          { mobiles: undefined },
+          expect.any(Object),
+        );
+      });
+
+      it('replaces the mobile when one is sent', async () => {
+        const contact = candidate();
+        repository.findOneById.mockResolvedValue(contact);
+
+        await service.updateCandidateProfile('contact-1', {
+          mobile: '5551234567',
+        });
+
+        expect(repository.findConflict).toHaveBeenCalledWith(
+          { mobiles: ['5551234567'], linkedinUrl: undefined },
+          'contact-1',
+        );
+        expect(repository.update).toHaveBeenCalledWith(
+          contact,
+          {},
+          { mobiles: ['5551234567'] },
+          expect.any(Object),
+        );
+      });
+
+      it('clears a nullable field sent as null', async () => {
+        const contact = candidate();
+        repository.findOneById.mockResolvedValue(contact);
+
+        await service.updateCandidateProfile('contact-1', {
+          lastName: null,
+        } as unknown as UpdateCandidateProfileDto);
+
+        expect(repository.update).toHaveBeenCalledWith(
+          contact,
+          { lastName: null },
+          { mobiles: undefined },
+          expect.any(Object),
+        );
+      });
+
+      it('returns the updated profile', async () => {
+        const profile = candidate();
+        repository.findOneById.mockResolvedValue(candidate());
+        repository.findProfileById.mockResolvedValue(profile);
+
+        await expect(
+          service.updateCandidateProfile('contact-1', { firstName: 'Jane' }),
+        ).resolves.toBe(profile);
+      });
+
+      it('only updates the given contact', async () => {
+        repository.findOneById.mockResolvedValue(candidate());
+
+        await service.updateCandidateProfile('contact-1', {
+          firstName: 'Jane',
+        });
+
+        expect(repository.findOneById).toHaveBeenCalledWith(
+          'contact-1',
+          undefined,
+        );
+        expect(repository.findConflict).toHaveBeenCalledWith(
+          expect.any(Object),
+          'contact-1',
+        );
+      });
+
+      it('throws when the contact is missing', async () => {
+        repository.findOneById.mockResolvedValue(null);
+
+        await expect(
+          service.updateCandidateProfile('contact-1', { firstName: 'Jane' }),
+        ).rejects.toThrow(NotFoundException);
+        expect(repository.update).not.toHaveBeenCalled();
+      });
+
+      it('rejects an employer', async () => {
+        repository.findOneById.mockResolvedValue({
+          ...candidate(),
+          role: employerRole,
+        });
+
+        await expect(
+          service.updateCandidateProfile('contact-1', { firstName: 'Jane' }),
+        ).rejects.toThrow(ForbiddenException);
+        expect(repository.update).not.toHaveBeenCalled();
+      });
+
+      it('rejects a LinkedIn URL or mobile owned by another contact', async () => {
+        repository.findOneById.mockResolvedValue(candidate());
+        repository.findConflict.mockResolvedValue(true);
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {
+            linkedinUrl: 'https://linkedin.com/in/someone-else',
+          }),
+        ).rejects.toThrow(ConflictException);
+        expect(repository.update).not.toHaveBeenCalled();
+      });
     });
   });
 });

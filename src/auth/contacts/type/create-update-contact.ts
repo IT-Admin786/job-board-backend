@@ -11,6 +11,8 @@ export type ContactCreate = Omit<
   lastName?: string | null;
   schoolId?: string | null;
   unverifiedSchoolName?: string | null;
+  websiteUrl?: string | null;
+  creditsBeyondDegree?: number | null;
   passwordHash: string | null;
   deactivatedAt: Date | null;
   dndAt?: Date | null;

@@ -6,3 +6,5 @@ export * from './resume-contact-fields.dto';
 export * from './save-employer-account.dto';
 export * from './update-employer-account.dto';
 export * from './signup-contact.dto';
+export * from './update-candidate-profile.dto';
+export * from './response-candidate-profile.dto';
