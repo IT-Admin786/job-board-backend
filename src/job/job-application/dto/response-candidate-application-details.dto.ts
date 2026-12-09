@@ -83,7 +83,7 @@ export class CandidateApplicationTimelineStepResponseDto extends PickType(
 
 export class CandidateApplicationDetailsResponseDto extends OmitType(
   ApplicantProfileResponseDto,
-  ['job', 'reviewer', 'profilePicture', 'resume', 'coverLetter'] as const,
+  ['job', 'reviewer', 'resume', 'coverLetter'] as const,
 ) {
   @ApiProperty({
     type: CandidateApplicationAttachmentResponseDto,

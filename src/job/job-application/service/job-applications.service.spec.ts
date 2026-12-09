@@ -1289,7 +1289,7 @@ describe('JobApplicationsService', () => {
       job: { jobId: JOB_ID, title: 'Special Education Teacher' },
     } as unknown as JobApplicationEntity;
 
-    it("queries within the employer's jobs and flattens the profile picture", async () => {
+    it("queries within the employer's jobs and returns the application with its contact", async () => {
       jobApplicationRepository.findApplicantDetails.mockResolvedValue(
         jobApplication,
       );
@@ -1305,77 +1305,7 @@ describe('JobApplicationsService', () => {
         { schoolId: 'school-1', managerId: 'contact-1' },
         JOB_APPLICATION_ID,
       );
-      expect(result).toEqual({
-        jobApplicationId: JOB_APPLICATION_ID,
-        jobId: JOB_ID,
-        firstName: 'Irshad',
-        yearsOfExperience: '4.5',
-        status: JobApplicationStatusEnum.APPLIED,
-        profilePicture: 'https://example.com/p.jpg',
-        resume,
-        coverLetter: null,
-        reviewer: null,
-        job: { jobId: JOB_ID, title: 'Special Education Teacher' },
-        workExperience: [],
-        education: [],
-      });
-      expect(result).not.toHaveProperty('contact');
-    });
-
-    it("returns the contact's work experience and education", async () => {
-      const workExperience = {
-        contactEmploymentHistoryId: 'history-1',
-        title: 'Speech Language Pathologist',
-        schoolName: 'Bothell High School',
-        employerName: 'Northshore School District',
-        employerCity: 'Bothell',
-        employerState: 'Washington',
-        fromDate: '2025-08-15',
-        toDate: null,
-        currentlyWorking: true,
-        description: 'Conduct speech and language assessments.',
-      };
-      const education = {
-        contactEducationId: 'education-1',
-        educationLevel: 'Graduate',
-        nameOfSchool: 'University of Washington',
-        typeOfSchool: 'Public University',
-        degree: 'M.S. Speech and Hearing Sciences',
-        state: 'Washington',
-        graduationDate: '2025-05-20',
-        isCurrentlyPersuing: false,
-      };
-      jobApplicationRepository.findApplicantDetails.mockResolvedValue({
-        ...jobApplication,
-        contact: {
-          contactId: 'contact-1',
-          profileUrl: null,
-          employmentHistories: [workExperience],
-          educations: [education],
-        },
-      } as unknown as JobApplicationEntity);
-
-      const result = await service.findApplicantDetails(
-        employer,
-        JOB_APPLICATION_ID,
-      );
-
-      expect(result.workExperience).toEqual([workExperience]);
-      expect(result.education).toEqual([education]);
-    });
-
-    it('returns a null profile picture when the applicant has no contact', async () => {
-      jobApplicationRepository.findApplicantDetails.mockResolvedValue({
-        ...jobApplication,
-        contact: null,
-      });
-
-      const result = await service.findApplicantDetails(
-        employer,
-        JOB_APPLICATION_ID,
-      );
-
-      expect(result.profilePicture).toBeNull();
+      expect(result).toBe(jobApplication);
     });
 
     it("throws NotFoundException when the application is not for the employer's jobs", async () => {

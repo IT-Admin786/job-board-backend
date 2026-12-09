@@ -93,9 +93,6 @@ export class ApplicantProfileResponseDto extends OmitType(
   @StringField({ example: '9998887776', nullable: true })
   alternateMobile: string | null;
 
-  @UrlField({ example: 'https://example.com/profile.jpg', nullable: true })
-  profilePicture: string | null;
-
   // Postgres decimals are returned as strings, like ApplicantResponseDto.
   @StringField({ example: '6', nullable: true })
   yearsOfExperience: string | null;
@@ -140,12 +137,19 @@ export class ApplicantProfileResponseDto extends OmitType(
   reviewer: ApplicantReviewerResponseDto | null;
 }
 
-export class ApplicantDetailsResponseDto extends ApplicantProfileResponseDto {
-  // From the applicant's contact profile; empty for guest applicants.
-  @ApiProperty({ type: [ApplicantWorkExperienceResponseDto] })
-  workExperience: ApplicantWorkExperienceResponseDto[];
+export class ApplicantContactResponseDto {
+  @UrlField({ example: 'https://example.com/profile.jpg', nullable: true })
+  profileUrl: string | null;
 
-  // From the applicant's contact profile; empty for guest applicants.
-  @ApiProperty({ type: [ApplicantEducationResponseDto] })
-  education: ApplicantEducationResponseDto[];
+  @ApiProperty({ type: [ApplicantWorkExperienceResponseDto], nullable: true })
+  employmentHistories: ApplicantWorkExperienceResponseDto[] | null;
+
+  @ApiProperty({ type: [ApplicantEducationResponseDto], nullable: true })
+  educations: ApplicantEducationResponseDto[] | null;
+}
+
+export class ApplicantDetailsResponseDto extends ApplicantProfileResponseDto {
+  // The applicant's contact profile; null for guest applicants.
+  @ApiProperty({ type: ApplicantContactResponseDto, nullable: true })
+  contact: ApplicantContactResponseDto | null;
 }

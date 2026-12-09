@@ -19,12 +19,7 @@ export interface CandidateApplicationStatusCountRow {
   count: string;
 }
 
-export type CandidateApplicationDetails = Omit<
-  JobApplicationEntity,
-  'yearsOfExperience'
-> & {
-  // Postgres decimals are returned as strings.
-  yearsOfExperience: string | null;
+export type CandidateApplicationDetails = JobApplicationEntity & {
   screeningQuestions: JobScreeningQuestionEntity[];
   timeline: JobApplicationActivityEntity[];
 };
