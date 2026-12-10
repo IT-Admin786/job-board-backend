@@ -22,6 +22,10 @@ export function IsOptionalNonNullable() {
   return applyDecorators(ValidateIf((_object, value) => value !== undefined));
 }
 
+export function IsOptionalNullable() {
+  return applyDecorators(ValidateIf((_object, value) => value !== null));
+}
+
 export function IsSlug(options?: ValidationOptions) {
   const message = (args: ValidationArguments) => {
     return `${args.property} must be a valid slug`;

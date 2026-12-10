@@ -4,12 +4,16 @@ import {
   ApiPropertyOptional,
   ApiPropertyOptions,
 } from '@nestjs/swagger';
+import { IsOptional } from 'class-validator';
 import { format, isValid, parse, parseISO } from 'date-fns';
 import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { env } from '@/env';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
-import { IsOptionalNonNullable } from '@/shared/decorators/swagger/validation';
+import {
+  IsOptionalNonNullable,
+  IsOptionalNullable,
+} from '@/shared/decorators/swagger/validation';
 import { BaseAddressFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
 import { BooleanStatusEnum, FieldOptions, PointType } from '@/shared/types';
@@ -19,13 +23,24 @@ export function getOptionalDecorators(
   propertyOptions?: ApiPropertyOptions,
 ) {
   const decorators: PropertyDecorator[] = [];
+  const isOptional = optional === true;
+  const isNullable = propertyOptions?.nullable !== true;
+  const isNullish = isOptional && isNullable;
 
-  if (optional === true) {
+  if (isOptional) {
     decorators.push(ApiPropertyOptional(propertyOptions));
-    decorators.push(IsOptionalNonNullable());
   } else {
     decorators.push(ApiProperty(propertyOptions));
   }
+
+  if (isNullish) {
+    decorators.push(IsOptional());
+  } else if (isNullable) {
+    decorators.push(IsOptionalNullable());
+  } else if (isOptional) {
+    decorators.push(IsOptionalNonNullable());
+  }
+
   return decorators;
 }
 

@@ -43,6 +43,7 @@ export class CreateContactCertificationDto {
     description: 'expiration date',
     example: '2025-05-30',
     optional: true,
+    nullable: true,
   })
   expirationDate?: string | null;
 
@@ -50,6 +51,7 @@ export class CreateContactCertificationDto {
     description: 'whether the certification never expires',
     example: false,
     optional: true,
+    nullable: true,
   })
   doesNotExpire?: boolean | null;
 
@@ -57,6 +59,7 @@ export class CreateContactCertificationDto {
     description: 'address of the issuing authority',
     example: 'New York, USA',
     optional: true,
+    nullable: true,
   })
   address?: string | null;
 }
