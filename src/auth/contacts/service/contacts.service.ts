@@ -261,7 +261,7 @@ export class ContactsService {
     }
 
     const role = await this.rolesService.findOrCreateEmployerRole();
-    await this.contactRepository.update(contact, { roleId: role.roleId });
+    await this.contactRepository.assignNewRole(contact, role);
   }
 
   // Null when the contact is missing, deleted or deactivated.

@@ -1,6 +1,7 @@
 import { applyDecorators } from '@nestjs/common';
 import {
   Matches,
+  ValidateIf,
   ValidationArguments,
   ValidationOptions,
 } from 'class-validator';
@@ -15,6 +16,10 @@ import {
 
 export function IsAlpha(options?: ValidationOptions) {
   return applyDecorators(Matches(onlyAlpha, options));
+}
+
+export function IsOptionalNonNullable() {
+  return applyDecorators(ValidateIf((_object, value) => value !== undefined));
 }
 
 export function IsSlug(options?: ValidationOptions) {

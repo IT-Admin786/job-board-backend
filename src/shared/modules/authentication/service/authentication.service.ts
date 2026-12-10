@@ -86,8 +86,10 @@ type SessionRefreshTokenPayload = RefreshTokenPayload & {
 
 // A link token's claims as decoded, before they are checked. They are typed
 // loosely on purpose: a signed token can still carry any value.
+// Claim values are unknown until checked: a correctly signed token can still
+// carry a non-string claim (e.g. email: false).
 type UncheckedLinkTokenPayload = Partial<
-  Record<'sub' | 'email' | 'purpose' | 'jti', string>
+  Record<'sub' | 'email' | 'purpose' | 'jti', unknown>
 >;
 
 const OAUTH_PROVIDER_NAMES: Partial<Record<OauthProviderEnum, string>> = {
@@ -1142,10 +1144,11 @@ export class AuthService {
     await this.sessionsService.update(session.sessionId, { revoked: true });
   }
 
-  // For strings that come from outside (env, JWT payloads, OAuth profiles),
-  // where missing and empty both mean "not set".
-  private hasText(value: string | null | undefined): value is string {
-    return value != null && value !== '';
+  // For values that come from outside (env, JWT payloads, OAuth profiles):
+  // only a non-empty string counts as set. Checks the runtime type, so a
+  // non-string claim (false, 0, an object) is rejected too.
+  private hasText(value: unknown): value is string {
+    return typeof value === 'string' && value.length > 0;
   }
 
   private createTokenId() {
