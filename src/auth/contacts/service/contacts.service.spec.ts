@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
+import { EntityManager } from 'typeorm';
 
 import { UpdateCandidateProfileDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -21,6 +22,7 @@ describe('ContactsService', () => {
   let service: ContactsService;
   let repository: DeepMocked<ContactRepository>;
   let rolesService: DeepMocked<RolesService>;
+  let mobileNumbersService: DeepMocked<MobileNumbersService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -43,6 +45,7 @@ describe('ContactsService', () => {
     service = module.get<ContactsService>(ContactsService);
     repository = module.get(ContactRepository);
     rolesService = module.get(RolesService);
+    mobileNumbersService = module.get(MobileNumbersService);
     repository.findConflict.mockResolvedValue(false);
   });
 
@@ -293,6 +296,48 @@ describe('ContactsService', () => {
           { mobiles: ['5551234567'] },
           expect.any(Object),
         );
+      });
+
+      describe('mobile replacement callback', () => {
+        const manager = createMock<EntityManager>();
+        const changes = {
+          added: { emails: [], mobiles: ['5551234567'] },
+          removedIds: { emailIds: [], mobileIds: ['mobile-old'] },
+        };
+
+        // The callback updateCandidateProfile() passes to repository.update().
+        const captureCallback = async () => {
+          const contact = candidate();
+          repository.findOneWithRoleById.mockResolvedValue(contact);
+
+          await service.updateCandidateProfile('contact-1', {
+            mobile: '5551234567',
+          });
+
+          const [, , , options] = repository.update.mock.calls[0];
+          return { contact, callback: options!.onReplaceEmailsAndMobiles! };
+        };
+
+        it('replaces the mobiles in the given transaction', async () => {
+          const { contact, callback } = await captureCallback();
+
+          await callback(manager, contact, changes);
+
+          expect(mobileNumbersService.replaceForContact).toHaveBeenCalledWith(
+            'contact-1',
+            ['mobile-old'],
+            ['5551234567'],
+            manager,
+          );
+        });
+
+        it('propagates a failed replacement', async () => {
+          const { contact, callback } = await captureCallback();
+          const error = new Error('replace failed');
+          mobileNumbersService.replaceForContact.mockRejectedValue(error);
+
+          await expect(callback(manager, contact, changes)).rejects.toBe(error);
+        });
       });
 
       it('clears a nullable field sent as null', async () => {

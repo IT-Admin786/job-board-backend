@@ -98,4 +98,80 @@ describe('MobileNumbersService', () => {
       expect(repository.makePrimary).toHaveBeenCalledWith(mobileNumber);
     });
   });
+
+  describe('replaceForContact', () => {
+    // Every repository call the replacement makes, in order.
+    const callOrder = () =>
+      [
+        ...repository.deleteMany.mock.invocationCallOrder.map((n) => [
+          n,
+          'delete',
+        ]),
+        ...repository.createMany.mock.invocationCallOrder.map((n) => [
+          n,
+          'create',
+        ]),
+        ...repository.syncPrimary.mock.invocationCallOrder.map((n) => [
+          n,
+          'sync',
+        ]),
+      ]
+        .sort(([a], [b]) => (a as number) - (b as number))
+        .map(([, name]) => name);
+
+    it('removes the given mobiles, then syncs the primary', async () => {
+      await service.replaceForContact('contact-1', ['mobile-1'], [], manager);
+
+      expect(repository.deleteMany).toHaveBeenCalledWith(['mobile-1'], manager);
+      expect(repository.createMany).not.toHaveBeenCalled();
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-1'],
+        manager,
+      );
+      expect(callOrder()).toEqual(['delete', 'sync']);
+    });
+
+    it('adds the new mobiles unverified, then syncs the primary', async () => {
+      await service.replaceForContact('contact-1', [], ['4155550101'], manager);
+
+      expect(repository.deleteMany).not.toHaveBeenCalled();
+      expect(repository.createMany).toHaveBeenCalledWith(
+        [
+          {
+            contactId: 'contact-1',
+            mobile: '4155550101',
+            verifiedAt: null,
+            isPrimary: false,
+          },
+        ],
+        manager,
+      );
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-1'],
+        manager,
+      );
+      expect(callOrder()).toEqual(['create', 'sync']);
+    });
+
+    it('removes, adds and syncs the primary once, all with the manager', async () => {
+      await service.replaceForContact(
+        'contact-1',
+        ['mobile-1'],
+        ['4155550101'],
+        manager,
+      );
+
+      expect(repository.deleteMany).toHaveBeenCalledWith(['mobile-1'], manager);
+      expect(repository.createMany).toHaveBeenCalledWith(
+        [expect.objectContaining({ mobile: '4155550101' })],
+        manager,
+      );
+      expect(repository.syncPrimary).toHaveBeenCalledTimes(1);
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-1'],
+        manager,
+      );
+      expect(callOrder()).toEqual(['delete', 'create', 'sync']);
+    });
+  });
 });
