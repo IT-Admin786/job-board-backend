@@ -7,7 +7,7 @@ import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
   {
-    ignores: ['eslint.config.mjs'],
+    ignores: ['eslint.config.mjs', 'dist/**', 'coverage/**'],
   },
   eslint.configs.recommended,
   ...tseslint.configs.recommendedTypeChecked,
@@ -28,17 +28,49 @@ export default tseslint.config(
   {
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
-      '@typescript-eslint/no-floating-promises': 'error',
-      '@typescript-eslint/no-misused-promises': 'error',
-      '@typescript-eslint/no-unsafe-argument': 'error',
+
+      "@typescript-eslint/no-non-null-assertion": "error",
+      "@typescript-eslint/ban-ts-comment": ["error", { "ts-expect-error": "allow-with-description" }],
+
+      "@typescript-eslint/only-throw-error": "error",
+      '@typescript-eslint/switch-exhaustiveness-check': 'error',
+      "@typescript-eslint/prefer-nullish-coalescing": "error",
+      "@typescript-eslint/no-unnecessary-condition": "error",
       "@typescript-eslint/strict-boolean-expressions": [
-      "error",
-      {
-        "allowString": false,
-        "allowNumber": false,
-        "allowNullableObject": false
-      }
-    ],
+        "error",
+        {
+          "allowString": false,
+          "allowNumber": false,
+          "allowNullableObject": false
+        }
+      ],
+      "eqeqeq": ["error", "always", { null: "ignore" }],
+      "array-callback-return": "error",
+      "no-self-compare": "error",
+      "no-template-curly-in-string": "error",
+      "no-unreachable-loop": "error",
+      "no-constructor-return": "error",
+      "default-case-last": "error",
+      "radix": "error",
+
+
+      '@typescript-eslint/no-unused-vars': [
+        'error',
+        {
+          argsIgnorePattern: '^_',
+          varsIgnorePattern: '^_',
+          caughtErrorsIgnorePattern: '^_',
+        },
+      ],
+      "@typescript-eslint/no-shadow": "error",
+      "no-param-reassign": ["error", { props: false }],
+      "curly": ["error", "all"],
+      "no-console": ["warn", { allow: ["warn", "error"] }],
+
+      "complexity": ["warn", 15],
+      "max-depth": ["warn", 4],
+
+      'prettier/prettier': ['error', { endOfLine: 'auto' }],
       'no-restricted-imports': [
         'error',
         {
@@ -50,21 +82,12 @@ export default tseslint.config(
           ],
         },
       ],
-      '@typescript-eslint/no-unused-vars': [
-        'error',
-        {
-          argsIgnorePattern: '^_',
-          varsIgnorePattern: '^_',
-          caughtErrorsIgnorePattern: '^_',
-        },
-      ],
-      'prettier/prettier': ['error', { endOfLine: 'auto' }],
     },
   },
   {
     // jest/unbound-method extends the typescript-eslint rule to allow passing
     // mocked methods to expect(), e.g. expect(repo.findById).
-    files: ['**/*.spec.ts'],
+    files: ['**/*.spec.ts', '**/*.e2e-spec.ts'],
     plugins: { jest: eslintPluginJest },
     rules: {
       '@typescript-eslint/unbound-method': 'off',

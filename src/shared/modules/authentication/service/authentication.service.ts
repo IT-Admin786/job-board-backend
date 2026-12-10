@@ -77,6 +77,19 @@ const INVALID_PASSWORD_RESET_LINK =
 // Subjects whose tokens are backed by a row in auth.sessions.
 type SessionSubject = AuthSubjectEnum.CONTACT | AuthSubjectEnum.EMPLOYER;
 
+// A session refresh token always carries sid and jti (see
+// verifySessionRefreshToken()).
+type SessionRefreshTokenPayload = RefreshTokenPayload & {
+  sid: string;
+  jti: string;
+};
+
+// A link token's claims as decoded, before they are checked. They are typed
+// loosely on purpose: a signed token can still carry any value.
+type UncheckedLinkTokenPayload = Partial<
+  Record<'sub' | 'email' | 'purpose' | 'jti', string>
+>;
+
 const OAUTH_PROVIDER_NAMES: Partial<Record<OauthProviderEnum, string>> = {
   [OauthProviderEnum.GOOGLE]: 'Google',
   [OauthProviderEnum.LINKEDIN]: 'LinkedIn',
@@ -101,7 +114,7 @@ export class AuthService {
   async staffLogin(dto: LoginDto): Promise<AuthTokens> {
     const staff = await this.staffsService.findOneByEmailForAuth(dto.email);
 
-    if (!staff) {
+    if (staff === null) {
       throw new UnauthorizedException(INVALID_CREDENTIALS);
     }
 
@@ -137,7 +150,7 @@ export class AuthService {
 
     const staff = await this.staffsService.findOneByIdForAuth(payload.sub);
 
-    if (!staff) {
+    if (staff === null) {
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
     }
 
@@ -195,16 +208,16 @@ export class AuthService {
     const payload = await this.verifyEmailVerificationToken(dto.token);
 
     const contact = await this.contactsService.findOneByIdForAuth(payload.sub);
-    if (!contact || contact.deactivatedAt !== null) {
+    if (contact === null || contact.deactivatedAt !== null) {
       throw new BadRequestException(INVALID_VERIFICATION_LINK);
     }
 
     const email = this.findContactEmail(contact, payload.email);
-    if (!email) {
+    if (email === undefined) {
       throw new BadRequestException(INVALID_VERIFICATION_LINK);
     }
 
-    if (email.verifiedAt) {
+    if (email.verifiedAt !== null) {
       throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
     }
 
@@ -228,15 +241,16 @@ export class AuthService {
     dto: ResendEmailVerificationDto,
   ) {
     const contact = await this.contactsService.findOneByIdForAuth(contactId);
-    const email = contact && this.findContactEmail(contact, dto.email);
+    const email =
+      contact === null ? undefined : this.findContactEmail(contact, dto.email);
 
-    if (!contact || !email) {
+    if (contact === null || email === undefined) {
       throw new BadRequestException(
         'This email does not belong to your account',
       );
     }
 
-    if (email.verifiedAt) {
+    if (email.verifiedAt !== null) {
       throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
     }
 
@@ -255,7 +269,7 @@ export class AuthService {
   async contactEmailLogin(dto: EmailLoginDto) {
     const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
 
-    if (!contact || contact.deactivatedAt !== null) {
+    if (contact === null || contact.deactivatedAt !== null) {
       return;
     }
 
@@ -276,9 +290,14 @@ export class AuthService {
   // invalidated after MAX_OTP_ATTEMPTS wrong guesses.
   async contactVerifyEmailLogin(dto: VerifyEmailLoginDto): Promise<AuthTokens> {
     const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
-    const email = contact && this.findContactEmail(contact, dto.email);
+    const email =
+      contact === null ? undefined : this.findContactEmail(contact, dto.email);
 
-    if (!contact || !email || contact.deactivatedAt !== null) {
+    if (
+      contact === null ||
+      email === undefined ||
+      contact.deactivatedAt !== null
+    ) {
       throw new BadRequestException(INCORRECT_OTP);
     }
 
@@ -289,7 +308,7 @@ export class AuthService {
       dto.otp,
     );
 
-    if (!email.verifiedAt) {
+    if (email.verifiedAt === null) {
       await this.emailService.update(email.emailId, { verified: true });
     }
 
@@ -310,9 +329,14 @@ export class AuthService {
     const config = await this.getPasswordResetConfig();
 
     const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
-    const email = contact && this.findContactEmail(contact, dto.email);
+    const email =
+      contact === null ? undefined : this.findContactEmail(contact, dto.email);
 
-    if (!contact || !email || contact.deactivatedAt !== null) {
+    if (
+      contact === null ||
+      email === undefined ||
+      contact.deactivatedAt !== null
+    ) {
       return;
     }
 
@@ -343,12 +367,12 @@ export class AuthService {
     const payload = await this.verifyPasswordResetToken(dto.token);
 
     const contact = await this.contactsService.findOneByIdForAuth(payload.sub);
-    if (!contact || contact.deactivatedAt !== null) {
+    if (contact === null || contact.deactivatedAt !== null) {
       throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
     }
 
     const email = this.findContactEmail(contact, payload.email);
-    if (!email) {
+    if (email === undefined) {
       throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
     }
 
@@ -362,7 +386,7 @@ export class AuthService {
 
     await this.contactsService.updatePassword(contact.contactId, dto.password);
 
-    if (!email.verifiedAt) {
+    if (email.verifiedAt === null) {
       await this.emailService.update(email.emailId, { verified: true });
     }
 
@@ -390,7 +414,7 @@ export class AuthService {
   async employerEmailLogin(dto: EmailLoginDto) {
     const contact = await this.contactsService.findByEmail(dto.email);
 
-    if (!contact) {
+    if (contact === null) {
       return;
     }
 
@@ -412,7 +436,7 @@ export class AuthService {
   async verifyEmailLoginOtp(dto: VerifyEmailLoginDto) {
     const contact = await this.contactsService.findByEmail(dto.email);
 
-    if (!contact) {
+    if (contact === null) {
       throw new BadRequestException(INCORRECT_OTP);
     }
 
@@ -438,7 +462,7 @@ export class AuthService {
     const { contactId } = await this.verifyContactPassword(dto);
     const contact = await this.contactsService.findOneByIdForAuth(contactId);
 
-    if (!contact || !this.contactsService.isEmployer(contact)) {
+    if (contact === null || !this.contactsService.isEmployer(contact)) {
       throw new UnauthorizedException(NOT_AN_EMPLOYER);
     }
 
@@ -477,7 +501,7 @@ export class AuthService {
 
     let contactId = linkedAccount?.contactId;
 
-    if (!contactId) {
+    if (contactId === undefined) {
       const contact = await this.findOrCreateOauthContact(
         provider,
         profile,
@@ -494,7 +518,7 @@ export class AuthService {
 
     const contact = await this.contactsService.findOneByIdForAuth(contactId);
 
-    if (!contact) {
+    if (contact === null) {
       throw new UnauthorizedException('This account is not active');
     }
 
@@ -502,7 +526,8 @@ export class AuthService {
       throw new UnauthorizedException(ACCOUNT_DEACTIVATED);
     }
 
-    if (!contact.roleId && subject === AuthSubjectEnum.EMPLOYER) {
+    // No-op when the contact already has the employer role.
+    if (subject === AuthSubjectEnum.EMPLOYER) {
       await this.contactsService.assignEmployerRole(contact);
     }
 
@@ -544,7 +569,7 @@ export class AuthService {
     );
 
     return (
-      !!lastToken &&
+      lastToken !== null &&
       new Date() < addMinutes(lastToken.createdAt, OTP_RESEND_COOLDOWN_MINUTES)
     );
   }
@@ -576,7 +601,7 @@ export class AuthService {
       purpose,
     );
 
-    if (!verificationToken) {
+    if (verificationToken === null) {
       throw new BadRequestException(INCORRECT_OTP);
     }
 
@@ -707,35 +732,39 @@ export class AuthService {
     token: string,
   ): Promise<EmailVerificationTokenPayload> {
     const { secret } = this.getEmailVerificationConfig();
-    let payload: EmailVerificationTokenPayload;
+    let payload: UncheckedLinkTokenPayload;
 
     try {
-      payload =
-        await this.jwtService.verifyAsync<EmailVerificationTokenPayload>(
-          token,
-          { secret },
-        );
+      payload = await this.jwtService.verifyAsync<UncheckedLinkTokenPayload>(
+        token,
+        { secret },
+      );
     } catch {
       throw new BadRequestException(INVALID_VERIFICATION_LINK);
     }
 
     if (
       payload.purpose !== VerificationTokenPurposeEnum.EMAIL_VERIFICATION ||
-      !payload.sub ||
-      !payload.email ||
-      !payload.jti
+      !this.hasText(payload.sub) ||
+      !this.hasText(payload.email) ||
+      !this.hasText(payload.jti)
     ) {
       throw new BadRequestException(INVALID_VERIFICATION_LINK);
     }
 
-    return payload;
+    return {
+      sub: payload.sub,
+      email: payload.email,
+      purpose: VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
+      jti: payload.jti,
+    };
   }
 
   private getEmailVerificationConfig() {
     const secret = env.EMAIL_VERIFICATION_SECRET;
     const url = env.CANDIDATE_VERIFY_EMAIL_URL;
 
-    if (!secret || !url) {
+    if (!this.hasText(secret) || !this.hasText(url)) {
       this.logger.error(
         'Set EMAIL_VERIFICATION_SECRET and CANDIDATE_VERIFY_EMAIL_URL to send and verify email verification links',
       );
@@ -790,10 +819,10 @@ export class AuthService {
     token: string,
   ): Promise<PasswordResetTokenPayload> {
     const { secret } = this.getPasswordResetSecrets();
-    let payload: PasswordResetTokenPayload;
+    let payload: UncheckedLinkTokenPayload;
 
     try {
-      payload = await this.jwtService.verifyAsync<PasswordResetTokenPayload>(
+      payload = await this.jwtService.verifyAsync<UncheckedLinkTokenPayload>(
         token,
         { secret },
       );
@@ -803,14 +832,19 @@ export class AuthService {
 
     if (
       payload.purpose !== VerificationTokenPurposeEnum.PASSWORD_RESET ||
-      !payload.sub ||
-      !payload.email ||
-      !payload.jti
+      !this.hasText(payload.sub) ||
+      !this.hasText(payload.email) ||
+      !this.hasText(payload.jti)
     ) {
       throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
     }
 
-    return payload;
+    return {
+      sub: payload.sub,
+      email: payload.email,
+      purpose: VerificationTokenPurposeEnum.PASSWORD_RESET,
+      jti: payload.jti,
+    };
   }
 
   // Everything needed to send a link: the env settings and the expiry from
@@ -829,7 +863,7 @@ export class AuthService {
     const secret = env.PASSWORD_RESET_SECRET;
     const url = env.CANDIDATE_RESET_PASSWORD_URL;
 
-    if (!secret || !url) {
+    if (!this.hasText(secret) || !this.hasText(url)) {
       this.logger.error(
         'Set PASSWORD_RESET_SECRET and CANDIDATE_RESET_PASSWORD_URL to send and use password reset links',
       );
@@ -854,7 +888,7 @@ export class AuthService {
       await this.systemConfigService.findActiveValueByKey(configKey),
     );
 
-    if (!minutes) {
+    if (Number.isNaN(minutes) || minutes === 0) {
       this.logger.error(`Please set ${configKey}`);
       throw new InternalServerErrorException();
     }
@@ -872,7 +906,7 @@ export class AuthService {
 
     // passwordHash is null for contacts created without credentials
     // (resume applicants, OAuth sign-ups) — those can never log in with a password.
-    if (!contact?.passwordHash) {
+    if (contact === null || !this.hasText(contact.passwordHash)) {
       throw new UnauthorizedException(
         'This account does not have a password set up. Please sign in using your connected social account or set up a password first.',
       );
@@ -900,10 +934,10 @@ export class AuthService {
     refreshToken: string | undefined,
     subject: SessionSubject,
   ): Promise<AccessTokenOnly> {
-    const payload = await this.verifyRefreshToken(refreshToken, subject);
+    const payload = await this.verifySessionRefreshToken(refreshToken, subject);
     const session = await this.findActiveSession(payload);
 
-    if (session.refreshTokenHash !== this.hashTokenId(payload.jti!)) {
+    if (session.refreshTokenHash !== this.hashTokenId(payload.jti)) {
       // A validly signed token for this session that is not the one issued
       // with it. Revoke the whole session so it cannot be used again.
       await this.revokeSession(session);
@@ -915,7 +949,7 @@ export class AuthService {
     );
 
     if (
-      !contact ||
+      contact === null ||
       (subject === AuthSubjectEnum.EMPLOYER &&
         !this.contactsService.isEmployer(contact))
     ) {
@@ -941,14 +975,19 @@ export class AuthService {
     subject: SessionSubject,
   ): Promise<void> {
     try {
-      const payload = await this.verifyRefreshToken(refreshToken, subject);
+      const payload = await this.verifySessionRefreshToken(
+        refreshToken,
+        subject,
+      );
       const session = await this.findActiveSession(payload);
 
-      if (session.refreshTokenHash === this.hashTokenId(payload.jti!)) {
+      if (session.refreshTokenHash === this.hashTokenId(payload.jti)) {
         await this.revokeSession(session);
       }
     } catch (error) {
-      if (!(error instanceof UnauthorizedException)) throw error;
+      if (!(error instanceof UnauthorizedException)) {
+        throw error;
+      }
     }
   }
 
@@ -957,7 +996,7 @@ export class AuthService {
     profile: OauthProfile,
     subject: SessionSubject,
   ): Promise<ContactEntity> {
-    if (!profile.email || !profile.emailVerified) {
+    if (!this.hasText(profile.email) || !profile.emailVerified) {
       const providerName = OAUTH_PROVIDER_NAMES[provider] ?? provider;
 
       throw new UnauthorizedException(
@@ -969,7 +1008,7 @@ export class AuthService {
       profile.email,
     );
 
-    if (existing) {
+    if (existing !== null) {
       const isEmailVerified = existing.emails?.[0]?.verifiedAt != null;
 
       if (!isEmailVerified && existing.passwordHash !== null) {
@@ -1042,7 +1081,7 @@ export class AuthService {
     refreshToken: string | undefined,
     type: AuthSubjectEnum,
   ): Promise<RefreshTokenPayload> {
-    if (!refreshToken) {
+    if (!this.hasText(refreshToken)) {
       throw new UnauthorizedException('Refresh token is missing');
     }
 
@@ -1061,20 +1100,32 @@ export class AuthService {
       throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
     }
 
-    if (type !== AuthSubjectEnum.STAFF && (!payload.sid || !payload.jti)) {
-      throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
-    }
-
     return payload;
   }
 
+  // Contact and employer refresh tokens are tied to a session row, so they
+  // must carry its id (sid) and their own id (jti).
+  private async verifySessionRefreshToken(
+    refreshToken: string | undefined,
+    subject: SessionSubject,
+  ): Promise<SessionRefreshTokenPayload> {
+    const payload = await this.verifyRefreshToken(refreshToken, subject);
+    const { sid, jti } = payload;
+
+    if (!this.hasText(sid) || !this.hasText(jti)) {
+      throw new UnauthorizedException(INVALID_REFRESH_TOKEN);
+    }
+
+    return { ...payload, sid, jti };
+  }
+
   private async findActiveSession(
-    payload: RefreshTokenPayload,
+    payload: SessionRefreshTokenPayload,
   ): Promise<SessionEntity> {
-    const session = await this.sessionsService.findByIdForAuth(payload.sid!);
+    const session = await this.sessionsService.findByIdForAuth(payload.sid);
 
     if (
-      !session ||
+      session === null ||
       session.contactId !== payload.sub ||
       session.revokedAt !== null ||
       session.expiresAt.getTime() <= Date.now()
@@ -1089,6 +1140,12 @@ export class AuthService {
   // clears revokedAt when `revoked: true` is sent for an already revoked one.
   private async revokeSession(session: SessionEntity) {
     await this.sessionsService.update(session.sessionId, { revoked: true });
+  }
+
+  // For strings that come from outside (env, JWT payloads, OAuth profiles),
+  // where missing and empty both mean "not set".
+  private hasText(value: string | null | undefined): value is string {
+    return value != null && value !== '';
   }
 
   private createTokenId() {
