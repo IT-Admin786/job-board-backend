@@ -32,7 +32,7 @@ export class JobProfileTemplatesService {
     const jobProfileTemplate =
       await this.jobProfileTemplateRepository.findById(jobProfileTemplateId);
 
-    if (!jobProfileTemplate) {
+    if (jobProfileTemplate === null) {
       throw new NotFoundException('Job-profile-template not found');
     }
 
@@ -57,12 +57,12 @@ export class JobProfileTemplatesService {
     const jobProfileTemplate = await this.findById(jobProfileTemplateId);
 
     await handleForeignKeyNotFound(async () => {
-      if (dto.jobProfileId) {
+      if (dto.jobProfileId !== undefined) {
         const profile = await this.jobProfilesService.findById(
           dto.jobProfileId,
         );
 
-        if (jobProfileTemplate) jobProfileTemplate.profile = profile;
+        jobProfileTemplate.profile = profile;
       }
     }, 'Job profile not found');
 
@@ -102,7 +102,7 @@ export class JobProfileTemplatesService {
       true,
     );
 
-    if (!jobProfileTemplate) {
+    if (jobProfileTemplate === null) {
       throw new NotFoundException('Job-profile-template not found');
     }
 
@@ -113,8 +113,7 @@ export class JobProfileTemplatesService {
   async checkExistingTemplate(dto: JobProfileTemplateFindOne) {
     const existingTemplate =
       await this.jobProfileTemplateRepository.findOne(dto);
-    console.log(existingTemplate);
-    if (existingTemplate) {
+    if (existingTemplate !== null) {
       throw new ConflictException('Template already exists');
     }
   }

@@ -31,6 +31,7 @@ import {
 } from '@/auth/contacts/type';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
+import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
 import { EMPLOYER_ROLE } from '@/shared/constants/role';
@@ -64,12 +65,12 @@ export class ContactsService {
     const role = await this.rolesService.findOrCreateEmployerRole();
 
     const existingContact = await this.contactRepository.findByEmail(workEmail);
-    if (existingContact && !this.isEmployer(existingContact)) {
+    if (existingContact !== null && !this.isEmployer(existingContact)) {
       return this.onboardExistingEmployer(
         existingContact,
         role.roleId,
-        mobile,
         profile,
+        mobile,
       );
     }
 
@@ -100,7 +101,7 @@ export class ContactsService {
 
     const { mobile, ...profile } = dto;
     const emailsAndMobiles = {
-      mobiles: mobile ? [mobile] : undefined,
+      mobiles: mobile !== undefined ? [mobile] : undefined,
     };
 
     await this.checkForConflicts(
@@ -129,7 +130,7 @@ export class ContactsService {
   async findOneById(id: string, withDeleted?: boolean): Promise<ContactEntity> {
     const contact = await this.contactRepository.findOneById(id, withDeleted);
 
-    if (!contact) {
+    if (contact === null) {
       throw new NotFoundException('Contact not found');
     }
 
@@ -156,7 +157,7 @@ export class ContactsService {
       mobiles,
     };
 
-    if (rest.schoolId) {
+    if (rest.schoolId != null) {
       await this.schoolsService.findById(rest.schoolId);
     }
     await this.rolesService.findOneById(createContactDto.roleId);
@@ -166,11 +167,11 @@ export class ContactsService {
     });
 
     let passwordHash: string | null = null;
-    if (password) {
+    if (password !== undefined) {
       passwordHash = await argon2.hash(password);
     }
-    const deactivatedAt = deactivated ? new Date() : null;
-    const dndAt = dnd ? new Date() : null;
+    const deactivatedAt = deactivated === true ? new Date() : null;
+    const dndAt = dnd === true ? new Date() : null;
 
     return this.contactRepository.create(
       {
@@ -224,7 +225,7 @@ export class ContactsService {
     const existingContact = await this.contactRepository.findByEmail(
       input.email,
     );
-    if (existingContact) {
+    if (existingContact !== null) {
       throw new ConflictException(
         'An account with this email already exists. Please log in, or sign in with your connected Google or LinkedIn account.',
       );
@@ -255,10 +256,12 @@ export class ContactsService {
   // Moves an existing contact to the employer role. A contact has a single
   // role, so it loses its previous one.
   async assignEmployerRole(contact: ContactEntity) {
-    if (this.isEmployer(contact)) return;
+    if (this.isEmployer(contact)) {
+      return;
+    }
 
     const role = await this.rolesService.findOrCreateEmployerRole();
-    await this.contactRepository.update(contact, { roleId: role.roleId });
+    await this.contactRepository.assignNewRole(contact, role);
   }
 
   // Null when the contact is missing, deleted or deactivated.
@@ -267,12 +270,14 @@ export class ContactsService {
   }
 
   // Expects the contact to be loaded with its role (e.g. findOneById()).
-  isEmployer(contact: ContactEntity) {
+  // role is typed optional because it is undefined at runtime when the
+  // relation wasn't loaded.
+  isEmployer(contact: { role?: RoleEntity }) {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
   }
 
   async updateCandidateFields(contactId: string, dto: ContactUpdate) {
-    if (dto.linkedinUrl) {
+    if (dto.linkedinUrl != null) {
       await this.checkForConflicts({ linkedinUrl: dto.linkedinUrl }, contactId);
     }
 
@@ -283,7 +288,10 @@ export class ContactsService {
   async update(contactId: string, updateContactDto: UpdateContactDto) {
     const contact = await this.findOneById(contactId);
 
-    if (updateContactDto.roleId && updateContactDto.roleId !== contact.roleId) {
+    if (
+      updateContactDto.roleId !== undefined &&
+      updateContactDto.roleId !== contact.roleId
+    ) {
       await this.rolesService.findOneById(updateContactDto.roleId);
     }
 
@@ -376,8 +384,12 @@ export class ContactsService {
     const emails = [input.email];
     const mobiles: string[] = [];
 
-    if (input.mobile) mobiles.push(input.mobile);
-    if (input.alternateMobile) mobiles.push(input.alternateMobile);
+    if (input.mobile != null) {
+      mobiles.push(input.mobile);
+    }
+    if (input.alternateMobile != null) {
+      mobiles.push(input.alternateMobile);
+    }
 
     const emailsAndMobiles = {
       emails,
@@ -389,7 +401,7 @@ export class ContactsService {
 
     const payload: ContactCreate = {
       firstName: input.firstName,
-      lastName: input.lastName || null,
+      lastName: input.lastName === '' ? null : (input.lastName ?? null),
       linkedinUrl,
       dob: input.dob,
       gender: input.gender,
@@ -411,18 +423,18 @@ export class ContactsService {
   private async onboardExistingEmployer(
     contact: ContactEntity,
     roleId: string,
-    mobile: string,
     profile: EmployerProfile,
+    mobile?: string,
   ) {
     const missingFields = Object.fromEntries(
-      Object.entries(profile).filter(
-        ([key, value]: [keyof EmployerProfile, string]) =>
+      Object.entries<string | undefined>(profile).filter(
+        ([key, value]: [keyof EmployerProfile, string | undefined]) =>
           value !== undefined && contact[key] == null,
       ),
     ) satisfies ContactUpdate;
 
     const emailsAndMobiles: ContactEmailsAndMobiles = {
-      mobiles: [mobile],
+      mobiles: mobile !== undefined ? [mobile] : undefined,
     };
 
     await this.checkForConflicts(
@@ -462,7 +474,10 @@ export class ContactsService {
     contact: ContactEntity,
     emailsAndMobiles: ContactEmailsAndMobiles,
   ) {
-    if (emailsAndMobiles.emails?.length) {
+    if (
+      emailsAndMobiles.emails !== undefined &&
+      emailsAndMobiles.emails.length > 0
+    ) {
       await this.emailsService.createMany(
         {
           contactId: contact.contactId,
@@ -473,7 +488,10 @@ export class ContactsService {
       );
     }
 
-    if (emailsAndMobiles.mobiles?.length) {
+    if (
+      emailsAndMobiles.mobiles !== undefined &&
+      emailsAndMobiles.mobiles.length > 0
+    ) {
       await this.mobileNumbersService.createMany(
         {
           contactId: contact.contactId,
@@ -492,11 +510,11 @@ export class ContactsService {
     manager: EntityManager,
     { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
   ) {
-    if (emailIds.length) {
+    if (emailIds.length > 0) {
       await this.emailsService.deleteMany(emailIds, manager);
     }
 
-    if (mobileIds.length) {
+    if (mobileIds.length > 0) {
       await this.mobileNumbersService.deleteMany(mobileIds, manager);
     }
   }
