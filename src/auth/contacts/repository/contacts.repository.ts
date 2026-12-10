@@ -23,6 +23,8 @@ import {
   ContactUpdate,
   ContactUpdateOptions,
 } from '@/auth/contacts/type';
+import { EmailEntity } from '@/auth/emails/entity';
+import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
@@ -300,8 +302,6 @@ export class ContactRepository {
     const { onCreateEmailsAndMobiles, onRemoveEmailsAndMobiles } = options;
 
     await this.repository.manager.transaction(async (manager) => {
-      const { emails: contactEmails, mobiles: contactMobiles } = contact;
-
       // Only the fields in dto are written: saving the whole loaded contact
       // would overwrite columns changed since it was read. The loaded role
       // relation would also win over a changed roleId.
@@ -314,13 +314,34 @@ export class ContactRepository {
 
       const emails = emailsAndMobiles.emails ?? [];
       const mobiles = emailsAndMobiles.mobiles ?? [];
+
+      // Which rows to add or remove is worked out from the contact's current
+      // emails and mobiles, read under a lock on the contact: the ones loaded
+      // before the transaction may be stale, and two replacements running at
+      // once would otherwise both keep or both add rows.
+      let contactEmails: EmailEntity[] = [];
+      let contactMobiles: MobileNumberEntity[] = [];
+      if (emails.length > 0 || mobiles.length > 0) {
+        await manager.findOne(ContactEntity, {
+          where: { contactId: contact.contactId },
+          lock: { mode: 'pessimistic_write' },
+        });
+        [contactEmails, contactMobiles] = await Promise.all([
+          manager.find(EmailEntity, {
+            where: { contactId: contact.contactId },
+          }),
+          manager.find(MobileNumberEntity, {
+            where: { contactId: contact.contactId },
+          }),
+        ]);
+      }
       const newEmails: string[] = [];
       const newMobiles: string[] = [];
       const removingEmailsId: string[] = [];
       const removingMobilesId: string[] = [];
 
       if (emails.length > 0) {
-        const currentEmails = contactEmails ?? [];
+        const currentEmails = contactEmails;
 
         const existingEmails: Set<string> = new Set();
 
@@ -342,7 +363,7 @@ export class ContactRepository {
       }
 
       if (mobiles.length > 0) {
-        const currentMobiles = contactMobiles ?? [];
+        const currentMobiles = contactMobiles;
 
         const existingMobiles: Set<string> = new Set();
 
