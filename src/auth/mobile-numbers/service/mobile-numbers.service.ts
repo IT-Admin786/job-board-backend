@@ -42,7 +42,7 @@ export class MobileNumbersService {
     const mobileNumber =
       await this.mobileNumberRepository.findById(mobileNumberId);
 
-    if (!mobileNumber) {
+    if (mobileNumber == null) {
       throw new NotFoundException('Mobile-number not found');
     }
 
@@ -96,7 +96,7 @@ export class MobileNumbersService {
     }
 
     if (dto.verified !== undefined) {
-      if (dto.verified && !mobileNumber.verifiedAt) {
+      if (dto.verified === true && mobileNumber.verifiedAt == null) {
         verifiedAt = new Date();
       } else if (dto.verified == false) {
         verifiedAt = null;
@@ -130,7 +130,7 @@ export class MobileNumbersService {
   async setPrimary(mobileNumberId: string) {
     const mobileNumber = await this.findById(mobileNumberId);
 
-    if (!mobileNumber.verifiedAt) {
+    if (mobileNumber.verifiedAt == null) {
       throw new BadRequestException(
         'Only a verified mobile number can be the primary mobile number',
       );
@@ -162,6 +162,35 @@ export class MobileNumbersService {
     await this.mobileNumberRepository.syncPrimary(contactIds, manager);
   }
 
+  // Replaces some of a contact's mobiles inside the caller's transaction: the
+  // given rows are removed, the new numbers added unverified, and the primary
+  // synced once. The caller has already checked the new numbers aren't used
+  // by another contact; the unique index still rejects a race.
+  async replaceForContact(
+    contactId: string,
+    removedIds: string[],
+    mobiles: string[],
+    manager: EntityManager,
+  ) {
+    if (removedIds.length > 0) {
+      await this.mobileNumberRepository.deleteMany(removedIds, manager);
+    }
+
+    if (mobiles.length > 0) {
+      await this.mobileNumberRepository.createMany(
+        mobiles.map((mobile) => ({
+          contactId,
+          mobile,
+          verifiedAt: null,
+          isPrimary: false,
+        })),
+        manager,
+      );
+    }
+
+    await this.mobileNumberRepository.syncPrimary([contactId], manager);
+  }
+
   // Creates rows without a mobileId and updates rows with one, all in one
   // transaction. Changing a number clears its verification.
   async upsertMany({ contactId, mobiles }: UpsertManyMobileNumbersDto) {
@@ -171,7 +200,8 @@ export class MobileNumbersService {
     const mobilesArray: string[] = [];
 
     for (const mobile of mobiles) {
-      if (mobile.mobileId) mobileIds.push(mobile.mobileId);
+      if (mobile.mobileId != null && mobile.mobileId !== '')
+        mobileIds.push(mobile.mobileId);
       mobilesArray.push(mobile.mobile);
     }
 
@@ -193,12 +223,12 @@ export class MobileNumbersService {
     const entities = mobiles.map(
       ({ mobileId, mobile, mobileType, verified }) => {
         let existingMobile: MobileNumberEntity | undefined;
-        if (mobileId) existingMobile = existingMobilesById.get(mobileId);
-        const verifiedAt = verified
-          ? existingMobile?.verifiedAt || new Date()
-          : null;
+        if (mobileId != null && mobileId !== '')
+          existingMobile = existingMobilesById.get(mobileId);
+        const verifiedAt =
+          verified === true ? (existingMobile?.verifiedAt ?? new Date()) : null;
 
-        if (!existingMobile) {
+        if (existingMobile == null) {
           const isPrimary = isFirstMobile;
           isFirstMobile = false;
 
@@ -241,7 +271,7 @@ export class MobileNumbersService {
       true,
     );
 
-    if (!mobileNumber) {
+    if (mobileNumber == null) {
       throw new NotFoundException('Mobile-number not found');
     }
 
@@ -350,7 +380,7 @@ export class MobileNumbersService {
       ignoreId,
     );
 
-    if (existingMobileNumbers.length) {
+    if (existingMobileNumbers.length > 0) {
       const mobiles = existingMobileNumbers.map((mobile) => mobile.mobile);
 
       throw new ConflictException(
@@ -389,7 +419,7 @@ export class MobileNumbersService {
     const existingMobiles =
       await this.mobileNumberRepository.findActiveByMobiles(mobiles, ignoreIds);
 
-    if (existingMobiles.length) {
+    if (existingMobiles.length > 0) {
       throw new ConflictException(
         `Existing mobile-numbers: ${existingMobiles.map(({ mobile }) => mobile).join(', ')}`,
       );

@@ -29,6 +29,7 @@ import {
   CreateApplicantContactInput,
   CreateEmployerContactInput,
   EmployerProfile,
+  ReplaceEmailsAndMobilesCallback,
 } from '@/auth/contacts/type';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
@@ -110,18 +111,8 @@ export class ContactsService {
     );
 
     await this.contactRepository.update(contact, profile, emailsAndMobiles, {
-      onCreateEmailsAndMobiles: (
-        manager,
-        updatedContact,
-        newEmailsAndMobiles,
-      ) =>
-        this.createEmailsAndMobiles(
-          manager,
-          updatedContact,
-          newEmailsAndMobiles,
-        ),
-      onRemoveEmailsAndMobiles: (manager, removedIds) =>
-        this.removeEmailsAndMobiles(manager, removedIds),
+      onReplaceEmailsAndMobiles: (manager, updatedContact, changes) =>
+        this.replaceEmailsAndMobiles(manager, updatedContact, changes),
     });
 
     return this.findOneById(contact.contactId);
@@ -147,7 +138,11 @@ export class ContactsService {
     contactId: string,
     dto: UpdateCandidateProfileDto,
   ): Promise<ContactEntity> {
-    const contact = await this.findOneById(contactId);
+    const contact = await this.contactRepository.findOneWithRoleById(contactId);
+
+    if (contact == null) {
+      throw new NotFoundException('Contact not found');
+    }
 
     if (!this.isCandidate(contact)) {
       throw new ForbiddenException('Contact is not a candidate');
@@ -164,18 +159,8 @@ export class ContactsService {
     );
 
     await this.contactRepository.update(contact, profile, emailsAndMobiles, {
-      onCreateEmailsAndMobiles: (
-        manager,
-        updatedContact,
-        newEmailsAndMobiles,
-      ) =>
-        this.createEmailsAndMobiles(
-          manager,
-          updatedContact,
-          newEmailsAndMobiles,
-        ),
-      onRemoveEmailsAndMobiles: (manager, removedIds) =>
-        this.removeEmailsAndMobiles(manager, removedIds),
+      onReplaceEmailsAndMobiles: (manager, updatedContact, changes) =>
+        this.replaceEmailsAndMobiles(manager, updatedContact, changes),
     });
 
     return this.findCandidateProfile(contact.contactId);
@@ -371,11 +356,13 @@ export class ContactsService {
       contact.contactId,
     );
 
-    return this.contactRepository.update(contact, {
+    await this.contactRepository.update(contact, {
       ...updateDto,
       deactivatedAt,
       dndAt,
     });
+
+    return this.findOneById(contact.contactId);
   }
 
   async deactivate(id: string): Promise<ContactEntity> {
@@ -501,16 +488,9 @@ export class ContactsService {
       { ...missingFields, roleId },
       emailsAndMobiles,
       {
-        onCreateEmailsAndMobiles: (
-          manager,
-          updatedContact,
-          newEmailsAndMobiles,
-        ) =>
-          this.createEmailsAndMobiles(
-            manager,
-            updatedContact,
-            newEmailsAndMobiles,
-          ),
+        // Only adds: the contact's other mobiles are kept.
+        onReplaceEmailsAndMobiles: (manager, updatedContact, { added }) =>
+          this.createEmailsAndMobiles(manager, updatedContact, added),
       },
     );
 
@@ -554,19 +534,38 @@ export class ContactsService {
     }
   }
 
-  // Runs inside ContactRepository's transaction - removes the given
-  // emails/mobiles (by id) through their own services, same reasoning as
-  // createEmailsAndMobiles above.
-  private async removeEmailsAndMobiles(
+  // Runs inside ContactRepository's transaction. Emails go through
+  // EmailsService as before; mobiles are replaced in one step, so their
+  // primary is synced once and the numbers aren't checked again (the caller
+  // ran checkForConflicts()).
+  private async replaceEmailsAndMobiles(
     manager: EntityManager,
-    { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
+    contact: ContactEntity,
+    { added, removedIds }: Parameters<ReplaceEmailsAndMobilesCallback>[2],
   ) {
-    if (emailIds.length > 0) {
-      await this.emailsService.deleteMany(emailIds, manager);
+    if (removedIds.emailIds.length > 0) {
+      await this.emailsService.deleteMany(removedIds.emailIds, manager);
     }
 
-    if (mobileIds.length > 0) {
-      await this.mobileNumbersService.deleteMany(mobileIds, manager);
+    if (added.emails != null && added.emails.length > 0) {
+      await this.emailsService.createMany(
+        {
+          contactId: contact.contactId,
+          emails: added.emails,
+          verified: false,
+        },
+        manager,
+      );
+    }
+
+    const addedMobiles = added.mobiles ?? [];
+    if (removedIds.mobileIds.length > 0 || addedMobiles.length > 0) {
+      await this.mobileNumbersService.replaceForContact(
+        contact.contactId,
+        removedIds.mobileIds,
+        addedMobiles,
+        manager,
+      );
     }
   }
 

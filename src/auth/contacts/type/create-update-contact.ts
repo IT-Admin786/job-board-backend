@@ -1,7 +1,7 @@
 import { CreateContactDto } from '@/auth/contacts/dto';
 import {
   CreateEmailsAndMobilesCallback,
-  RemoveEmailsAndMobilesCallback,
+  ReplaceEmailsAndMobilesCallback,
 } from './contact-callback';
 
 export type ContactCreate = Omit<
@@ -25,6 +25,5 @@ export type ContactCreateOptions = {
 };
 
 export type ContactUpdateOptions = {
-  onCreateEmailsAndMobiles?: CreateEmailsAndMobilesCallback;
-  onRemoveEmailsAndMobiles?: RemoveEmailsAndMobilesCallback;
+  onReplaceEmailsAndMobiles?: ReplaceEmailsAndMobilesCallback;
 };

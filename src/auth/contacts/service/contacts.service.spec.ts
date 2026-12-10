@@ -260,7 +260,7 @@ describe('ContactsService', () => {
 
       it('updates only the fields sent', async () => {
         const contact = candidate();
-        repository.findOneById.mockResolvedValue(contact);
+        repository.findOneWithRoleById.mockResolvedValue(contact);
 
         await service.updateCandidateProfile('contact-1', {
           firstName: 'Jane',
@@ -277,7 +277,7 @@ describe('ContactsService', () => {
 
       it('replaces the mobile when one is sent', async () => {
         const contact = candidate();
-        repository.findOneById.mockResolvedValue(contact);
+        repository.findOneWithRoleById.mockResolvedValue(contact);
 
         await service.updateCandidateProfile('contact-1', {
           mobile: '5551234567',
@@ -297,7 +297,7 @@ describe('ContactsService', () => {
 
       it('clears a nullable field sent as null', async () => {
         const contact = candidate();
-        repository.findOneById.mockResolvedValue(contact);
+        repository.findOneWithRoleById.mockResolvedValue(contact);
 
         await service.updateCandidateProfile('contact-1', {
           lastName: null,
@@ -313,7 +313,7 @@ describe('ContactsService', () => {
 
       it('returns the updated profile', async () => {
         const profile = candidate();
-        repository.findOneById.mockResolvedValue(candidate());
+        repository.findOneWithRoleById.mockResolvedValue(candidate());
         repository.findProfileById.mockResolvedValue(profile);
 
         await expect(
@@ -322,15 +322,14 @@ describe('ContactsService', () => {
       });
 
       it('only updates the given contact', async () => {
-        repository.findOneById.mockResolvedValue(candidate());
+        repository.findOneWithRoleById.mockResolvedValue(candidate());
 
         await service.updateCandidateProfile('contact-1', {
           firstName: 'Jane',
         });
 
-        expect(repository.findOneById).toHaveBeenCalledWith(
+        expect(repository.findOneWithRoleById).toHaveBeenCalledWith(
           'contact-1',
-          undefined,
         );
         expect(repository.findConflict).toHaveBeenCalledWith(
           expect.any(Object),
@@ -339,7 +338,7 @@ describe('ContactsService', () => {
       });
 
       it('throws when the contact is missing', async () => {
-        repository.findOneById.mockResolvedValue(null);
+        repository.findOneWithRoleById.mockResolvedValue(null);
 
         await expect(
           service.updateCandidateProfile('contact-1', { firstName: 'Jane' }),
@@ -351,7 +350,7 @@ describe('ContactsService', () => {
         ['an employer', employerRole],
         ['a custom role', alumniRole],
       ])('rejects %s', async (_, role) => {
-        repository.findOneById.mockResolvedValue({
+        repository.findOneWithRoleById.mockResolvedValue({
           ...candidate(),
           role,
         });
@@ -363,7 +362,7 @@ describe('ContactsService', () => {
       });
 
       it('rejects a LinkedIn URL or mobile owned by another contact', async () => {
-        repository.findOneById.mockResolvedValue(candidate());
+        repository.findOneWithRoleById.mockResolvedValue(candidate());
         repository.findConflict.mockResolvedValue(true);
 
         await expect(

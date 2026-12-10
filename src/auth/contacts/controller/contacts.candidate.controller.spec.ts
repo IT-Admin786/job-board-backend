@@ -132,6 +132,24 @@ describe('ContactsCandidateController', () => {
       ).resolves.toHaveLength(0);
     });
 
+    it('accepts null to clear every nullable column', async () => {
+      await expect(
+        errorsFor({
+          lastName: null,
+          gender: null,
+          dob: null,
+          bio: null,
+          linkedinUrl: null,
+          websiteUrl: null,
+          creditsBeyondDegree: null,
+        }),
+      ).resolves.toHaveLength(0);
+    });
+
+    it('accepts a body without firstName or creditsBeyondDegree', async () => {
+      await expect(errorsFor({ lastName: 'Doe' })).resolves.toHaveLength(0);
+    });
+
     it('accepts a valid profile', async () => {
       await expect(
         errorsFor({
@@ -154,6 +172,28 @@ describe('ContactsCandidateController', () => {
       ['creditsBeyondDegree', { creditsBeyondDegree: -1 }],
       ['gender', { gender: 'UNKNOWN' }],
     ])('rejects an invalid %s', async (property, body) => {
+      const errors = await errorsFor(body);
+
+      expect(errors.map((error) => error.property)).toContain(property);
+    });
+
+    it.each([
+      [
+        'firstName: null, as the column is not nullable',
+        'firstName',
+        { firstName: null },
+      ],
+      [
+        'creditsBeyondDegree: 1.5, as it must be an integer',
+        'creditsBeyondDegree',
+        { creditsBeyondDegree: 1.5 },
+      ],
+      [
+        'creditsBeyondDegree: 2147483648, above the PostgreSQL integer maximum',
+        'creditsBeyondDegree',
+        { creditsBeyondDegree: 2147483648 },
+      ],
+    ])('rejects %s', async (_, property, body) => {
       const errors = await errorsFor(body);
 
       expect(errors.map((error) => error.property)).toContain(property);
