@@ -7,6 +7,9 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 
+import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -183,9 +186,12 @@ export class ContactRepository {
   }
 
   // The contact with everything the candidate profile page shows. Soft-deleted
-  // rows of the relations are left out.
-  findProfileById(id: string) {
-    return this.repository.findOne({
+  // rows of the relations are left out. Each collection is loaded in its own
+  // query: joining them all in one would return their cross product. The
+  // sorted collections are found separately, as find() can't order relations
+  // loaded this way, and documents sort on the unselected created_at.
+  async findProfileById(id: string): Promise<ContactEntity | null> {
+    const contact = await this.repository.findOne({
       where: {
         contactId: id,
       },
@@ -195,17 +201,36 @@ export class ContactRepository {
         role: true,
         school: true,
         addresses: true,
-        educations: true,
-        employmentHistories: true,
         certifications: true,
         languages: true,
-        documents: true,
       },
-      order: {
-        educations: { graduationDate: 'DESC' },
-        employmentHistories: { fromDate: 'DESC' },
-        documents: { createdAt: 'DESC' },
-      },
+      relationLoadStrategy: 'query',
+    });
+
+    if (contact == null) {
+      return null;
+    }
+
+    const { manager } = this.repository;
+    const [educations, employmentHistories, documents] = await Promise.all([
+      manager.find(ContactEducationEntity, {
+        where: { contactId: id },
+        order: { graduationDate: 'DESC' },
+      }),
+      manager.find(ContactEmploymentHistoryEntity, {
+        where: { contactId: id },
+        order: { fromDate: 'DESC' },
+      }),
+      manager.find(ContactDocumentEntity, {
+        where: { contactId: id },
+        order: { createdAt: 'DESC' },
+      }),
+    ]);
+
+    return Object.assign(contact, {
+      educations,
+      employmentHistories,
+      documents,
     });
   }
 
@@ -275,16 +300,17 @@ export class ContactRepository {
     const { onCreateEmailsAndMobiles, onRemoveEmailsAndMobiles } = options;
 
     await this.repository.manager.transaction(async (manager) => {
-      const {
-        emails: contactEmails,
-        mobiles: contactMobiles,
-        school: _,
-        role: __,
-        ...rest
-      } = contact;
+      const { emails: contactEmails, mobiles: contactMobiles } = contact;
 
-      // The loaded role relation would win over a changed roleId on save.
-      await manager.save(ContactEntity, { ...rest, ...dto });
+      // Only the fields in dto are written: saving the whole loaded contact
+      // would overwrite columns changed since it was read. The loaded role
+      // relation would also win over a changed roleId.
+      const changes = Object.fromEntries(
+        Object.entries(dto).filter(([, value]) => value !== undefined),
+      ) as ContactUpdate;
+      if (Object.keys(changes).length > 0) {
+        await manager.update(ContactEntity, contact.contactId, changes);
+      }
 
       const emails = emailsAndMobiles.emails ?? [];
       const mobiles = emailsAndMobiles.mobiles ?? [];

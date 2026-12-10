@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, OmitType } from '@nestjs/swagger';
 
 import { ContactAddressResponseDto } from '@/auth/contact-addresses/dto';
 import { ContactCertificationResponseDto } from '@/auth/contact-certifications/dto';
@@ -9,9 +9,15 @@ import { ContactLanguageResponseDto } from '@/auth/contact-languages/dto';
 import { SchoolResponseDto } from '@/school/schools/dto';
 import { ContactResponseWithRelationsDto } from './response-contact.dto';
 
+// The profile loads the school without its address and district.
+export class CandidateProfileSchoolResponseDto extends OmitType(
+  SchoolResponseDto,
+  ['address', 'district'],
+) {}
+
 export class CandidateProfileResponseDto extends ContactResponseWithRelationsDto {
-  @ApiProperty({ type: SchoolResponseDto, nullable: true })
-  school: SchoolResponseDto | null;
+  @ApiProperty({ type: CandidateProfileSchoolResponseDto, nullable: true })
+  school: CandidateProfileSchoolResponseDto | null;
 
   @ApiProperty({ type: [ContactAddressResponseDto] })
   addresses: ContactAddressResponseDto[] | null;

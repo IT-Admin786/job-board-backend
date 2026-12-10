@@ -1,3 +1,5 @@
+import { IsInt, ValidateIf } from 'class-validator';
+
 import {
   DateField,
   GenderField,
@@ -18,6 +20,8 @@ export class UpdateCandidateProfileDto {
     example: 'John',
     optional: true,
   })
+  // Optional, but the column is not nullable: null is rejected, not saved.
+  @ValidateIf((_, value) => value !== undefined)
   firstName?: string;
 
   @NameField({
@@ -71,5 +75,6 @@ export class UpdateCandidateProfileDto {
     minimum: 0,
     optional: true,
   })
+  @IsInt()
   creditsBeyondDegree?: number;
 }
