@@ -30,6 +30,7 @@ import {
 } from '@/auth/contacts/type';
 import { EmailEntity } from '@/auth/emails/entity';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
+import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
@@ -50,6 +51,12 @@ export class ContactRepository {
       mobileCount === 0 &&
       (fields.linkedinUrl ?? '') === ''
     ) {
+    const hasEmails = (fields.emails?.length ?? 0) > 0;
+    const hasMobiles = (fields.mobiles?.length ?? 0) > 0;
+    const hasLinkedinUrl =
+      fields.linkedinUrl != null && fields.linkedinUrl !== '';
+
+    if (!hasEmails && !hasMobiles && !hasLinkedinUrl) {
       return false;
     }
 
@@ -60,6 +67,11 @@ export class ContactRepository {
     }
 
     if (mobileCount > 0) {
+    if (hasEmails) {
+      queryBuilder.leftJoin('contact.emails', 'emails');
+    }
+
+    if (hasMobiles) {
       queryBuilder.leftJoin('contact.mobiles', 'mobiles');
     }
 
@@ -70,12 +82,18 @@ export class ContactRepository {
         }
 
         if (mobileCount > 0) {
+        if (hasEmails) {
+          qb.orWhere('emails.email IN (:...emails)', { emails: fields.emails });
+        }
+
+        if (hasMobiles) {
           qb.orWhere('mobiles.mobile IN (:...mobiles)', {
             mobiles: fields.mobiles,
           });
         }
 
         if ((fields.linkedinUrl ?? '') !== '') {
+        if (hasLinkedinUrl) {
           qb.orWhere('contact.linkedinUrl = :linkedinUrl', {
             linkedinUrl: fields.linkedinUrl,
           });
@@ -84,6 +102,7 @@ export class ContactRepository {
     );
 
     if ((ignoreId ?? '') !== '') {
+    if (ignoreId !== undefined && ignoreId !== '') {
       queryBuilder.andWhere('contact.contactId != :ignoreId', { ignoreId });
     }
 
@@ -123,6 +142,7 @@ export class ContactRepository {
     dto: Omit<FindContactDto, 'page' | 'limit'>,
   ) {
     if ((dto.search ?? '') !== '') {
+    if (dto.search != null && dto.search !== '') {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -138,6 +158,7 @@ export class ContactRepository {
     }
 
     if ((dto.roleId ?? '') !== '') {
+    if (dto.roleId != null && dto.roleId !== '') {
       queryBuilder.andWhere('contact.roleId = :roleId', {
         roleId: dto.roleId,
       });
@@ -155,7 +176,8 @@ export class ContactRepository {
       case ActiveStatusEnum.INACTIVE:
         queryBuilder.andWhere('contact.deactivatedAt IS NOT NULL');
         break;
-      default:
+      case ActiveStatusEnum.ACTIVE:
+      case undefined:
         queryBuilder.andWhere('contact.deactivatedAt IS NULL');
     }
 
@@ -315,6 +337,7 @@ export class ContactRepository {
         const savedContact = await manager.save(newContact);
 
         if (onCreateEmailsAndMobiles != null) {
+        if (onCreateEmailsAndMobiles !== undefined) {
           await onCreateEmailsAndMobiles(
             manager,
             savedContact,
@@ -326,7 +349,14 @@ export class ContactRepository {
       },
     );
 
-    return (await this.findOneById(contact.contactId))!;
+    return this.findSavedContact(contact.contactId);
+  }
+
+  async assignNewRole(contact: ContactEntity, role: RoleEntity) {
+    return this.repository.update(
+      { contactId: contact.contactId },
+      { roleId: role.roleId },
+    );
   }
 
   async update(
@@ -441,6 +471,53 @@ export class ContactRepository {
         });
       }
     });
+      const {
+        emails: contactEmails,
+        mobiles: contactMobiles,
+        school: _,
+        role: __,
+        ...rest
+      } = contact;
+
+      // The loaded role relation would win over a changed roleId on save.
+      await manager.save(ContactEntity, { ...rest, ...dto });
+
+      const emailChanges = this.diffValues(
+        (contactEmails ?? []).map(({ emailId, email }) => ({
+          id: emailId,
+          value: email,
+        })),
+        emailsAndMobiles.emails ?? [],
+      );
+      const mobileChanges = this.diffValues(
+        (contactMobiles ?? []).map(({ mobileId, mobile }) => ({
+          id: mobileId,
+          value: mobile,
+        })),
+        emailsAndMobiles.mobiles ?? [],
+      );
+
+      const hasRemovals =
+        emailChanges.removedIds.length > 0 ||
+        mobileChanges.removedIds.length > 0;
+      if (hasRemovals && onRemoveEmailsAndMobiles !== undefined) {
+        await onRemoveEmailsAndMobiles(manager, {
+          emailIds: emailChanges.removedIds,
+          mobileIds: mobileChanges.removedIds,
+        });
+      }
+
+      const hasAdditions =
+        emailChanges.added.length > 0 || mobileChanges.added.length > 0;
+      if (hasAdditions && onCreateEmailsAndMobiles !== undefined) {
+        await onCreateEmailsAndMobiles(manager, contact, {
+          emails: emailChanges.added,
+          mobiles: mobileChanges.added,
+        });
+      }
+    });
+
+    return this.findSavedContact(contact.contactId);
   }
 
   async deactivate(contact: ContactEntity) {
@@ -499,7 +576,9 @@ export class ContactRepository {
   // Contacts - soft-deleted ones included - with the given ids, used as
   // contact_key in a file.
   findAllByIdsForImport(contactIds: string[], manager: EntityManager) {
-    if (contactIds.length === 0) return Promise.resolve([]);
+    if (contactIds.length === 0) {
+      return Promise.resolve([]);
+    }
 
     return manager
       .getRepository(ContactEntity)
@@ -526,5 +605,36 @@ export class ContactRepository {
     manager: EntityManager,
   ) {
     await manager.getRepository(ContactEntity).update({ contactId }, fields);
+  }
+
+  // For re-reading a contact this repository has just saved, so it exists.
+  private async findSavedContact(contactId: string) {
+    const contact = await this.findOneById(contactId);
+
+    if (contact === null) {
+      throw new Error(`Contact ${contactId} not found after saving it`);
+    }
+
+    return contact;
+  }
+
+  // Compares a contact's current emails/mobiles with the wanted list. An
+  // empty wanted list means "leave them unchanged", not "remove them all".
+  private diffValues(
+    current: { id: string; value: string }[],
+    wanted: string[],
+  ) {
+    if (wanted.length === 0) {
+      return { added: [], removedIds: [] };
+    }
+
+    const currentValues = new Set(current.map(({ value }) => value));
+
+    return {
+      added: wanted.filter((value) => !currentValues.has(value)),
+      removedIds: current
+        .filter(({ value }) => !wanted.includes(value))
+        .map(({ id }) => id),
+    };
   }
 }

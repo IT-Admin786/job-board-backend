@@ -10,6 +10,10 @@ import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { env } from '@/env';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
+import {
+  IsOptionalNonNullable,
+  IsOptionalNullable,
+} from '@/shared/decorators/swagger/validation';
 import { BaseAddressFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
 import { BooleanStatusEnum, FieldOptions, PointType } from '@/shared/types';
@@ -19,13 +23,24 @@ export function getOptionalDecorators(
   propertyOptions?: ApiPropertyOptions,
 ) {
   const decorators: PropertyDecorator[] = [];
+  const isOptional = optional === true;
+  const isNullable = propertyOptions?.nullable !== true;
+  const isNullish = isOptional && isNullable;
 
-  if (optional) {
+  if (isOptional) {
     decorators.push(ApiPropertyOptional(propertyOptions));
-    decorators.push(IsOptional());
   } else {
     decorators.push(ApiProperty(propertyOptions));
   }
+
+  if (isNullish) {
+    decorators.push(IsOptional());
+  } else if (isNullable) {
+    decorators.push(IsOptionalNullable());
+  } else if (isOptional) {
+    decorators.push(IsOptionalNonNullable());
+  }
+
   return decorators;
 }
 
@@ -39,10 +54,10 @@ export function paginate<Entity extends ObjectLiteral>(
     reqLimit?: number;
   },
 ) {
-  const page = Math.max(reqPage || 0, 1);
+  const page = Math.max(numberOrDefault(reqPage, 0), 1);
 
   const limit = Math.min(
-    Math.max(reqLimit || DEFAULT_PAGE_LIMIT, 0),
+    Math.max(numberOrDefault(reqLimit, DEFAULT_PAGE_LIMIT), 0),
     MAX_PAGE_LIMIT,
   );
 
@@ -52,18 +67,24 @@ export function paginate<Entity extends ObjectLiteral>(
   return queryBuilder;
 }
 
+// The fallback when value is missing, 0 or NaN: the cases where paginate()
+// used `value || fallback` before.
+function numberOrDefault(value: number | undefined, fallback: number) {
+  return value === undefined || value === 0 || Number.isNaN(value)
+    ? fallback
+    : value;
+}
+
 export function applyBooleanQueryFilter<Entity extends ObjectLiteral>(
   queryBuilder: SelectQueryBuilder<Entity>,
   conditionForTrue: string,
   conditionForFalse: string,
   value?: BooleanStatusEnum,
 ) {
-  if (value) {
-    if (value === BooleanStatusEnum.TRUE) {
-      queryBuilder.andWhere(conditionForTrue);
-    } else if (value === BooleanStatusEnum.FALSE) {
-      queryBuilder.andWhere(conditionForFalse);
-    }
+  if (value === BooleanStatusEnum.TRUE) {
+    queryBuilder.andWhere(conditionForTrue);
+  } else if (value === BooleanStatusEnum.FALSE) {
+    queryBuilder.andWhere(conditionForFalse);
   }
 
   return queryBuilder;
@@ -79,16 +100,17 @@ export function applyAddressFilters<Entity extends ObjectLiteral>(
   query: BaseAddressFilterRequestDto,
   options?: ApplyAddressFiltersOptions,
 ) {
-  if (query.search) {
+  if (hasValue(query.search)) {
     const search = `%${query.search}%`;
     const { hasLabel = true } = options ?? {};
 
     queryBuilder.andWhere(
       new Brackets((qb) => {
-        if (hasLabel)
+        if (hasLabel) {
           qb.orWhere(`${alias}.label ILIKE :search`, {
             search,
           });
+        }
 
         qb.orWhere(`${alias}.addressLine1 ILIKE :search`, {
           search,
@@ -116,7 +138,7 @@ export function applyAddressFilters<Entity extends ObjectLiteral>(
       }),
     );
   }
-  if (query.coordinates) {
+  if (query.coordinates != null) {
     getRadialWhereClause(
       queryBuilder,
       `${alias}.location`,
@@ -125,25 +147,25 @@ export function applyAddressFilters<Entity extends ObjectLiteral>(
     );
   }
 
-  if (query.city) {
+  if (hasValue(query.city)) {
     queryBuilder.andWhere(`${alias}.city ILIKE :city`, {
       city: query.city,
     });
   }
 
-  if (query.state) {
+  if (hasValue(query.state)) {
     queryBuilder.andWhere(`${alias}.state ILIKE :state`, {
       state: query.state,
     });
   }
 
-  if (query.country) {
+  if (hasValue(query.country)) {
     queryBuilder.andWhere(`${alias}.country ILIKE :country`, {
       country: query.country,
     });
   }
 
-  if (query.zipCode) {
+  if (hasValue(query.zipCode)) {
     queryBuilder.andWhere(`${alias}.zipCode = :zipCode`, {
       zipCode: query.zipCode,
     });
@@ -181,9 +203,7 @@ export function getRadialWhereClause<Entity extends ObjectLiteral>(
         {
           lng: longitude,
           lat: latitude,
-          radius: milesToMeters(
-            radialDistanceInMiles !== undefined ? radialDistanceInMiles : 25,
-          ),
+          radius: milesToMeters(radialDistanceInMiles ?? 25),
         },
       ),
     ),
@@ -207,7 +227,9 @@ export function safeDateFormat(
   dateFormat: DateFormat = DateFormat.DATE,
   fallback: string | null = null,
 ): string | null {
-  if (!date) return fallback;
+  if (date == null || date === '') {
+    return fallback;
+  }
 
   // parseISO (not `new Date()`) for a string input: it reads a date-only
   // string like "1990-01-15" as local midnight, matching how `format`
@@ -223,7 +245,9 @@ export function safeDateParse(
   dateString: string | null | undefined,
   dateFormat: DateFormat = DateFormat.DATE,
 ): Date | null {
-  if (!dateString) return null;
+  if (!hasValue(dateString)) {
+    return null;
+  }
 
   const parsed = parse(dateString, dateFormat, new Date());
   return isValid(parsed) ? parsed : null;
@@ -245,6 +269,11 @@ export function getDistanceSelect<Entity extends ObjectLiteral>(
   query.setParameters({ destLongitude: longitude, destLatitude: latitude });
 
   return alias;
+}
+
+// False for null, undefined and ''.
+function hasValue(value: string | null | undefined): value is string {
+  return value != null && value !== '';
 }
 
 export function capitalizeWords(str: string, separator = ' ') {
@@ -288,7 +317,9 @@ export function chunk<Item>(items: Item[], size: number): Item[][] {
 }
 
 export function createLocation(latitude?: number, longitude?: number) {
-  if (latitude === undefined || longitude === undefined) return null;
+  if (latitude === undefined || longitude === undefined) {
+    return null;
+  }
 
   const location: PointType = {
     type: 'Point',
@@ -301,6 +332,7 @@ export function createLocation(latitude?: number, longitude?: number) {
 export const isDev = () => env.NODE_ENV === 'development';
 
 export const debugLog = {
+  // eslint-disable-next-line no-console -- development-only debug output
   info: (...args: unknown[]) => isDev() && console.log('[INFO]', ...args),
   warn: (...args: unknown[]) => isDev() && console.warn('[WARN]', ...args),
   error: (...args: unknown[]) => isDev() && console.error('[ERROR]', ...args),

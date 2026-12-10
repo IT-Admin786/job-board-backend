@@ -19,8 +19,9 @@ export class SaveEmployerAccountDto {
   @MobileField({
     description: 'Mobile number of the employer',
     example: '5551234567',
+    optional: true,
   })
-  mobile: string;
+  mobile?: string;
 
   @NameField({
     description: 'First name of the employer',
@@ -55,6 +56,7 @@ export class SaveEmployerAccountDto {
   @StringField({
     description: 'School name, when the school is not in the system yet',
     example: 'Campbell Elementary School',
+    optional: true,
   })
-  unverifiedSchoolName: string;
+  unverifiedSchoolName?: string;
 }
