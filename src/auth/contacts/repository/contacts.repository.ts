@@ -3,13 +3,18 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Brackets,
   EntityManager,
+  EntityTarget,
+  ObjectLiteral,
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
 
+import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
+import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -187,53 +192,74 @@ export class ContactRepository {
     });
   }
 
-  // The contact with everything the candidate profile page shows. Soft-deleted
+  // The contact with everything the candidate profile page shows, with the
+  // created_at and updated_at that BaseEntity leaves unselected. Soft-deleted
   // rows of the relations are left out. Each collection is loaded in its own
-  // query: joining them all in one would return their cross product. The
-  // sorted collections are found separately, as find() can't order relations
-  // loaded this way, and documents sort on the unselected created_at.
+  // query: joining them all in one would return their cross product.
   async findProfileById(id: string): Promise<ContactEntity | null> {
-    const contact = await this.repository.findOne({
-      where: {
-        contactId: id,
-      },
-      relations: {
-        emails: true,
-        mobiles: true,
-        role: true,
-        school: true,
-        addresses: true,
-        certifications: true,
-        languages: true,
-      },
-      relationLoadStrategy: 'query',
-    });
+    const contact = await this.repository
+      .createQueryBuilder('contact')
+      .addSelect(['contact.createdAt', 'contact.updatedAt'])
+      .leftJoinAndSelect('contact.role', 'role')
+      .addSelect(['role.createdAt', 'role.updatedAt'])
+      .leftJoinAndSelect('contact.school', 'school')
+      .addSelect(['school.createdAt', 'school.updatedAt'])
+      .where('contact.contactId = :id', { id })
+      .getOne();
 
     if (contact == null) {
       return null;
     }
 
-    const { manager } = this.repository;
-    const [educations, employmentHistories, documents] = await Promise.all([
-      manager.find(ContactEducationEntity, {
-        where: { contactId: id },
-        order: { graduationDate: 'DESC' },
-      }),
-      manager.find(ContactEmploymentHistoryEntity, {
-        where: { contactId: id },
-        order: { fromDate: 'DESC' },
-      }),
-      manager.find(ContactDocumentEntity, {
-        where: { contactId: id },
-        order: { createdAt: 'DESC' },
-      }),
+    const [
+      emails,
+      mobiles,
+      addresses,
+      certifications,
+      languages,
+      educations,
+      employmentHistories,
+      documents,
+    ] = await Promise.all([
+      this.findProfileRows(EmailEntity, id),
+      this.findProfileRows(MobileNumberEntity, id),
+      this.findProfileRows(ContactAddressEntity, id),
+      this.findProfileRows(ContactCertificationEntity, id),
+      this.findProfileRows(ContactLanguageEntity, id),
+      this.findProfileRows(ContactEducationEntity, id, 'graduationDate'),
+      this.findProfileRows(ContactEmploymentHistoryEntity, id, 'fromDate'),
+      this.findProfileRows(ContactDocumentEntity, id, 'createdAt'),
     ]);
 
     return Object.assign(contact, {
+      emails,
+      mobiles,
+      addresses,
+      certifications,
+      languages,
       educations,
       employmentHistories,
       documents,
     });
+  }
+
+  // A contact's rows of one profile collection, with their timestamps, newest
+  // first by orderBy when given.
+  private findProfileRows<T extends ObjectLiteral & { contactId: string }>(
+    entity: EntityTarget<T>,
+    contactId: string,
+    orderBy?: keyof T & string,
+  ): Promise<T[]> {
+    const queryBuilder = this.repository.manager
+      .createQueryBuilder(entity, 'row')
+      .addSelect(['row.createdAt', 'row.updatedAt'])
+      .where('row.contactId = :contactId', { contactId });
+
+    if (orderBy != null) {
+      queryBuilder.orderBy(`row.${orderBy}`, 'DESC');
+    }
+
+    return queryBuilder.getMany();
   }
 
   findByEmail(email: string) {

@@ -203,6 +203,7 @@ describe('ContactsService', () => {
   describe('Candidate profile', () => {
     const candidateRole = { name: 'candidate' } as RoleEntity;
     const employerRole = { name: 'employer' } as RoleEntity;
+    const alumniRole = { name: 'alumni' } as RoleEntity;
 
     const candidate = () =>
       ({
@@ -237,10 +238,13 @@ describe('ContactsService', () => {
         );
       });
 
-      it('rejects an employer', async () => {
+      it.each([
+        ['an employer', employerRole],
+        ['a custom role', alumniRole],
+      ])('rejects %s', async (_, role) => {
         repository.findProfileById.mockResolvedValue({
           ...candidate(),
-          role: employerRole,
+          role,
         });
 
         await expect(service.findCandidateProfile('contact-1')).rejects.toThrow(
@@ -343,10 +347,13 @@ describe('ContactsService', () => {
         expect(repository.update).not.toHaveBeenCalled();
       });
 
-      it('rejects an employer', async () => {
+      it.each([
+        ['an employer', employerRole],
+        ['a custom role', alumniRole],
+      ])('rejects %s', async (_, role) => {
         repository.findOneById.mockResolvedValue({
           ...candidate(),
-          role: employerRole,
+          role,
         });
 
         await expect(

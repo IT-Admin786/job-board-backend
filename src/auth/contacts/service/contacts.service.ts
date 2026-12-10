@@ -34,7 +34,7 @@ import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
-import { EMPLOYER_ROLE } from '@/shared/constants/role';
+import { APPLICANT_ROLE_NAME, EMPLOYER_ROLE } from '@/shared/constants/role';
 
 @Injectable()
 export class ContactsService {
@@ -134,7 +134,7 @@ export class ContactsService {
       throw new NotFoundException('Contact not found');
     }
 
-    if (this.isEmployer(contact)) {
+    if (!this.isCandidate(contact)) {
       throw new ForbiddenException('Contact is not a candidate');
     }
 
@@ -149,7 +149,7 @@ export class ContactsService {
   ): Promise<ContactEntity> {
     const contact = await this.findOneById(contactId);
 
-    if (this.isEmployer(contact)) {
+    if (!this.isCandidate(contact)) {
       throw new ForbiddenException('Contact is not a candidate');
     }
 
@@ -324,6 +324,11 @@ export class ContactsService {
   // Expects the contact to be loaded with its role (e.g. findOneById()).
   isEmployer(contact: ContactEntity) {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
+  }
+
+  // Expects the contact to be loaded with its role (e.g. findOneById()).
+  isCandidate(contact: ContactEntity) {
+    return contact.role?.name.toLowerCase() === APPLICANT_ROLE_NAME;
   }
 
   async updateCandidateFields(contactId: string, dto: ContactUpdate) {
