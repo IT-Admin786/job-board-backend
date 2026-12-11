@@ -48,6 +48,16 @@ import {
 } from '@/shared/types';
 import { candidateFolder } from '@/shared/utils';
 
+// Profile fields stored in NOT NULL columns, or turned into rows that need a
+// value. They may be omitted, but not sent as null.
+const NON_NULLABLE_PROFILE_FIELDS = [
+  'firstName',
+  'mobile',
+  'city',
+  'state',
+  'zipCode',
+] as const satisfies (keyof UpdateCandidateProfileDto)[];
+
 @Injectable()
 export class ContactsService {
   private readonly logger = new Logger(ContactsService.name);
@@ -572,6 +582,14 @@ export class ContactsService {
     dto: UpdateCandidateProfileDto,
     profileImage?: Express.Multer.File,
   ) {
+    const nullFields = NON_NULLABLE_PROFILE_FIELDS.filter(
+      (field) => (dto[field] as unknown) === null,
+    );
+
+    if (nullFields.length > 0) {
+      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
+    }
+
     const { mobile, city, state, zipCode, ...profile } = dto;
     const locationFields = [city, state, zipCode];
     const hasLocation = locationFields.some((field) => field !== undefined);
@@ -633,7 +651,7 @@ export class ContactsService {
       );
     } catch (error) {
       if (profileUrl !== undefined) {
-        await this.removeFile(profileUrl);
+        await this.removeUnsavedProfileImage(contactId, profileUrl);
       }
       throw error;
     }
@@ -643,6 +661,28 @@ export class ContactsService {
     }
 
     return this.findCandidateProfile(contactId);
+  }
+
+  // The update can fail after its transaction committed (e.g. while re-reading
+  // the contact), so the new image is only removed when the contact is
+  // confirmed not to point to it. If that can't be checked, it is kept: an
+  // unused file is better than a profile pointing to a deleted one.
+  private async removeUnsavedProfileImage(
+    contactId: string,
+    profileUrl: string,
+  ) {
+    try {
+      const saved = await this.contactRepository.findOneById(contactId);
+
+      if (saved?.profileUrl !== profileUrl) {
+        await this.removeFile(profileUrl);
+      }
+    } catch (error) {
+      this.logger.error(
+        `Could not check whether ${profileUrl} was saved; keeping it`,
+        error,
+      );
+    }
   }
 
   // A file that can't be removed (e.g. an external url) is logged, not thrown.

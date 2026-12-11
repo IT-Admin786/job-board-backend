@@ -356,16 +356,15 @@ export class ContactRepository {
     const { onCreateEmailsAndMobiles, onRemoveEmailsAndMobiles } = options;
 
     await this.repository.manager.transaction(async (manager) => {
-      const {
-        emails: contactEmails,
-        mobiles: contactMobiles,
-        school: _,
-        role: __,
-        ...rest
-      } = contact;
+      const { emails: contactEmails, mobiles: contactMobiles } = contact;
 
-      // The loaded role relation would win over a changed roleId on save.
-      await manager.save(ContactEntity, { ...rest, ...dto });
+      // Only the changed fields are written, so values loaded earlier can't
+      // overwrite a concurrent change (and a loaded role relation can't win
+      // over a changed roleId).
+      await manager.save(ContactEntity, {
+        contactId: contact.contactId,
+        ...dto,
+      });
 
       const emailChanges = this.diffValues(
         (contactEmails ?? []).map(({ emailId, email }) => ({

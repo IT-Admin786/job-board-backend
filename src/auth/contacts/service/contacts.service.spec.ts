@@ -6,7 +6,10 @@ import {
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
+import { UpdateCandidateProfileDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import { EmailsService } from '@/auth/emails/service';
@@ -380,6 +383,49 @@ describe('ContactsService', () => {
         'https://files/old.png',
       );
     });
+
+    it('rejects mobile: null before changing anything', async () => {
+      await expect(
+        service.updateCandidateProfile('contact-1', {
+          mobile: null,
+        } as unknown as UpdateCandidateProfileDto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(repository.findOneById).not.toHaveBeenCalled();
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('keeps the new image when the save committed before the error', async () => {
+      repository.update.mockRejectedValue(new Error('refresh failed'));
+      repository.findOneById
+        .mockResolvedValueOnce(contact)
+        .mockResolvedValueOnce({
+          ...contact,
+          profileUrl: 'https://files/new.png',
+        });
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {}, image),
+      ).rejects.toThrow('refresh failed');
+
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
+    });
+
+    it.each(['city', 'state'])(
+      'rejects a blank %s in request validation',
+      async (field) => {
+        const dto = plainToInstance(UpdateCandidateProfileDto, {
+          city: 'Brooklyn',
+          state: 'New York',
+          zipCode: '11201',
+          [field]: '   ',
+        });
+
+        const errors = await validate(dto);
+
+        expect(errors.map((error) => error.property)).toEqual([field]);
+      },
+    );
 
     it('rejects a partial location before changing anything', async () => {
       await expect(
