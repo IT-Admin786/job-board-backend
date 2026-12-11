@@ -13,7 +13,7 @@ import {
 
 // Full profile of the logged-in candidate, read in one call.
 @Controller('candidate/profile')
-@ApiTags('Candidate Profile')
+@ApiTags('Candidate Profile Public')
 @ContactAuth()
 export class CandidateProfileCandidateController {
   constructor(private readonly contactsService: ContactsService) {}
