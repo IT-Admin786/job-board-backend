@@ -7,6 +7,10 @@ import {
   SelectQueryBuilder,
 } from 'typeorm';
 
+import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
+import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -179,6 +183,47 @@ export class ContactRepository {
         school: true,
       },
       withDeleted,
+    });
+  }
+
+  // Everything shown on the candidate profile, soft-deleted rows left out.
+  // The contact comes in one query, then each collection in its own ordered
+  // query, run in parallel: a fixed number of queries and no N+1.
+  async findCandidateProfile(contactId: string) {
+    const contact = await this.repository.findOne({
+      where: { contactId },
+      relations: { role: true, emails: true, mobiles: true },
+    });
+
+    if (contact === null) {
+      return null;
+    }
+
+    const { manager } = this.repository;
+    const where = { contactId };
+
+    const [addresses, employmentHistories, educations, documents] =
+      await Promise.all([
+        manager.find(ContactAddressEntity, { where }),
+        manager.find(ContactEmploymentHistoryEntity, {
+          where,
+          order: { fromDate: 'DESC' },
+        }),
+        manager.find(ContactEducationEntity, {
+          where,
+          order: { graduationDate: { direction: 'DESC', nulls: 'FIRST' } },
+        }),
+        manager.find(ContactDocumentEntity, {
+          where,
+          order: { type: 'ASC', createdAt: 'DESC' },
+        }),
+      ]);
+
+    return Object.assign(contact, {
+      addresses,
+      employmentHistories,
+      educations,
+      documents,
     });
   }
 

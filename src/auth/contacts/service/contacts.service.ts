@@ -35,6 +35,11 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
 import { EMPLOYER_ROLE } from '@/shared/constants/role';
+import {
+  CandidateProfileCompletion,
+  CandidateProfileSectionEnum,
+  ContactDocumentTypeEnum,
+} from '@/shared/types';
 
 @Injectable()
 export class ContactsService {
@@ -533,5 +538,54 @@ export class ContactsService {
         'A contact with the same email, mobile number or LinkedIn URL already exists',
       );
     }
+  }
+
+  async findCandidateProfile(contactId: string) {
+    const contact =
+      await this.contactRepository.findCandidateProfile(contactId);
+
+    if (contact === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return {
+      ...contact,
+      profileCompletion: this.calculateProfileCompletion(contact),
+    };
+  }
+
+  calculateProfileCompletion(
+    contact: Pick<
+      ContactEntity,
+      'emails' | 'mobiles' | 'documents' | 'employmentHistories'
+    >,
+  ): CandidateProfileCompletion {
+    const hasItems = (items?: unknown[] | null) => (items?.length ?? 0) > 0;
+
+    const sections: Record<CandidateProfileSectionEnum, boolean> = {
+      [CandidateProfileSectionEnum.CONTACT_INFORMATION]:
+        hasItems(contact.emails) && hasItems(contact.mobiles),
+      [CandidateProfileSectionEnum.RESUME]: (contact.documents ?? []).some(
+        (document) => document.type === ContactDocumentTypeEnum.RESUME,
+      ),
+      [CandidateProfileSectionEnum.WORK_EXPERIENCE]: hasItems(
+        contact.employmentHistories,
+      ),
+    };
+
+    const completedSections: CandidateProfileSectionEnum[] = [];
+    const pendingSections: CandidateProfileSectionEnum[] = [];
+
+    for (const section of Object.values(CandidateProfileSectionEnum)) {
+      (sections[section] ? completedSections : pendingSections).push(section);
+    }
+
+    const total = completedSections.length + pendingSections.length;
+
+    return {
+      percentage: Math.round((completedSections.length / total) * 100),
+      completedSections,
+      pendingSections,
+    };
   }
 }

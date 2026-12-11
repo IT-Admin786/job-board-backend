@@ -33,3 +33,17 @@ export enum ContactDocumentTypeEnum {
   CERTIFICATE = 'CERTIFICATE',
   OTHER = 'OTHER',
 }
+
+// Sections of a candidate profile counted in the profile completion.
+export enum CandidateProfileSectionEnum {
+  CONTACT_INFORMATION = 'contactInformation',
+  RESUME = 'resume',
+  WORK_EXPERIENCE = 'workExperience',
+}
+
+// Profile completion of a candidate, computed from their saved data.
+export interface CandidateProfileCompletion {
+  percentage: number;
+  completedSections: CandidateProfileSectionEnum[];
+  pendingSections: CandidateProfileSectionEnum[];
+}
