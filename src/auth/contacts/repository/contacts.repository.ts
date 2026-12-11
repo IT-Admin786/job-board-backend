@@ -3,6 +3,8 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Brackets,
   EntityManager,
+  EntityTarget,
+  ObjectLiteral,
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
@@ -190,33 +192,46 @@ export class ContactRepository {
   // The contact comes in one query, then each collection in its own ordered
   // query, run in parallel: a fixed number of queries and no N+1.
   async findCandidateProfile(contactId: string) {
-    const contact = await this.repository.findOne({
-      where: { contactId },
-      relations: { role: true, emails: true, mobiles: true },
-    });
+    // createdAt/updatedAt are hidden by BaseEntity; the response shows them.
+    // passwordHash and document fileUrl stay hidden.
+    const contact = await this.repository
+      .createQueryBuilder('contact')
+      .addSelect(['contact.createdAt', 'contact.updatedAt'])
+      .leftJoinAndSelect('contact.role', 'role')
+      .leftJoinAndSelect('contact.emails', 'emails')
+      .leftJoinAndSelect('contact.mobiles', 'mobiles')
+      .where('contact.contactId = :contactId', { contactId })
+      .getOne();
 
     if (contact === null) {
       return null;
     }
 
     const { manager } = this.repository;
-    const where = { contactId };
+    const collection = <T extends ObjectLiteral>(
+      entity: EntityTarget<T>,
+      alias: string,
+    ) =>
+      manager
+        .createQueryBuilder(entity, alias)
+        .addSelect([`${alias}.createdAt`, `${alias}.updatedAt`])
+        .where(`${alias}.contactId = :contactId`, { contactId });
 
     const [addresses, employmentHistories, educations, documents] =
       await Promise.all([
-        manager.find(ContactAddressEntity, { where }),
-        manager.find(ContactEmploymentHistoryEntity, {
-          where,
-          order: { fromDate: 'DESC' },
-        }),
-        manager.find(ContactEducationEntity, {
-          where,
-          order: { graduationDate: { direction: 'DESC', nulls: 'FIRST' } },
-        }),
-        manager.find(ContactDocumentEntity, {
-          where,
-          order: { type: 'ASC', createdAt: 'DESC' },
-        }),
+        collection(ContactAddressEntity, 'address')
+          .orderBy('address.createdAt', 'DESC')
+          .getMany(),
+        collection(ContactEmploymentHistoryEntity, 'employment')
+          .orderBy('employment.fromDate', 'DESC')
+          .getMany(),
+        collection(ContactEducationEntity, 'education')
+          .orderBy('education.graduationDate', 'DESC', 'NULLS FIRST')
+          .getMany(),
+        collection(ContactDocumentEntity, 'document')
+          .orderBy('document.type', 'ASC')
+          .addOrderBy('document.createdAt', 'DESC')
+          .getMany(),
       ]);
 
     return Object.assign(contact, {

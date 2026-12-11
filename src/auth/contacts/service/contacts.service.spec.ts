@@ -1,5 +1,5 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { ConflictException } from '@nestjs/common';
+import { ConflictException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
 
@@ -10,6 +10,10 @@ import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
+import {
+  CandidateProfileSectionEnum,
+  ContactDocumentTypeEnum,
+} from '@/shared/types';
 import { ContactsService } from './contacts.service';
 
 describe('ContactsService', () => {
@@ -193,6 +197,111 @@ describe('ContactsService', () => {
       ).rejects.toThrow(ConflictException);
 
       expect(repository.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Candidate profile', () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const emptyProfile = {
+      contactId: 'contact-1',
+      createdAt,
+      emails: [],
+      mobiles: [],
+      addresses: [],
+      documents: [],
+      employmentHistories: [],
+      educations: [],
+    } as unknown as ContactEntity;
+
+    const completeProfile = {
+      ...emptyProfile,
+      emails: [{ emailId: 'email-1' }],
+      mobiles: [{ mobileId: 'mobile-1' }],
+      documents: [{ type: ContactDocumentTypeEnum.RESUME, createdAt }],
+      employmentHistories: [
+        { contactEmploymentHistoryId: 'work-1', createdAt },
+      ],
+      educations: [{ contactEducationId: 'education-1', createdAt }],
+    } as unknown as ContactEntity;
+
+    it('reports 0% with every section pending for a new candidate', () => {
+      expect(service.calculateProfileCompletion(emptyProfile)).toEqual({
+        percentage: 0,
+        completedSections: [],
+        pendingSections: Object.values(CandidateProfileSectionEnum),
+      });
+    });
+
+    it('treats null relations as empty', () => {
+      const completion = service.calculateProfileCompletion({
+        emails: null,
+        mobiles: null,
+        documents: null,
+        employmentHistories: null,
+      });
+
+      expect(completion.percentage).toBe(0);
+    });
+
+    it('reports 100% when every section is filled in', () => {
+      expect(service.calculateProfileCompletion(completeProfile)).toEqual({
+        percentage: 100,
+        completedSections: Object.values(CandidateProfileSectionEnum),
+        pendingSections: [],
+      });
+    });
+
+    it('computes a partial completion from the filled sections', () => {
+      expect(
+        service.calculateProfileCompletion({
+          ...completeProfile,
+          employmentHistories: [],
+        }),
+      ).toEqual({
+        percentage: 67,
+        completedSections: [
+          CandidateProfileSectionEnum.CONTACT_INFORMATION,
+          CandidateProfileSectionEnum.RESUME,
+        ],
+        pendingSections: [CandidateProfileSectionEnum.WORK_EXPERIENCE],
+      });
+    });
+
+    it('does not count a non-resume document as a resume', () => {
+      const { completedSections } = service.calculateProfileCompletion({
+        ...emptyProfile,
+        documents: [{ type: ContactDocumentTypeEnum.COVER_LETTER }],
+      } as unknown as ContactEntity);
+
+      expect(completedSections).not.toContain(
+        CandidateProfileSectionEnum.RESUME,
+      );
+    });
+
+    it('returns the profile collections, timestamps and completion', async () => {
+      repository.findCandidateProfile.mockResolvedValue(
+        completeProfile as never,
+      );
+
+      const profile = await service.findCandidateProfile('contact-1');
+
+      expect(repository.findCandidateProfile).toHaveBeenCalledWith('contact-1');
+      expect(profile.createdAt).toEqual(createdAt);
+      expect(profile.employmentHistories).toEqual(
+        completeProfile.employmentHistories,
+      );
+      expect(profile.educations).toEqual(completeProfile.educations);
+      expect(profile.documents[0].createdAt).toEqual(createdAt);
+      expect(profile.addresses).toEqual([]);
+      expect(profile.profileCompletion.percentage).toBe(100);
+    });
+
+    it('throws NotFoundException when the contact does not exist', async () => {
+      repository.findCandidateProfile.mockResolvedValue(null);
+
+      await expect(
+        service.findCandidateProfile('missing'),
+      ).rejects.toBeInstanceOf(NotFoundException);
     });
   });
 });

@@ -124,7 +124,7 @@ export function StringField(options: FieldOptions) {
     ...options,
   });
 
-  if (!options.optional) {
+  if (options.optional !== true) {
     decorators.push(IsNotEmpty());
   }
 
@@ -144,6 +144,7 @@ export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
     example: options.example,
     description: options.description,
     type: [String],
+    enum: options.enum,
   });
 
   return applyDecorators(
@@ -156,7 +157,9 @@ export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
 
       if (Array.isArray(value)) {
         for (const val of value) {
-          if (valueSet.has(val) && allowUniqueValues) continue;
+          if (valueSet.has(val) && allowUniqueValues) {
+            continue;
+          }
           trimmedValue.push(typeof val === 'string' ? val.trim() : val);
           valueSet.add(val);
         }
@@ -186,7 +189,9 @@ export function UuidArrayField<T extends string[]>(options: FieldOptions<T>) {
 
 export function UuidField(options: FieldOptions = {}) {
   const decorators = getOptionalDecorators(options.optional, {
-    example: options.example || 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
+    example:
+      (options.example as string | undefined) ??
+      'f759f5f3-8e13-4ca1-8555-7c3386db6590',
     description: options.description,
     ...options,
   });
@@ -201,10 +206,10 @@ export function NumberField(options: FieldOptions<number>) {
     ...options,
   });
 
-  if (options.minimum != undefined) {
+  if (options.minimum !== undefined) {
     decorators.push(Min(options.minimum));
   }
-  if (options.maximum != undefined) {
+  if (options.maximum !== undefined) {
     decorators.push(Max(options.maximum));
   }
 
@@ -224,8 +229,12 @@ export function BooleanField(options: FieldOptions<boolean>) {
     Transform(({ obj, key }: { obj: Record<string, unknown>; key: string }) => {
       const value = obj[key];
 
-      if (value === 'true') return true;
-      if (value === 'false') return false;
+      if (value === 'true') {
+        return true;
+      }
+      if (value === 'false') {
+        return false;
+      }
 
       return value;
     }),
@@ -283,7 +292,9 @@ export function CoordinatesField(options: FieldOptions<string>) {
   return applyDecorators(
     ...decorators,
     Transform(({ value }: { value?: string | null }) => {
-      if (typeof value !== 'string') return value;
+      if (typeof value !== 'string') {
+        return value;
+      }
 
       const parts = value.split(',').map((coord) => coord.trim());
 
