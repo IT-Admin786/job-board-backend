@@ -16,6 +16,7 @@ import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histor
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  CandidateLocation,
   ContactCreate,
   ContactCreateOptions,
   ContactEmailsAndMobiles,
@@ -30,6 +31,8 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
+
+const CANDIDATE_HOME_ADDRESS_LABEL = 'Home';
 
 @Injectable()
 export class ContactRepository {
@@ -242,6 +245,44 @@ export class ContactRepository {
     });
   }
 
+  // The candidate's location lives on their first address. With no address
+  // yet, one labelled "Home" in the United States is created; a soft-deleted
+  // "Home" row is restored instead, since the (contact_id, label) unique
+  // index still counts deleted rows.
+  async saveCandidateLocation(
+    manager: EntityManager,
+    contactId: string,
+    location: CandidateLocation,
+  ) {
+    const repository = manager.getRepository(ContactAddressEntity);
+
+    const address =
+      (await repository.findOne({
+        where: { contactId },
+        order: { createdAt: 'ASC' },
+      })) ??
+      (await repository.findOne({
+        where: { contactId, label: CANDIDATE_HOME_ADDRESS_LABEL },
+        withDeleted: true,
+      }));
+
+    if (address === null) {
+      await repository.insert({
+        contactId,
+        label: CANDIDATE_HOME_ADDRESS_LABEL,
+        country: 'United States',
+        countryCode: 'US',
+        ...location,
+      });
+      return;
+    }
+
+    await repository.update(
+      { contactAddressId: address.contactAddressId },
+      { ...location, deletedAt: null },
+    );
+  }
+
   findByEmail(email: string) {
     return this.repository.findOne({
       where: {
@@ -358,6 +399,10 @@ export class ContactRepository {
           emails: emailChanges.added,
           mobiles: mobileChanges.added,
         });
+      }
+
+      if (options.onUpdated !== undefined) {
+        await options.onUpdated(manager);
       }
     });
 

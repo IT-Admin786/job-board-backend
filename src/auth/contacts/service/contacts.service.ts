@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import argon2 from 'argon2';
@@ -12,12 +14,14 @@ import {
   FindContactDto,
   SaveEmployerAccountDto,
   SignupContactDto,
+  UpdateCandidateProfileDto,
   UpdateContactDto,
   UpdateEmployerAccountDto,
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import {
+  CandidateLocation,
   ContactCreate,
   ContactEmailsAndMobiles,
   ContactImportCreate,
@@ -35,20 +39,26 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
 import { EMPLOYER_ROLE } from '@/shared/constants/role';
+import { FileUploadService } from '@/shared/modules';
 import {
   CandidateProfileCompletion,
   CandidateProfileSectionEnum,
   ContactDocumentTypeEnum,
+  FileUploadFolderEnum,
 } from '@/shared/types';
+import { candidateFolder } from '@/shared/utils';
 
 @Injectable()
 export class ContactsService {
+  private readonly logger = new Logger(ContactsService.name);
+
   constructor(
     private readonly contactRepository: ContactRepository,
     private readonly rolesService: RolesService,
     private readonly schoolsService: SchoolsService,
     private readonly emailsService: EmailsService,
     private readonly mobileNumbersService: MobileNumbersService,
+    private readonly fileUploadService: FileUploadService,
   ) {}
 
   async findAll(dto: FindContactDto) {
@@ -552,6 +562,96 @@ export class ContactsService {
       ...contact,
       profileCompletion: this.calculateProfileCompletion(contact),
     };
+  }
+
+  // Only the fields sent are changed. mobile replaces the candidate's mobiles.
+  // A new profile image is stored in the candidate's folder and its url saved
+  // as profileUrl; the previous image is removed once the new one is saved.
+  async updateCandidateProfile(
+    contactId: string,
+    dto: UpdateCandidateProfileDto,
+    profileImage?: Express.Multer.File,
+  ) {
+    const { mobile, city, state, zipCode, ...profile } = dto;
+    const locationFields = [city, state, zipCode];
+    const hasLocation = locationFields.some((field) => field !== undefined);
+
+    if (hasLocation && locationFields.includes(undefined)) {
+      throw new BadRequestException(
+        'city, state and zipCode must be sent together',
+      );
+    }
+
+    const contact = await this.findOneById(contactId);
+    const emailsAndMobiles = {
+      mobiles: mobile !== undefined ? [mobile] : undefined,
+    };
+
+    await this.checkForConflicts(
+      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
+      contact.contactId,
+    );
+
+    const previousProfileUrl = contact.profileUrl;
+    let profileUrl: string | undefined;
+
+    if (profileImage !== undefined) {
+      const { fileUrl } = await this.fileUploadService.upload(
+        profileImage,
+        candidateFolder(contactId, FileUploadFolderEnum.PROFILE_IMAGES),
+      );
+      profileUrl = fileUrl;
+    }
+
+    try {
+      await this.contactRepository.update(
+        contact,
+        { ...profile, ...(profileUrl !== undefined && { profileUrl }) },
+        emailsAndMobiles,
+        {
+          onCreateEmailsAndMobiles: (
+            manager,
+            updatedContact,
+            newEmailsAndMobiles,
+          ) =>
+            this.createEmailsAndMobiles(
+              manager,
+              updatedContact,
+              newEmailsAndMobiles,
+            ),
+          onRemoveEmailsAndMobiles: (manager, removedIds) =>
+            this.removeEmailsAndMobiles(manager, removedIds),
+          onUpdated: hasLocation
+            ? (manager) =>
+                this.contactRepository.saveCandidateLocation(
+                  manager,
+                  contactId,
+                  { city, state, zipCode } as CandidateLocation,
+                )
+            : undefined,
+        },
+      );
+    } catch (error) {
+      if (profileUrl !== undefined) {
+        await this.removeFile(profileUrl);
+      }
+      throw error;
+    }
+
+    if (profileUrl !== undefined && previousProfileUrl !== null) {
+      await this.removeFile(previousProfileUrl);
+    }
+
+    return this.findCandidateProfile(contactId);
+  }
+
+  // A file that can't be removed (e.g. an external url) is logged, not thrown.
+  private async removeFile(fileUrl: string) {
+    try {
+      await this.fileUploadService.delete(fileUrl);
+    } catch (error) {
+      this.logger.error(`Could not remove file ${fileUrl}`, error);
+    }
   }
 
   calculateProfileCompletion(

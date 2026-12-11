@@ -23,9 +23,11 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { SessionEntity } from '@/auth/sessions/entity';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
+import { PreferredContactMethod } from '@/job/job-application/types';
 import { SchoolEntity } from '@/school/schools/entity';
 import {
   DateColumn,
+  EnumColumn,
   GenderColumn,
   NameColumn,
   StringColumn,
@@ -101,6 +103,14 @@ export class ContactEntity extends BaseEntity {
   // EmailService.send().
   @DateColumn({ name: 'dnd_at', nullable: true })
   dndAt: Date | null;
+
+  // How the candidate prefers to be contacted; set from their profile.
+  @EnumColumn({
+    name: 'preferred_contact_method',
+    enum: PreferredContactMethod,
+    nullable: true,
+  })
+  preferredContactMethod: PreferredContactMethod | null;
 
   // Relations
 

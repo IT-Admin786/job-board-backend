@@ -1,5 +1,9 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { ConflictException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
 
@@ -9,7 +13,9 @@ import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
+import { PreferredContactMethod } from '@/job/job-application/types';
 import { SchoolsService } from '@/school/schools/service';
+import { FileUploadService } from '@/shared/modules';
 import {
   CandidateProfileSectionEnum,
   ContactDocumentTypeEnum,
@@ -20,6 +26,7 @@ describe('ContactsService', () => {
   let service: ContactsService;
   let repository: DeepMocked<ContactRepository>;
   let rolesService: DeepMocked<RolesService>;
+  let fileUploadService: DeepMocked<FileUploadService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -36,12 +43,17 @@ describe('ContactsService', () => {
           provide: MobileNumbersService,
           useValue: createMock<MobileNumbersService>(),
         },
+        {
+          provide: FileUploadService,
+          useValue: createMock<FileUploadService>(),
+        },
       ],
     }).compile();
 
     service = module.get<ContactsService>(ContactsService);
     repository = module.get(ContactRepository);
     rolesService = module.get(RolesService);
+    fileUploadService = module.get(FileUploadService);
     repository.findConflict.mockResolvedValue(false);
   });
 
@@ -302,6 +314,133 @@ describe('ContactsService', () => {
       await expect(
         service.findCandidateProfile('missing'),
       ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('Update candidate profile', () => {
+    const contact = {
+      contactId: 'contact-1',
+      profileUrl: 'https://files/old.png',
+      emails: [],
+      mobiles: [],
+    } as unknown as ContactEntity;
+    const image = { originalname: 'me.png' } as Express.Multer.File;
+
+    beforeEach(() => {
+      repository.findOneById.mockResolvedValue(contact);
+      repository.update.mockResolvedValue(contact);
+      repository.findCandidateProfile.mockResolvedValue(contact as never);
+      fileUploadService.upload.mockResolvedValue({
+        fileUrl: 'https://files/new.png',
+      } as never);
+    });
+
+    it('saves the fields without touching the image when none is sent', async () => {
+      await service.updateCandidateProfile('contact-1', { firstName: 'Jo' });
+
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(repository.update).toHaveBeenCalledWith(
+        contact,
+        { firstName: 'Jo' },
+        { mobiles: undefined },
+        expect.any(Object),
+      );
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
+    });
+
+    it('stores a new image in the candidate folder and removes the old one', async () => {
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
+        image,
+        'candidates/contact-1/profile-images',
+      );
+      expect(repository.update).toHaveBeenCalledWith(
+        contact,
+        { profileUrl: 'https://files/new.png' },
+        { mobiles: undefined },
+        expect.any(Object),
+      );
+      expect(fileUploadService.delete).toHaveBeenCalledWith(
+        'https://files/old.png',
+      );
+    });
+
+    it('removes the uploaded image when saving fails', async () => {
+      repository.update.mockRejectedValue(new Error('db down'));
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {}, image),
+      ).rejects.toThrow('db down');
+
+      expect(fileUploadService.delete).toHaveBeenCalledWith(
+        'https://files/new.png',
+      );
+      expect(fileUploadService.delete).not.toHaveBeenCalledWith(
+        'https://files/old.png',
+      );
+    });
+
+    it('rejects a partial location before changing anything', async () => {
+      await expect(
+        service.updateCandidateProfile('contact-1', {
+          city: 'Brooklyn',
+          state: 'New York',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('saves the location and contact method in the same update', async () => {
+      const location = {
+        city: 'Brooklyn',
+        state: 'New York',
+        zipCode: '11201',
+      };
+      repository.update.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          await options?.onUpdated?.('manager' as never);
+          return contact;
+        },
+      );
+
+      await service.updateCandidateProfile('contact-1', {
+        ...location,
+        preferredContactMethod: PreferredContactMethod.EMAIL,
+      });
+
+      expect(repository.update).toHaveBeenCalledWith(
+        contact,
+        { preferredContactMethod: PreferredContactMethod.EMAIL },
+        { mobiles: undefined },
+        expect.any(Object),
+      );
+      expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
+        'manager',
+        'contact-1',
+        location,
+      );
+    });
+
+    it('does not touch the address when no location is sent', async () => {
+      await service.updateCandidateProfile('contact-1', { firstName: 'Jo' });
+
+      expect(repository.update.mock.calls[0][3]?.onUpdated).toBeUndefined();
+    });
+
+    it('rejects a mobile owned by another contact before uploading', async () => {
+      repository.findConflict.mockResolvedValue(true);
+
+      await expect(
+        service.updateCandidateProfile(
+          'contact-1',
+          { mobile: '9175550184' },
+          image,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
     });
   });
 });

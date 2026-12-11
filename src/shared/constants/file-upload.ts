@@ -12,6 +12,9 @@ export const DOCUMENT_MIME_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
 
+// Candidate profile pictures.
+export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'];
+
 export const DOCUMENT_AND_IMAGE_MIME_TYPES = [
   ...DOCUMENT_MIME_TYPES,
   'image/jpeg',

@@ -1,4 +1,7 @@
+import { EntityManager } from 'typeorm';
+
 import { CreateContactDto } from '@/auth/contacts/dto';
+import { PreferredContactMethod } from '@/job/job-application/types';
 import {
   CreateEmailsAndMobilesCallback,
   RemoveEmailsAndMobilesCallback,
@@ -14,6 +17,14 @@ export type ContactCreate = Omit<
   passwordHash: string | null;
   deactivatedAt: Date | null;
   dndAt?: Date | null;
+  preferredContactMethod?: PreferredContactMethod | null;
+};
+
+// City, state and ZIP from the candidate profile, saved on their address.
+export type CandidateLocation = {
+  city: string;
+  state: string;
+  zipCode: string;
 };
 
 export type ContactUpdate = Partial<ContactCreate>;
@@ -25,4 +36,6 @@ export type ContactCreateOptions = {
 export type ContactUpdateOptions = {
   onCreateEmailsAndMobiles?: CreateEmailsAndMobilesCallback;
   onRemoveEmailsAndMobiles?: RemoveEmailsAndMobilesCallback;
+  // Runs last, inside the same transaction as the contact update.
+  onUpdated?: (manager: EntityManager) => Promise<void>;
 };

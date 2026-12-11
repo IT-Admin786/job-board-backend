@@ -15,6 +15,7 @@ export enum FileUploadFolderEnum {
   CERTIFICATES = 'certificates',
   // Root of per-candidate folders - see candidateFolder().
   CANDIDATES = 'candidates',
+  PROFILE_IMAGES = 'profile-images',
   BLOG_FEATURED_IMAGES = 'blogs/featured-images',
   BLOG_MEDIA = 'blogs/media',
   DATA_IMPORTS = 'data-imports',

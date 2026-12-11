@@ -7,3 +7,4 @@ export * from './save-employer-account.dto';
 export * from './update-employer-account.dto';
 export * from './signup-contact.dto';
 export * from './response-candidate-profile.dto';
+export * from './update-candidate-profile.dto';

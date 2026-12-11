@@ -1,10 +1,23 @@
-import { Controller, Get } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Get, Put } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
-import { CandidateProfileResponseDto } from '@/auth/contacts/dto';
+import {
+  CandidateProfileResponseDto,
+  UpdateCandidateProfileDto,
+} from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
-import { ApiSuccessResponse } from '@/shared/decorators';
+import { IMAGE_MIME_TYPES } from '@/shared/constants';
+import {
+  ApiSuccessResponse,
+  UploadedFile,
+  UploadFile,
+} from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
   ContactAuth,
@@ -36,6 +49,45 @@ export class CandidateProfileCandidateController {
     return {
       success: true,
       message: 'Candidate profile fetched successfully',
+      data,
+    };
+  }
+
+  @Put()
+  @ApiOperation({
+    summary: 'Update my profile and profile image',
+    description:
+      'multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image; mobile replaces the current mobile.',
+  })
+  @ApiSuccessResponse(
+    CandidateProfileResponseDto,
+    'Candidate profile updated successfully',
+  )
+  @ApiBadRequestResponse({ description: 'Invalid field or image file' })
+  @ApiConflictResponse({
+    description: 'The mobile or LinkedIn URL belongs to another contact',
+  })
+  @UploadFile('profileImage', { bodyDto: UpdateCandidateProfileDto })
+  async update(
+    @CurrentContact() contact: ContactEntity,
+    @Body() dto: UpdateCandidateProfileDto,
+    @UploadedFile({
+      mimeTypes: IMAGE_MIME_TYPES,
+      fieldName: 'profileImage',
+      matchExtension: true,
+      fileIsRequired: false,
+    })
+    profileImage?: Express.Multer.File,
+  ): Promise<ApiResponseDto<CandidateProfileResponseDto>> {
+    const data = await this.contactsService.updateCandidateProfile(
+      contact.contactId,
+      dto,
+      profileImage,
+    );
+
+    return {
+      success: true,
+      message: 'Candidate profile updated successfully',
       data,
     };
   }
