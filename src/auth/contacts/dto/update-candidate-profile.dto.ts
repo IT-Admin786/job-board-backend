@@ -6,8 +6,8 @@ import { MobileField, StringField } from '@/shared/decorators';
 import { CreateContactDto } from './create-contact.dto';
 
 // Every field is optional; only the fields sent are changed. Optional
-// fields still accept null in validation (IsOptional); ContactsService
-// rejects null for the ones whose columns can't hold it. The profile
+// fields still accept null in validation (IsOptional), except mobile;
+// ContactsService rejects null for the others whose columns can't hold it. The profile
 // image is sent as the profileImage file, not as a URL.
 export class UpdateCandidateProfileDto extends PartialType(
   PickType(CreateContactDto, [
@@ -23,6 +23,7 @@ export class UpdateCandidateProfileDto extends PartialType(
     description: 'Mobile number of the candidate. Replaces the current one.',
     example: '9175550184',
     optional: true,
+    nullable: false,
   })
   mobile?: string;
 

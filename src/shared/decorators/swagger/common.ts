@@ -1,4 +1,5 @@
 import { applyDecorators, Type } from '@nestjs/common';
+import { ApiPropertyOptional, ApiPropertyOptions } from '@nestjs/swagger';
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsArray,
@@ -28,6 +29,7 @@ import {
   GenderEnum,
 } from '@/shared/types';
 import { getOptionalDecorators } from '@/shared/utils';
+import { IsOptionalNonNullable } from './validation';
 
 export function NameField(options: FieldOptions<string>) {
   const decorators: PropertyDecorator[] = getOptionalDecorators(
@@ -82,14 +84,17 @@ export function MobileCountryCodeField(options: FieldOptions) {
   return applyDecorators(...decorators);
 }
 
+// With optional: true and nullable: false the field may be omitted, but an
+// explicit null is validated, so it is rejected.
 export function MobileField(options: FieldOptions) {
-  const decorators: PropertyDecorator[] = getOptionalDecorators(
-    options.optional,
-    {
-      example: options.example,
-      description: options.description,
-    },
-  );
+  const propertyOptions: ApiPropertyOptions = {
+    example: options.example,
+    description: options.description,
+  };
+  const decorators: PropertyDecorator[] =
+    options.optional === true && options.nullable === false
+      ? [ApiPropertyOptional(propertyOptions), IsOptionalNonNullable()]
+      : getOptionalDecorators(options.optional, propertyOptions);
   decorators.push(IsString());
   decorators.push(Length(6, 20));
   decorators.push(Matches(onlyNumeric));

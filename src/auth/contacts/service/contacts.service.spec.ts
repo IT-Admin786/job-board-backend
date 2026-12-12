@@ -3,6 +3,7 @@ import {
   BadRequestException,
   ConflictException,
   NotFoundException,
+  ValidationPipe,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
@@ -220,9 +221,11 @@ describe('ContactsService', () => {
 
   describe('Candidate profile', () => {
     const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2026-02-01T00:00:00.000Z');
     const emptyProfile = {
       contactId: 'contact-1',
       createdAt,
+      updatedAt,
       emails: [],
       mobiles: [],
       addresses: [],
@@ -296,6 +299,62 @@ describe('ContactsService', () => {
       );
     });
 
+    it('keeps contact information pending with emails but no mobile', () => {
+      expect(
+        service.calculateProfileCompletion({
+          ...emptyProfile,
+          emails: [{ emailId: 'email-1' }],
+        } as unknown as ContactEntity),
+      ).toEqual({
+        percentage: 0,
+        completedSections: [],
+        pendingSections: Object.values(CandidateProfileSectionEnum),
+      });
+    });
+
+    it.each([
+      [
+        CandidateProfileSectionEnum.CONTACT_INFORMATION,
+        {
+          emails: [{ emailId: 'email-1' }],
+          mobiles: [{ mobileId: 'mobile-1' }],
+        },
+      ],
+      [
+        CandidateProfileSectionEnum.RESUME,
+        { documents: [{ type: ContactDocumentTypeEnum.RESUME }] },
+      ],
+      [
+        CandidateProfileSectionEnum.WORK_EXPERIENCE,
+        { employmentHistories: [{ contactEmploymentHistoryId: 'work-1' }] },
+      ],
+    ])('reports 33%% with only %s filled in', (section, relations) => {
+      const completion = service.calculateProfileCompletion({
+        ...emptyProfile,
+        ...relations,
+      } as unknown as ContactEntity);
+
+      expect(completion).toEqual({
+        percentage: 33,
+        completedSections: [section],
+        pendingSections: Object.values(CandidateProfileSectionEnum).filter(
+          (pending) => pending !== section,
+        ),
+      });
+    });
+
+    it('counts a resume among other documents', () => {
+      const { completedSections } = service.calculateProfileCompletion({
+        ...emptyProfile,
+        documents: [
+          { type: ContactDocumentTypeEnum.COVER_LETTER },
+          { type: ContactDocumentTypeEnum.RESUME },
+        ],
+      } as unknown as ContactEntity);
+
+      expect(completedSections).toEqual([CandidateProfileSectionEnum.RESUME]);
+    });
+
     it('returns the profile collections, timestamps and completion', async () => {
       repository.findCandidateProfile.mockResolvedValue(
         completeProfile as never,
@@ -312,6 +371,49 @@ describe('ContactsService', () => {
       expect(profile.documents[0].createdAt).toEqual(createdAt);
       expect(profile.addresses).toEqual([]);
       expect(profile.profileCompletion.percentage).toBe(100);
+    });
+
+    it('returns every profile collection and both timestamps as loaded', async () => {
+      const profile = {
+        ...completeProfile,
+        languages: [{ contactLanguageId: 'language-1' }],
+        references: [{ contactReferenceId: 'reference-1' }],
+        certifications: [{ contactCertificationId: 'certification-1' }],
+      };
+      repository.findCandidateProfile.mockResolvedValue(profile as never);
+
+      const result = await service.findCandidateProfile('contact-1');
+
+      expect(repository.findCandidateProfile).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({
+        ...profile,
+        createdAt,
+        updatedAt,
+        profileCompletion: {
+          percentage: 100,
+          completedSections: Object.values(CandidateProfileSectionEnum),
+          pendingSections: [],
+        },
+      });
+    });
+
+    it('returns the completion of a partially filled profile', async () => {
+      repository.findCandidateProfile.mockResolvedValue({
+        ...completeProfile,
+        documents: [{ type: ContactDocumentTypeEnum.COVER_LETTER }],
+      } as never);
+
+      const { profileCompletion } =
+        await service.findCandidateProfile('contact-1');
+
+      expect(profileCompletion).toEqual({
+        percentage: 67,
+        completedSections: [
+          CandidateProfileSectionEnum.CONTACT_INFORMATION,
+          CandidateProfileSectionEnum.WORK_EXPERIENCE,
+        ],
+        pendingSections: [CandidateProfileSectionEnum.RESUME],
+      });
     });
 
     it('throws NotFoundException when the contact does not exist', async () => {
@@ -508,6 +610,44 @@ describe('ContactsService', () => {
         expect(errors.map((error) => error.property)).toEqual([field]);
       },
     );
+
+    describe('mobile in request validation', () => {
+      // Same options as the global pipe in main.ts.
+      const pipe = new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      });
+      const validateBody = (body: object) =>
+        pipe.transform(body, {
+          type: 'body',
+          metatype: UpdateCandidateProfileDto,
+        }) as Promise<UpdateCandidateProfileDto>;
+
+      it('accepts a request without mobile', async () => {
+        await expect(validateBody({ firstName: 'Jo' })).resolves.toEqual({
+          firstName: 'Jo',
+        });
+      });
+
+      it('accepts a valid mobile', async () => {
+        await expect(validateBody({ mobile: '9175550184' })).resolves.toEqual({
+          mobile: '9175550184',
+        });
+      });
+
+      it.each([
+        ['null', null],
+        ['empty', ''],
+        ['not numeric', '91755abc84'],
+        ['too short', '123'],
+      ])('rejects a %s mobile with a 400', async (_, mobile) => {
+        await expect(validateBody({ mobile })).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      });
+    });
 
     it('rejects a partial location before changing anything', async () => {
       await expect(
