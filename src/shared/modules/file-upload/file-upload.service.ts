@@ -48,6 +48,19 @@ export class FileUploadService {
     return this.provider.deleteMany(keys);
   }
 
+  // Whether the url is of a file this storage holds in the folder. Any other
+  // url, such as an external one, is not.
+  isInFolder(fileUrl: string, folder: string): boolean {
+    try {
+      return this.provider.isInFolder(
+        this.provider.keyFromUrl(fileUrl),
+        folder,
+      );
+    } catch {
+      return false;
+    }
+  }
+
   getUrl(key: string): Promise<string> {
     return this.provider.getUrl(key);
   }

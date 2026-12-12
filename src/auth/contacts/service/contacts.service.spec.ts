@@ -1,8 +1,17 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+  ValidationPipe,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import argon2 from 'argon2';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
+import { EntityManager } from 'typeorm';
 
+import { UpdateCandidateProfileDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import { EmailsService } from '@/auth/emails/service';
@@ -10,12 +19,20 @@ import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
+import { FileUploadService } from '@/shared/modules';
+import {
+  CandidateProfileSectionEnum,
+  ContactDocumentTypeEnum,
+  PreferredContactMethod,
+} from '@/shared/types';
 import { ContactsService } from './contacts.service';
 
 describe('ContactsService', () => {
   let service: ContactsService;
   let repository: DeepMocked<ContactRepository>;
   let rolesService: DeepMocked<RolesService>;
+  let mobileNumbersService: DeepMocked<MobileNumbersService>;
+  let fileUploadService: DeepMocked<FileUploadService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -32,12 +49,18 @@ describe('ContactsService', () => {
           provide: MobileNumbersService,
           useValue: createMock<MobileNumbersService>(),
         },
+        {
+          provide: FileUploadService,
+          useValue: createMock<FileUploadService>(),
+        },
       ],
     }).compile();
 
     service = module.get<ContactsService>(ContactsService);
     repository = module.get(ContactRepository);
     rolesService = module.get(RolesService);
+    mobileNumbersService = module.get(MobileNumbersService);
+    fileUploadService = module.get(FileUploadService);
     repository.findConflict.mockResolvedValue(false);
   });
 
@@ -193,6 +216,716 @@ describe('ContactsService', () => {
       ).rejects.toThrow(ConflictException);
 
       expect(repository.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('Candidate profile', () => {
+    const createdAt = new Date('2026-01-01T00:00:00.000Z');
+    const updatedAt = new Date('2026-02-01T00:00:00.000Z');
+    const emptyProfile = {
+      contactId: 'contact-1',
+      createdAt,
+      updatedAt,
+      emails: [],
+      mobiles: [],
+      addresses: [],
+      documents: [],
+      employmentHistories: [],
+      educations: [],
+    } as unknown as ContactEntity;
+
+    const completeProfile = {
+      ...emptyProfile,
+      emails: [{ emailId: 'email-1' }],
+      mobiles: [{ mobileId: 'mobile-1' }],
+      documents: [{ type: ContactDocumentTypeEnum.RESUME, createdAt }],
+      employmentHistories: [
+        { contactEmploymentHistoryId: 'work-1', createdAt },
+      ],
+      educations: [{ contactEducationId: 'education-1', createdAt }],
+    } as unknown as ContactEntity;
+
+    it('reports 0% with every section pending for a new candidate', () => {
+      expect(service.calculateProfileCompletion(emptyProfile)).toEqual({
+        percentage: 0,
+        completedSections: [],
+        pendingSections: Object.values(CandidateProfileSectionEnum),
+      });
+    });
+
+    it('treats null relations as empty', () => {
+      const completion = service.calculateProfileCompletion({
+        emails: null,
+        mobiles: null,
+        documents: null,
+        employmentHistories: null,
+      });
+
+      expect(completion.percentage).toBe(0);
+    });
+
+    it('reports 100% when every section is filled in', () => {
+      expect(service.calculateProfileCompletion(completeProfile)).toEqual({
+        percentage: 100,
+        completedSections: Object.values(CandidateProfileSectionEnum),
+        pendingSections: [],
+      });
+    });
+
+    it('computes a partial completion from the filled sections', () => {
+      expect(
+        service.calculateProfileCompletion({
+          ...completeProfile,
+          employmentHistories: [],
+        }),
+      ).toEqual({
+        percentage: 67,
+        completedSections: [
+          CandidateProfileSectionEnum.CONTACT_INFORMATION,
+          CandidateProfileSectionEnum.RESUME,
+        ],
+        pendingSections: [CandidateProfileSectionEnum.WORK_EXPERIENCE],
+      });
+    });
+
+    it('does not count a non-resume document as a resume', () => {
+      const { completedSections } = service.calculateProfileCompletion({
+        ...emptyProfile,
+        documents: [{ type: ContactDocumentTypeEnum.COVER_LETTER }],
+      } as unknown as ContactEntity);
+
+      expect(completedSections).not.toContain(
+        CandidateProfileSectionEnum.RESUME,
+      );
+    });
+
+    it('keeps contact information pending with emails but no mobile', () => {
+      expect(
+        service.calculateProfileCompletion({
+          ...emptyProfile,
+          emails: [{ emailId: 'email-1' }],
+        } as unknown as ContactEntity),
+      ).toEqual({
+        percentage: 0,
+        completedSections: [],
+        pendingSections: Object.values(CandidateProfileSectionEnum),
+      });
+    });
+
+    it.each([
+      [
+        CandidateProfileSectionEnum.CONTACT_INFORMATION,
+        {
+          emails: [{ emailId: 'email-1' }],
+          mobiles: [{ mobileId: 'mobile-1' }],
+        },
+      ],
+      [
+        CandidateProfileSectionEnum.RESUME,
+        { documents: [{ type: ContactDocumentTypeEnum.RESUME }] },
+      ],
+      [
+        CandidateProfileSectionEnum.WORK_EXPERIENCE,
+        { employmentHistories: [{ contactEmploymentHistoryId: 'work-1' }] },
+      ],
+    ])('reports 33%% with only %s filled in', (section, relations) => {
+      const completion = service.calculateProfileCompletion({
+        ...emptyProfile,
+        ...relations,
+      } as unknown as ContactEntity);
+
+      expect(completion).toEqual({
+        percentage: 33,
+        completedSections: [section],
+        pendingSections: Object.values(CandidateProfileSectionEnum).filter(
+          (pending) => pending !== section,
+        ),
+      });
+    });
+
+    it('counts a resume among other documents', () => {
+      const { completedSections } = service.calculateProfileCompletion({
+        ...emptyProfile,
+        documents: [
+          { type: ContactDocumentTypeEnum.COVER_LETTER },
+          { type: ContactDocumentTypeEnum.RESUME },
+        ],
+      } as unknown as ContactEntity);
+
+      expect(completedSections).toEqual([CandidateProfileSectionEnum.RESUME]);
+    });
+
+    it('returns the profile collections, timestamps and completion', async () => {
+      repository.findCandidateProfile.mockResolvedValue(
+        completeProfile as never,
+      );
+
+      const profile = await service.findCandidateProfile('contact-1');
+
+      expect(repository.findCandidateProfile).toHaveBeenCalledWith('contact-1');
+      expect(profile.createdAt).toEqual(createdAt);
+      expect(profile.employmentHistories).toEqual(
+        completeProfile.employmentHistories,
+      );
+      expect(profile.educations).toEqual(completeProfile.educations);
+      expect(profile.documents[0].createdAt).toEqual(createdAt);
+      expect(profile.addresses).toEqual([]);
+      expect(profile.profileCompletion.percentage).toBe(100);
+    });
+
+    it('returns every profile collection and both timestamps as loaded', async () => {
+      const profile = {
+        ...completeProfile,
+        languages: [{ contactLanguageId: 'language-1' }],
+        references: [{ contactReferenceId: 'reference-1' }],
+        certifications: [{ contactCertificationId: 'certification-1' }],
+      };
+      repository.findCandidateProfile.mockResolvedValue(profile as never);
+
+      const result = await service.findCandidateProfile('contact-1');
+
+      expect(repository.findCandidateProfile).toHaveBeenCalledTimes(1);
+      expect(result).toEqual({
+        ...profile,
+        createdAt,
+        updatedAt,
+        profileCompletion: {
+          percentage: 100,
+          completedSections: Object.values(CandidateProfileSectionEnum),
+          pendingSections: [],
+        },
+      });
+    });
+
+    it('returns the completion of a partially filled profile', async () => {
+      repository.findCandidateProfile.mockResolvedValue({
+        ...completeProfile,
+        documents: [{ type: ContactDocumentTypeEnum.COVER_LETTER }],
+      } as never);
+
+      const { profileCompletion } =
+        await service.findCandidateProfile('contact-1');
+
+      expect(profileCompletion).toEqual({
+        percentage: 67,
+        completedSections: [
+          CandidateProfileSectionEnum.CONTACT_INFORMATION,
+          CandidateProfileSectionEnum.WORK_EXPERIENCE,
+        ],
+        pendingSections: [CandidateProfileSectionEnum.RESUME],
+      });
+    });
+
+    it('throws NotFoundException when the contact does not exist', async () => {
+      repository.findCandidateProfile.mockResolvedValue(null);
+
+      await expect(
+        service.findCandidateProfile('missing'),
+      ).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
+  describe('Update candidate profile', () => {
+    const contact = {
+      contactId: 'contact-1',
+      profileUrl: 'https://files/old.png',
+      emails: [],
+      mobiles: [],
+    } as unknown as ContactEntity;
+    const image = { originalname: 'me.png' } as Express.Multer.File;
+
+    beforeEach(() => {
+      // The update reads the contact, the cleanup re-reads it after commit.
+      repository.findOneById.mockImplementation((_id, withDeleted) =>
+        Promise.resolve(
+          withDeleted === true
+            ? { ...contact, profileUrl: 'https://files/new.png' }
+            : contact,
+        ),
+      );
+      repository.updateWithoutRefresh.mockImplementation(
+        (_contact, _dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(contact);
+          return Promise.resolve();
+        },
+      );
+      repository.findCandidateProfile.mockResolvedValue(contact as never);
+      fileUploadService.upload.mockResolvedValue({
+        fileUrl: 'https://files/new.png',
+      } as never);
+      fileUploadService.isInFolder.mockReturnValue(true);
+    });
+
+    it('leaves a previous image outside the candidate folder untouched', async () => {
+      fileUploadService.isInFolder.mockReturnValue(false);
+
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(fileUploadService.isInFolder).toHaveBeenCalledWith(
+        'https://files/old.png',
+        'candidates/contact-1/profile-images',
+      );
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
+    });
+
+    it('keeps the previous image when it was set back on the contact meanwhile', async () => {
+      repository.findOneById.mockReset().mockResolvedValue(contact);
+
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(repository.findOneById).toHaveBeenLastCalledWith(
+        'contact-1',
+        true,
+      );
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
+    });
+
+    it('saves the fields without touching the image when none is sent', async () => {
+      await service.updateCandidateProfile('contact-1', { firstName: 'Jo' });
+
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
+        contact,
+        { firstName: 'Jo' },
+        { mobiles: undefined },
+        expect.any(Object),
+      );
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
+    });
+
+    it('stores a new image in the candidate folder and removes the old one', async () => {
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(fileUploadService.upload).toHaveBeenCalledWith(
+        image,
+        'candidates/contact-1/profile-images',
+      );
+      expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
+        contact,
+        { profileUrl: 'https://files/new.png' },
+        { mobiles: undefined },
+        expect.any(Object),
+      );
+      expect(fileUploadService.delete).toHaveBeenCalledWith(
+        'https://files/old.png',
+      );
+    });
+
+    it('removes only the uploaded image when the transaction rolls back', async () => {
+      repository.updateWithoutRefresh.mockImplementation(
+        (_contact, _dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(contact);
+          return Promise.reject(new Error('update rolled back'));
+        },
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {}, image),
+      ).rejects.toThrow('update rolled back');
+
+      expect(fileUploadService.delete).toHaveBeenCalledWith(
+        'https://files/new.png',
+      );
+      expect(fileUploadService.delete).toHaveBeenCalledTimes(1);
+      expect(repository.findCandidateProfile).not.toHaveBeenCalled();
+    });
+
+    it('rejects mobile: null before changing anything', async () => {
+      await expect(
+        service.updateCandidateProfile('contact-1', {
+          mobile: null,
+        } as unknown as UpdateCandidateProfileDto),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(repository.findOneById).not.toHaveBeenCalled();
+      expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
+    });
+
+    it('removes only the displaced image when the profile refresh fails after commit', async () => {
+      repository.findCandidateProfile.mockRejectedValue(
+        new Error('refresh failed'),
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {}, image),
+      ).rejects.toThrow('refresh failed');
+
+      expect(fileUploadService.delete).toHaveBeenCalledTimes(1);
+      expect(fileUploadService.delete).toHaveBeenCalledWith(
+        'https://files/old.png',
+      );
+    });
+
+    it('keeps the committed image when the transaction result is uncertain', async () => {
+      repository.findOneById
+        .mockResolvedValueOnce(contact)
+        .mockResolvedValueOnce({
+          ...contact,
+          profileUrl: 'https://files/new.png',
+        });
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(contact);
+          await options?.onUpdated?.(createMock<EntityManager>(), false);
+          throw new Error('connection lost during commit');
+        },
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {}, image),
+      ).rejects.toThrow('connection lost during commit');
+
+      expect(fileUploadService.delete).toHaveBeenCalledTimes(1);
+      expect(fileUploadService.delete).toHaveBeenCalledWith(
+        'https://files/old.png',
+      );
+    });
+
+    describe('when the commit outcome is uncertain', () => {
+      const failCommit = () =>
+        repository.updateWithoutRefresh.mockImplementation(
+          async (_contact, _dto, _emailsAndMobiles, options) => {
+            options?.onLocked?.(contact);
+            await options?.onUpdated?.(createMock<EntityManager>(), false);
+            throw new Error('connection lost during commit');
+          },
+        );
+      const savedUrl = (profileUrl: string) =>
+        repository.findOneById
+          .mockResolvedValueOnce(contact)
+          .mockResolvedValueOnce({ ...contact, profileUrl });
+
+      beforeEach(failCommit);
+
+      it('removes the original image when a later replacement displaced ours', async () => {
+        savedUrl('https://files/later.png');
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/new.png'],
+          ['https://files/old.png'],
+        ]);
+      });
+
+      it('reads a soft-deleted contact too, keeping the image it holds', async () => {
+        savedUrl('https://files/new.png');
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(repository.findOneById).toHaveBeenLastCalledWith(
+          'contact-1',
+          true,
+        );
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/old.png'],
+        ]);
+      });
+
+      it('leaves an unmanaged original image when a later replacement displaced ours', async () => {
+        savedUrl('https://files/later.png');
+        fileUploadService.isInFolder.mockReturnValue(false);
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/new.png'],
+        ]);
+      });
+
+      it('keeps the original image when the update did not commit', async () => {
+        savedUrl('https://files/old.png');
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/new.png'],
+        ]);
+      });
+
+      it('keeps both images when the saved image cannot be read', async () => {
+        repository.findOneById
+          .mockResolvedValueOnce(contact)
+          .mockRejectedValueOnce(new Error('database down'));
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete).not.toHaveBeenCalled();
+      });
+
+      it('goes on when an image was already removed by another request', async () => {
+        savedUrl('https://files/later.png');
+        fileUploadService.delete
+          .mockRejectedValueOnce(new Error('file not found'))
+          .mockResolvedValueOnce(undefined);
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete).toHaveBeenCalledTimes(2);
+        expect(fileUploadService.delete).toHaveBeenLastCalledWith(
+          'https://files/old.png',
+        );
+      });
+    });
+
+    it('removes each displaced image once over two consecutive replacements', async () => {
+      let current = contact;
+      repository.updateWithoutRefresh.mockImplementation(
+        (_contact, dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(current);
+          current = { ...current, ...dto } as ContactEntity;
+          return Promise.resolve();
+        },
+      );
+      fileUploadService.upload
+        .mockResolvedValueOnce({ fileUrl: 'https://files/a.png' } as never)
+        .mockResolvedValueOnce({ fileUrl: 'https://files/b.png' } as never);
+
+      await service.updateCandidateProfile('contact-1', {}, image);
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(fileUploadService.delete.mock.calls).toEqual([
+        ['https://files/old.png'],
+        ['https://files/a.png'],
+      ]);
+    });
+
+    it('updates mobile and location in one transaction, syncing the primary first', async () => {
+      const manager = createMock<EntityManager>();
+      const location = {
+        city: 'Brooklyn',
+        state: 'New York',
+        zipCode: '11201',
+      };
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          await options?.onRemoveEmailsAndMobiles?.(manager, {
+            emailIds: [],
+            mobileIds: ['old-mobile'],
+          });
+          await options?.onCreateEmailsAndMobiles?.(manager, contact, {
+            mobiles: ['9175550184'],
+          });
+          await options?.onUpdated?.(manager, true);
+        },
+      );
+
+      await service.updateCandidateProfile('contact-1', {
+        mobile: '9175550184',
+        ...location,
+      });
+
+      expect(repository.updateWithoutRefresh).toHaveBeenCalledTimes(1);
+      expect(mobileNumbersService.hasMobiles).not.toHaveBeenCalled();
+      expect(mobileNumbersService.syncPrimary).toHaveBeenCalledTimes(1);
+      expect(repository.saveCandidateLocation).toHaveBeenCalledTimes(1);
+      expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
+        manager,
+        'contact-1',
+        location,
+      );
+      expect(repository.findCandidateProfile).toHaveBeenCalledTimes(1);
+      expect(
+        repository.findCandidateProfile.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(
+        repository.saveCandidateLocation.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('changes neither mobile nor location when the update fails', async () => {
+      repository.updateWithoutRefresh.mockRejectedValue(
+        new Error('update rolled back'),
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {
+          mobile: '9175550184',
+          city: 'Brooklyn',
+          state: 'New York',
+          zipCode: '11201',
+        }),
+      ).rejects.toThrow('update rolled back');
+
+      expect(mobileNumbersService.createMany).not.toHaveBeenCalled();
+      expect(mobileNumbersService.syncPrimary).not.toHaveBeenCalled();
+      expect(repository.saveCandidateLocation).not.toHaveBeenCalled();
+      expect(repository.findCandidateProfile).not.toHaveBeenCalled();
+    });
+
+    it('synchronizes the primary mobile once after removing and adding numbers', async () => {
+      const manager = createMock<EntityManager>();
+      const mobile = '9175550184';
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          await options?.onRemoveEmailsAndMobiles?.(manager, {
+            emailIds: [],
+            mobileIds: ['old-mobile'],
+          });
+          await options?.onCreateEmailsAndMobiles?.(manager, contact, {
+            mobiles: [mobile],
+          });
+          await options?.onUpdated?.(manager, true);
+        },
+      );
+
+      const result = await service.updateCandidateProfile('contact-1', {
+        mobile,
+      });
+
+      expect(mobileNumbersService.deleteMany).toHaveBeenCalledWith(
+        ['old-mobile'],
+        manager,
+        { syncPrimary: false },
+      );
+      expect(mobileNumbersService.createMany).toHaveBeenCalledWith(
+        { contactId: 'contact-1', mobiles: [mobile], verified: false },
+        manager,
+        { syncPrimary: false, hasMobiles: false },
+      );
+      expect(mobileNumbersService.syncPrimary).toHaveBeenCalledTimes(1);
+      expect(mobileNumbersService.syncPrimary).toHaveBeenCalledWith(
+        'contact-1',
+        manager,
+      );
+      expect(
+        mobileNumbersService.syncPrimary.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(
+        mobileNumbersService.createMany.mock.invocationCallOrder[0],
+      );
+      expect(result).toEqual({
+        ...contact,
+        profileCompletion: service.calculateProfileCompletion(contact),
+      });
+    });
+
+    it.each(['city', 'state'])(
+      'rejects a blank %s in request validation',
+      async (field) => {
+        const dto = plainToInstance(UpdateCandidateProfileDto, {
+          city: 'Brooklyn',
+          state: 'New York',
+          zipCode: '11201',
+          [field]: '   ',
+        });
+
+        const errors = await validate(dto);
+
+        expect(errors.map((error) => error.property)).toEqual([field]);
+      },
+    );
+
+    describe('mobile in request validation', () => {
+      // Same options as the global pipe in main.ts.
+      const pipe = new ValidationPipe({
+        whitelist: true,
+        forbidNonWhitelisted: true,
+        transform: true,
+        transformOptions: { enableImplicitConversion: true },
+      });
+      const validateBody = (body: object) =>
+        pipe.transform(body, {
+          type: 'body',
+          metatype: UpdateCandidateProfileDto,
+        }) as Promise<UpdateCandidateProfileDto>;
+
+      it('accepts a request without mobile', async () => {
+        await expect(validateBody({ firstName: 'Jo' })).resolves.toEqual({
+          firstName: 'Jo',
+        });
+      });
+
+      it('accepts a valid mobile', async () => {
+        await expect(validateBody({ mobile: '9175550184' })).resolves.toEqual({
+          mobile: '9175550184',
+        });
+      });
+
+      it.each([
+        ['null', null],
+        ['empty', ''],
+        ['not numeric', '91755abc84'],
+        ['too short', '123'],
+      ])('rejects a %s mobile with a 400', async (_, mobile) => {
+        await expect(validateBody({ mobile })).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+      });
+    });
+
+    it('rejects a partial location before changing anything', async () => {
+      await expect(
+        service.updateCandidateProfile('contact-1', {
+          city: 'Brooklyn',
+          state: 'New York',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
+    });
+
+    it('saves the location and contact method in the same update', async () => {
+      const location = {
+        city: 'Brooklyn',
+        state: 'New York',
+        zipCode: '11201',
+      };
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(contact);
+          await options?.onUpdated?.('manager' as never, false);
+        },
+      );
+
+      await service.updateCandidateProfile('contact-1', {
+        ...location,
+        preferredContactMethod: PreferredContactMethod.EMAIL,
+      });
+
+      expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
+        contact,
+        { preferredContactMethod: PreferredContactMethod.EMAIL },
+        { mobiles: undefined },
+        expect.any(Object),
+      );
+      expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
+        'manager',
+        'contact-1',
+        location,
+      );
+    });
+
+    it('does not touch the address when no location is sent', async () => {
+      await service.updateCandidateProfile('contact-1', { firstName: 'Jo' });
+
+      expect(
+        repository.updateWithoutRefresh.mock.calls[0][3]?.onUpdated,
+      ).toBeUndefined();
+    });
+
+    it('rejects a mobile owned by another contact before uploading', async () => {
+      repository.findConflict.mockResolvedValue(true);
+
+      await expect(
+        service.updateCandidateProfile(
+          'contact-1',
+          { mobile: '9175550184' },
+          image,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
     });
   });
 });

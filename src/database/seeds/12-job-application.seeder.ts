@@ -2,6 +2,7 @@ import type { DataSource, EntityManager } from 'typeorm';
 import type { Seeder } from 'typeorm-extension';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
 import { CANDIDATES } from '@/database/data/contacts.data';
 import { JOB_APPLICATIONS } from '@/database/data/job-applications.data';
 import { JobApplicationSeed } from '@/database/types/seed-data';
@@ -18,12 +19,12 @@ import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationNoteEntity } from '@/job/job-application-notes/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
-import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobEducationEntity } from '@/job/job-educations/entity';
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
+import { PreferredContactMethod } from '@/shared/types';
 import { fullName } from '@/shared/utils';
 
 const HOUR_MS = 60 * 60 * 1000;
@@ -63,24 +64,25 @@ export class JobApplicationSeeder implements Seeder {
       const job = await dataSource
         .getRepository(JobEntity)
         .findOne({ where: { title: seed.job } });
-      const contact = email
-        ? await dataSource.getRepository(ContactEntity).findOne({
-            where: { emails: { email } },
-            relations: {
-              emails: true,
-              mobiles: true,
-              addresses: true,
-              educations: true,
-              employmentHistories: true,
-              languages: true,
-              references: true,
-              certifications: { areaType: true },
-            },
-          })
-        : null;
+      const contact =
+        email !== undefined
+          ? await dataSource.getRepository(ContactEntity).findOne({
+              where: { emails: { email } },
+              relations: {
+                emails: true,
+                mobiles: true,
+                addresses: true,
+                educations: true,
+                employmentHistories: true,
+                languages: true,
+                references: true,
+                certifications: { areaType: true },
+              },
+            })
+          : null;
 
-      if (!job || !contact || !email) {
-        console.log(
+      if (job === null || contact === null || email === undefined) {
+        console.warn(
           `[WARN] Job or candidate missing, skipping application "${seed.candidate}" -> "${seed.job}"`,
         );
         continue;
@@ -100,6 +102,7 @@ export class JobApplicationSeeder implements Seeder {
     }
   }
 
+  // eslint-disable-next-line complexity -- builds one full seeded application
   private async createApplication(
     manager: EntityManager,
     seed: JobApplicationSeed,
@@ -116,7 +119,7 @@ export class JobApplicationSeeder implements Seeder {
       : null;
     const homeAddress = contact.addresses?.[0];
     const currentJob = contact.employmentHistories?.find(
-      (history) => history.currentlyWorking,
+      (history) => history.currentlyWorking === true,
     );
     const name = fullName(contact.firstName, contact.lastName);
 
@@ -180,7 +183,7 @@ export class JobApplicationSeeder implements Seeder {
   ) {
     const address = contact.addresses?.[0];
 
-    if (address) {
+    if (address !== undefined) {
       await manager.save(
         manager.create(JobApplicationAddressEntity, {
           jobApplicationId,
@@ -261,8 +264,10 @@ export class JobApplicationSeeder implements Seeder {
           jobApplicationId,
           certificationArea: certification.certificationArea,
           certificationAreaId: certification.certificationAreaId,
+          // areaType is typed as set, but deleting the type sets it to null.
           certificationAreaTypeId:
-            certification.areaType?.certificationAreaTypeId ?? null,
+            (certification.areaType as CertificationAreaTypeEntity | null)
+              ?.certificationAreaTypeId ?? null,
           certificateId: certification.certificateId,
           issueDate: certification.issueDate,
           expirationDate: certification.expirationDate,
@@ -376,7 +381,7 @@ export class JobApplicationSeeder implements Seeder {
       ),
     ];
 
-    if (reviewedAt) {
+    if (reviewedAt !== null) {
       activities.push(
         activity(
           JobApplicationActivityTypeEnum.REVIEWED,
@@ -413,7 +418,7 @@ export class JobApplicationSeeder implements Seeder {
     }
 
     // Notes are written by the school's employer, so only jobs with one.
-    if (job.managerId) {
+    if (job.managerId !== null) {
       for (const [noteIndex, note] of (seed.notes ?? []).entries()) {
         const notedAt = this.notAfterNow(
           new Date(submittedAt.getTime() + (noteIndex + 1) * 20 * HOUR_MS),
@@ -445,7 +450,8 @@ export class JobApplicationSeeder implements Seeder {
   /** daysAgo, but never before the job was posted. */
   private submittedAt(daysAgo: number, postedOn: Date | null) {
     const submittedAt = new Date(Date.now() - daysAgo * 24 * HOUR_MS);
-    const earliest = postedOn ? addDays(new Date(postedOn), 1) : submittedAt;
+    const earliest =
+      postedOn !== null ? addDays(new Date(postedOn), 1) : submittedAt;
 
     return this.notAfterNow(submittedAt < earliest ? earliest : submittedAt);
   }
@@ -459,9 +465,10 @@ export class JobApplicationSeeder implements Seeder {
   private yearsOfExperience(contact: ContactEntity) {
     const earliest = (contact.employmentHistories ?? [])
       .map((history) => new Date(history.fromDate).getTime())
-      .sort((a, b) => a - b)[0];
+      .sort((a, b) => a - b)
+      .at(0);
 
-    if (!earliest) {
+    if (earliest === undefined || Number.isNaN(earliest)) {
       return null;
     }
 

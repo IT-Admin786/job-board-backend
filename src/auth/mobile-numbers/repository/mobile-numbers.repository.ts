@@ -28,13 +28,13 @@ export class MobileNumberRepository {
   async findAll(dto: FindMobileNumberDto) {
     const queryBuilder = this.repository.createQueryBuilder('mobiles');
 
-    if (dto.contactId) {
+    if (dto.contactId !== undefined) {
       queryBuilder.andWhere('mobiles.contactId = :contactId', {
         contactId: dto.contactId,
       });
     }
 
-    if (dto.mobileType) {
+    if (dto.mobileType !== undefined) {
       queryBuilder.andWhere('mobiles.mobileType = :mobileType', {
         mobileType: dto.mobileType,
       });
@@ -63,18 +63,27 @@ export class MobileNumberRepository {
     return this.repository.exists({
       where: {
         mobile,
-        ...(ignoreId && {
+        ...(ignoreId !== undefined && {
           mobileId: Not(ignoreId),
         }),
       },
     });
   }
 
-  async existsMany(mobiles: string[], ignoreId?: string) {
-    return this.repository.find({
+  async existsMany(
+    mobiles: string[],
+    ignoreId?: string,
+    manager?: EntityManager,
+  ) {
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(MobileNumberEntity)
+        : this.repository;
+
+    return repository.find({
       where: {
         mobile: In(mobiles),
-        ...(ignoreId && {
+        ...(ignoreId !== undefined && {
           mobileId: Not(ignoreId),
         }),
       },
@@ -85,7 +94,7 @@ export class MobileNumberRepository {
     return this.repository.findOne({
       where: {
         mobile,
-        ...(ignoreId && {
+        ...(ignoreId !== undefined && {
           mobileId: Not(ignoreId),
         }),
       },
@@ -136,9 +145,10 @@ export class MobileNumberRepository {
   }
 
   async createMany(mobilesDto: MobileNumberCreate[], manager?: EntityManager) {
-    const repository = manager
-      ? manager.getRepository(MobileNumberEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(MobileNumberEntity)
+        : this.repository;
 
     const newMobileNumbers: MobileNumberEntity[] = [];
     for (const mobile of mobilesDto) {
@@ -158,9 +168,10 @@ export class MobileNumberRepository {
   }
 
   async deleteMany(mobileIds: string[], manager?: EntityManager) {
-    const repository = manager
-      ? manager.getRepository(MobileNumberEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(MobileNumberEntity)
+        : this.repository;
 
     await repository.softDelete({ mobileId: In(mobileIds) });
   }
@@ -174,11 +185,14 @@ export class MobileNumberRepository {
 
   // The contacts of the given mobile numbers, soft-deleted ones included.
   async findContactIds(mobileIds: string[], manager?: EntityManager) {
-    if (mobileIds.length === 0) return [];
+    if (mobileIds.length === 0) {
+      return [];
+    }
 
-    const repository = manager
-      ? manager.getRepository(MobileNumberEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(MobileNumberEntity)
+        : this.repository;
 
     const mobiles = await repository.find({
       select: { mobileId: true, contactId: true },
@@ -195,11 +209,14 @@ export class MobileNumberRepository {
     manager?: EntityManager,
   ) {
     const withMobiles = new Set<string>();
-    if (contactIds.length === 0) return withMobiles;
+    if (contactIds.length === 0) {
+      return withMobiles;
+    }
 
-    const repository = manager
-      ? manager.getRepository(MobileNumberEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(MobileNumberEntity)
+        : this.repository;
 
     for (const ids of chunk(contactIds, BULK_INSERT_CHUNK_SIZE)) {
       const rows = await repository.find({
@@ -208,7 +225,9 @@ export class MobileNumberRepository {
         withDeleted: true,
       });
 
-      for (const { contactId } of rows) withMobiles.add(contactId);
+      for (const { contactId } of rows) {
+        withMobiles.add(contactId);
+      }
     }
 
     return withMobiles;
@@ -218,9 +237,11 @@ export class MobileNumberRepository {
   // pickPrimaries()). Runs in the given transaction, or its own.
   async syncPrimary(contactIds: string[], manager?: EntityManager) {
     const uniqueIds = [...new Set(contactIds)];
-    if (uniqueIds.length === 0) return;
+    if (uniqueIds.length === 0) {
+      return;
+    }
 
-    if (manager) {
+    if (manager !== undefined) {
       return this.syncPrimaryInTransaction(uniqueIds, manager);
     }
 

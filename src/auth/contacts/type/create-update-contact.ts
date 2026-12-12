@@ -1,4 +1,8 @@
+import { EntityManager } from 'typeorm';
+
 import { CreateContactDto } from '@/auth/contacts/dto';
+import { ContactEntity } from '@/auth/contacts/entity';
+import { PreferredContactMethod } from '@/shared/types';
 import {
   CreateEmailsAndMobilesCallback,
   RemoveEmailsAndMobilesCallback,
@@ -14,6 +18,14 @@ export type ContactCreate = Omit<
   passwordHash: string | null;
   deactivatedAt: Date | null;
   dndAt?: Date | null;
+  preferredContactMethod?: PreferredContactMethod | null;
+};
+
+// City, state and ZIP from the candidate profile, saved on their address.
+export type CandidateLocation = {
+  city: string;
+  state: string;
+  zipCode: string;
 };
 
 export type ContactUpdate = Partial<ContactCreate>;
@@ -25,4 +37,11 @@ export type ContactCreateOptions = {
 export type ContactUpdateOptions = {
   onCreateEmailsAndMobiles?: CreateEmailsAndMobilesCallback;
   onRemoveEmailsAndMobiles?: RemoveEmailsAndMobilesCallback;
+  // Gets the contact as saved, once its row is locked and before it changes.
+  onLocked?: (current: ContactEntity) => void;
+  // Runs last, inside the same transaction as the contact update.
+  onUpdated?: (
+    manager: EntityManager,
+    mobilesChanged: boolean,
+  ) => Promise<void>;
 };

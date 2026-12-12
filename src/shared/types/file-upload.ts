@@ -15,6 +15,7 @@ export enum FileUploadFolderEnum {
   CERTIFICATES = 'certificates',
   // Root of per-candidate folders - see candidateFolder().
   CANDIDATES = 'candidates',
+  PROFILE_IMAGES = 'profile-images',
   BLOG_FEATURED_IMAGES = 'blogs/featured-images',
   BLOG_MEDIA = 'blogs/media',
   DATA_IMPORTS = 'data-imports',
@@ -72,4 +73,6 @@ export interface FileStorageProvider {
   getUrl(key: string): Promise<string>;
   // Reverses getUrl() - turns a stored URL back into the key needed to delete it.
   keyFromUrl(url: string): string;
+  // Whether the key is of a file stored in the folder (or a subfolder).
+  isInFolder(key: string, folder: string): boolean;
 }

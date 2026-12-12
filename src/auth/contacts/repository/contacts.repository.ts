@@ -3,13 +3,23 @@ import { InjectRepository } from '@nestjs/typeorm';
 import {
   Brackets,
   EntityManager,
+  EntityTarget,
+  ObjectLiteral,
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
 
+import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
+import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
+import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
+import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
+  CandidateLocation,
   ContactCreate,
   ContactCreateOptions,
   ContactEmailsAndMobiles,
@@ -20,10 +30,14 @@ import {
   ContactUpdate,
   ContactUpdateOptions,
 } from '@/auth/contacts/type';
+import { EmailEntity } from '@/auth/emails/entity';
+import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
+
+const CANDIDATE_HOME_ADDRESS_LABEL = 'Home';
 
 @Injectable()
 export class ContactRepository {
@@ -182,6 +196,125 @@ export class ContactRepository {
     });
   }
 
+  // Everything shown on the candidate profile, soft-deleted rows left out.
+  // The contact comes in one query, then each collection in its own ordered
+  // query, run in parallel: a fixed number of queries and no N+1.
+  async findCandidateProfile(contactId: string) {
+    // createdAt/updatedAt are hidden by BaseEntity; the response shows them,
+    // nested records' included. passwordHash and document fileUrl stay hidden.
+    const contact = await this.repository
+      .createQueryBuilder('contact')
+      .leftJoinAndSelect('contact.role', 'role')
+      .leftJoinAndSelect('contact.emails', 'emails')
+      .leftJoinAndSelect('contact.mobiles', 'mobiles')
+      .addSelect(
+        ['contact', 'role', 'emails', 'mobiles'].flatMap((alias) => [
+          `${alias}.createdAt`,
+          `${alias}.updatedAt`,
+        ]),
+      )
+      .where('contact.contactId = :contactId', { contactId })
+      .getOne();
+
+    if (contact === null) {
+      return null;
+    }
+
+    const { manager } = this.repository;
+    const collection = <T extends ObjectLiteral>(
+      entity: EntityTarget<T>,
+      alias: string,
+    ) =>
+      manager
+        .createQueryBuilder(entity, alias)
+        .addSelect([`${alias}.createdAt`, `${alias}.updatedAt`])
+        .where(`${alias}.contactId = :contactId`, { contactId });
+
+    const [
+      addresses,
+      employmentHistories,
+      educations,
+      documents,
+      languages,
+      references,
+      certifications,
+    ] = await Promise.all([
+      collection(ContactAddressEntity, 'address')
+        .orderBy('address.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactEmploymentHistoryEntity, 'employment')
+        .orderBy('employment.fromDate', 'DESC')
+        .getMany(),
+      collection(ContactEducationEntity, 'education')
+        .orderBy('education.graduationDate', 'DESC', 'NULLS FIRST')
+        .getMany(),
+      collection(ContactDocumentEntity, 'document')
+        .orderBy('document.type', 'ASC')
+        .addOrderBy('document.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactLanguageEntity, 'language')
+        .orderBy('language.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactReferenceEntity, 'reference')
+        .orderBy('reference.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactCertificationEntity, 'certification')
+        .orderBy('certification.createdAt', 'DESC')
+        .getMany(),
+    ]);
+
+    return Object.assign(contact, {
+      addresses,
+      employmentHistories,
+      educations,
+      documents,
+      languages,
+      references,
+      certifications,
+    });
+  }
+
+  // The candidate's location lives on their "Home" address; other addresses
+  // are left alone. Without one, it is created in the United States; a
+  // soft-deleted one is restored instead, since the (contact_id, label)
+  // unique index still counts deleted rows. The location is always in the
+  // United States. The state code and coordinates are kept when the location
+  // is unchanged, and cleared when it changes, since they no longer match it.
+  // One statement; TypeORM's upsert() can't keep a column conditionally.
+  async saveCandidateLocation(
+    manager: EntityManager,
+    contactId: string,
+    { city, state, zipCode }: CandidateLocation,
+  ) {
+    const unchanged = `(address.city, address.state, address.zip_code, address.country_code)
+      IS NOT DISTINCT FROM (EXCLUDED.city, EXCLUDED.state, EXCLUDED.zip_code, EXCLUDED.country_code)`;
+
+    await manager.query(
+      `INSERT INTO "auth"."contact_addresses" AS address
+        ("contact_id", "label", "city", "state", "zip_code", "country", "country_code")
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      ON CONFLICT ("contact_id", "label") DO UPDATE SET
+        "city" = EXCLUDED.city,
+        "state" = EXCLUDED.state,
+        "zip_code" = EXCLUDED.zip_code,
+        "country" = EXCLUDED.country,
+        "country_code" = EXCLUDED.country_code,
+        "state_code" = CASE WHEN ${unchanged} THEN address.state_code END,
+        "location" = CASE WHEN ${unchanged} THEN address.location END,
+        "deleted_at" = NULL,
+        "updated_at" = now()`,
+      [
+        contactId,
+        CANDIDATE_HOME_ADDRESS_LABEL,
+        city,
+        state,
+        zipCode,
+        'United States',
+        'US',
+      ],
+    );
+  }
+
   findByEmail(email: string) {
     return this.repository.findOne({
       where: {
@@ -252,29 +385,52 @@ export class ContactRepository {
     emailsAndMobiles: ContactEmailsAndMobiles = {},
     options: ContactUpdateOptions = {},
   ) {
+    await this.updateWithoutRefresh(contact, dto, emailsAndMobiles, options);
+    return this.findSavedContact(contact.contactId);
+  }
+
+  async updateWithoutRefresh(
+    contact: ContactEntity,
+    dto: ContactUpdate,
+    emailsAndMobiles: ContactEmailsAndMobiles = {},
+    options: ContactUpdateOptions = {},
+  ) {
     const { onCreateEmailsAndMobiles, onRemoveEmailsAndMobiles } = options;
+    const { contactId } = contact;
 
     await this.repository.manager.transaction(async (manager) => {
-      const {
-        emails: contactEmails,
-        mobiles: contactMobiles,
-        school: _,
-        role: __,
-        ...rest
-      } = contact;
+      // Concurrent updates of the same contact run one after another, and
+      // see the contact as the previous one left it.
+      const current = await manager.findOneOrFail(ContactEntity, {
+        where: { contactId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      options.onLocked?.(current);
 
-      // The loaded role relation would win over a changed roleId on save.
-      await manager.save(ContactEntity, { ...rest, ...dto });
+      const { contactEmails, contactMobiles } =
+        await this.findCurrentEmailsAndMobiles(
+          manager,
+          contactId,
+          emailsAndMobiles,
+        );
+
+      // Only the changed fields are written, so values loaded earlier can't
+      // overwrite a concurrent change (and a loaded role relation can't win
+      // over a changed roleId).
+      await manager.save(ContactEntity, {
+        contactId,
+        ...dto,
+      });
 
       const emailChanges = this.diffValues(
-        (contactEmails ?? []).map(({ emailId, email }) => ({
+        contactEmails.map(({ emailId, email }) => ({
           id: emailId,
           value: email,
         })),
         emailsAndMobiles.emails ?? [],
       );
       const mobileChanges = this.diffValues(
-        (contactMobiles ?? []).map(({ mobileId, mobile }) => ({
+        contactMobiles.map(({ mobileId, mobile }) => ({
           id: mobileId,
           value: mobile,
         })),
@@ -299,9 +455,13 @@ export class ContactRepository {
           mobiles: mobileChanges.added,
         });
       }
-    });
 
-    return this.findSavedContact(contact.contactId);
+      if (options.onUpdated !== undefined) {
+        const mobilesChanged =
+          mobileChanges.removedIds.length > 0 || mobileChanges.added.length > 0;
+        await options.onUpdated(manager, mobilesChanged);
+      }
+    });
   }
 
   async deactivate(contact: ContactEntity) {
@@ -400,6 +560,26 @@ export class ContactRepository {
     }
 
     return contact;
+  }
+
+  // Read inside update()'s transaction, not taken from the contact passed in,
+  // so the diff is made against the emails/mobiles saved now. Only the lists
+  // being replaced are read.
+  private async findCurrentEmailsAndMobiles(
+    manager: EntityManager,
+    contactId: string,
+    { emails, mobiles }: ContactEmailsAndMobiles,
+  ) {
+    const contactEmails =
+      (emails?.length ?? 0) > 0
+        ? await manager.find(EmailEntity, { where: { contactId } })
+        : [];
+    const contactMobiles =
+      (mobiles?.length ?? 0) > 0
+        ? await manager.find(MobileNumberEntity, { where: { contactId } })
+        : [];
+
+    return { contactEmails, contactMobiles };
   }
 
   // Compares a contact's current emails/mobiles with the wanted list. An

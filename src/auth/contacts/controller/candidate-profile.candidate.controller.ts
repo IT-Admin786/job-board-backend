@@ -1,0 +1,94 @@
+import { Body, Controller, Get, Put } from '@nestjs/common';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
+
+import {
+  CandidateProfileResponseDto,
+  UpdateCandidateProfileDto,
+} from '@/auth/contacts/dto';
+import { ContactEntity } from '@/auth/contacts/entity';
+import { ContactsService } from '@/auth/contacts/service';
+import { IMAGE_MIME_TYPES } from '@/shared/constants';
+import {
+  ApiSuccessResponse,
+  UploadedFile,
+  UploadFile,
+} from '@/shared/decorators';
+import { ApiResponseDto } from '@/shared/dto';
+import {
+  ContactAuth,
+  CurrentContact,
+} from '@/shared/modules/authentication/decorator';
+
+// Full profile of the logged-in candidate, read in one call.
+@Controller('candidate/profile')
+@ApiTags('Candidate Profile Public')
+@ContactAuth()
+export class CandidateProfileCandidateController {
+  constructor(private readonly contactsService: ContactsService) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'Get my full profile with every section and its completion',
+  })
+  @ApiSuccessResponse(
+    CandidateProfileResponseDto,
+    'Candidate profile fetched successfully',
+  )
+  async findMine(
+    @CurrentContact() contact: ContactEntity,
+  ): Promise<ApiResponseDto<CandidateProfileResponseDto>> {
+    const data = await this.contactsService.findCandidateProfile(
+      contact.contactId,
+    );
+
+    return {
+      success: true,
+      message: 'Candidate profile fetched successfully',
+      data,
+    };
+  }
+
+  @Put()
+  @ApiOperation({
+    summary: 'Update my profile and profile image',
+    description:
+      'multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image; mobile replaces the current mobile.',
+  })
+  @ApiSuccessResponse(
+    CandidateProfileResponseDto,
+    'Candidate profile updated successfully',
+  )
+  @ApiBadRequestResponse({ description: 'Invalid field or image file' })
+  @ApiConflictResponse({
+    description: 'The mobile or LinkedIn URL belongs to another contact',
+  })
+  @UploadFile('profileImage', { bodyDto: UpdateCandidateProfileDto })
+  async update(
+    @CurrentContact() contact: ContactEntity,
+    @Body() dto: UpdateCandidateProfileDto,
+    @UploadedFile({
+      mimeTypes: IMAGE_MIME_TYPES,
+      fieldName: 'profileImage',
+      matchExtension: true,
+      fileIsRequired: false,
+    })
+    profileImage?: Express.Multer.File,
+  ): Promise<ApiResponseDto<CandidateProfileResponseDto>> {
+    const data = await this.contactsService.updateCandidateProfile(
+      contact.contactId,
+      dto,
+      profileImage,
+    );
+
+    return {
+      success: true,
+      message: 'Candidate profile updated successfully',
+      data,
+    };
+  }
+}
