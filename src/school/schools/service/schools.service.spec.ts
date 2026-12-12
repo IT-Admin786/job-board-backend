@@ -1,4 +1,5 @@
 import { createMock } from '@golevelup/ts-jest';
+import { BadRequestException, NotFoundException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -9,7 +10,7 @@ import { DistrictsService } from '@/school/districts/service';
 import { SchoolEntity } from '@/school/schools/entity';
 import { SchoolRepository } from '@/school/schools/repository';
 import { ProfileCompletion, ProfileSectionEnum } from '@/school/schools/types';
-import { SchoolLevelEnum } from '@/shared/types';
+import { SchoolGradeEnum, SchoolLevelEnum } from '@/shared/types';
 import { SchoolsService } from './schools.service';
 
 const SCHOOL_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
@@ -163,6 +164,85 @@ describe('SchoolsService', () => {
       expect(schoolRepository.update).toHaveBeenCalledWith(
         expect.objectContaining({ schoolId: SCHOOL_ID }),
         { levels: [SchoolLevelEnum.HIGH] },
+      );
+    });
+  });
+
+  describe('checkGradeRange', () => {
+    it('accepts a range in school order', () => {
+      expect(() =>
+        service.checkGradeRange(SchoolGradeEnum.PRE_K, SchoolGradeEnum.GRADE_8),
+      ).not.toThrow();
+    });
+
+    it('accepts a single grade', () => {
+      expect(() =>
+        service.checkGradeRange(
+          SchoolGradeEnum.KINDERGARTEN,
+          SchoolGradeEnum.KINDERGARTEN,
+        ),
+      ).not.toThrow();
+    });
+
+    it('compares grade 10 above grade 9, not as text', () => {
+      expect(() =>
+        service.checkGradeRange(
+          SchoolGradeEnum.GRADE_9,
+          SchoolGradeEnum.GRADE_10,
+        ),
+      ).not.toThrow();
+    });
+
+    it('rejects a lowest grade above the highest', () => {
+      expect(() =>
+        service.checkGradeRange(
+          SchoolGradeEnum.GRADE_6,
+          SchoolGradeEnum.KINDERGARTEN,
+        ),
+      ).toThrow(BadRequestException);
+    });
+
+    it('skips the check when either end is missing', () => {
+      expect(() =>
+        service.checkGradeRange(SchoolGradeEnum.GRADE_6, null),
+      ).not.toThrow();
+    });
+  });
+
+  describe('update', () => {
+    it('checks the new lowest grade against the stored highest grade', async () => {
+      schoolRepository.findById.mockResolvedValue(
+        createSchool({
+          lowestGrade: SchoolGradeEnum.KINDERGARTEN,
+          highestGrade: SchoolGradeEnum.GRADE_5,
+        }),
+      );
+
+      await expect(
+        service.update(SCHOOL_ID, { lowestGrade: SchoolGradeEnum.GRADE_6 }),
+      ).rejects.toThrow(BadRequestException);
+      expect(schoolRepository.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('findPublicBySlug', () => {
+    it('returns the listed school with its open jobs count', async () => {
+      const school = { ...createSchool(), openJobsCount: 3 };
+      schoolRepository.findOnePublicBySlug.mockResolvedValue(school);
+
+      await expect(service.findPublicBySlug('meridian-school')).resolves.toBe(
+        school,
+      );
+      expect(schoolRepository.findOnePublicBySlug).toHaveBeenCalledWith(
+        'meridian-school',
+      );
+    });
+
+    it('throws not found when no listed school has the slug', async () => {
+      schoolRepository.findOnePublicBySlug.mockResolvedValue(null);
+
+      await expect(service.findPublicBySlug('unknown')).rejects.toThrow(
+        NotFoundException,
       );
     });
   });

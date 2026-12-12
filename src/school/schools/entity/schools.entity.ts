@@ -1,4 +1,5 @@
 import {
+  Check,
   Column,
   Entity,
   Index,
@@ -16,10 +17,16 @@ import { AddressEntity } from '@/school/addresses/entity';
 import { DistrictEntity } from '@/school/districts/entity';
 import { UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
+import {
+  SchoolGradeEnum,
+  SchoolLevelEnum,
+  SchoolSectorEnum,
+  SchoolTypeEnum,
+} from '@/shared/types';
 
 @Entity({ schema: 'school', name: 'schools' })
 @Index('IDX_SCHOOL_SCHOOLS_DELETED_AT', ['deletedAt'])
+@Check('CHK_SCHOOL_SCHOOLS_GRADE_RANGE', '"lowest_grade" <= "highest_grade"')
 export class SchoolEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'school_id' })
   schoolId: string;
@@ -68,6 +75,14 @@ export class SchoolEntity extends BaseEntity {
   @UuidColumn({ name: 'created_by', nullable: true })
   createdBy: string | null;
 
+  @Column({
+    name: 'sector',
+    type: 'enum',
+    enum: SchoolSectorEnum,
+    nullable: true,
+  })
+  sector: SchoolSectorEnum | null;
+
   @Column({ name: 'type', type: 'enum', enum: SchoolTypeEnum, nullable: true })
   type: SchoolTypeEnum | null;
 
@@ -85,6 +100,47 @@ export class SchoolEntity extends BaseEntity {
 
   @Column({ name: 'cover_image_url', type: 'text', nullable: true })
   coverImageUrl: string | null;
+
+  @Column({
+    name: 'lowest_grade',
+    type: 'enum',
+    enum: SchoolGradeEnum,
+    enumName: 'schools_grade_enum',
+    nullable: true,
+  })
+  lowestGrade: SchoolGradeEnum | null;
+
+  @Column({
+    name: 'highest_grade',
+    type: 'enum',
+    enum: SchoolGradeEnum,
+    enumName: 'schools_grade_enum',
+    nullable: true,
+  })
+  highestGrade: SchoolGradeEnum | null;
+
+  @Column({
+    name: 'contact_email',
+    type: 'varchar',
+    length: 255,
+    nullable: true,
+  })
+  contactEmail: string | null;
+
+  @Column({ name: 'facebook_url', type: 'text', nullable: true })
+  facebookUrl: string | null;
+
+  @Column({ name: 'instagram_url', type: 'text', nullable: true })
+  instagramUrl: string | null;
+
+  @Column({ name: 'linkedin_url', type: 'text', nullable: true })
+  linkedinUrl: string | null;
+
+  @Column({ name: 'x_url', type: 'text', nullable: true })
+  xUrl: string | null;
+
+  @Column({ name: 'youtube_url', type: 'text', nullable: true })
+  youtubeUrl: string | null;
 
   // Relations
 

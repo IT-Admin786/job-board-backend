@@ -11,6 +11,7 @@ import { BaseFilterRequestDto } from '@/shared/dto';
 import { CoordinatesDto } from '@/shared/dto/swagger';
 import {
   SchoolLevelEnum,
+  SchoolSectorEnum,
   SchoolSortByEnum,
   SchoolTypeEnum,
 } from '@/shared/types';
@@ -50,9 +51,17 @@ export class FindSchoolPublicDto extends BaseFilterRequestDto {
   radialDistanceInMiles?: number;
 
   @StringArrayField({
+    description: 'school sectors; matches any of them',
+    optional: true,
+    example: [SchoolSectorEnum.PUBLIC],
+  })
+  @IsEnum(SchoolSectorEnum, { each: true })
+  sectors?: SchoolSectorEnum[];
+
+  @StringArrayField({
     description: 'school types; matches any of them',
     optional: true,
-    example: [SchoolTypeEnum.PUBLIC],
+    example: [SchoolTypeEnum.CHARTER],
   })
   @IsEnum(SchoolTypeEnum, { each: true })
   types?: SchoolTypeEnum[];
