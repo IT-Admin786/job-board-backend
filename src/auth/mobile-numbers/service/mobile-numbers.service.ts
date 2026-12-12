@@ -186,7 +186,8 @@ export class MobileNumbersService {
     const mobilesArray: string[] = [];
 
     for (const mobile of mobiles) {
-      if (mobile.mobileId !== undefined) {
+      // A null mobileId, like an omitted one, means a new mobile number.
+      if (mobile.mobileId != null) {
         mobileIds.push(mobile.mobileId);
       }
       mobilesArray.push(mobile.mobile);
@@ -210,7 +211,7 @@ export class MobileNumbersService {
     const entities = mobiles.map(
       ({ mobileId, mobile, mobileType, verified }) => {
         let existingMobile: MobileNumberEntity | undefined;
-        if (mobileId !== undefined) {
+        if (mobileId != null) {
           existingMobile = existingMobilesById.get(mobileId);
         }
         const verifiedAt =

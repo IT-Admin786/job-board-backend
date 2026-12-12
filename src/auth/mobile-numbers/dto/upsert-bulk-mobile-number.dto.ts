@@ -17,7 +17,7 @@ export class UpsertMobileNumberItemDto {
       'id of an existing mobile number to update, omit it to create one',
     optional: true,
   })
-  mobileId?: string;
+  mobileId?: string | null;
 
   @MobileField({
     description: 'mobile',
