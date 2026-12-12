@@ -696,6 +696,7 @@ export class ContactsService {
 
     if (profileUrl !== undefined) {
       await this.removeDisplacedProfileImage(
+        contactId,
         transaction.previousUrl,
         profileUrl,
       );
@@ -709,23 +710,24 @@ export class ContactsService {
   // referenced: our new image when the update didn't commit or was replaced
   // since, and the previous one when our update or a later one displaced it.
   // A later replacement removes the image it displaced too; removing twice is
-  // harmless, removeFile() only logs a failure.
+  // harmless, removeFile() only logs a failure. A soft-deleted contact still
+  // holds its image, so it is read too.
   private async reconcileProfileImage(
     contactId: string,
     profileUrl: string,
     previousUrl: string | null,
   ) {
     try {
-      const saved = await this.contactRepository.findOneById(contactId);
+      const saved = await this.contactRepository.findOneById(contactId, true);
 
       const savedUrl = saved?.profileUrl ?? null;
 
       if (savedUrl !== profileUrl) {
         await this.removeFile(profileUrl);
       }
-      // A contact deleted meanwhile says nothing about the previous image.
+      // A contact gone meanwhile says nothing about the previous image.
       if (saved !== null && previousUrl !== null && savedUrl !== previousUrl) {
-        await this.removeFile(previousUrl);
+        await this.removeOwnedProfileImage(contactId, previousUrl);
       }
     } catch (error) {
       this.logger.error(
@@ -736,11 +738,26 @@ export class ContactsService {
   }
 
   private async removeDisplacedProfileImage(
+    contactId: string,
     previousUrl: string | null,
     profileUrl: string,
   ) {
     if (previousUrl !== null && previousUrl !== profileUrl) {
-      await this.removeFile(previousUrl);
+      await this.removeOwnedProfileImage(contactId, previousUrl);
+    }
+  }
+
+  // profileUrl can also be set to any url (an OAuth picture, or by staff), so
+  // only an image uploaded to this candidate's profile image folder is
+  // removed; anything else is left untouched.
+  private async removeOwnedProfileImage(contactId: string, imageUrl: string) {
+    const folder = candidateFolder(
+      contactId,
+      FileUploadFolderEnum.PROFILE_IMAGES,
+    );
+
+    if (this.fileUploadService.isInFolder(imageUrl, folder)) {
+      await this.removeFile(imageUrl);
     }
   }
 

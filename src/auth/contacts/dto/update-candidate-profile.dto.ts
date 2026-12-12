@@ -1,8 +1,8 @@
 import { PartialType, PickType } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, Matches, MaxLength } from 'class-validator';
 
-import { PreferredContactMethod } from '@/job/job-application/types';
 import { MobileField, StringField } from '@/shared/decorators';
+import { PreferredContactMethod } from '@/shared/types';
 import { CreateContactDto } from './create-contact.dto';
 
 // Every field is optional; only the fields sent are changed. Optional

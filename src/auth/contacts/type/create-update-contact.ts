@@ -2,7 +2,7 @@ import { EntityManager } from 'typeorm';
 
 import { CreateContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
-import { PreferredContactMethod } from '@/job/job-application/types';
+import { PreferredContactMethod } from '@/shared/types';
 import {
   CreateEmailsAndMobilesCallback,
   RemoveEmailsAndMobilesCallback,

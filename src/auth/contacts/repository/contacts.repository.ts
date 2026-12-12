@@ -200,14 +200,19 @@ export class ContactRepository {
   // The contact comes in one query, then each collection in its own ordered
   // query, run in parallel: a fixed number of queries and no N+1.
   async findCandidateProfile(contactId: string) {
-    // createdAt/updatedAt are hidden by BaseEntity; the response shows them.
-    // passwordHash and document fileUrl stay hidden.
+    // createdAt/updatedAt are hidden by BaseEntity; the response shows them,
+    // nested records' included. passwordHash and document fileUrl stay hidden.
     const contact = await this.repository
       .createQueryBuilder('contact')
-      .addSelect(['contact.createdAt', 'contact.updatedAt'])
       .leftJoinAndSelect('contact.role', 'role')
       .leftJoinAndSelect('contact.emails', 'emails')
       .leftJoinAndSelect('contact.mobiles', 'mobiles')
+      .addSelect(
+        ['contact', 'role', 'emails', 'mobiles'].flatMap((alias) => [
+          `${alias}.createdAt`,
+          `${alias}.updatedAt`,
+        ]),
+      )
       .where('contact.contactId = :contactId', { contactId })
       .getOne();
 
@@ -273,27 +278,40 @@ export class ContactRepository {
   // are left alone. Without one, it is created in the United States; a
   // soft-deleted one is restored instead, since the (contact_id, label)
   // unique index still counts deleted rows. The location is always in the
-  // United States; the state code and coordinates no longer match it, so
-  // they are cleared.
+  // United States. The state code and coordinates are kept when the location
+  // is unchanged, and cleared when it changes, since they no longer match it.
+  // One statement; TypeORM's upsert() can't keep a column conditionally.
   async saveCandidateLocation(
     manager: EntityManager,
     contactId: string,
-    location: CandidateLocation,
+    { city, state, zipCode }: CandidateLocation,
   ) {
-    // One statement on the (contact_id, label) unique index, which also
-    // holds soft-deleted rows; insert and update write the same values.
-    await manager.getRepository(ContactAddressEntity).upsert(
-      {
+    const unchanged = `(address.city, address.state, address.zip_code, address.country_code)
+      IS NOT DISTINCT FROM (EXCLUDED.city, EXCLUDED.state, EXCLUDED.zip_code, EXCLUDED.country_code)`;
+
+    await manager.query(
+      `INSERT INTO "auth"."contact_addresses" AS address
+        ("contact_id", "label", "city", "state", "zip_code", "country", "country_code")
+      VALUES ($1, $2, $3, $4, $5, $6, $7)
+      ON CONFLICT ("contact_id", "label") DO UPDATE SET
+        "city" = EXCLUDED.city,
+        "state" = EXCLUDED.state,
+        "zip_code" = EXCLUDED.zip_code,
+        "country" = EXCLUDED.country,
+        "country_code" = EXCLUDED.country_code,
+        "state_code" = CASE WHEN ${unchanged} THEN address.state_code END,
+        "location" = CASE WHEN ${unchanged} THEN address.location END,
+        "deleted_at" = NULL,
+        "updated_at" = now()`,
+      [
         contactId,
-        label: CANDIDATE_HOME_ADDRESS_LABEL,
-        ...location,
-        country: 'United States',
-        countryCode: 'US',
-        stateCode: null,
-        location: null,
-        deletedAt: null,
-      },
-      { conflictPaths: ['contactId', 'label'] },
+        CANDIDATE_HOME_ADDRESS_LABEL,
+        city,
+        state,
+        zipCode,
+        'United States',
+        'US',
+      ],
     );
   }
 

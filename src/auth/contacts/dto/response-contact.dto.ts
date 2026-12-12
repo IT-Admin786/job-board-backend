@@ -3,7 +3,6 @@ import { ApiProperty } from '@nestjs/swagger';
 import { EmailResponseDto } from '@/auth/emails/dto';
 import { MobileNumberResponseDto } from '@/auth/mobile-numbers/dto';
 import { RoleResponseDto } from '@/auth/roles/dto';
-import { PreferredContactMethod } from '@/job/job-application/types';
 import {
   DateField,
   DateWithTimeZoneField,
@@ -14,7 +13,7 @@ import {
   UuidField,
 } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
-import { GenderEnum } from '@/shared/types';
+import { GenderEnum, PreferredContactMethod } from '@/shared/types';
 
 export class ContactResponseDto extends BaseResponseDto {
   @UuidField({})

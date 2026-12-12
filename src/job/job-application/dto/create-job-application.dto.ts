@@ -1,7 +1,6 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsArray, IsEnum, IsOptional, ValidateNested } from 'class-validator';
 
-import { PreferredContactMethod } from '@/job/job-application/types';
 import { CreatePublicJobEducationDto } from '@/job/job-educations/dto';
 import { CreatePublicJobEmploymentHistoryDto } from '@/job/job-employment-histories/dto';
 import {
@@ -16,7 +15,11 @@ import {
   UuidField,
 } from '@/shared/decorators';
 import { BaseAddressRequestWithoutLabelDto } from '@/shared/dto';
-import { EducationLevel, GenderEnum } from '@/shared/types';
+import {
+  EducationLevel,
+  GenderEnum,
+  PreferredContactMethod,
+} from '@/shared/types';
 import { CreatePublicJobCertificationDto } from './create-public-job-certification.dto';
 
 export class CreateJobApplicationDto {

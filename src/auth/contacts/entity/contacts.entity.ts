@@ -23,7 +23,6 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { SessionEntity } from '@/auth/sessions/entity';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
-import { PreferredContactMethod } from '@/job/job-application/types';
 import { SchoolEntity } from '@/school/schools/entity';
 import {
   DateColumn,
@@ -35,7 +34,7 @@ import {
   UuidColumn,
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { GenderEnum } from '@/shared/types';
+import { GenderEnum, PreferredContactMethod } from '@/shared/types';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_LINKEDIN_URL', ['linkedinUrl'], {

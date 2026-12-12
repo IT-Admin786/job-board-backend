@@ -42,6 +42,11 @@ describe('MobileNumbersService', () => {
       );
 
       expect(repository.findContactIdsWithMobiles).not.toHaveBeenCalled();
+      expect(repository.existsMany).toHaveBeenCalledWith(
+        ['4155550101'],
+        undefined,
+        manager,
+      );
       expect(repository.createMany).toHaveBeenCalledWith(
         [
           {

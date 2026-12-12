@@ -14,9 +14,9 @@ type CloudinaryKey = {
 export class CloudinaryStorageProvider implements FileStorageProvider {
   constructor() {
     if (
-      !env.CLOUDINARY_CLOUD_NAME ||
-      !env.CLOUDINARY_API_KEY ||
-      !env.CLOUDINARY_API_SECRET
+      (env.CLOUDINARY_CLOUD_NAME ?? '') === '' ||
+      (env.CLOUDINARY_API_KEY ?? '') === '' ||
+      (env.CLOUDINARY_API_SECRET ?? '') === ''
     ) {
       throw new Error(
         'CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET are required when FILE_UPLOAD_PROVIDER=cloudinary',
@@ -93,6 +93,10 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     );
   }
 
+  isInFolder(key: string, folder: string): boolean {
+    return this.parseKey(key).publicId.startsWith(`${folder}/`);
+  }
+
   keyFromUrl(url: string): string {
     // Cloudinary URL shape: https://res.cloudinary.com/<cloud>/<resourceType>/upload/[v<version>/]<publicId>[.<ext>]
     // NOTE: stripping a trailing ".<ext>" is a heuristic - a public_id that
@@ -100,7 +104,7 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     // doesn't return enough in the URL alone to fully disambiguate this.
     const match = cloudinaryResourceUrl.exec(url);
 
-    if (!match) {
+    if (match === null) {
       throw new Error(`"${url}" is not a Cloudinary URL`);
     }
 
@@ -118,7 +122,7 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
       const uploadStream = cloudinary.uploader.upload_stream(
         { folder, resource_type: 'auto' },
         (error, result) => {
-          if (error || !result) {
+          if (error !== undefined || result === undefined) {
             const defaultErrorMessage =
               typeof error === 'string' ? error : 'Cloudinary upload failed';
             const defaultError = new Error(defaultErrorMessage);

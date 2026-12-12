@@ -13,7 +13,10 @@ export class LocalStorageProvider implements FileStorageProvider {
   private readonly urlPrefix = `${env.FILE_UPLOAD_LOCAL_BASE_URL.replace(/\/+$/, '')}${FILE_UPLOAD_LOCAL_STATIC_PATH}/`;
 
   constructor() {
-    if (!env.FILE_UPLOAD_LOCAL_PATH || !env.FILE_UPLOAD_LOCAL_BASE_URL) {
+    if (
+      env.FILE_UPLOAD_LOCAL_PATH === '' ||
+      env.FILE_UPLOAD_LOCAL_BASE_URL === ''
+    ) {
       throw new Error(
         'FILE_UPLOAD_LOCAL_PATH, and FILE_UPLOAD_LOCAL_BASE_URL are required when FILE_UPLOAD_PROVIDER=local',
       );
@@ -67,6 +70,10 @@ export class LocalStorageProvider implements FileStorageProvider {
   async getUrl(key: string): Promise<string> {
     // Keys built on Windows hold "\\", which URLs must not.
     return Promise.resolve(`${this.urlPrefix}${key.replace(/\\/g, '/')}`);
+  }
+
+  isInFolder(key: string, folder: string): boolean {
+    return key.replace(/\\/g, '/').startsWith(`${folder}/`);
   }
 
   keyFromUrl(url: string): string {

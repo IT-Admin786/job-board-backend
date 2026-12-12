@@ -71,7 +71,7 @@ export class MobileNumbersService {
     // hasMobiles: given by a caller that already knows, to skip the read.
     { syncPrimary = true, hasMobiles }: CreateMobilesOptions = {},
   ) {
-    await this.checkExistingMobileNumbers(dto.mobiles);
+    await this.checkExistingMobileNumbers(dto.mobiles, undefined, manager);
 
     const verifiedAt = dto.verified ? new Date() : null;
     const isFirstMobile = !(
@@ -370,10 +370,17 @@ export class MobileNumbersService {
     }
   }
 
-  async checkExistingMobileNumbers(mobileNumbers: string[], ignoreId?: string) {
+  // In a transaction, pass its manager so the check reads through it; the
+  // unique index still catches a concurrent insert.
+  async checkExistingMobileNumbers(
+    mobileNumbers: string[],
+    ignoreId?: string,
+    manager?: EntityManager,
+  ) {
     const existingMobileNumbers = await this.mobileNumberRepository.existsMany(
       mobileNumbers,
       ignoreId,
+      manager,
     );
 
     if (existingMobileNumbers.length > 0) {

@@ -18,12 +18,12 @@ import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
-import { PreferredContactMethod } from '@/job/job-application/types';
 import { SchoolsService } from '@/school/schools/service';
 import { FileUploadService } from '@/shared/modules';
 import {
   CandidateProfileSectionEnum,
   ContactDocumentTypeEnum,
+  PreferredContactMethod,
 } from '@/shared/types';
 import { ContactsService } from './contacts.service';
 
@@ -446,6 +446,19 @@ describe('ContactsService', () => {
       fileUploadService.upload.mockResolvedValue({
         fileUrl: 'https://files/new.png',
       } as never);
+      fileUploadService.isInFolder.mockReturnValue(true);
+    });
+
+    it('leaves a previous image outside the candidate folder untouched', async () => {
+      fileUploadService.isInFolder.mockReturnValue(false);
+
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(fileUploadService.isInFolder).toHaveBeenCalledWith(
+        'https://files/old.png',
+        'candidates/contact-1/profile-images',
+      );
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
     });
 
     it('saves the fields without touching the image when none is sent', async () => {
@@ -575,6 +588,35 @@ describe('ContactsService', () => {
         expect(fileUploadService.delete.mock.calls).toEqual([
           ['https://files/new.png'],
           ['https://files/old.png'],
+        ]);
+      });
+
+      it('reads a soft-deleted contact too, keeping the image it holds', async () => {
+        savedUrl('https://files/new.png');
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(repository.findOneById).toHaveBeenLastCalledWith(
+          'contact-1',
+          true,
+        );
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/old.png'],
+        ]);
+      });
+
+      it('leaves an unmanaged original image when a later replacement displaced ours', async () => {
+        savedUrl('https://files/later.png');
+        fileUploadService.isInFolder.mockReturnValue(false);
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/new.png'],
         ]);
       });
 

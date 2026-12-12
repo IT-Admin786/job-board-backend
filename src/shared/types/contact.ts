@@ -47,3 +47,11 @@ export interface CandidateProfileCompletion {
   completedSections: CandidateProfileSectionEnum[];
   pendingSections: CandidateProfileSectionEnum[];
 }
+
+// How a candidate prefers to be contacted, on their profile and on a job
+// application.
+export enum PreferredContactMethod {
+  EMAIL = 'email',
+  MOBILE = 'mobile',
+  BOTH = 'both',
+}
