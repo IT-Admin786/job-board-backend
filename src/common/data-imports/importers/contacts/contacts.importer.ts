@@ -131,10 +131,21 @@ export class ContactsImporter implements DataImporter {
           roleIds,
           contactsById,
         );
-        const links = this.contactLinks(workbook, contactIds, contactsById);
-        const childSummary = await this.saveChildRows(run, links, languages);
+        const contactLinks = this.contactLinks(
+          workbook,
+          contactIds,
+          contactsById,
+        );
+        const childSummary = await this.saveChildRows(
+          run,
+          contactLinks,
+          languages,
+        );
 
-        return { summary: { contacts, ...childSummary }, links };
+        return {
+          summary: { contacts, ...childSummary },
+          links: contactLinks,
+        };
       },
     );
 
@@ -176,7 +187,9 @@ export class ContactsImporter implements DataImporter {
     const ids = new Set<string>();
     for (const sheet of workbook.allSheets()) {
       for (const { contactKey } of sheet.rows) {
-        if (isUUID(contactKey)) ids.add(contactKey.toLowerCase());
+        if (isUUID(contactKey)) {
+          ids.add(contactKey.toLowerCase());
+        }
       }
     }
 
@@ -225,6 +238,17 @@ export class ContactsImporter implements DataImporter {
       identifiers,
       manager,
     );
+    // Every existing contact the file may write to is locked here, in id
+    // order, before any is written. The later sheets (emails, phones, ...)
+    // lock subsets of these again, which doesn't wait, so two imports with
+    // overlapping contacts can't lock them in conflicting orders. New
+    // contacts aren't visible to other transactions until commit.
+    await this.contactsService.lockContactsForImport(
+      [...contactsById.values(), ...[...existingContacts.values()].flat()].map(
+        ({ contactId }) => contactId,
+      ),
+      manager,
+    );
     const newContacts: ContactImportCreate[] = [];
 
     for (const row of rows) {
@@ -236,9 +260,10 @@ export class ContactsImporter implements DataImporter {
         contactsById,
       );
 
-      if (problem) {
+      // A problem is never an empty message.
+      if (problem !== undefined) {
         skip(row, problem);
-      } else if (contact) {
+      } else if (contact !== undefined) {
         save(row, contact.contactId);
         if (await this.updateContact(contact, row, manager)) {
           counts.updated++;
@@ -253,7 +278,7 @@ export class ContactsImporter implements DataImporter {
           ...this.contactFields(row),
           contactId,
           firstName: row.firstName,
-          roleId: roleIds.get(row.role)!,
+          roleId: this.roleIdOf(roleIds, row.role),
         });
       }
     }
@@ -309,7 +334,9 @@ export class ContactsImporter implements DataImporter {
       add(contactKey, `mobile:${mobile}`);
     }
     for (const { contactKey, linkedinUrl } of workbook.contacts.rows) {
-      if (linkedinUrl) add(contactKey, `linkedin:${linkedinUrl.toLowerCase()}`);
+      if (linkedinUrl !== undefined && linkedinUrl !== '') {
+        add(contactKey, `linkedin:${linkedinUrl.toLowerCase()}`);
+      }
     }
 
     return identifiers;
@@ -362,7 +389,9 @@ export class ContactsImporter implements DataImporter {
       const contactIdentifiers = [
         ...(contact.emails ?? []).map(({ email }) => `email:${email}`),
         ...(contact.mobiles ?? []).map(({ mobile }) => `mobile:${mobile}`),
-        ...(contact.linkedinUrl ? [`linkedin:${contact.linkedinUrl}`] : []),
+        ...((contact.linkedinUrl ?? '') !== ''
+          ? [`linkedin:${contact.linkedinUrl}`]
+          : []),
       ];
 
       for (const identifier of contactIdentifiers) {
@@ -389,7 +418,7 @@ export class ContactsImporter implements DataImporter {
   ): ContactMatch {
     const contactById = contactsById.get(row.contactKey.toLowerCase());
     const rowIdentifiers = [...(identifiers.get(row.contactKey) ?? [])];
-    if (rowIdentifiers.length === 0 && !contactById) {
+    if (rowIdentifiers.length === 0 && contactById === undefined) {
       return {
         problem:
           'This contact has no email, phone or LinkedIn URL to identify it.',
@@ -414,17 +443,22 @@ export class ContactsImporter implements DataImporter {
         .flatMap((identifier) => existingContacts.get(identifier) ?? [])
         .map((contact) => [contact.contactId, contact]),
     );
-    if (contactById) contacts.set(contactById.contactId, contactById);
+    if (contactById !== undefined) {
+      contacts.set(contactById.contactId, contactById);
+    }
     if (contacts.size > 1) {
       return {
         problem: `Its contact_key, emails, phones or LinkedIn URL belong to ${contacts.size} different existing contacts.`,
       };
     }
 
-    const [contact] = contacts.values();
-    if (!contact) return {};
+    if (contacts.size === 0) {
+      return {};
+    }
 
-    if (contact.deletedAt) {
+    const [contact] = contacts.values();
+
+    if (contact.deletedAt !== null) {
       return { problem: 'Matches a deleted contact, so it was not imported.' };
     }
 
@@ -454,12 +488,16 @@ export class ContactsImporter implements DataImporter {
 
     for (const [field, value] of Object.entries(this.contactFields(row))) {
       const key = field as keyof ContactImportFields;
-      if (value !== undefined && contact[key] === null) {
+      // Typed as always set, but contactFields() leaves missing cells
+      // undefined.
+      if ((value as unknown) !== undefined && contact[key] === null) {
         Object.assign(changes, { [key]: value });
       }
     }
 
-    if (Object.keys(changes).length === 0) return false;
+    if (Object.keys(changes).length === 0) {
+      return false;
+    }
 
     await this.contactsService.updateForImport(
       contact.contactId,
@@ -498,15 +536,19 @@ export class ContactsImporter implements DataImporter {
     }
     for (const failure of workbook.contacts.failures) {
       const contactKey = this.contactKeyOf(failure);
-      if (contactKey !== undefined) keysInFile.add(contactKey);
+      if (contactKey !== undefined) {
+        keysInFile.add(contactKey);
+      }
     }
 
     const byId = new Map<string, string>();
     const deletedIds = new Set<string>();
     for (const [id, contact] of contactsById) {
-      if (keysInFile.has(contact.contactId) || keysInFile.has(id)) continue;
+      if (keysInFile.has(contact.contactId) || keysInFile.has(id)) {
+        continue;
+      }
 
-      if (contact.deletedAt) {
+      if (contact.deletedAt !== null) {
         deletedIds.add(id);
       } else {
         byId.set(id, contact.contactId);
@@ -575,7 +617,11 @@ export class ContactsImporter implements DataImporter {
       languages: await save(
         workbook.languages,
         (row) => {
-          const language = languagesByName.get(row.languageName.toLowerCase())!;
+          // Validated against the language list before the transaction.
+          const language = languagesByName.get(row.languageName.toLowerCase());
+          if (language === undefined) {
+            throw new Error(`Language ${row.languageName} was not loaded`);
+          }
           return {
             ...row,
             languageId: language.languageId,
@@ -615,7 +661,8 @@ export class ContactsImporter implements DataImporter {
     for (const { contactKey, rowNumber, ...fields } of sheet.rows) {
       const contactId = this.contactIdOf(links, contactKey);
 
-      if (contactId) {
+      // A contact id is never empty.
+      if (contactId !== undefined) {
         rows.push(toImport({ ...fields, contactId }));
         sources.push({ rowNumber, contactKey, contactId });
       } else if (links.keysInFile.has(contactKey)) {
@@ -675,7 +722,9 @@ export class ContactsImporter implements DataImporter {
     const pursuing = new Set<string>();
 
     for (const row of sheet.rows) {
-      if (!row.isCurrentlyPursuing) continue;
+      if (!row.isCurrentlyPursuing) {
+        continue;
+      }
 
       if (pursuing.has(row.contactKey)) {
         row.isCurrentlyPursuing = false;
@@ -732,6 +781,15 @@ export class ContactsImporter implements DataImporter {
     }
   }
 
+  // Every role in the file was found before the transaction (see process()).
+  roleIdOf(roleIds: Map<string, string>, role: string) {
+    const roleId = roleIds.get(role);
+    if (roleId === undefined) {
+      throw new Error(`Role ${role} was not loaded`);
+    }
+    return roleId;
+  }
+
   // The id of the contact a row of another sheet belongs to: the one saved
   // under its contact_key, or the existing contact whose id the key is.
   contactIdOf(links: ContactLinks, contactKey: string) {
@@ -753,7 +811,10 @@ export class ContactsImporter implements DataImporter {
   // The failed row's contact_key as text, as its DTO would have read it.
   contactKeyOf(failure: ExcelRowFailure) {
     const { contactKey } = failure.values;
-    return contactKey === undefined ? undefined : String(contactKey);
+    // Typed as always set, but a row without the cell has none.
+    return (contactKey as unknown) === undefined
+      ? undefined
+      : String(contactKey);
   }
 
   // "email:jane@example.com" -> ['email', 'jane@example.com']

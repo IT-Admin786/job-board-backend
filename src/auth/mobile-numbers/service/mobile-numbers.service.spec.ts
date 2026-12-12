@@ -175,6 +175,9 @@ describe('MobileNumbersService', () => {
         ['contact-1'],
         manager,
       );
+      expect(repository.lockContacts.mock.invocationCallOrder[0]).toBeLessThan(
+        repository.findByIdForUpdate.mock.invocationCallOrder[0],
+      );
       expect(repository.makePrimary).toHaveBeenCalledWith(
         mobileNumber,
         manager,
@@ -480,6 +483,9 @@ describe('MobileNumbersService', () => {
         'mobile-1',
         manager,
         true,
+      );
+      expect(callOrder(repository.lockContacts)).toBeLessThan(
+        callOrder(repository.findByIdForUpdate),
       );
       expect(callOrder(repository.lockContacts)).toBeLessThan(
         callOrder(repository.restore),

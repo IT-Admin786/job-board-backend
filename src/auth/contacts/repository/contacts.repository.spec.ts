@@ -49,6 +49,35 @@ describe('ContactRepository', () => {
       );
     });
 
+    it('starts adding mobiles only after the old ones are removed', async () => {
+      transactionManager.findOne.mockResolvedValue(contact);
+      transactionManager.find.mockResolvedValue([
+        { mobileId: 'old', mobile: '4155550101' },
+      ] as MobileNumberEntity[]);
+      let finishRemoval!: () => void;
+      const onRemoveEmailsAndMobiles = jest.fn(
+        () => new Promise<void>((resolve) => (finishRemoval = resolve)),
+      );
+      const onCreateEmailsAndMobiles = jest.fn(() => Promise.resolve());
+
+      const update = contactRepository.updateWithoutRefresh(
+        contact,
+        {},
+        { mobiles: ['4155550199'] },
+        { onRemoveEmailsAndMobiles, onCreateEmailsAndMobiles },
+      );
+      // Let the transaction run up to the pending removal.
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(onRemoveEmailsAndMobiles).toHaveBeenCalledTimes(1);
+      expect(onCreateEmailsAndMobiles).not.toHaveBeenCalled();
+
+      finishRemoval();
+      await update;
+
+      expect(onCreateEmailsAndMobiles).toHaveBeenCalledTimes(1);
+    });
+
     it('rejects a contact deleted before it was locked', async () => {
       transactionManager.findOne.mockResolvedValue(null);
 

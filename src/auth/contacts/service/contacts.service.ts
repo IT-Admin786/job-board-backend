@@ -38,7 +38,7 @@ import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
-import { EMPLOYER_ROLE } from '@/shared/constants/role';
+import { APPLICANT_ROLE_NAME, EMPLOYER_ROLE } from '@/shared/constants/role';
 import { FileUploadService } from '@/shared/modules';
 import {
   CandidateProfileCompletion,
@@ -302,6 +302,20 @@ export class ContactsService {
   // relation wasn't loaded.
   isEmployer(contact: { role?: RoleEntity }) {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
+  }
+
+  // The candidate profile is only a candidate's, like the employer account
+  // is only an employer's (see isEmployer()).
+  private checkCandidate(contact: { role?: RoleEntity | null }) {
+    if (contact.role?.name.toLowerCase() !== APPLICANT_ROLE_NAME) {
+      throw new ForbiddenException('Contact is not a candidate');
+    }
+  }
+
+  // Bulk import: locks the existing contacts it may write to, in id order,
+  // before any of them is written (see ContactRepository.lockContacts()).
+  lockContactsForImport(contactIds: string[], manager: EntityManager) {
+    return this.contactRepository.lockContacts(contactIds, manager);
   }
 
   async updateCandidateFields(contactId: string, dto: ContactUpdate) {
@@ -578,6 +592,8 @@ export class ContactsService {
       throw new NotFoundException('Contact not found');
     }
 
+    this.checkCandidate(contact);
+
     return {
       ...contact,
       profileCompletion: this.calculateProfileCompletion(contact),
@@ -610,12 +626,15 @@ export class ContactsService {
       );
     }
 
-    // Only the id is used; the update locks and re-reads the contact.
+    // Only the id and role are used; the update locks and re-reads the
+    // contact.
     const contact = await this.contactRepository.findOneLean(contactId);
 
     if (contact === null) {
       throw new NotFoundException('Contact not found');
     }
+
+    this.checkCandidate(contact);
 
     const emailsAndMobiles = {
       mobiles: mobile !== undefined ? [mobile] : undefined,
@@ -732,22 +751,26 @@ export class ContactsService {
     previousUrl: string | null,
   ) {
     try {
-      const saved = await this.contactRepository.findProfileUrl(contactId);
+      // Removed while the contact is locked, so neither url can be set on
+      // it again between the check and the removal.
+      await this.contactRepository.withLockedProfileUrl(
+        contactId,
+        async (saved) => {
+          const savedUrl = saved?.profileUrl ?? null;
 
-      const savedUrl = saved?.profileUrl ?? null;
-
-      if (savedUrl !== profileUrl) {
-        await this.removeFile(profileUrl);
-      }
-      // A contact gone meanwhile says nothing about the previous image.
-      if (
-        saved !== null &&
-        previousUrl !== null &&
-        (savedUrl === null ||
-          !this.fileUploadService.isSameFile(savedUrl, previousUrl))
-      ) {
-        await this.removeOwnedProfileImage(contactId, previousUrl);
-      }
+          if (!this.isSameUrl(savedUrl, profileUrl)) {
+            await this.removeFile(profileUrl);
+          }
+          // A contact gone meanwhile says nothing about the previous image.
+          if (
+            saved !== null &&
+            previousUrl !== null &&
+            !this.isSameUrl(savedUrl, previousUrl)
+          ) {
+            await this.removeOwnedProfileImage(contactId, previousUrl);
+          }
+        },
+      );
     } catch (error) {
       this.logger.error(
         `Could not check whether ${profileUrl} was saved; keeping it`,
@@ -766,27 +789,33 @@ export class ContactsService {
     }
 
     // The url may have been set back on the contact (e.g. by staff) since our
-    // update committed; it is then in use again and kept.
+    // update committed; it is then in use again and kept. Removed while the
+    // contact is locked, so it can't be set back between the check and the
+    // removal.
     try {
-      const current = await this.contactRepository.findProfileUrl(contactId);
+      await this.contactRepository.withLockedProfileUrl(
+        contactId,
+        async (current) => {
+          if (this.isSameUrl(current?.profileUrl ?? null, previousUrl)) {
+            return;
+          }
 
-      const currentUrl = current?.profileUrl ?? null;
-
-      if (
-        currentUrl !== null &&
-        this.fileUploadService.isSameFile(currentUrl, previousUrl)
-      ) {
-        return;
-      }
+          await this.removeOwnedProfileImage(contactId, previousUrl);
+        },
+      );
     } catch (error) {
       this.logger.error(
         `Could not check whether ${previousUrl} is still used; keeping it`,
         error,
       );
-      return;
     }
+  }
 
-    await this.removeOwnedProfileImage(contactId, previousUrl);
+  // Whether the saved url names the same stored file as the url.
+  private isSameUrl(savedUrl: string | null, url: string) {
+    return (
+      savedUrl !== null && this.fileUploadService.isSameFile(savedUrl, url)
+    );
   }
 
   // profileUrl can also be set to any url (an OAuth picture, or by staff), so

@@ -4,6 +4,7 @@ import {
   Brackets,
   EntityManager,
   EntityTarget,
+  In,
   ObjectLiteral,
   Repository,
   SelectQueryBuilder,
@@ -181,19 +182,50 @@ export class ContactRepository {
       .getOne();
   }
 
-  // Only the id, to check that an active contact exists.
+  // Only the id and role name, to check that an active contact exists and
+  // what role it has. One query: role is a many-to-one join.
   findOneLean(id: string) {
-    return this.repository.findOne({
-      select: { contactId: true },
-      where: { contactId: id },
+    return this.repository
+      .createQueryBuilder('contact')
+      .leftJoin('contact.role', 'role')
+      .select(['contact.contactId', 'role.roleId', 'role.name'])
+      .where('contact.contactId = :id', { id })
+      .getOne();
+  }
+
+  // Runs the work in a transaction holding the contact's row lock, given its
+  // profile url (soft-deleted contacts included; null when it doesn't
+  // exist). Every profileUrl write (updateWithoutRefresh()) takes the same
+  // lock, so the url can't be set meanwhile.
+  withLockedProfileUrl<T>(
+    id: string,
+    work: (contact: Pick<ContactEntity, 'profileUrl'> | null) => Promise<T>,
+  ) {
+    return this.repository.manager.transaction(async (manager) => {
+      const contact = await manager.findOne(ContactEntity, {
+        select: { contactId: true, profileUrl: true },
+        where: { contactId: id },
+        withDeleted: true,
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      return work(contact);
     });
   }
 
-  // Only the profile image url, soft-deleted contacts included.
-  findProfileUrl(id: string) {
-    return this.repository.findOne({
-      select: { contactId: true, profileUrl: true },
-      where: { contactId: id },
+  // Locks the contacts' rows in id order, the order every other contact
+  // lock follows (see MobileNumberRepository.lockContacts()), so
+  // transactions locking overlapping contacts can't deadlock.
+  async lockContacts(contactIds: string[], manager: EntityManager) {
+    if (contactIds.length === 0) {
+      return;
+    }
+
+    await manager.find(ContactEntity, {
+      select: { contactId: true },
+      where: { contactId: In([...new Set(contactIds)]) },
+      order: { contactId: 'ASC' },
+      lock: { mode: 'pessimistic_write' },
       withDeleted: true,
     });
   }
