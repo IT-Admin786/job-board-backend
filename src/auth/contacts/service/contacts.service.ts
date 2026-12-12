@@ -498,6 +498,7 @@ export class ContactsService {
     manager: EntityManager,
     contact: ContactEntity,
     emailsAndMobiles: ContactEmailsAndMobiles,
+    mobileOptions?: { syncPrimary: boolean },
   ) {
     if (
       emailsAndMobiles.emails !== undefined &&
@@ -524,6 +525,7 @@ export class ContactsService {
           verified: false,
         },
         manager,
+        mobileOptions,
       );
     }
   }
@@ -534,13 +536,18 @@ export class ContactsService {
   private async removeEmailsAndMobiles(
     manager: EntityManager,
     { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
+    mobileOptions?: { syncPrimary: boolean },
   ) {
     if (emailIds.length > 0) {
       await this.emailsService.deleteMany(emailIds, manager);
     }
 
     if (mobileIds.length > 0) {
-      await this.mobileNumbersService.deleteMany(mobileIds, manager);
+      await this.mobileNumbersService.deleteMany(
+        mobileIds,
+        manager,
+        mobileOptions,
+      );
     }
   }
 
@@ -612,7 +619,8 @@ export class ContactsService {
 
     // Read inside the update's transaction, so of two concurrent image
     // replacements only the one that ran first removes the old image.
-    const previous: { profileUrl: string | null } = { profileUrl: null };
+    const transaction: { previousUrl: string | null; writesFinished: boolean } =
+      { previousUrl: null, writesFinished: false };
     let profileUrl: string | undefined;
 
     if (profileImage !== undefined) {
@@ -624,13 +632,14 @@ export class ContactsService {
     }
 
     try {
-      await this.contactRepository.update(
+      // This resolves on commit; the profile refresh happens after cleanup.
+      await this.contactRepository.updateWithoutRefresh(
         contact,
         { ...profile, ...(profileUrl !== undefined && { profileUrl }) },
         emailsAndMobiles,
         {
           onLocked: (current) => {
-            previous.profileUrl = current.profileUrl;
+            transaction.previousUrl = current.profileUrl;
           },
           onCreateEmailsAndMobiles: (
             manager,
@@ -641,45 +650,70 @@ export class ContactsService {
               manager,
               updatedContact,
               newEmailsAndMobiles,
+              { syncPrimary: false },
             ),
           onRemoveEmailsAndMobiles: (manager, removedIds) =>
-            this.removeEmailsAndMobiles(manager, removedIds),
-          onUpdated: hasLocation
-            ? (manager) =>
-                this.contactRepository.saveCandidateLocation(
-                  manager,
-                  contactId,
-                  { city, state, zipCode } as CandidateLocation,
-                )
-            : undefined,
+            this.removeEmailsAndMobiles(manager, removedIds, {
+              syncPrimary: false,
+            }),
+          onUpdated:
+            mobile !== undefined || hasLocation || profileUrl !== undefined
+              ? async (manager, mobilesChanged) => {
+                  if (mobilesChanged) {
+                    await this.mobileNumbersService.syncPrimary(
+                      contactId,
+                      manager,
+                    );
+                  }
+                  if (hasLocation) {
+                    await this.contactRepository.saveCandidateLocation(
+                      manager,
+                      contactId,
+                      { city, state, zipCode } as CandidateLocation,
+                    );
+                  }
+                  transaction.writesFinished = true;
+                }
+              : undefined,
         },
       );
     } catch (error) {
       if (profileUrl !== undefined) {
-        await this.removeUnsavedProfileImage(contactId, profileUrl);
+        if (!transaction.writesFinished) {
+          await this.removeFile(profileUrl);
+        } else {
+          await this.reconcileProfileImage(
+            contactId,
+            profileUrl,
+            transaction.previousUrl,
+          );
+        }
       }
       throw error;
     }
 
-    if (profileUrl !== undefined && previous.profileUrl !== null) {
-      await this.removeFile(previous.profileUrl);
+    if (profileUrl !== undefined) {
+      await this.removeDisplacedProfileImage(
+        transaction.previousUrl,
+        profileUrl,
+      );
     }
 
     return this.findCandidateProfile(contactId);
   }
 
-  // The update can fail after its transaction committed (e.g. while re-reading
-  // the contact), so the new image is only removed when the contact is
-  // confirmed not to point to it. If that can't be checked, it is kept: an
-  // unused file is better than a profile pointing to a deleted one.
-  private async removeUnsavedProfileImage(
+  // A connection failure during COMMIT can leave its outcome unknown.
+  private async reconcileProfileImage(
     contactId: string,
     profileUrl: string,
+    previousUrl: string | null,
   ) {
     try {
       const saved = await this.contactRepository.findOneById(contactId);
 
-      if (saved?.profileUrl !== profileUrl) {
+      if (saved?.profileUrl === profileUrl) {
+        await this.removeDisplacedProfileImage(previousUrl, profileUrl);
+      } else {
         await this.removeFile(profileUrl);
       }
     } catch (error) {
@@ -687,6 +721,15 @@ export class ContactsService {
         `Could not check whether ${profileUrl} was saved; keeping it`,
         error,
       );
+    }
+  }
+
+  private async removeDisplacedProfileImage(
+    previousUrl: string | null,
+    profileUrl: string,
+  ) {
+    if (previousUrl !== null && previousUrl !== profileUrl) {
+      await this.removeFile(previousUrl);
     }
   }
 

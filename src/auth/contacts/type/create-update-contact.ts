@@ -40,5 +40,8 @@ export type ContactUpdateOptions = {
   // Gets the contact as saved, once its row is locked and before it changes.
   onLocked?: (current: ContactEntity) => void;
   // Runs last, inside the same transaction as the contact update.
-  onUpdated?: (manager: EntityManager) => Promise<void>;
+  onUpdated?: (
+    manager: EntityManager,
+    mobilesChanged: boolean,
+  ) => Promise<void>;
 };

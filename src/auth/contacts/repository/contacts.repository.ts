@@ -381,6 +381,16 @@ export class ContactRepository {
     emailsAndMobiles: ContactEmailsAndMobiles = {},
     options: ContactUpdateOptions = {},
   ) {
+    await this.updateWithoutRefresh(contact, dto, emailsAndMobiles, options);
+    return this.findSavedContact(contact.contactId);
+  }
+
+  async updateWithoutRefresh(
+    contact: ContactEntity,
+    dto: ContactUpdate,
+    emailsAndMobiles: ContactEmailsAndMobiles = {},
+    options: ContactUpdateOptions = {},
+  ) {
     const { onCreateEmailsAndMobiles, onRemoveEmailsAndMobiles } = options;
     const { contactId } = contact;
 
@@ -443,11 +453,11 @@ export class ContactRepository {
       }
 
       if (options.onUpdated !== undefined) {
-        await options.onUpdated(manager);
+        const mobilesChanged =
+          mobileChanges.removedIds.length > 0 || mobileChanges.added.length > 0;
+        await options.onUpdated(manager, mobilesChanged);
       }
     });
-
-    return this.findSavedContact(contactId);
   }
 
   async deactivate(contact: ContactEntity) {
