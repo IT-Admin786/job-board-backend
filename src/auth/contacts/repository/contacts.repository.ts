@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, NotFoundException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import {
   Brackets,
@@ -278,8 +278,9 @@ export class ContactRepository {
   // are left alone. Without one, it is created in the United States; a
   // soft-deleted one is restored instead, since the (contact_id, label)
   // unique index still counts deleted rows. The location is always in the
-  // United States. The state code and coordinates are kept when the location
-  // is unchanged, and cleared when it changes, since they no longer match it.
+  // United States. The street lines, state code and coordinates are kept when
+  // the location is unchanged, and cleared when it changes, since they no
+  // longer match it.
   // One statement; TypeORM's upsert() can't keep a column conditionally.
   async saveCandidateLocation(
     manager: EntityManager,
@@ -299,6 +300,8 @@ export class ContactRepository {
         "zip_code" = EXCLUDED.zip_code,
         "country" = EXCLUDED.country,
         "country_code" = EXCLUDED.country_code,
+        "address_line_1" = CASE WHEN ${unchanged} THEN address.address_line_1 END,
+        "address_line_2" = CASE WHEN ${unchanged} THEN address.address_line_2 END,
         "state_code" = CASE WHEN ${unchanged} THEN address.state_code END,
         "location" = CASE WHEN ${unchanged} THEN address.location END,
         "deleted_at" = NULL,
@@ -401,10 +404,15 @@ export class ContactRepository {
     await this.repository.manager.transaction(async (manager) => {
       // Concurrent updates of the same contact run one after another, and
       // see the contact as the previous one left it.
-      const current = await manager.findOneOrFail(ContactEntity, {
+      const current = await manager.findOne(ContactEntity, {
         where: { contactId },
         lock: { mode: 'pessimistic_write' },
       });
+
+      // Deleted since it was read.
+      if (current === null) {
+        throw new NotFoundException('Contact not found');
+      }
       options.onLocked?.(current);
 
       const { contactEmails, contactMobiles } =

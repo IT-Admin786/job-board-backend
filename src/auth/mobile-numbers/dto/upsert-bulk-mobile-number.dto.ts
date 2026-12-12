@@ -14,8 +14,11 @@ import { MobileTypeEnum } from '@/shared/types';
 export class UpsertMobileNumberItemDto {
   @UuidField({
     description:
-      'id of an existing mobile number to update, omit it to create one',
+      'id of an existing mobile number to update; omit it or send null to create one',
     optional: true,
+    nullable: true,
+    type: 'string',
+    format: 'uuid',
   })
   mobileId?: string | null;
 

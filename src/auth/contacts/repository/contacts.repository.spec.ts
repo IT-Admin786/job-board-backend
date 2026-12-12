@@ -1,0 +1,61 @@
+import { createMock } from '@golevelup/ts-jest';
+import { NotFoundException } from '@nestjs/common';
+import { EntityManager, Repository } from 'typeorm';
+
+import { ContactEntity } from '@/auth/contacts/entity';
+import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
+import { ContactRepository } from './contacts.repository';
+
+describe('ContactRepository', () => {
+  const contact = { contactId: 'contact-1' } as ContactEntity;
+  let transactionManager: ReturnType<typeof createMock<EntityManager>>;
+  let contactRepository: ContactRepository;
+
+  beforeEach(() => {
+    transactionManager = createMock<EntityManager>();
+    const repository = createMock<Repository<ContactEntity>>();
+    (repository.manager.transaction as unknown as jest.Mock).mockImplementation(
+      (work: (manager: EntityManager) => Promise<unknown>) =>
+        work(transactionManager),
+    );
+    contactRepository = new ContactRepository(repository);
+  });
+
+  describe('updateWithoutRefresh', () => {
+    it('replaces every mobile, an alternate one included, with the one sent', async () => {
+      transactionManager.findOne.mockResolvedValue(contact);
+      transactionManager.find.mockResolvedValue([
+        { mobileId: 'primary', mobile: '4155550101' },
+        { mobileId: 'alternate', mobile: '4155550102' },
+      ] as MobileNumberEntity[]);
+      const onRemoveEmailsAndMobiles = jest.fn();
+      const onCreateEmailsAndMobiles = jest.fn();
+
+      await contactRepository.updateWithoutRefresh(
+        contact,
+        {},
+        { mobiles: ['4155550199'] },
+        { onRemoveEmailsAndMobiles, onCreateEmailsAndMobiles },
+      );
+
+      expect(onRemoveEmailsAndMobiles).toHaveBeenCalledWith(
+        transactionManager,
+        { emailIds: [], mobileIds: ['primary', 'alternate'] },
+      );
+      expect(onCreateEmailsAndMobiles).toHaveBeenCalledWith(
+        transactionManager,
+        contact,
+        { emails: [], mobiles: ['4155550199'] },
+      );
+    });
+
+    it('rejects a contact deleted before it was locked', async () => {
+      transactionManager.findOne.mockResolvedValue(null);
+
+      await expect(
+        contactRepository.updateWithoutRefresh(contact, { firstName: 'Jo' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+      expect(transactionManager.save).not.toHaveBeenCalled();
+    });
+  });
+});

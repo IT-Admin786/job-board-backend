@@ -1,5 +1,6 @@
 import { createMock } from '@golevelup/ts-jest';
 
+import { env } from '@/env';
 import { FileStorageProvider } from '@/shared/types';
 import { FileUploadService } from './file-upload.service';
 import { CloudinaryStorageProvider, LocalStorageProvider } from './providers';
@@ -78,15 +79,65 @@ describe('FileUploadService', () => {
     ).toBe(false);
   });
 
-  it('does not read a url of another Cloudinary cloud as ours', () => {
+  describe('Cloudinary urls', () => {
     const provider = Object.create(
       CloudinaryStorageProvider.prototype,
     ) as FileStorageProvider;
 
-    expect(() =>
-      provider.keyFromUrl(
-        `https://res.cloudinary.com/other-cloud/image/upload/v1/${folder}/me.png`,
-      ),
-    ).toThrow();
+    beforeEach(() => {
+      jest.replaceProperty(env, 'CLOUDINARY_CLOUD_NAME', 'our-cloud');
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('reads a url of the configured cloud', () => {
+      expect(
+        provider.keyFromUrl(
+          `https://res.cloudinary.com/our-cloud/image/upload/v1/${folder}/me.png`,
+        ),
+      ).toBe(`image:${folder}/me`);
+    });
+
+    it('does not read a url of another cloud as ours', () => {
+      expect(() =>
+        provider.keyFromUrl(
+          `https://res.cloudinary.com/other-cloud/image/upload/v1/${folder}/me.png`,
+        ),
+      ).toThrow();
+    });
+  });
+
+  describe('isSameFile', () => {
+    const provider = Object.assign(
+      Object.create(LocalStorageProvider.prototype) as FileStorageProvider,
+      { urlPrefix: 'https://files/uploads/' },
+    );
+    const service = new FileUploadService(provider);
+
+    it('treats a url with a query suffix as the same file', () => {
+      expect(
+        service.isSameFile(
+          'https://files/uploads/a/me.png',
+          'https://files/uploads/a/me.png?v=2',
+        ),
+      ).toBe(true);
+    });
+
+    it('tells different files apart', () => {
+      expect(
+        service.isSameFile(
+          'https://files/uploads/a/me.png',
+          'https://files/uploads/a/you.png',
+        ),
+      ).toBe(false);
+    });
+
+    it('compares urls it cannot read as they are', () => {
+      expect(
+        service.isSameFile('https://x/me.png', 'https://x/me.png?v=2'),
+      ).toBe(false);
+    });
   });
 });

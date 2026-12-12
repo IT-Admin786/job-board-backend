@@ -85,6 +85,7 @@ export class LocalStorageProvider implements FileStorageProvider {
       throw new Error(`"${url}" is not a local storage URL`);
     }
 
-    return url.slice(this.urlPrefix.length);
+    // A query or fragment doesn't change which file the url names.
+    return url.slice(this.urlPrefix.length).replace(/[?#].*$/, '');
   }
 }

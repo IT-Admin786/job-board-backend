@@ -726,7 +726,12 @@ export class ContactsService {
         await this.removeFile(profileUrl);
       }
       // A contact gone meanwhile says nothing about the previous image.
-      if (saved !== null && previousUrl !== null && savedUrl !== previousUrl) {
+      if (
+        saved !== null &&
+        previousUrl !== null &&
+        (savedUrl === null ||
+          !this.fileUploadService.isSameFile(savedUrl, previousUrl))
+      ) {
         await this.removeOwnedProfileImage(contactId, previousUrl);
       }
     } catch (error) {
@@ -751,7 +756,12 @@ export class ContactsService {
     try {
       const current = await this.contactRepository.findOneById(contactId, true);
 
-      if (current?.profileUrl === previousUrl) {
+      const currentUrl = current?.profileUrl ?? null;
+
+      if (
+        currentUrl !== null &&
+        this.fileUploadService.isSameFile(currentUrl, previousUrl)
+      ) {
         return;
       }
     } catch (error) {

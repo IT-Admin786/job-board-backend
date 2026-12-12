@@ -454,6 +454,7 @@ describe('ContactsService', () => {
         fileUrl: 'https://files/new.png',
       } as never);
       fileUploadService.isInFolder.mockReturnValue(true);
+      fileUploadService.isSameFile.mockImplementation((a, b) => a === b);
     });
 
     it('leaves a previous image outside the candidate folder untouched', async () => {

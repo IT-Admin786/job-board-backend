@@ -20,7 +20,8 @@ export class UpdateCandidateProfileDto extends PartialType(
   ] as const),
 ) {
   @MobileField({
-    description: 'Mobile number of the candidate. Replaces the current one.',
+    description:
+      'Mobile number of the candidate. Replaces all of their mobile numbers, alternate ones included.',
     example: '9175550184',
     optional: true,
     nullable: false,
@@ -46,6 +47,7 @@ export class UpdateCandidateProfileDto extends PartialType(
 
   @StringField({
     description: 'How the candidate prefers to be contacted',
+    enum: PreferredContactMethod,
     example: PreferredContactMethod.EMAIL,
     optional: true,
   })

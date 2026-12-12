@@ -61,6 +61,23 @@ export class FileUploadService {
     }
   }
 
+  // Whether both urls name the same stored file, e.g. one with a query
+  // suffix. Urls this storage can't read are compared as they are.
+  isSameFile(firstUrl: string, secondUrl: string): boolean {
+    if (firstUrl === secondUrl) {
+      return true;
+    }
+
+    try {
+      return (
+        this.provider.keyFromUrl(firstUrl) ===
+        this.provider.keyFromUrl(secondUrl)
+      );
+    } catch {
+      return false;
+    }
+  }
+
   getUrl(key: string): Promise<string> {
     return this.provider.getUrl(key);
   }

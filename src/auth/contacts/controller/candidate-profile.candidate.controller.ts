@@ -57,7 +57,7 @@ export class CandidateProfileCandidateController {
   @ApiOperation({
     summary: 'Update my profile and profile image',
     description:
-      'multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image; mobile replaces the current mobile.',
+      'multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image; mobile replaces all of the candidate mobile numbers.',
   })
   @ApiSuccessResponse(
     CandidateProfileResponseDto,

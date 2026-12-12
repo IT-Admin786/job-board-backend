@@ -42,6 +42,7 @@ describe('MobileNumbersService', () => {
       );
 
       expect(repository.findContactIdsWithMobiles).not.toHaveBeenCalled();
+      expect(repository.syncPrimary).not.toHaveBeenCalled();
       expect(repository.existsMany).toHaveBeenCalledWith(
         ['4155550101'],
         undefined,
@@ -89,6 +90,25 @@ describe('MobileNumbersService', () => {
         ],
         manager,
       );
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-1'],
+        manager,
+      );
+    });
+
+    it('deletes without a contact lookup or sync when syncPrimary is false', async () => {
+      await service.deleteMany(['mobile-1'], manager, { syncPrimary: false });
+
+      expect(repository.deleteMany).toHaveBeenCalledWith(['mobile-1'], manager);
+      expect(repository.findContactIds).not.toHaveBeenCalled();
+      expect(repository.syncPrimary).not.toHaveBeenCalled();
+    });
+
+    it("syncs the primary of the deleted mobiles' contacts by default", async () => {
+      repository.findContactIds.mockResolvedValue(['contact-1']);
+
+      await service.deleteMany(['mobile-1'], manager);
+
       expect(repository.syncPrimary).toHaveBeenCalledWith(
         ['contact-1'],
         manager,
