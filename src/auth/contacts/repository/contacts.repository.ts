@@ -10,9 +10,12 @@ import {
 } from 'typeorm';
 
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
+import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
+import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { FindContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -222,37 +225,56 @@ export class ContactRepository {
         .addSelect([`${alias}.createdAt`, `${alias}.updatedAt`])
         .where(`${alias}.contactId = :contactId`, { contactId });
 
-    const [addresses, employmentHistories, educations, documents] =
-      await Promise.all([
-        collection(ContactAddressEntity, 'address')
-          .orderBy('address.createdAt', 'DESC')
-          .getMany(),
-        collection(ContactEmploymentHistoryEntity, 'employment')
-          .orderBy('employment.fromDate', 'DESC')
-          .getMany(),
-        collection(ContactEducationEntity, 'education')
-          .orderBy('education.graduationDate', 'DESC', 'NULLS FIRST')
-          .getMany(),
-        collection(ContactDocumentEntity, 'document')
-          .orderBy('document.type', 'ASC')
-          .addOrderBy('document.createdAt', 'DESC')
-          .getMany(),
-      ]);
+    const [
+      addresses,
+      employmentHistories,
+      educations,
+      documents,
+      languages,
+      references,
+      certifications,
+    ] = await Promise.all([
+      collection(ContactAddressEntity, 'address')
+        .orderBy('address.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactEmploymentHistoryEntity, 'employment')
+        .orderBy('employment.fromDate', 'DESC')
+        .getMany(),
+      collection(ContactEducationEntity, 'education')
+        .orderBy('education.graduationDate', 'DESC', 'NULLS FIRST')
+        .getMany(),
+      collection(ContactDocumentEntity, 'document')
+        .orderBy('document.type', 'ASC')
+        .addOrderBy('document.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactLanguageEntity, 'language')
+        .orderBy('language.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactReferenceEntity, 'reference')
+        .orderBy('reference.createdAt', 'DESC')
+        .getMany(),
+      collection(ContactCertificationEntity, 'certification')
+        .orderBy('certification.createdAt', 'DESC')
+        .getMany(),
+    ]);
 
     return Object.assign(contact, {
       addresses,
       employmentHistories,
       educations,
       documents,
+      languages,
+      references,
+      certifications,
     });
   }
 
-  // The candidate's location lives on their first address. With no address
-  // yet, one labelled "Home" in the United States is created; a soft-deleted
-  // "Home" row is restored instead, since the (contact_id, label) unique
-  // index still counts deleted rows. The location is always in the United
-  // States; the state code and coordinates no longer match it, so they are
-  // cleared.
+  // The candidate's location lives on their "Home" address; other addresses
+  // are left alone. Without one, it is created in the United States; a
+  // soft-deleted one is restored instead, since the (contact_id, label)
+  // unique index still counts deleted rows. The location is always in the
+  // United States; the state code and coordinates no longer match it, so
+  // they are cleared.
   async saveCandidateLocation(
     manager: EntityManager,
     contactId: string,
@@ -260,15 +282,10 @@ export class ContactRepository {
   ) {
     const repository = manager.getRepository(ContactAddressEntity);
 
-    const address =
-      (await repository.findOne({
-        where: { contactId },
-        order: { createdAt: 'ASC' },
-      })) ??
-      (await repository.findOne({
-        where: { contactId, label: CANDIDATE_HOME_ADDRESS_LABEL },
-        withDeleted: true,
-      }));
+    const address = await repository.findOne({
+      where: { contactId, label: CANDIDATE_HOME_ADDRESS_LABEL },
+      withDeleted: true,
+    });
 
     if (address === null) {
       await repository.insert({
