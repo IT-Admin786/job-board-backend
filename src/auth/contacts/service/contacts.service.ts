@@ -610,7 +610,9 @@ export class ContactsService {
       contact.contactId,
     );
 
-    const previousProfileUrl = contact.profileUrl;
+    // Read inside the update's transaction, so of two concurrent image
+    // replacements only the one that ran first removes the old image.
+    const previous: { profileUrl: string | null } = { profileUrl: null };
     let profileUrl: string | undefined;
 
     if (profileImage !== undefined) {
@@ -627,6 +629,9 @@ export class ContactsService {
         { ...profile, ...(profileUrl !== undefined && { profileUrl }) },
         emailsAndMobiles,
         {
+          onLocked: (current) => {
+            previous.profileUrl = current.profileUrl;
+          },
           onCreateEmailsAndMobiles: (
             manager,
             updatedContact,
@@ -656,8 +661,8 @@ export class ContactsService {
       throw error;
     }
 
-    if (profileUrl !== undefined && previousProfileUrl !== null) {
-      await this.removeFile(previousProfileUrl);
+    if (profileUrl !== undefined && previous.profileUrl !== null) {
+      await this.removeFile(previous.profileUrl);
     }
 
     return this.findCandidateProfile(contactId);

@@ -1,6 +1,7 @@
 import { EntityManager } from 'typeorm';
 
 import { CreateContactDto } from '@/auth/contacts/dto';
+import { ContactEntity } from '@/auth/contacts/entity';
 import { PreferredContactMethod } from '@/job/job-application/types';
 import {
   CreateEmailsAndMobilesCallback,
@@ -36,6 +37,8 @@ export type ContactCreateOptions = {
 export type ContactUpdateOptions = {
   onCreateEmailsAndMobiles?: CreateEmailsAndMobilesCallback;
   onRemoveEmailsAndMobiles?: RemoveEmailsAndMobilesCallback;
+  // Gets the contact as saved, once its row is locked and before it changes.
+  onLocked?: (current: ContactEntity) => void;
   // Runs last, inside the same transaction as the contact update.
   onUpdated?: (manager: EntityManager) => Promise<void>;
 };

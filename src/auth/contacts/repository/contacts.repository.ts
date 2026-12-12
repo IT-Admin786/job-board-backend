@@ -27,6 +27,8 @@ import {
   ContactUpdate,
   ContactUpdateOptions,
 } from '@/auth/contacts/type';
+import { EmailEntity } from '@/auth/emails/entity';
+import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
@@ -248,7 +250,9 @@ export class ContactRepository {
   // The candidate's location lives on their first address. With no address
   // yet, one labelled "Home" in the United States is created; a soft-deleted
   // "Home" row is restored instead, since the (contact_id, label) unique
-  // index still counts deleted rows.
+  // index still counts deleted rows. The location is always in the United
+  // States; the state code and coordinates no longer match it, so they are
+  // cleared.
   async saveCandidateLocation(
     manager: EntityManager,
     contactId: string,
@@ -279,7 +283,14 @@ export class ContactRepository {
 
     await repository.update(
       { contactAddressId: address.contactAddressId },
-      { ...location, deletedAt: null },
+      {
+        ...location,
+        country: 'United States',
+        countryCode: 'US',
+        stateCode: null,
+        location: null,
+        deletedAt: null,
+      },
     );
   }
 
@@ -354,27 +365,41 @@ export class ContactRepository {
     options: ContactUpdateOptions = {},
   ) {
     const { onCreateEmailsAndMobiles, onRemoveEmailsAndMobiles } = options;
+    const { contactId } = contact;
 
     await this.repository.manager.transaction(async (manager) => {
-      const { emails: contactEmails, mobiles: contactMobiles } = contact;
+      // Concurrent updates of the same contact run one after another, and
+      // see the contact as the previous one left it.
+      const current = await manager.findOneOrFail(ContactEntity, {
+        where: { contactId },
+        lock: { mode: 'pessimistic_write' },
+      });
+      options.onLocked?.(current);
+
+      const { contactEmails, contactMobiles } =
+        await this.findCurrentEmailsAndMobiles(
+          manager,
+          contactId,
+          emailsAndMobiles,
+        );
 
       // Only the changed fields are written, so values loaded earlier can't
       // overwrite a concurrent change (and a loaded role relation can't win
       // over a changed roleId).
       await manager.save(ContactEntity, {
-        contactId: contact.contactId,
+        contactId,
         ...dto,
       });
 
       const emailChanges = this.diffValues(
-        (contactEmails ?? []).map(({ emailId, email }) => ({
+        contactEmails.map(({ emailId, email }) => ({
           id: emailId,
           value: email,
         })),
         emailsAndMobiles.emails ?? [],
       );
       const mobileChanges = this.diffValues(
-        (contactMobiles ?? []).map(({ mobileId, mobile }) => ({
+        contactMobiles.map(({ mobileId, mobile }) => ({
           id: mobileId,
           value: mobile,
         })),
@@ -405,7 +430,7 @@ export class ContactRepository {
       }
     });
 
-    return this.findSavedContact(contact.contactId);
+    return this.findSavedContact(contactId);
   }
 
   async deactivate(contact: ContactEntity) {
@@ -504,6 +529,26 @@ export class ContactRepository {
     }
 
     return contact;
+  }
+
+  // Read inside update()'s transaction, not taken from the contact passed in,
+  // so the diff is made against the emails/mobiles saved now. Only the lists
+  // being replaced are read.
+  private async findCurrentEmailsAndMobiles(
+    manager: EntityManager,
+    contactId: string,
+    { emails, mobiles }: ContactEmailsAndMobiles,
+  ) {
+    const contactEmails =
+      (emails?.length ?? 0) > 0
+        ? await manager.find(EmailEntity, { where: { contactId } })
+        : [];
+    const contactMobiles =
+      (mobiles?.length ?? 0) > 0
+        ? await manager.find(MobileNumberEntity, { where: { contactId } })
+        : [];
+
+    return { contactEmails, contactMobiles };
   }
 
   // Compares a contact's current emails/mobiles with the wanted list. An

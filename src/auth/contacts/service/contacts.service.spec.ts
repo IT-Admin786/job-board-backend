@@ -331,7 +331,12 @@ describe('ContactsService', () => {
 
     beforeEach(() => {
       repository.findOneById.mockResolvedValue(contact);
-      repository.update.mockResolvedValue(contact);
+      repository.update.mockImplementation(
+        (_contact, _dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(contact);
+          return Promise.resolve(contact);
+        },
+      );
       repository.findCandidateProfile.mockResolvedValue(contact as never);
       fileUploadService.upload.mockResolvedValue({
         fileUrl: 'https://files/new.png',
@@ -446,6 +451,7 @@ describe('ContactsService', () => {
       };
       repository.update.mockImplementation(
         async (_contact, _dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(contact);
           await options?.onUpdated?.('manager' as never);
           return contact;
         },
