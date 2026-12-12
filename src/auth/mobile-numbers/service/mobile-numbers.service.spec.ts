@@ -1,8 +1,13 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EntityManager } from 'typeorm';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import { UpsertMobileNumberItemDto } from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { MobileNumberRepository } from '@/auth/mobile-numbers/repository';
@@ -27,6 +32,16 @@ describe('MobileNumbersService', () => {
     service = module.get<MobileNumbersService>(MobileNumbersService);
     repository = module.get(MobileNumberRepository);
     repository.existsMany.mockResolvedValue([]);
+    // Every write runs in one transaction holding its contacts' locks.
+    repository.transaction.mockImplementation(
+      (work: (transactionManager: EntityManager) => Promise<unknown>) =>
+        work(manager),
+    );
+    repository.lockContacts.mockImplementation((contactIds) =>
+      Promise.resolve(
+        contactIds.map((contactId) => ({ contactId }) as ContactEntity),
+      ),
+    );
   });
 
   it('should be defined', () => {
@@ -93,13 +108,18 @@ describe('MobileNumbersService', () => {
       expect(repository.syncPrimary).toHaveBeenCalledWith(
         ['contact-1'],
         manager,
+        { locked: false },
       );
     });
 
     it('deletes without a contact lookup or sync when syncPrimary is false', async () => {
       await service.deleteMany(['mobile-1'], manager, { syncPrimary: false });
 
-      expect(repository.deleteMany).toHaveBeenCalledWith(['mobile-1'], manager);
+      expect(repository.deleteMany).toHaveBeenCalledWith(
+        ['mobile-1'],
+        manager,
+        undefined,
+      );
       expect(repository.findContactIds).not.toHaveBeenCalled();
       expect(repository.syncPrimary).not.toHaveBeenCalled();
     });
@@ -123,6 +143,9 @@ describe('MobileNumbersService', () => {
         verifiedAt: null,
         isPrimary: false,
       } as MobileNumberEntity);
+      repository.findByIdForUpdate.mockImplementation(() =>
+        repository.findById('mobile-1'),
+      );
 
       await expect(service.setPrimary('mobile-1')).rejects.toThrow(
         BadRequestException,
@@ -139,10 +162,18 @@ describe('MobileNumbersService', () => {
         isPrimary: false,
       } as MobileNumberEntity;
       repository.findById.mockResolvedValue(mobileNumber);
+      repository.findByIdForUpdate.mockResolvedValue(mobileNumber);
 
       await service.setPrimary('mobile-1');
 
-      expect(repository.makePrimary).toHaveBeenCalledWith(mobileNumber);
+      expect(repository.lockContacts).toHaveBeenCalledWith(
+        ['contact-1'],
+        manager,
+      );
+      expect(repository.makePrimary).toHaveBeenCalledWith(
+        mobileNumber,
+        manager,
+      );
     });
   });
   describe('upsertMany', () => {
@@ -179,6 +210,7 @@ describe('MobileNumbersService', () => {
       expect(repository.findActiveByMobiles).toHaveBeenCalledWith(
         ['4155550102'],
         [],
+        manager,
       );
       expect(repository.build).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -193,13 +225,21 @@ describe('MobileNumbersService', () => {
 
       await upsert([{ mobileId: 'mobile-1', mobile: '4155550199' }]);
 
-      expect(repository.findManyForContact).toHaveBeenCalledWith('contact-1', [
-        'mobile-1',
-      ]);
+      expect(repository.findManyForContact).toHaveBeenCalledWith(
+        'contact-1',
+        ['mobile-1'],
+        manager,
+      );
       expect(repository.build).not.toHaveBeenCalled();
-      expect(repository.saveMany).toHaveBeenCalledWith([
-        expect.objectContaining({ mobileId: 'mobile-1', mobile: '4155550199' }),
-      ]);
+      expect(repository.saveMany).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            mobileId: 'mobile-1',
+            mobile: '4155550199',
+          }),
+        ],
+        manager,
+      );
     });
 
     it("rejects a mobileId that is not one of the contact's", async () => {
@@ -208,6 +248,209 @@ describe('MobileNumbersService', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
 
       expect(repository.saveMany).not.toHaveBeenCalled();
+    });
+  });
+
+  // Every write to a contact's mobile numbers first locks the contact (as the
+  // candidate profile update does), then re-checks ownership under the lock.
+  describe('ownership and locking', () => {
+    const mobileOf = (contactId: string, extra = {}) =>
+      ({
+        mobileId: 'mobile-1',
+        contactId,
+        mobile: '4155550101',
+        verifiedAt: null,
+        isPrimary: true,
+        ...extra,
+      }) as MobileNumberEntity;
+
+    const callOrder = (mock: { mock: { invocationCallOrder: number[] } }) =>
+      mock.mock.invocationCallOrder[0];
+
+    it('locks both contacts before moving a mobile number, then syncs both primaries', async () => {
+      repository.findById.mockResolvedValue(mobileOf('contact-a'));
+      repository.findByIdForUpdate.mockResolvedValue(mobileOf('contact-a'));
+
+      await service.update('mobile-1', { contactId: 'contact-b' });
+
+      expect(repository.lockContacts).toHaveBeenCalledWith(
+        ['contact-a', 'contact-b'],
+        manager,
+      );
+      expect(callOrder(repository.lockContacts)).toBeLessThan(
+        callOrder(repository.findByIdForUpdate),
+      );
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.objectContaining({ mobileId: 'mobile-1' }),
+        expect.objectContaining({ contactId: 'contact-b', isPrimary: false }),
+        manager,
+      );
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-a', 'contact-b'],
+        manager,
+        { locked: true },
+      );
+    });
+
+    it('refuses a move whose mobile number changed contact before the locks were taken', async () => {
+      repository.findById.mockResolvedValue(mobileOf('contact-a'));
+      // Moved to contact C by a request that committed in between.
+      repository.findByIdForUpdate.mockResolvedValue(mobileOf('contact-c'));
+
+      await expect(
+        service.update('mobile-1', { contactId: 'contact-b' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(repository.update).not.toHaveBeenCalled();
+      expect(repository.syncPrimary).not.toHaveBeenCalled();
+    });
+
+    it('refuses a move to a contact that does not exist', async () => {
+      repository.findById.mockResolvedValue(mobileOf('contact-a'));
+      repository.lockContacts.mockResolvedValue([
+        { contactId: 'contact-a' } as ContactEntity,
+      ]);
+
+      await expect(
+        service.update('mobile-1', { contactId: 'missing' }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('refuses to delete a mobile number moved to another contact meanwhile', async () => {
+      repository.findById.mockResolvedValue(mobileOf('contact-a'));
+      repository.findByIdForUpdate.mockResolvedValue(mobileOf('contact-b'));
+
+      await expect(service.delete('mobile-1')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      expect(repository.delete).not.toHaveBeenCalled();
+    });
+
+    it('reports a mobile number deleted before it was locked as not found', async () => {
+      repository.findById.mockResolvedValue(mobileOf('contact-a'));
+      repository.findByIdForUpdate.mockResolvedValue(null);
+
+      await expect(service.delete('mobile-1')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+
+    it('restores under the contact lock, after re-checking the owner', async () => {
+      const deleted = mobileOf('contact-a', { deletedAt: new Date() });
+      repository.findById.mockResolvedValue(deleted);
+      repository.findByIdForUpdate.mockResolvedValue(deleted);
+
+      await service.restore('mobile-1');
+
+      expect(repository.lockContacts).toHaveBeenCalledWith(
+        ['contact-a'],
+        manager,
+      );
+      expect(repository.findByIdForUpdate).toHaveBeenCalledWith(
+        'mobile-1',
+        manager,
+        true,
+      );
+      expect(callOrder(repository.lockContacts)).toBeLessThan(
+        callOrder(repository.restore),
+      );
+      expect(repository.restore).toHaveBeenCalledWith(deleted, manager);
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-a'],
+        manager,
+        { locked: true },
+      );
+    });
+
+    it('refuses to restore a mobile number moved to another contact meanwhile', async () => {
+      repository.findById.mockResolvedValue(
+        mobileOf('contact-a', { deletedAt: new Date() }),
+      );
+      repository.findByIdForUpdate.mockResolvedValue(
+        mobileOf('contact-b', { deletedAt: new Date() }),
+      );
+
+      await expect(service.restore('mobile-1')).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+
+      expect(repository.restore).not.toHaveBeenCalled();
+    });
+
+    it('reads, writes and syncs an upsert under the contact lock', async () => {
+      repository.contactExists.mockResolvedValue(true);
+      repository.findActiveByMobiles.mockResolvedValue([]);
+      repository.findContactIdsWithMobiles.mockResolvedValue(new Set());
+      repository.build.mockImplementation(
+        (dto) => ({ ...dto }) as MobileNumberEntity,
+      );
+
+      await service.upsertMany({
+        contactId: 'contact-a',
+        mobiles: [{ mobile: '4155550102' }],
+      });
+
+      expect(repository.lockContacts).toHaveBeenCalledWith(
+        ['contact-a'],
+        manager,
+      );
+      expect(repository.findContactIdsWithMobiles).toHaveBeenCalledWith(
+        ['contact-a'],
+        manager,
+      );
+      expect(callOrder(repository.lockContacts)).toBeLessThan(
+        callOrder(repository.findContactIdsWithMobiles),
+      );
+      expect(repository.saveMany).toHaveBeenCalledWith(
+        [expect.objectContaining({ contactId: 'contact-a', isPrimary: true })],
+        manager,
+      );
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-a'],
+        manager,
+        { locked: true },
+      );
+    });
+
+    it("deletes only the given contact's rows when a contactId is given", async () => {
+      await service.deleteMany(['mobile-1'], manager, {
+        syncPrimary: false,
+        contactId: 'contact-a',
+      });
+
+      expect(repository.deleteMany).toHaveBeenCalledWith(
+        ['mobile-1'],
+        manager,
+        'contact-a',
+      );
+    });
+
+    it("scopes a contact's bulk delete to that contact", async () => {
+      repository.findManyForContact.mockResolvedValue([mobileOf('contact-a')]);
+
+      await service.deleteManyForContact({
+        contactId: 'contact-a',
+        mobileIds: ['mobile-1'],
+      });
+
+      expect(repository.deleteMany).toHaveBeenCalledWith(
+        ['mobile-1'],
+        manager,
+        'contact-a',
+      );
+    });
+
+    it('skips the contact lock in syncPrimary when the caller holds it', async () => {
+      await service.syncPrimary('contact-a', manager, { locked: true });
+
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-a'],
+        manager,
+        { locked: true },
+      );
     });
   });
 });

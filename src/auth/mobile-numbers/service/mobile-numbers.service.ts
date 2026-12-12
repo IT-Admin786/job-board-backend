@@ -23,6 +23,8 @@ import {
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
 type CreateMobilesOptions = { syncPrimary?: boolean; hasMobiles?: boolean };
+// contactId: only that contact's rows are deleted.
+type DeleteMobilesOptions = { syncPrimary?: boolean; contactId?: string };
 
 @Injectable()
 export class MobileNumbersService {
@@ -56,11 +58,21 @@ export class MobileNumbersService {
 
     const verifiedAt = dto.verified ? new Date() : null;
 
-    const mobileNumber = await this.mobileNumberRepository.create({
-      ...dto,
-      verifiedAt,
-    });
-    await this.mobileNumberRepository.syncPrimary([mobileNumber.contactId]);
+    const mobileNumber = await this.inContactLock(
+      [dto.contactId],
+      async (manager) => {
+        const created = await this.mobileNumberRepository.create(
+          { ...dto, verifiedAt },
+          manager,
+        );
+        await this.mobileNumberRepository.syncPrimary(
+          [dto.contactId],
+          manager,
+          { locked: true },
+        );
+        return created;
+      },
+    );
 
     return this.findById(mobileNumber.mobileId);
   }
@@ -98,40 +110,52 @@ export class MobileNumbersService {
     return mobiles;
   }
 
+  // A move to another contact (dto.contactId) locks both contacts, so it
+  // can't interleave with a write to either contact's mobile numbers.
   async update(mobileNumberId: string, dto: UpdateMobileNumberDto) {
     const mobileNumber = await this.findById(mobileNumberId);
-    let verifiedAt = mobileNumber.verifiedAt;
 
     if (dto.mobile !== undefined && dto.mobile !== mobileNumber.mobile) {
       await this.checkExistingMobileNumber(dto.mobile, mobileNumberId);
     }
 
-    if (dto.verified !== undefined) {
-      if (dto.verified === true && mobileNumber.verifiedAt === null) {
+    const targetId = dto.contactId ?? mobileNumber.contactId;
+    const isMove = targetId !== mobileNumber.contactId;
+    const contactIds = [mobileNumber.contactId, targetId];
+
+    await this.inContactLock(contactIds, async (manager, lockedIds) => {
+      if (!lockedIds.has(targetId)) {
+        throw new NotFoundException('Contact not found');
+      }
+
+      const current = await this.lockOwnedMobile(
+        mobileNumberId,
+        mobileNumber.contactId,
+        manager,
+      );
+      let verifiedAt = current.verifiedAt;
+
+      if (dto.verified === true && current.verifiedAt === null) {
         verifiedAt = new Date();
       } else if (dto.verified === false) {
         verifiedAt = null;
       }
-    }
 
-    const contactIds = [mobileNumber.contactId];
-    let isPrimary = mobileNumber.isPrimary;
-
-    // Moved to another contact, it would clash with that contact's primary.
-    if (
-      dto.contactId !== undefined &&
-      dto.contactId !== mobileNumber.contactId
-    ) {
-      contactIds.push(dto.contactId);
-      isPrimary = false;
-    }
-
-    await this.mobileNumberRepository.update(mobileNumber, {
-      ...dto,
-      verifiedAt,
-      isPrimary,
+      await this.mobileNumberRepository.update(
+        current,
+        {
+          ...dto,
+          verifiedAt,
+          // Moved to another contact, it would clash with that contact's
+          // primary.
+          isPrimary: isMove ? false : current.isPrimary,
+        },
+        manager,
+      );
+      await this.mobileNumberRepository.syncPrimary(contactIds, manager, {
+        locked: true,
+      });
     });
-    await this.mobileNumberRepository.syncPrimary(contactIds);
 
     return this.findById(mobileNumberId);
   }
@@ -141,45 +165,72 @@ export class MobileNumbersService {
   async setPrimary(mobileNumberId: string) {
     const mobileNumber = await this.findById(mobileNumberId);
 
-    if (mobileNumber.verifiedAt === null) {
-      throw new BadRequestException(
-        'Only a verified mobile number can be the primary mobile number',
+    await this.inContactLock([mobileNumber.contactId], async (manager) => {
+      const current = await this.lockOwnedMobile(
+        mobileNumberId,
+        mobileNumber.contactId,
+        manager,
       );
-    }
 
-    if (!mobileNumber.isPrimary) {
-      await this.mobileNumberRepository.makePrimary(mobileNumber);
-    }
+      if (current.verifiedAt === null) {
+        throw new BadRequestException(
+          'Only a verified mobile number can be the primary mobile number',
+        );
+      }
+
+      if (!current.isPrimary) {
+        await this.mobileNumberRepository.makePrimary(current, manager);
+      }
+    });
 
     return this.findById(mobileNumberId);
   }
 
   async delete(mobileNumberId: string) {
-    const mobileNumber = await this.findById(mobileNumberId);
-    const deletedMobileNumber =
-      await this.mobileNumberRepository.delete(mobileNumber);
-    await this.mobileNumberRepository.syncPrimary([mobileNumber.contactId]);
+    const { contactId } = await this.findById(mobileNumberId);
 
-    return deletedMobileNumber;
+    return this.inContactLock([contactId], async (manager) => {
+      const current = await this.lockOwnedMobile(
+        mobileNumberId,
+        contactId,
+        manager,
+      );
+      const deletedMobileNumber = await this.mobileNumberRepository.delete(
+        current,
+        manager,
+      );
+      await this.mobileNumberRepository.syncPrimary([contactId], manager, {
+        locked: true,
+      });
+
+      return deletedMobileNumber;
+    });
   }
 
   async deleteMany(
     mobileIds: string[],
     manager?: EntityManager,
-    { syncPrimary = true } = {},
+    { syncPrimary = true, contactId }: DeleteMobilesOptions = {},
   ) {
     const contactIds = syncPrimary
       ? await this.mobileNumberRepository.findContactIds(mobileIds, manager)
       : [];
 
-    await this.mobileNumberRepository.deleteMany(mobileIds, manager);
+    await this.mobileNumberRepository.deleteMany(mobileIds, manager, contactId);
     if (syncPrimary) {
       await this.mobileNumberRepository.syncPrimary(contactIds, manager);
     }
   }
 
-  syncPrimary(contactId: string, manager?: EntityManager) {
-    return this.mobileNumberRepository.syncPrimary([contactId], manager);
+  // locked: the caller's transaction already holds the contact's lock.
+  syncPrimary(
+    contactId: string,
+    manager?: EntityManager,
+    { locked = false } = {},
+  ) {
+    return this.mobileNumberRepository.syncPrimary([contactId], manager, {
+      locked,
+    });
   }
 
   // Creates rows without a mobileId and updates rows with one, all in one
@@ -198,53 +249,62 @@ export class MobileNumbersService {
       mobilesArray.push(mobile.mobile);
     }
 
-    const existingMobiles = await this.findMobilesForContact(
-      contactId,
-      mobileIds,
-    );
+    // Under the contact's lock, a concurrent replace, move or restore of its
+    // mobile numbers runs entirely before or after this.
+    await this.inContactLock([contactId], async (manager) => {
+      const existingMobiles = await this.findMobilesForContact(
+        contactId,
+        mobileIds,
+        manager,
+      );
 
-    await this.checkExistingMobilesExcept(mobilesArray, mobileIds);
+      await this.checkExistingMobilesExcept(mobilesArray, mobileIds, manager);
 
-    const existingMobilesById = new Map(
-      existingMobiles.map((mobile) => [mobile.mobileId, mobile]),
-    );
+      const existingMobilesById = new Map(
+        existingMobiles.map((mobile) => [mobile.mobileId, mobile]),
+      );
 
-    // Same as createMany(): the first new mobile number of a contact without
-    // any is its primary.
-    let isFirstMobile = !(await this.hasMobiles(contactId));
+      // Same as createMany(): the first new mobile number of a contact
+      // without any is its primary.
+      let isFirstMobile = !(await this.hasMobiles(contactId, manager));
 
-    const entities = mobiles.map(
-      ({ mobileId, mobile, mobileType, verified }) => {
-        let existingMobile: MobileNumberEntity | undefined;
-        if (mobileId != null) {
-          existingMobile = existingMobilesById.get(mobileId);
-        }
-        const verifiedAt =
-          verified === true ? (existingMobile?.verifiedAt ?? new Date()) : null;
+      const entities = mobiles.map(
+        ({ mobileId, mobile, mobileType, verified }) => {
+          let existingMobile: MobileNumberEntity | undefined;
+          if (mobileId != null) {
+            existingMobile = existingMobilesById.get(mobileId);
+          }
+          const verifiedAt =
+            verified === true
+              ? (existingMobile?.verifiedAt ?? new Date())
+              : null;
 
-        if (existingMobile === undefined) {
-          const isPrimary = isFirstMobile;
-          isFirstMobile = false;
+          if (existingMobile === undefined) {
+            const isPrimary = isFirstMobile;
+            isFirstMobile = false;
 
-          return this.mobileNumberRepository.build({
-            contactId,
-            mobile,
-            mobileType,
-            verifiedAt,
-            isPrimary,
-          });
-        }
+            return this.mobileNumberRepository.build({
+              contactId,
+              mobile,
+              mobileType,
+              verifiedAt,
+              isPrimary,
+            });
+          }
 
-        existingMobile.mobile = mobile;
-        existingMobile.mobileType = mobileType ?? existingMobile.mobileType;
-        existingMobile.verifiedAt = verifiedAt;
+          existingMobile.mobile = mobile;
+          existingMobile.mobileType = mobileType ?? existingMobile.mobileType;
+          existingMobile.verifiedAt = verifiedAt;
 
-        return existingMobile;
-      },
-    );
+          return existingMobile;
+        },
+      );
 
-    await this.mobileNumberRepository.saveMany(entities);
-    await this.mobileNumberRepository.syncPrimary([contactId]);
+      await this.mobileNumberRepository.saveMany(entities, manager);
+      await this.mobileNumberRepository.syncPrimary([contactId], manager, {
+        locked: true,
+      });
+    });
 
     return this.mobileNumberRepository.findAllForContact(contactId);
   }
@@ -253,10 +313,18 @@ export class MobileNumbersService {
     contactId,
     mobileIds,
   }: DeleteManyMobileNumbersDto) {
-    await this.findMobilesForContact(contactId, mobileIds);
+    await this.inContactLock([contactId], async (manager) => {
+      await this.findMobilesForContact(contactId, mobileIds, manager);
 
-    await this.mobileNumberRepository.deleteMany(mobileIds);
-    await this.mobileNumberRepository.syncPrimary([contactId]);
+      await this.mobileNumberRepository.deleteMany(
+        mobileIds,
+        manager,
+        contactId,
+      );
+      await this.mobileNumberRepository.syncPrimary([contactId], manager, {
+        locked: true,
+      });
+    });
   }
 
   async restore(mobileNumberId: string) {
@@ -269,8 +337,20 @@ export class MobileNumbersService {
       throw new NotFoundException('Mobile-number not found');
     }
 
-    await this.mobileNumberRepository.restore(mobileNumber);
-    await this.mobileNumberRepository.syncPrimary([mobileNumber.contactId]);
+    const { contactId } = mobileNumber;
+    await this.inContactLock([contactId], async (manager) => {
+      const current = await this.lockOwnedMobile(
+        mobileNumberId,
+        contactId,
+        manager,
+        true,
+      );
+
+      await this.mobileNumberRepository.restore(current, manager);
+      await this.mobileNumberRepository.syncPrimary([contactId], manager, {
+        locked: true,
+      });
+    });
 
     return this.findById(mobileNumberId);
   }
@@ -349,6 +429,49 @@ export class MobileNumbersService {
 
   // Helpers
 
+  // Runs the work in a transaction holding the contacts' locks (see
+  // MobileNumberRepository.lockContacts()), given the ids of those found.
+  private inContactLock<T>(
+    contactIds: string[],
+    work: (manager: EntityManager, lockedIds: Set<string>) => Promise<T>,
+  ) {
+    return this.mobileNumberRepository.transaction(async (manager) => {
+      const locked = await this.mobileNumberRepository.lockContacts(
+        contactIds,
+        manager,
+      );
+
+      return work(manager, new Set(locked.map(({ contactId }) => contactId)));
+    });
+  }
+
+  // Locks the mobile number's row and checks, now that its contact is
+  // locked, that it still belongs to the contact it was read with.
+  private async lockOwnedMobile(
+    mobileNumberId: string,
+    contactId: string,
+    manager: EntityManager,
+    withDeleted = false,
+  ) {
+    const mobileNumber = await this.mobileNumberRepository.findByIdForUpdate(
+      mobileNumberId,
+      manager,
+      withDeleted,
+    );
+
+    if (mobileNumber === null) {
+      throw new NotFoundException('Mobile-number not found');
+    }
+
+    if (mobileNumber.contactId !== contactId) {
+      throw new ConflictException(
+        'Mobile-number was moved to another contact meanwhile; try again',
+      );
+    }
+
+    return mobileNumber;
+  }
+
   async hasMobiles(contactId: string, manager?: EntityManager) {
     const contactsWithMobiles =
       await this.mobileNumberRepository.findContactIdsWithMobiles(
@@ -401,7 +524,11 @@ export class MobileNumbersService {
     }
   }
 
-  async findMobilesForContact(contactId: string, mobileIds: string[]) {
+  async findMobilesForContact(
+    contactId: string,
+    mobileIds: string[],
+    manager?: EntityManager,
+  ) {
     if (mobileIds.length === 0) {
       return [];
     }
@@ -409,6 +536,7 @@ export class MobileNumbersService {
     const mobiles = await this.mobileNumberRepository.findManyForContact(
       contactId,
       mobileIds,
+      manager,
     );
 
     if (mobiles.length !== new Set(mobileIds).size) {
@@ -420,9 +548,17 @@ export class MobileNumbersService {
     return mobiles;
   }
 
-  async checkExistingMobilesExcept(mobiles: string[], ignoreIds: string[]) {
+  async checkExistingMobilesExcept(
+    mobiles: string[],
+    ignoreIds: string[],
+    manager?: EntityManager,
+  ) {
     const existingMobiles =
-      await this.mobileNumberRepository.findActiveByMobiles(mobiles, ignoreIds);
+      await this.mobileNumberRepository.findActiveByMobiles(
+        mobiles,
+        ignoreIds,
+        manager,
+      );
 
     if (existingMobiles.length > 0) {
       throw new ConflictException(

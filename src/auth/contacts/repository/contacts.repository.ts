@@ -181,6 +181,23 @@ export class ContactRepository {
       .getOne();
   }
 
+  // Only the id, to check that an active contact exists.
+  findOneLean(id: string) {
+    return this.repository.findOne({
+      select: { contactId: true },
+      where: { contactId: id },
+    });
+  }
+
+  // Only the profile image url, soft-deleted contacts included.
+  findProfileUrl(id: string) {
+    return this.repository.findOne({
+      select: { contactId: true, profileUrl: true },
+      where: { contactId: id },
+      withDeleted: true,
+    });
+  }
+
   findOneById(id: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: {

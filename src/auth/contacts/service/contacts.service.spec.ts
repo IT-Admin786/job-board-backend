@@ -435,14 +435,13 @@ describe('ContactsService', () => {
     const image = { originalname: 'me.png' } as Express.Multer.File;
 
     beforeEach(() => {
-      // The update reads the contact, the cleanup re-reads it after commit.
-      repository.findOneById.mockImplementation((_id, withDeleted) =>
-        Promise.resolve(
-          withDeleted === true
-            ? { ...contact, profileUrl: 'https://files/new.png' }
-            : contact,
-        ),
-      );
+      // The update reads the contact, the cleanup re-reads its image after
+      // commit.
+      repository.findOneLean.mockResolvedValue(contact);
+      repository.findProfileUrl.mockResolvedValue({
+        ...contact,
+        profileUrl: 'https://files/new.png',
+      });
       repository.updateWithoutRefresh.mockImplementation(
         (_contact, _dto, _emailsAndMobiles, options) => {
           options?.onLocked?.(contact);
@@ -470,14 +469,11 @@ describe('ContactsService', () => {
     });
 
     it('keeps the previous image when it was set back on the contact meanwhile', async () => {
-      repository.findOneById.mockReset().mockResolvedValue(contact);
+      repository.findProfileUrl.mockResolvedValue(contact);
 
       await service.updateCandidateProfile('contact-1', {}, image);
 
-      expect(repository.findOneById).toHaveBeenLastCalledWith(
-        'contact-1',
-        true,
-      );
+      expect(repository.findProfileUrl).toHaveBeenLastCalledWith('contact-1');
       expect(fileUploadService.delete).not.toHaveBeenCalled();
     });
 
@@ -538,7 +534,7 @@ describe('ContactsService', () => {
         } as unknown as UpdateCandidateProfileDto),
       ).rejects.toBeInstanceOf(BadRequestException);
 
-      expect(repository.findOneById).not.toHaveBeenCalled();
+      expect(repository.findOneLean).not.toHaveBeenCalled();
       expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
     });
 
@@ -558,12 +554,10 @@ describe('ContactsService', () => {
     });
 
     it('keeps the committed image when the transaction result is uncertain', async () => {
-      repository.findOneById
-        .mockResolvedValueOnce(contact)
-        .mockResolvedValueOnce({
-          ...contact,
-          profileUrl: 'https://files/new.png',
-        });
+      repository.findProfileUrl.mockResolvedValueOnce({
+        ...contact,
+        profileUrl: 'https://files/new.png',
+      });
       repository.updateWithoutRefresh.mockImplementation(
         async (_contact, _dto, _emailsAndMobiles, options) => {
           options?.onLocked?.(contact);
@@ -592,9 +586,10 @@ describe('ContactsService', () => {
           },
         );
       const savedUrl = (profileUrl: string) =>
-        repository.findOneById
-          .mockResolvedValueOnce(contact)
-          .mockResolvedValueOnce({ ...contact, profileUrl });
+        repository.findProfileUrl.mockResolvedValueOnce({
+          ...contact,
+          profileUrl,
+        });
 
       beforeEach(failCommit);
 
@@ -618,10 +613,7 @@ describe('ContactsService', () => {
           service.updateCandidateProfile('contact-1', {}, image),
         ).rejects.toThrow('connection lost during commit');
 
-        expect(repository.findOneById).toHaveBeenLastCalledWith(
-          'contact-1',
-          true,
-        );
+        expect(repository.findProfileUrl).toHaveBeenLastCalledWith('contact-1');
         expect(fileUploadService.delete.mock.calls).toEqual([
           ['https://files/old.png'],
         ]);
@@ -653,9 +645,9 @@ describe('ContactsService', () => {
       });
 
       it('keeps both images when the saved image cannot be read', async () => {
-        repository.findOneById
-          .mockResolvedValueOnce(contact)
-          .mockRejectedValueOnce(new Error('database down'));
+        repository.findProfileUrl.mockRejectedValueOnce(
+          new Error('database down'),
+        );
 
         await expect(
           service.updateCandidateProfile('contact-1', {}, image),
@@ -788,7 +780,7 @@ describe('ContactsService', () => {
       expect(mobileNumbersService.deleteMany).toHaveBeenCalledWith(
         ['old-mobile'],
         manager,
-        { syncPrimary: false },
+        { syncPrimary: false, contactId: 'contact-1' },
       );
       expect(mobileNumbersService.createMany).toHaveBeenCalledWith(
         { contactId: 'contact-1', mobiles: [mobile], verified: false },
@@ -796,9 +788,11 @@ describe('ContactsService', () => {
         { syncPrimary: false, hasMobiles: false },
       );
       expect(mobileNumbersService.syncPrimary).toHaveBeenCalledTimes(1);
+      // The update already holds the contact's lock.
       expect(mobileNumbersService.syncPrimary).toHaveBeenCalledWith(
         'contact-1',
         manager,
+        { locked: true },
       );
       expect(
         mobileNumbersService.syncPrimary.mock.invocationCallOrder[0],

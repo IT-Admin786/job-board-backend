@@ -146,7 +146,10 @@ export class ContactsService {
           newEmailsAndMobiles,
         ),
       onRemoveEmailsAndMobiles: (manager, removedIds) =>
-        this.removeEmailsAndMobiles(manager, removedIds),
+        this.removeEmailsAndMobiles(manager, removedIds, {
+          syncPrimary: true,
+          contactId: contact.contactId,
+        }),
     });
 
     return this.findOneById(contact.contactId);
@@ -536,7 +539,7 @@ export class ContactsService {
   private async removeEmailsAndMobiles(
     manager: EntityManager,
     { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
-    mobileOptions?: { syncPrimary: boolean },
+    mobileOptions?: { syncPrimary: boolean; contactId?: string },
   ) {
     if (emailIds.length > 0) {
       await this.emailsService.deleteMany(emailIds, manager);
@@ -607,7 +610,13 @@ export class ContactsService {
       );
     }
 
-    const contact = await this.findOneById(contactId);
+    // Only the id is used; the update locks and re-reads the contact.
+    const contact = await this.contactRepository.findOneLean(contactId);
+
+    if (contact === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
     const emailsAndMobiles = {
       mobiles: mobile !== undefined ? [mobile] : undefined,
     };
@@ -654,17 +663,22 @@ export class ContactsService {
               newEmailsAndMobiles,
               { syncPrimary: false, hasMobiles: false },
             ),
+          // Scoped to this contact: a number moved to another one meanwhile
+          // is never deleted.
           onRemoveEmailsAndMobiles: (manager, removedIds) =>
             this.removeEmailsAndMobiles(manager, removedIds, {
               syncPrimary: false,
+              contactId,
             }),
           onUpdated:
             mobile !== undefined || hasLocation || profileUrl !== undefined
               ? async (manager, mobilesChanged) => {
+                  // The update already holds the contact's lock.
                   if (mobilesChanged) {
                     await this.mobileNumbersService.syncPrimary(
                       contactId,
                       manager,
+                      { locked: true },
                     );
                   }
                   if (hasLocation) {
@@ -718,7 +732,7 @@ export class ContactsService {
     previousUrl: string | null,
   ) {
     try {
-      const saved = await this.contactRepository.findOneById(contactId, true);
+      const saved = await this.contactRepository.findProfileUrl(contactId);
 
       const savedUrl = saved?.profileUrl ?? null;
 
@@ -754,7 +768,7 @@ export class ContactsService {
     // The url may have been set back on the contact (e.g. by staff) since our
     // update committed; it is then in use again and kept.
     try {
-      const current = await this.contactRepository.findOneById(contactId, true);
+      const current = await this.contactRepository.findProfileUrl(contactId);
 
       const currentUrl = current?.profileUrl ?? null;
 

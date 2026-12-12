@@ -59,6 +59,24 @@ export class MobileNumberRepository {
     });
   }
 
+  // Runs the work in one transaction.
+  transaction<T>(work: (manager: EntityManager) => Promise<T>) {
+    return this.repository.manager.transaction(work);
+  }
+
+  // The mobile number's row, locked until the transaction ends.
+  findByIdForUpdate(
+    mobileId: string,
+    manager: EntityManager,
+    withDeleted: boolean = false,
+  ) {
+    return manager.findOne(MobileNumberEntity, {
+      where: { mobileId },
+      lock: { mode: 'pessimistic_write' },
+      withDeleted,
+    });
+  }
+
   async exists(mobile: string, ignoreId?: string) {
     return this.repository.exists({
       where: {
@@ -114,14 +132,32 @@ export class MobileNumberRepository {
     });
   }
 
-  findManyForContact(contactId: string, mobileIds: string[]) {
-    return this.repository.find({
+  findManyForContact(
+    contactId: string,
+    mobileIds: string[],
+    manager?: EntityManager,
+  ) {
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(MobileNumberEntity)
+        : this.repository;
+
+    return repository.find({
       where: { contactId, mobileId: In(mobileIds) },
     });
   }
 
-  findActiveByMobiles(mobiles: string[], ignoreIds: string[] = []) {
-    return this.repository.find({
+  findActiveByMobiles(
+    mobiles: string[],
+    ignoreIds: string[] = [],
+    manager?: EntityManager,
+  ) {
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(MobileNumberEntity)
+        : this.repository;
+
+    return repository.find({
       where: {
         mobile: In(mobiles),
         ...(ignoreIds.length > 0 && { mobileId: Not(In(ignoreIds)) }),
@@ -129,19 +165,20 @@ export class MobileNumberRepository {
     });
   }
 
-  // A single save() of the whole array runs in one transaction, so either
-  // every row is written or none are.
-  saveMany(mobiles: MobileNumberEntity[]) {
-    return this.repository.save(mobiles);
+  // Runs in the caller's transaction, so either every row is written or none
+  // are.
+  saveMany(mobiles: MobileNumberEntity[], manager: EntityManager) {
+    return manager.save(mobiles);
   }
 
   build(dto: MobileNumberCreate) {
     return this.repository.create(dto);
   }
 
-  async create(dto: MobileNumberCreate) {
-    const newMobileNumber = this.repository.create(dto);
-    return await this.repository.save(newMobileNumber);
+  async create(dto: MobileNumberCreate, manager: EntityManager) {
+    const repository = manager.getRepository(MobileNumberEntity);
+    const newMobileNumber = repository.create(dto);
+    return await repository.save(newMobileNumber);
   }
 
   async createMany(mobilesDto: MobileNumberCreate[], manager?: EntityManager) {
@@ -157,28 +194,42 @@ export class MobileNumberRepository {
     return await repository.save(newMobileNumbers);
   }
 
-  async update(mobile: MobileNumberEntity, dto: MobileNumberUpdate) {
-    this.repository.merge(mobile, dto);
-    return this.repository.save(mobile);
+  async update(
+    mobile: MobileNumberEntity,
+    dto: MobileNumberUpdate,
+    manager: EntityManager,
+  ) {
+    const repository = manager.getRepository(MobileNumberEntity);
+    repository.merge(mobile, dto);
+    return repository.save(mobile);
   }
 
-  async delete(mobile: MobileNumberEntity) {
+  async delete(mobile: MobileNumberEntity, manager: EntityManager) {
     mobile.deletedAt = new Date();
-    return this.repository.save(mobile);
+    return manager.save(mobile);
   }
 
-  async deleteMany(mobileIds: string[], manager?: EntityManager) {
+  // Given a contactId, only that contact's rows are deleted: a number moved
+  // to another contact meanwhile is left alone.
+  async deleteMany(
+    mobileIds: string[],
+    manager?: EntityManager,
+    contactId?: string,
+  ) {
     const repository =
       manager !== undefined
         ? manager.getRepository(MobileNumberEntity)
         : this.repository;
 
-    await repository.softDelete({ mobileId: In(mobileIds) });
+    await repository.softDelete({
+      mobileId: In(mobileIds),
+      ...(contactId !== undefined && { contactId }),
+    });
   }
 
-  async restore(mobile: MobileNumberEntity) {
+  async restore(mobile: MobileNumberEntity, manager: EntityManager) {
     mobile.deletedAt = null;
-    return this.repository.save(mobile);
+    return manager.save(mobile);
   }
 
   // ====== Primary mobile number ======
@@ -234,38 +285,37 @@ export class MobileNumberRepository {
   }
 
   // Re-picks each contact's primary mobile number from its active ones (see
-  // pickPrimaries()). Runs in the given transaction, or its own.
-  async syncPrimary(contactIds: string[], manager?: EntityManager) {
+  // pickPrimaries()). Runs in the given transaction, or its own. locked: the
+  // caller's transaction already holds the contacts' locks (lockContacts()).
+  async syncPrimary(
+    contactIds: string[],
+    manager?: EntityManager,
+    { locked = false } = {},
+  ) {
     const uniqueIds = [...new Set(contactIds)];
     if (uniqueIds.length === 0) {
       return;
     }
 
     if (manager !== undefined) {
-      return this.syncPrimaryInTransaction(uniqueIds, manager);
+      return this.syncPrimaryInTransaction(uniqueIds, manager, locked);
     }
 
     return this.repository.manager.transaction((transactionManager) =>
-      this.syncPrimaryInTransaction(uniqueIds, transactionManager),
+      this.syncPrimaryInTransaction(uniqueIds, transactionManager, locked),
     );
   }
 
   // Makes the mobile number its contact's primary in place of the current
-  // one.
-  async makePrimary(mobile: MobileNumberEntity) {
-    await this.repository.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(MobileNumberEntity);
+  // one. The caller holds the contact's lock (lockContacts()).
+  async makePrimary(mobile: MobileNumberEntity, manager: EntityManager) {
+    const repository = manager.getRepository(MobileNumberEntity);
 
-      await this.lockContacts([mobile.contactId], manager);
-      await repository.update(
-        { contactId: mobile.contactId, isPrimary: true },
-        { isPrimary: false },
-      );
-      await repository.update(
-        { mobileId: mobile.mobileId },
-        { isPrimary: true },
-      );
-    });
+    await repository.update(
+      { contactId: mobile.contactId, isPrimary: true },
+      { isPrimary: false },
+    );
+    await repository.update({ mobileId: mobile.mobileId }, { isPrimary: true });
   }
 
   // Bulk contact import: one INSERT per chunk. Rows whose mobile is already
@@ -297,12 +347,14 @@ export class MobileNumberRepository {
 
   // ====== Helper functions ======
 
-  // Locks the contacts' rows, in a fixed order, so two writes to the same
-  // contact's mobile numbers can't pick different primaries at once.
-  private lockContacts(contactIds: string[], manager: EntityManager) {
+  // Locks the contacts' rows, in a fixed order so two transactions locking
+  // the same contacts can't deadlock. Every write to a contact's mobile
+  // numbers takes its lock first, so they run one after another. Returns the
+  // contacts found.
+  lockContacts(contactIds: string[], manager: EntityManager) {
     return manager.find(ContactEntity, {
       select: { contactId: true },
-      where: { contactId: In(contactIds) },
+      where: { contactId: In([...new Set(contactIds)]) },
       order: { contactId: 'ASC' },
       lock: { mode: 'pessimistic_write' },
       withDeleted: true,
@@ -312,11 +364,14 @@ export class MobileNumberRepository {
   private async syncPrimaryInTransaction(
     contactIds: string[],
     manager: EntityManager,
+    locked: boolean,
   ) {
     const repository = manager.getRepository(MobileNumberEntity);
 
     for (const ids of chunk(contactIds, BULK_INSERT_CHUNK_SIZE)) {
-      await this.lockContacts(ids, manager);
+      if (!locked) {
+        await this.lockContacts(ids, manager);
+      }
 
       const mobiles = await repository.find({
         where: { contactId: In(ids) },
