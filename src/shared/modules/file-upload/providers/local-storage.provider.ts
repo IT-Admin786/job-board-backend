@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { mkdir, unlink, writeFile } from 'fs/promises';
-import { extname, join, resolve, sep } from 'path';
+import { extname, join, posix, resolve, sep } from 'path';
 import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
@@ -86,6 +86,10 @@ export class LocalStorageProvider implements FileStorageProvider {
     }
 
     // A query or fragment doesn't change which file the url names.
-    return url.slice(this.urlPrefix.length).replace(/[?#].*$/, '');
+    // Normalized as delete() resolves it, so a/./b.png and a/b.png are one
+    // file.
+    return posix.normalize(
+      url.slice(this.urlPrefix.length).replace(/[?#].*$/, ''),
+    );
   }
 }

@@ -125,6 +125,15 @@ describe('FileUploadService', () => {
       ).toBe(true);
     });
 
+    it('treats a url with a ./ segment as the same file', () => {
+      expect(
+        service.isSameFile(
+          'https://files/uploads/a/me.png',
+          'https://files/uploads/a/./me.png',
+        ),
+      ).toBe(true);
+    });
+
     it('tells different files apart', () => {
       expect(
         service.isSameFile(

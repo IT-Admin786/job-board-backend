@@ -297,15 +297,16 @@ export class ContactRepository {
   // unique index still counts deleted rows. The location is always in the
   // United States. The street lines, state code and coordinates are kept when
   // the location is unchanged, and cleared when it changes, since they no
-  // longer match it.
+  // longer match it. City and state are compared ignoring case and
+  // surrounding spaces, so a respelled location keeps them.
   // One statement; TypeORM's upsert() can't keep a column conditionally.
   async saveCandidateLocation(
     manager: EntityManager,
     contactId: string,
     { city, state, zipCode }: CandidateLocation,
   ) {
-    const unchanged = `(address.city, address.state, address.zip_code, address.country_code)
-      IS NOT DISTINCT FROM (EXCLUDED.city, EXCLUDED.state, EXCLUDED.zip_code, EXCLUDED.country_code)`;
+    const unchanged = `(lower(btrim(address.city)), lower(btrim(address.state)), address.zip_code, address.country_code)
+      IS NOT DISTINCT FROM (lower(btrim(EXCLUDED.city)), lower(btrim(EXCLUDED.state)), EXCLUDED.zip_code, EXCLUDED.country_code)`;
 
     await manager.query(
       `INSERT INTO "auth"."contact_addresses" AS address

@@ -5,10 +5,15 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { EntityManager } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
-import { UpsertMobileNumberItemDto } from '@/auth/mobile-numbers/dto';
+import {
+  UpsertManyMobileNumbersDto,
+  UpsertMobileNumberItemDto,
+} from '@/auth/mobile-numbers/dto';
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { MobileNumberRepository } from '@/auth/mobile-numbers/repository';
 import { MobileNumbersService } from './mobile-numbers.service';
@@ -290,6 +295,128 @@ describe('MobileNumbersService', () => {
         manager,
         { locked: true },
       );
+      expect(callOrder(repository.update)).toBeLessThan(
+        callOrder(repository.syncPrimary),
+      );
+    });
+
+    it.each([
+      ['lowercase', 'contact-b'],
+      ['uppercase', 'CONTACT-B'],
+    ])(
+      'treats a %s target contact id as the same contact',
+      async (_, requestedId) => {
+        repository.findById.mockResolvedValue(mobileOf('contact-a'));
+        repository.findByIdForUpdate.mockResolvedValue(mobileOf('contact-a'));
+
+        await service.update('mobile-1', { contactId: requestedId });
+
+        expect(repository.lockContacts).toHaveBeenCalledWith(
+          ['contact-a', 'contact-b'],
+          manager,
+        );
+        expect(repository.update).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ contactId: 'contact-b', isPrimary: false }),
+          manager,
+        );
+      },
+    );
+
+    it('does not count an uppercase id of the same contact as a move', async () => {
+      repository.findById.mockResolvedValue(mobileOf('contact-a'));
+      repository.findByIdForUpdate.mockResolvedValue(mobileOf('contact-a'));
+
+      await service.update('mobile-1', { contactId: 'CONTACT-A' });
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ contactId: 'contact-a', isPrimary: true }),
+        manager,
+      );
+    });
+
+    it('creates a mobile number under the contact lock', async () => {
+      repository.exists.mockResolvedValue(false);
+      repository.create.mockResolvedValue(mobileOf('contact-a'));
+      repository.findById.mockResolvedValue(mobileOf('contact-a'));
+
+      await service.create({
+        contactId: 'CONTACT-A',
+        mobile: '4155550101',
+        verified: false,
+      });
+
+      expect(repository.lockContacts).toHaveBeenCalledWith(
+        ['contact-a'],
+        manager,
+      );
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({ contactId: 'contact-a' }),
+        manager,
+      );
+      expect(callOrder(repository.create)).toBeLessThan(
+        callOrder(repository.syncPrimary),
+      );
+    });
+
+    it('refuses to create a mobile number for a contact that does not exist', async () => {
+      repository.exists.mockResolvedValue(false);
+      repository.lockContacts.mockResolvedValue([]);
+
+      await expect(
+        service.create({
+          contactId: 'missing',
+          mobile: '4155550101',
+          verified: false,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundException);
+
+      expect(repository.create).not.toHaveBeenCalled();
+      expect(repository.syncPrimary).not.toHaveBeenCalled();
+    });
+
+    it("locks the imported mobiles' contacts before reading and inserting", async () => {
+      repository.findContactIdsWithMobiles.mockResolvedValue(new Set());
+      repository.insertManyIgnoringDuplicates.mockResolvedValue(
+        new Set(['4155550101', '4155550201']),
+      );
+
+      await service.importMany(
+        [
+          { contactId: 'contact-b', mobile: '4155550201' },
+          { contactId: 'contact-a', mobile: '4155550101' },
+        ] as never,
+        manager,
+      );
+
+      expect(repository.lockContacts).toHaveBeenCalledWith(
+        ['contact-b', 'contact-a'],
+        manager,
+      );
+      expect(repository.findContactIdsWithMobiles).toHaveBeenCalledWith(
+        ['contact-b', 'contact-a'],
+        manager,
+      );
+      expect(callOrder(repository.lockContacts)).toBeLessThan(
+        callOrder(repository.findContactIdsWithMobiles),
+      );
+      expect(callOrder(repository.lockContacts)).toBeLessThan(
+        callOrder(repository.insertManyIgnoringDuplicates),
+      );
+      expect(repository.syncPrimary).toHaveBeenCalledWith(
+        ['contact-b', 'contact-a'],
+        manager,
+        { locked: true },
+      );
+    });
+
+    it('locks nothing for an import without new mobile numbers', async () => {
+      repository.insertManyIgnoringDuplicates.mockResolvedValue(new Set());
+
+      await service.importMany([], manager);
+
+      expect(repository.lockContacts).not.toHaveBeenCalled();
     });
 
     it('refuses a move whose mobile number changed contact before the locks were taken', async () => {
@@ -363,6 +490,9 @@ describe('MobileNumbersService', () => {
         manager,
         { locked: true },
       );
+      expect(callOrder(repository.restore)).toBeLessThan(
+        callOrder(repository.syncPrimary),
+      );
     });
 
     it('refuses to restore a mobile number moved to another contact meanwhile', async () => {
@@ -413,6 +543,9 @@ describe('MobileNumbersService', () => {
         manager,
         { locked: true },
       );
+      expect(callOrder(repository.saveMany)).toBeLessThan(
+        callOrder(repository.syncPrimary),
+      );
     });
 
     it("deletes only the given contact's rows when a contactId is given", async () => {
@@ -451,6 +584,30 @@ describe('MobileNumbersService', () => {
         manager,
         { locked: true },
       );
+    });
+  });
+
+  describe('bulk upsert mobileId in request validation', () => {
+    const errorsFor = async (item: Record<string, unknown>) => {
+      const dto = plainToInstance(UpsertManyMobileNumbersDto, {
+        contactId: 'f759f5f3-8e13-4ca1-8555-7c3386db6590',
+        mobiles: [{ mobile: '4155550102', ...item }],
+      });
+
+      return validate(dto);
+    };
+
+    it.each([
+      ['omitted', {}],
+      ['null', { mobileId: null }],
+    ])('accepts a %s mobileId', async (_, item) => {
+      expect(await errorsFor(item)).toEqual([]);
+    });
+
+    it('rejects a mobileId that is not a uuid', async () => {
+      const errors = await errorsFor({ mobileId: 'not-a-uuid' });
+
+      expect(errors.map((error) => error.property)).toEqual(['mobiles']);
     });
   });
 });

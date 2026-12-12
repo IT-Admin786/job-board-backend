@@ -57,19 +57,22 @@ export class MobileNumbersService {
     await this.checkExistingMobileNumber(dto.mobile);
 
     const verifiedAt = dto.verified ? new Date() : null;
+    const contactId = dto.contactId.toLowerCase();
 
     const mobileNumber = await this.inContactLock(
-      [dto.contactId],
-      async (manager) => {
+      [contactId],
+      async (manager, lockedIds) => {
+        if (!lockedIds.has(contactId)) {
+          throw new NotFoundException('Contact not found');
+        }
+
         const created = await this.mobileNumberRepository.create(
-          { ...dto, verifiedAt },
+          { ...dto, contactId, verifiedAt },
           manager,
         );
-        await this.mobileNumberRepository.syncPrimary(
-          [dto.contactId],
-          manager,
-          { locked: true },
-        );
+        await this.mobileNumberRepository.syncPrimary([contactId], manager, {
+          locked: true,
+        });
         return created;
       },
     );
@@ -119,7 +122,9 @@ export class MobileNumbersService {
       await this.checkExistingMobileNumber(dto.mobile, mobileNumberId);
     }
 
-    const targetId = dto.contactId ?? mobileNumber.contactId;
+    // Lowercased as Postgres returns uuids, so either casing is the same
+    // contact.
+    const targetId = (dto.contactId ?? mobileNumber.contactId).toLowerCase();
     const isMove = targetId !== mobileNumber.contactId;
     const contactIds = [mobileNumber.contactId, targetId];
 
@@ -145,6 +150,7 @@ export class MobileNumbersService {
         current,
         {
           ...dto,
+          contactId: targetId,
           verifiedAt,
           // Moved to another contact, it would clash with that contact's
           // primary.
@@ -385,8 +391,13 @@ export class MobileNumbersService {
 
     // Same as createMany(): the first mobile number of a contact without any
     // is its primary.
-    const contactIds: string[] = [];
+    const contactIds = [...new Set(newRows.map(({ contactId }) => contactId))];
     const insertRows: MobileNumberImportRow[] = [];
+
+    // Locked before they're read and written, as every other write does.
+    if (contactIds.length > 0) {
+      await this.mobileNumberRepository.lockContacts(contactIds, manager);
+    }
 
     const contactsWithMobiles =
       await this.mobileNumberRepository.findContactIdsWithMobiles(
@@ -396,8 +407,6 @@ export class MobileNumbersService {
     const contactsWithPrimary = new Set<string>();
 
     for (const row of newRows) {
-      contactIds.push(row.contactId);
-
       const isPrimary =
         !contactsWithMobiles.has(row.contactId) &&
         !contactsWithPrimary.has(row.contactId);
@@ -413,7 +422,9 @@ export class MobileNumbersService {
         insertRows,
         manager,
       );
-    await this.mobileNumberRepository.syncPrimary(contactIds, manager);
+    await this.mobileNumberRepository.syncPrimary(contactIds, manager, {
+      locked: true,
+    });
 
     for (const [position, row] of newRows.entries()) {
       if (!inserted.has(row.mobile)) {
