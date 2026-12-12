@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 import { mkdir, unlink, writeFile } from 'fs/promises';
-import { extname, join } from 'path';
+import { extname, join, resolve, sep } from 'path';
 import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
@@ -73,7 +73,11 @@ export class LocalStorageProvider implements FileStorageProvider {
   }
 
   isInFolder(key: string, folder: string): boolean {
-    return key.replace(/\\/g, '/').startsWith(`${folder}/`);
+    // Resolved as delete() does, so a key with ".." can't reach outside.
+    const target = resolve(this.basePath, key);
+    const root = resolve(this.basePath, folder);
+
+    return target.startsWith(`${root}${sep}`);
   }
 
   keyFromUrl(url: string): string {

@@ -2,6 +2,7 @@ import type { DataSource, EntityManager } from 'typeorm';
 import type { Seeder } from 'typeorm-extension';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
 import { CANDIDATES } from '@/database/data/contacts.data';
 import { JOB_APPLICATIONS } from '@/database/data/job-applications.data';
 import { JobApplicationSeed } from '@/database/types/seed-data';
@@ -263,8 +264,10 @@ export class JobApplicationSeeder implements Seeder {
           jobApplicationId,
           certificationArea: certification.certificationArea,
           certificationAreaId: certification.certificationAreaId,
+          // areaType is typed as set, but deleting the type sets it to null.
           certificationAreaTypeId:
-            certification.areaType.certificationAreaTypeId,
+            (certification.areaType as CertificationAreaTypeEntity | null)
+              ?.certificationAreaTypeId ?? null,
           certificateId: certification.certificateId,
           issueDate: certification.issueDate,
           expirationDate: certification.expirationDate,

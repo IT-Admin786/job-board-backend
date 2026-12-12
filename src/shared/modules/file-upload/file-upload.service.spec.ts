@@ -36,14 +36,23 @@ describe('FileUploadService', () => {
   });
 
   describe.each([
-    ['local storage', LocalStorageProvider, (path: string) => path],
+    [
+      'local storage',
+      LocalStorageProvider,
+      (path: string) => path,
+      { basePath: '/uploads' },
+    ],
     [
       'Cloudinary',
       CloudinaryStorageProvider,
       (path: string) => `image:${path}`,
+      {},
     ],
-  ])('%s keys', (_, Provider, key) => {
-    const provider = Object.create(Provider.prototype) as FileStorageProvider;
+  ])('%s keys', (_, Provider, key, fields) => {
+    const provider = Object.assign(
+      Object.create(Provider.prototype) as FileStorageProvider,
+      fields,
+    );
 
     it.each([
       [`${folder}/me.png`, true],
@@ -53,5 +62,31 @@ describe('FileUploadService', () => {
     ])('%s in the folder: %s', (path, expected) => {
       expect(provider.isInFolder(key(path), folder)).toBe(expected);
     });
+  });
+
+  it('does not count a local key that leaves the folder through ..', () => {
+    const provider = Object.assign(
+      Object.create(LocalStorageProvider.prototype) as FileStorageProvider,
+      { basePath: '/uploads' },
+    );
+
+    expect(
+      provider.isInFolder(
+        `${folder}/../../contact-2/profile-images/me.png`,
+        folder,
+      ),
+    ).toBe(false);
+  });
+
+  it('does not read a url of another Cloudinary cloud as ours', () => {
+    const provider = Object.create(
+      CloudinaryStorageProvider.prototype,
+    ) as FileStorageProvider;
+
+    expect(() =>
+      provider.keyFromUrl(
+        `https://res.cloudinary.com/other-cloud/image/upload/v1/${folder}/me.png`,
+      ),
+    ).toThrow();
   });
 });

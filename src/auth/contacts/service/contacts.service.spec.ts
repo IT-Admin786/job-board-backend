@@ -435,7 +435,14 @@ describe('ContactsService', () => {
     const image = { originalname: 'me.png' } as Express.Multer.File;
 
     beforeEach(() => {
-      repository.findOneById.mockResolvedValue(contact);
+      // The update reads the contact, the cleanup re-reads it after commit.
+      repository.findOneById.mockImplementation((_id, withDeleted) =>
+        Promise.resolve(
+          withDeleted === true
+            ? { ...contact, profileUrl: 'https://files/new.png' }
+            : contact,
+        ),
+      );
       repository.updateWithoutRefresh.mockImplementation(
         (_contact, _dto, _emailsAndMobiles, options) => {
           options?.onLocked?.(contact);
@@ -457,6 +464,18 @@ describe('ContactsService', () => {
       expect(fileUploadService.isInFolder).toHaveBeenCalledWith(
         'https://files/old.png',
         'candidates/contact-1/profile-images',
+      );
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
+    });
+
+    it('keeps the previous image when it was set back on the contact meanwhile', async () => {
+      repository.findOneById.mockReset().mockResolvedValue(contact);
+
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(repository.findOneById).toHaveBeenLastCalledWith(
+        'contact-1',
+        true,
       );
       expect(fileUploadService.delete).not.toHaveBeenCalled();
     });

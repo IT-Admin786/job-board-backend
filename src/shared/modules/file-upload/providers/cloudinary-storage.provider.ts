@@ -102,7 +102,15 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     // NOTE: stripping a trailing ".<ext>" is a heuristic - a public_id that
     // itself legitimately contains a dot will be parsed incorrectly. Cloudinary
     // doesn't return enough in the URL alone to fully disambiguate this.
-    const match = cloudinaryResourceUrl.exec(url);
+    // Only urls of the configured cloud; another cloud's public_id would
+    // name a different asset in ours.
+    const parsed = URL.canParse(url) ? new URL(url) : null;
+    const cloudPrefix = `/${env.CLOUDINARY_CLOUD_NAME ?? ''}/`;
+    const match =
+      parsed?.hostname === 'res.cloudinary.com' &&
+      parsed.pathname.startsWith(cloudPrefix)
+        ? cloudinaryResourceUrl.exec(parsed.pathname)
+        : null;
 
     if (match === null) {
       throw new Error(`"${url}" is not a Cloudinary URL`);

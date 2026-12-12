@@ -742,9 +742,27 @@ export class ContactsService {
     previousUrl: string | null,
     profileUrl: string,
   ) {
-    if (previousUrl !== null && previousUrl !== profileUrl) {
-      await this.removeOwnedProfileImage(contactId, previousUrl);
+    if (previousUrl === null || previousUrl === profileUrl) {
+      return;
     }
+
+    // The url may have been set back on the contact (e.g. by staff) since our
+    // update committed; it is then in use again and kept.
+    try {
+      const current = await this.contactRepository.findOneById(contactId, true);
+
+      if (current?.profileUrl === previousUrl) {
+        return;
+      }
+    } catch (error) {
+      this.logger.error(
+        `Could not check whether ${previousUrl} is still used; keeping it`,
+        error,
+      );
+      return;
+    }
+
+    await this.removeOwnedProfileImage(contactId, previousUrl);
   }
 
   // profileUrl can also be set to any url (an OAuth picture, or by staff), so
