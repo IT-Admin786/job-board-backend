@@ -549,6 +549,160 @@ describe('ContactsService', () => {
       );
     });
 
+    describe('when the commit outcome is uncertain', () => {
+      const failCommit = () =>
+        repository.updateWithoutRefresh.mockImplementation(
+          async (_contact, _dto, _emailsAndMobiles, options) => {
+            options?.onLocked?.(contact);
+            await options?.onUpdated?.(createMock<EntityManager>(), false);
+            throw new Error('connection lost during commit');
+          },
+        );
+      const savedUrl = (profileUrl: string) =>
+        repository.findOneById
+          .mockResolvedValueOnce(contact)
+          .mockResolvedValueOnce({ ...contact, profileUrl });
+
+      beforeEach(failCommit);
+
+      it('removes the original image when a later replacement displaced ours', async () => {
+        savedUrl('https://files/later.png');
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/new.png'],
+          ['https://files/old.png'],
+        ]);
+      });
+
+      it('keeps the original image when the update did not commit', async () => {
+        savedUrl('https://files/old.png');
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete.mock.calls).toEqual([
+          ['https://files/new.png'],
+        ]);
+      });
+
+      it('keeps both images when the saved image cannot be read', async () => {
+        repository.findOneById
+          .mockResolvedValueOnce(contact)
+          .mockRejectedValueOnce(new Error('database down'));
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete).not.toHaveBeenCalled();
+      });
+
+      it('goes on when an image was already removed by another request', async () => {
+        savedUrl('https://files/later.png');
+        fileUploadService.delete
+          .mockRejectedValueOnce(new Error('file not found'))
+          .mockResolvedValueOnce(undefined);
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(fileUploadService.delete).toHaveBeenCalledTimes(2);
+        expect(fileUploadService.delete).toHaveBeenLastCalledWith(
+          'https://files/old.png',
+        );
+      });
+    });
+
+    it('removes each displaced image once over two consecutive replacements', async () => {
+      let current = contact;
+      repository.updateWithoutRefresh.mockImplementation(
+        (_contact, dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.(current);
+          current = { ...current, ...dto } as ContactEntity;
+          return Promise.resolve();
+        },
+      );
+      fileUploadService.upload
+        .mockResolvedValueOnce({ fileUrl: 'https://files/a.png' } as never)
+        .mockResolvedValueOnce({ fileUrl: 'https://files/b.png' } as never);
+
+      await service.updateCandidateProfile('contact-1', {}, image);
+      await service.updateCandidateProfile('contact-1', {}, image);
+
+      expect(fileUploadService.delete.mock.calls).toEqual([
+        ['https://files/old.png'],
+        ['https://files/a.png'],
+      ]);
+    });
+
+    it('updates mobile and location in one transaction, syncing the primary first', async () => {
+      const manager = createMock<EntityManager>();
+      const location = {
+        city: 'Brooklyn',
+        state: 'New York',
+        zipCode: '11201',
+      };
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          await options?.onRemoveEmailsAndMobiles?.(manager, {
+            emailIds: [],
+            mobileIds: ['old-mobile'],
+          });
+          await options?.onCreateEmailsAndMobiles?.(manager, contact, {
+            mobiles: ['9175550184'],
+          });
+          await options?.onUpdated?.(manager, true);
+        },
+      );
+
+      await service.updateCandidateProfile('contact-1', {
+        mobile: '9175550184',
+        ...location,
+      });
+
+      expect(repository.updateWithoutRefresh).toHaveBeenCalledTimes(1);
+      expect(mobileNumbersService.hasMobiles).not.toHaveBeenCalled();
+      expect(mobileNumbersService.syncPrimary).toHaveBeenCalledTimes(1);
+      expect(repository.saveCandidateLocation).toHaveBeenCalledTimes(1);
+      expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
+        manager,
+        'contact-1',
+        location,
+      );
+      expect(repository.findCandidateProfile).toHaveBeenCalledTimes(1);
+      expect(
+        repository.findCandidateProfile.mock.invocationCallOrder[0],
+      ).toBeGreaterThan(
+        repository.saveCandidateLocation.mock.invocationCallOrder[0],
+      );
+    });
+
+    it('changes neither mobile nor location when the update fails', async () => {
+      repository.updateWithoutRefresh.mockRejectedValue(
+        new Error('update rolled back'),
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {
+          mobile: '9175550184',
+          city: 'Brooklyn',
+          state: 'New York',
+          zipCode: '11201',
+        }),
+      ).rejects.toThrow('update rolled back');
+
+      expect(mobileNumbersService.createMany).not.toHaveBeenCalled();
+      expect(mobileNumbersService.syncPrimary).not.toHaveBeenCalled();
+      expect(repository.saveCandidateLocation).not.toHaveBeenCalled();
+      expect(repository.findCandidateProfile).not.toHaveBeenCalled();
+    });
+
     it('synchronizes the primary mobile once after removing and adding numbers', async () => {
       const manager = createMock<EntityManager>();
       const mobile = '9175550184';
@@ -577,7 +731,7 @@ describe('ContactsService', () => {
       expect(mobileNumbersService.createMany).toHaveBeenCalledWith(
         { contactId: 'contact-1', mobiles: [mobile], verified: false },
         manager,
-        { syncPrimary: false },
+        { syncPrimary: false, hasMobiles: false },
       );
       expect(mobileNumbersService.syncPrimary).toHaveBeenCalledTimes(1);
       expect(mobileNumbersService.syncPrimary).toHaveBeenCalledWith(

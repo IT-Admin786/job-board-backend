@@ -34,6 +34,27 @@ describe('MobileNumbersService', () => {
   });
 
   describe('primary mobile number', () => {
+    it('skips the mobile read when the caller says the contact has none', async () => {
+      await service.createMany(
+        { contactId: 'contact-1', mobiles: ['4155550101'], verified: false },
+        manager,
+        { syncPrimary: false, hasMobiles: false },
+      );
+
+      expect(repository.findContactIdsWithMobiles).not.toHaveBeenCalled();
+      expect(repository.createMany).toHaveBeenCalledWith(
+        [
+          {
+            contactId: 'contact-1',
+            mobile: '4155550101',
+            verifiedAt: null,
+            isPrimary: true,
+          },
+        ],
+        manager,
+      );
+    });
+
     it('marks the first mobile number of a contact without any as primary', async () => {
       repository.findContactIdsWithMobiles.mockResolvedValue(new Set());
 

@@ -498,7 +498,7 @@ export class ContactsService {
     manager: EntityManager,
     contact: ContactEntity,
     emailsAndMobiles: ContactEmailsAndMobiles,
-    mobileOptions?: { syncPrimary: boolean },
+    mobileOptions?: { syncPrimary: boolean; hasMobiles?: boolean },
   ) {
     if (
       emailsAndMobiles.emails !== undefined &&
@@ -646,11 +646,13 @@ export class ContactsService {
             updatedContact,
             newEmailsAndMobiles,
           ) =>
+            // mobile replaces every mobile, and a new one is only added
+            // when it isn't among them, so by now all of them were removed.
             this.createEmailsAndMobiles(
               manager,
               updatedContact,
               newEmailsAndMobiles,
-              { syncPrimary: false },
+              { syncPrimary: false, hasMobiles: false },
             ),
           onRemoveEmailsAndMobiles: (manager, removedIds) =>
             this.removeEmailsAndMobiles(manager, removedIds, {
@@ -702,7 +704,12 @@ export class ContactsService {
     return this.findCandidateProfile(contactId);
   }
 
-  // A connection failure during COMMIT can leave its outcome unknown.
+  // A connection failure during COMMIT can leave its outcome unknown. Upload
+  // urls are never reused, so an image that isn't the saved one is no longer
+  // referenced: our new image when the update didn't commit or was replaced
+  // since, and the previous one when our update or a later one displaced it.
+  // A later replacement removes the image it displaced too; removing twice is
+  // harmless, removeFile() only logs a failure.
   private async reconcileProfileImage(
     contactId: string,
     profileUrl: string,
@@ -711,10 +718,14 @@ export class ContactsService {
     try {
       const saved = await this.contactRepository.findOneById(contactId);
 
-      if (saved?.profileUrl === profileUrl) {
-        await this.removeDisplacedProfileImage(previousUrl, profileUrl);
-      } else {
+      const savedUrl = saved?.profileUrl ?? null;
+
+      if (savedUrl !== profileUrl) {
         await this.removeFile(profileUrl);
+      }
+      // A contact deleted meanwhile says nothing about the previous image.
+      if (saved !== null && previousUrl !== null && savedUrl !== previousUrl) {
+        await this.removeFile(previousUrl);
       }
     } catch (error) {
       this.logger.error(

@@ -22,6 +22,8 @@ import {
 } from '@/auth/mobile-numbers/types';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
+type CreateMobilesOptions = { syncPrimary?: boolean; hasMobiles?: boolean };
+
 @Injectable()
 export class MobileNumbersService {
   constructor(
@@ -66,12 +68,15 @@ export class MobileNumbersService {
   async createMany(
     dto: CreateManyMobileNumberDto,
     manager?: EntityManager,
-    { syncPrimary = true } = {},
+    // hasMobiles: given by a caller that already knows, to skip the read.
+    { syncPrimary = true, hasMobiles }: CreateMobilesOptions = {},
   ) {
     await this.checkExistingMobileNumbers(dto.mobiles);
 
     const verifiedAt = dto.verified ? new Date() : null;
-    const isFirstMobile = !(await this.hasMobiles(dto.contactId, manager));
+    const isFirstMobile = !(
+      hasMobiles ?? (await this.hasMobiles(dto.contactId, manager))
+    );
 
     // The rows share one created_at, so syncPrimary() can't tell which came
     // first - the first one is marked as the primary of a new contact here.

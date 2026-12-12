@@ -280,27 +280,12 @@ export class ContactRepository {
     contactId: string,
     location: CandidateLocation,
   ) {
-    const repository = manager.getRepository(ContactAddressEntity);
-
-    const address = await repository.findOne({
-      where: { contactId, label: CANDIDATE_HOME_ADDRESS_LABEL },
-      withDeleted: true,
-    });
-
-    if (address === null) {
-      await repository.insert({
+    // One statement on the (contact_id, label) unique index, which also
+    // holds soft-deleted rows; insert and update write the same values.
+    await manager.getRepository(ContactAddressEntity).upsert(
+      {
         contactId,
         label: CANDIDATE_HOME_ADDRESS_LABEL,
-        country: 'United States',
-        countryCode: 'US',
-        ...location,
-      });
-      return;
-    }
-
-    await repository.update(
-      { contactAddressId: address.contactAddressId },
-      {
         ...location,
         country: 'United States',
         countryCode: 'US',
@@ -308,6 +293,7 @@ export class ContactRepository {
         location: null,
         deletedAt: null,
       },
+      { conflictPaths: ['contactId', 'label'] },
     );
   }
 
