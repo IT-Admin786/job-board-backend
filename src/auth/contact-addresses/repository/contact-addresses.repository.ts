@@ -9,6 +9,7 @@ import {
   ContactAddressFindOne,
   ContactAddressUpdate,
 } from '@/auth/contact-addresses/types';
+import { ContactEntity } from '@/auth/contacts/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { applyAddressFilters, paginate } from '@/shared/utils';
 
@@ -24,7 +25,7 @@ export class ContactAddressRepository {
 
     applyAddressFilters(queryBuilder, 'contactAddress', dto);
 
-    if (dto.contactId) {
+    if (dto.contactId != null && dto.contactId !== '') {
       queryBuilder.andWhere('contactAddress.contactId = :contactId', {
         contactId: dto.contactId,
       });
@@ -58,7 +59,7 @@ export class ContactAddressRepository {
       })
       .andWhere('contactAddress.label = :label', { label: dto.label });
 
-    if (ignoreId) {
+    if (ignoreId != null && ignoreId !== '') {
       queryBuilder.andWhere('contactAddress.contactAddressId != :ignoreId', {
         ignoreId,
       });
@@ -124,9 +125,19 @@ export class ContactAddressRepository {
     });
   }
 
+  // Locks the contact first, as the candidate profile update does before
+  // writing its Home address, so the two can't deadlock on the insert.
   async create(dto: ContactAddressCreate) {
-    const newAddress = this.repository.create(dto);
-    return this.repository.save(newAddress);
+    return this.repository.manager.transaction(async (manager) => {
+      await manager.findOne(ContactEntity, {
+        select: { contactId: true },
+        where: { contactId: dto.contactId },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      const repository = manager.getRepository(ContactAddressEntity);
+      return repository.save(repository.create(dto));
+    });
   }
 
   async update(address: ContactAddressEntity, dto: ContactAddressUpdate) {

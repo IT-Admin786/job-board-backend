@@ -78,6 +78,40 @@ describe('ContactRepository', () => {
       expect(onCreateEmailsAndMobiles).toHaveBeenCalledTimes(1);
     });
 
+    it('commits only after onUpdated resolves, passing it the transaction manager', async () => {
+      transactionManager.findOne.mockResolvedValue(contact);
+      let finishCallback!: () => void;
+      const onUpdated = jest.fn(
+        () => new Promise<void>((resolve) => (finishCallback = resolve)),
+      );
+      let settled = false;
+
+      const update = contactRepository
+        .updateWithoutRefresh(contact, { firstName: 'Jo' }, {}, { onUpdated })
+        .then(() => (settled = true));
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(onUpdated).toHaveBeenCalledWith(transactionManager, false);
+      expect(settled).toBe(false);
+
+      finishCallback();
+      await update;
+      expect(settled).toBe(true);
+    });
+
+    it('rejects the update when onUpdated rejects', async () => {
+      transactionManager.findOne.mockResolvedValue(contact);
+
+      await expect(
+        contactRepository.updateWithoutRefresh(
+          contact,
+          { firstName: 'Jo' },
+          {},
+          { onUpdated: () => Promise.reject(new Error('location failed')) },
+        ),
+      ).rejects.toThrow('location failed');
+    });
+
     it('rejects a contact deleted before it was locked', async () => {
       transactionManager.findOne.mockResolvedValue(null);
 

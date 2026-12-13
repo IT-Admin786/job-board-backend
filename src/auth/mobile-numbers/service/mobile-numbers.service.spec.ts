@@ -226,6 +226,15 @@ describe('MobileNumbersService', () => {
           mobile: '4155550102',
         }),
       );
+      expect(repository.saveMany).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            contactId: 'contact-1',
+            mobile: '4155550102',
+          }),
+        ],
+        manager,
+      );
     });
 
     it('updates the mobile number with an existing mobileId', async () => {

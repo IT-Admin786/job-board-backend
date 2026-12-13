@@ -672,6 +672,9 @@ export class ContactsService {
             if (current.roleId !== contact.role.roleId) {
               throw new ForbiddenException('Contact is not a candidate');
             }
+            if (current.deactivatedAt !== null) {
+              throw new ForbiddenException('Contact is deactivated');
+            }
             transaction.previousUrl = current.profileUrl;
           },
           onCreateEmailsAndMobiles: (

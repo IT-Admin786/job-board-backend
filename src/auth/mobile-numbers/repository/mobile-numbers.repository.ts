@@ -273,7 +273,6 @@ export class MobileNumberRepository {
       const rows = await repository.find({
         select: { mobile: true, contactId: true },
         where: { contactId: In(ids) },
-        withDeleted: true,
       });
 
       for (const { contactId } of rows) {

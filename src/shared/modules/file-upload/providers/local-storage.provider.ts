@@ -88,8 +88,12 @@ export class LocalStorageProvider implements FileStorageProvider {
     // A query or fragment doesn't change which file the url names.
     // Normalized as delete() resolves it, so a/./b.png and a/b.png are one
     // file.
+    // Decoded as the static server does, so an encoded spelling names the
+    // same file; a malformed encoding throws and is treated as unmanaged.
     return posix.normalize(
-      url.slice(this.urlPrefix.length).replace(/[?#].*$/, ''),
+      decodeURIComponent(
+        url.slice(this.urlPrefix.length).replace(/[?#].*$/, ''),
+      ),
     );
   }
 }

@@ -107,6 +107,22 @@ describe('FileUploadService', () => {
         ),
       ).toThrow();
     });
+
+    it('requires the delivery route right after the cloud name', () => {
+      expect(() =>
+        provider.keyFromUrl(
+          `https://res.cloudinary.com/our-cloud/x/image/upload/v1/${folder}/me.png`,
+        ),
+      ).toThrow();
+    });
+
+    it('reads an unversioned url', () => {
+      expect(
+        provider.keyFromUrl(
+          `https://res.cloudinary.com/our-cloud/image/upload/${folder}/me.png`,
+        ),
+      ).toBe(`image:${folder}/me`);
+    });
   });
 
   describe('isSameFile', () => {
@@ -123,6 +139,21 @@ describe('FileUploadService', () => {
           'https://files/uploads/a/me.png?v=2',
         ),
       ).toBe(true);
+    });
+
+    it('treats a percent-encoded url as the same file', () => {
+      expect(
+        service.isSameFile(
+          'https://files/uploads/a/me.png',
+          'https://files/uploads/a/%6De.png',
+        ),
+      ).toBe(true);
+    });
+
+    it('does not manage a url with a malformed encoding', () => {
+      expect(
+        service.isInFolder('https://files/uploads/a/%E0%A4%A.png', 'a'),
+      ).toBe(false);
     });
 
     it('treats a url with a ./ segment as the same file', () => {

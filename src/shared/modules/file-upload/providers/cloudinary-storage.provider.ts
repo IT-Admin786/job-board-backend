@@ -109,7 +109,10 @@ export class CloudinaryStorageProvider implements FileStorageProvider {
     const match =
       parsed?.hostname === 'res.cloudinary.com' &&
       parsed.pathname.startsWith(cloudPrefix)
-        ? cloudinaryResourceUrl.exec(parsed.pathname)
+        ? // The delivery route must follow the cloud name directly.
+          cloudinaryResourceUrl.exec(
+            parsed.pathname.slice(cloudPrefix.length - 1),
+          )
         : null;
 
     if (match === null) {

@@ -449,6 +449,7 @@ describe('ContactsService', () => {
       roleId: 'candidate-role',
       role: { roleId: 'candidate-role', name: 'Candidate' },
       profileUrl: 'https://files/old.png',
+      deactivatedAt: null,
       emails: [],
       mobiles: [],
     } as unknown as ContactEntity;
@@ -713,6 +714,8 @@ describe('ContactsService', () => {
 
     it('removes each displaced image once over two consecutive replacements', async () => {
       let current = contact;
+      // The cleanup reads the image the last update committed.
+      findProfileUrl.mockImplementation(() => Promise.resolve(current));
       repository.updateWithoutRefresh.mockImplementation(
         (_contact, dto, _emailsAndMobiles, options) => {
           options?.onLocked?.(current);
@@ -730,6 +733,32 @@ describe('ContactsService', () => {
       expect(fileUploadService.delete.mock.calls).toEqual([
         ['https://files/old.png'],
         ['https://files/a.png'],
+      ]);
+      expect(
+        (
+          await Promise.all(
+            findProfileUrl.mock.results.map(
+              (r) => r.value as Promise<ContactEntity>,
+            ),
+          )
+        ).map(({ profileUrl }) => profileUrl),
+      ).toEqual(['https://files/a.png', 'https://files/b.png']);
+    });
+
+    it('refuses the update when the contact was deactivated before it was locked', async () => {
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          options?.onLocked?.({ ...contact, deactivatedAt: new Date() });
+          await options?.onUpdated?.(createMock<EntityManager>(), false);
+        },
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', { firstName: 'Jo' }, image),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(fileUploadService.delete.mock.calls).toEqual([
+        ['https://files/new.png'],
       ]);
     });
 
