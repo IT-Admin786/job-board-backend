@@ -38,7 +38,11 @@ export type ContactUpdateOptions = {
   onCreateEmailsAndMobiles?: CreateEmailsAndMobilesCallback;
   onRemoveEmailsAndMobiles?: RemoveEmailsAndMobilesCallback;
   // Gets the contact as saved, once its row is locked and before it changes.
-  onLocked?: (current: ContactEntity) => void;
+  // Awaited; throwing rolls the update back.
+  onLocked?: (
+    current: ContactEntity,
+    manager: EntityManager,
+  ) => void | Promise<void>;
   // Runs last, inside the same transaction as the contact update.
   onUpdated?: (
     manager: EntityManager,

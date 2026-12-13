@@ -9,6 +9,7 @@ import {
   Repository,
   SelectQueryBuilder,
 } from 'typeorm';
+import { QueryDeepPartialEntity } from 'typeorm/query-builder/QueryPartialEntity';
 
 import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
@@ -39,6 +40,10 @@ import { ActiveStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 const CANDIDATE_HOME_ADDRESS_LABEL = 'Home';
+
+type LockedProfileImage = Pick<ContactEntity, 'profileUrl'> & {
+  usedElsewhere: boolean;
+};
 
 @Injectable()
 export class ContactRepository {
@@ -197,19 +202,54 @@ export class ContactRepository {
   // profile url (soft-deleted contacts included; null when it doesn't
   // exist). Every profileUrl write (updateWithoutRefresh()) takes the same
   // lock, so the url can't be set meanwhile.
+  // usedElsewhere: whether another contact - soft-deleted ones included,
+  // since a restore brings their image back - has imageUrl as its profile
+  // image, read in the same query. Exact match: another spelling of the same
+  // file isn't found.
   withLockedProfileUrl<T>(
     id: string,
-    work: (contact: Pick<ContactEntity, 'profileUrl'> | null) => Promise<T>,
+    imageUrl: string,
+    work: (contact: LockedProfileImage | null) => Promise<T>,
   ) {
     return this.repository.manager.transaction(async (manager) => {
-      const contact = await manager.findOne(ContactEntity, {
-        select: { contactId: true, profileUrl: true },
-        where: { contactId: id },
-        withDeleted: true,
-        lock: { mode: 'pessimistic_write' },
-      });
+      const { entities, raw } = await manager
+        .getRepository(ContactEntity)
+        .createQueryBuilder('contact')
+        .withDeleted()
+        .select(['contact.contactId', 'contact.profileUrl'])
+        .addSelect(
+          `EXISTS (SELECT 1 FROM "auth"."contacts" other
+            WHERE other.profile_url = :imageUrl
+            AND other.contact_id <> contact.contact_id)`,
+          'used_elsewhere',
+        )
+        .where('contact.contactId = :id', { id, imageUrl })
+        .setLock('pessimistic_write')
+        .getRawAndEntities<{ used_elsewhere: boolean }>();
 
-      return work(contact);
+      const contact = entities.at(0);
+
+      return work(
+        contact === undefined
+          ? null
+          : {
+              profileUrl: contact.profileUrl,
+              usedElsewhere: raw[0].used_elsewhere,
+            },
+      );
+    });
+  }
+
+  // The contact's role, share-locked until the transaction ends, so it can't
+  // be renamed or deleted meanwhile; null when it is soft-deleted. A share
+  // lock doesn't block other updates holding it, so candidates' updates
+  // don't wait for each other. Taken after the contact's lock; renaming or
+  // deleting a role locks no contact, so the two can't deadlock.
+  findRoleForUpdate(roleId: string, manager: EntityManager) {
+    return manager.findOne(RoleEntity, {
+      select: { roleId: true, name: true },
+      where: { roleId },
+      lock: { mode: 'pessimistic_read' },
     });
   }
 
@@ -247,11 +287,24 @@ export class ContactRepository {
 
   // Everything shown on the candidate profile, soft-deleted rows left out.
   // The contact comes in one query, then each collection in its own ordered
-  // query, run in parallel: a fixed number of queries and no N+1.
-  async findCandidateProfile(contactId: string) {
+  // query: a fixed number of queries and no N+1. All of them read one
+  // REPEATABLE READ snapshot, so an update committing meanwhile is seen in
+  // all of them or none. They share the transaction's connection, which runs
+  // them one after another.
+  findCandidateProfile(contactId: string) {
+    return this.repository.manager.transaction('REPEATABLE READ', (manager) =>
+      this.readCandidateProfile(contactId, manager),
+    );
+  }
+
+  private async readCandidateProfile(
+    contactId: string,
+    manager: EntityManager,
+  ) {
     // createdAt/updatedAt are hidden by BaseEntity; the response shows them,
     // nested records' included. passwordHash and document fileUrl stay hidden.
-    const contact = await this.repository
+    const contact = await manager
+      .getRepository(ContactEntity)
       .createQueryBuilder('contact')
       .leftJoinAndSelect('contact.role', 'role')
       .leftJoinAndSelect('contact.emails', 'emails')
@@ -269,7 +322,6 @@ export class ContactRepository {
       return null;
     }
 
-    const { manager } = this.repository;
     const collection = <T extends ObjectLiteral>(
       entity: EntityTarget<T>,
       alias: string,
@@ -463,7 +515,7 @@ export class ContactRepository {
       if (current === null) {
         throw new NotFoundException('Contact not found');
       }
-      options.onLocked?.(current);
+      await options.onLocked?.(current, manager);
 
       const { contactEmails, contactMobiles } =
         await this.findCurrentEmailsAndMobiles(
@@ -474,11 +526,16 @@ export class ContactRepository {
 
       // Only the changed fields are written, so values loaded earlier can't
       // overwrite a concurrent change (and a loaded role relation can't win
-      // over a changed roleId).
-      await manager.save(ContactEntity, {
-        contactId,
-        ...dto,
-      });
+      // over a changed roleId). update() writes them without save()'s
+      // re-read of the row.
+      const fields = Object.fromEntries(
+        Object.entries(dto).filter(
+          ([, value]) => (value as unknown) !== undefined,
+        ),
+      ) as QueryDeepPartialEntity<ContactEntity>;
+      if (Object.keys(fields).length > 0) {
+        await manager.update(ContactEntity, { contactId }, fields);
+      }
 
       const emailChanges = this.diffValues(
         contactEmails.map(({ emailId, email }) => ({

@@ -125,6 +125,88 @@ describe('FileUploadService', () => {
     });
   });
 
+  // The static server (serve-static) decodes the url path before mapping
+  // it to a file, so keys are compared and checked decoded.
+  describe('local urls, as the static server reads them', () => {
+    const provider = Object.assign(
+      Object.create(LocalStorageProvider.prototype) as FileStorageProvider,
+      { urlPrefix: 'https://files/uploads/', basePath: '/srv/uploads' },
+    );
+    const service = new FileUploadService(provider);
+    const profileFolder = 'candidates/c1/profile-images';
+    const url = (path: string) => `https://files/uploads/${path}`;
+
+    it.each([
+      ['a plain url', `${profileFolder}/me.png`, `${profileFolder}/me.png`],
+      [
+        'an encoded filename',
+        `${profileFolder}/%6De.png`,
+        `${profileFolder}/me.png`,
+      ],
+      [
+        'encoded spaces',
+        `${profileFolder}/my%20photo.png`,
+        `${profileFolder}/my photo.png`,
+      ],
+      [
+        'encoded special characters',
+        `${profileFolder}/a%23b%3F.png`,
+        `${profileFolder}/a#b?.png`,
+      ],
+      [
+        'a query and fragment',
+        `${profileFolder}/me.png?v=2#top`,
+        `${profileFolder}/me.png`,
+      ],
+      [
+        'an encoded separator',
+        `candidates%2Fc1/profile-images/me.png`,
+        `${profileFolder}/me.png`,
+      ],
+    ])('reads %s', (_, path, key) => {
+      expect(provider.keyFromUrl(url(path))).toBe(key);
+      expect(service.isInFolder(url(path), profileFolder)).toBe(true);
+    });
+
+    it('does not read a malformed encoding, so never deletes it', () => {
+      expect(() =>
+        provider.keyFromUrl(url(`${profileFolder}/%E0%A4%A.png`)),
+      ).toThrow();
+      expect(
+        service.isInFolder(url(`${profileFolder}/%E0%A4%A.png`), profileFolder),
+      ).toBe(false);
+    });
+
+    it.each([
+      [
+        'an encoded ../',
+        `${profileFolder}/%2e%2e/%2e%2e/c2/profile-images/me.png`,
+      ],
+      [
+        'an encoded ../ with a separator',
+        `${profileFolder}/..%2F..%2F..%2Fsecret.png`,
+      ],
+      ['another folder', 'candidates/c2/profile-images/me.png'],
+    ])('keeps %s outside the folder', (_, path) => {
+      expect(service.isInFolder(url(path), profileFolder)).toBe(false);
+    });
+
+    it('matches two encodings of the same file', () => {
+      expect(
+        service.isSameFile(
+          url(`${profileFolder}/my%20photo.png`),
+          url(`${profileFolder}/my photo.png`),
+        ),
+      ).toBe(true);
+      expect(
+        service.isSameFile(
+          url(`${profileFolder}/a.png`),
+          url(`${profileFolder}/b.png`),
+        ),
+      ).toBe(false);
+    });
+  });
+
   describe('isSameFile', () => {
     const provider = Object.assign(
       Object.create(LocalStorageProvider.prototype) as FileStorageProvider,

@@ -22,7 +22,12 @@ import {
 } from '@/auth/mobile-numbers/types';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 
-type CreateMobilesOptions = { syncPrimary?: boolean; hasMobiles?: boolean };
+// checked: the caller already checked the numbers aren't used.
+type CreateMobilesOptions = {
+  syncPrimary?: boolean;
+  hasMobiles?: boolean;
+  checked?: boolean;
+};
 // contactId: only that contact's rows are deleted.
 type DeleteMobilesOptions = { syncPrimary?: boolean; contactId?: string };
 
@@ -84,9 +89,15 @@ export class MobileNumbersService {
     dto: CreateManyMobileNumberDto,
     manager?: EntityManager,
     // hasMobiles: given by a caller that already knows, to skip the read.
-    { syncPrimary = true, hasMobiles }: CreateMobilesOptions = {},
+    {
+      syncPrimary = true,
+      hasMobiles,
+      checked = false,
+    }: CreateMobilesOptions = {},
   ) {
-    await this.checkExistingMobileNumbers(dto.mobiles, undefined, manager);
+    if (!checked) {
+      await this.checkExistingMobileNumbers(dto.mobiles, undefined, manager);
+    }
 
     const verifiedAt = dto.verified ? new Date() : null;
     const isFirstMobile = !(

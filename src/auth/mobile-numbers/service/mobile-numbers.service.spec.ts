@@ -81,6 +81,17 @@ describe('MobileNumbersService', () => {
       );
     });
 
+    it('skips the used-number read when the caller already checked it', async () => {
+      await service.createMany(
+        { contactId: 'contact-1', mobiles: ['4155550101'], verified: false },
+        manager,
+        { syncPrimary: false, hasMobiles: false, checked: true },
+      );
+
+      expect(repository.existsMany).not.toHaveBeenCalled();
+      expect(repository.createMany).toHaveBeenCalledTimes(1);
+    });
+
     it('marks the first mobile number of a contact without any as primary', async () => {
       repository.findContactIdsWithMobiles.mockResolvedValue(new Set());
 

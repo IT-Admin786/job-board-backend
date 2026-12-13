@@ -515,7 +515,11 @@ export class ContactsService {
     manager: EntityManager,
     contact: ContactEntity,
     emailsAndMobiles: ContactEmailsAndMobiles,
-    mobileOptions?: { syncPrimary: boolean; hasMobiles?: boolean },
+    mobileOptions?: {
+      syncPrimary: boolean;
+      hasMobiles?: boolean;
+      checked?: boolean;
+    },
   ) {
     if (
       emailsAndMobiles.emails !== undefined &&
@@ -585,14 +589,20 @@ export class ContactsService {
   }
 
   async findCandidateProfile(contactId: string) {
+    const profile = await this.loadCandidateProfile(contactId);
+
+    this.checkCandidate(profile);
+
+    return profile;
+  }
+
+  private async loadCandidateProfile(contactId: string) {
     const contact =
       await this.contactRepository.findCandidateProfile(contactId);
 
     if (contact === null) {
       throw new NotFoundException('Contact not found');
     }
-
-    this.checkCandidate(contact);
 
     return {
       ...contact,
@@ -666,15 +676,19 @@ export class ContactsService {
         { ...profile, ...(profileUrl !== undefined && { profileUrl }) },
         emailsAndMobiles,
         {
-          onLocked: (current) => {
-            // The role may have changed since it was checked above; under
-            // the lock it can't change again before this commits.
-            if (current.roleId !== contact.role.roleId) {
-              throw new ForbiddenException('Contact is not a candidate');
-            }
+          onLocked: async (current, manager) => {
             if (current.deactivatedAt !== null) {
               throw new ForbiddenException('Contact is deactivated');
             }
+            // The role may have been reassigned, renamed or deleted since it
+            // was checked above. Checked again from the database: the
+            // contact's lock keeps it from being reassigned, the role's from
+            // being renamed or deleted, until this commits.
+            const role = await this.contactRepository.findRoleForUpdate(
+              current.roleId,
+              manager,
+            );
+            this.checkCandidate({ role });
             transaction.previousUrl = current.profileUrl;
           },
           onCreateEmailsAndMobiles: (
@@ -688,7 +702,9 @@ export class ContactsService {
               manager,
               updatedContact,
               newEmailsAndMobiles,
-              { syncPrimary: false, hasMobiles: false },
+              // findConflict() checked the numbers before the transaction;
+              // the unique index catches one taken since.
+              { syncPrimary: false, hasMobiles: false, checked: true },
             ),
           // Scoped to this contact: a number moved to another one meanwhile
           // is never deleted.
@@ -743,7 +759,9 @@ export class ContactsService {
       );
     }
 
-    return this.findCandidateProfile(contactId);
+    // Not checked again: the role was checked under lock in the committed
+    // update, and a change made since mustn't turn it into a 403.
+    return this.loadCandidateProfile(contactId);
   }
 
   // A connection failure during COMMIT can leave its outcome unknown. Upload
@@ -763,6 +781,7 @@ export class ContactsService {
       // it again between the check and the removal.
       await this.contactRepository.withLockedProfileUrl(
         contactId,
+        previousUrl ?? profileUrl,
         async (saved) => {
           const savedUrl = saved?.profileUrl ?? null;
 
@@ -775,7 +794,11 @@ export class ContactsService {
             previousUrl !== null &&
             !this.isSameUrl(savedUrl, previousUrl)
           ) {
-            await this.removeOwnedProfileImage(contactId, previousUrl);
+            await this.removeOwnedProfileImage(
+              contactId,
+              previousUrl,
+              saved.usedElsewhere,
+            );
           }
         },
       );
@@ -803,12 +826,20 @@ export class ContactsService {
     try {
       await this.contactRepository.withLockedProfileUrl(
         contactId,
+        previousUrl,
         async (current) => {
-          if (this.isSameUrl(current?.profileUrl ?? null, previousUrl)) {
+          if (
+            current === null ||
+            this.isSameUrl(current.profileUrl, previousUrl)
+          ) {
             return;
           }
 
-          await this.removeOwnedProfileImage(contactId, previousUrl);
+          await this.removeOwnedProfileImage(
+            contactId,
+            previousUrl,
+            current.usedElsewhere,
+          );
         },
       );
     } catch (error) {
@@ -828,14 +859,20 @@ export class ContactsService {
 
   // profileUrl can also be set to any url (an OAuth picture, or by staff), so
   // only an image uploaded to this candidate's profile image folder is
-  // removed; anything else is left untouched.
-  private async removeOwnedProfileImage(contactId: string, imageUrl: string) {
+  // removed; anything else is left untouched. Staff may also have set it on
+  // another contact, which then still uses it; it is kept then. The caller
+  // has already checked this contact no longer uses it.
+  private async removeOwnedProfileImage(
+    contactId: string,
+    imageUrl: string,
+    usedElsewhere: boolean,
+  ) {
     const folder = candidateFolder(
       contactId,
       FileUploadFolderEnum.PROFILE_IMAGES,
     );
 
-    if (this.fileUploadService.isInFolder(imageUrl, folder)) {
+    if (this.fileUploadService.isInFolder(imageUrl, folder) && !usedElsewhere) {
       await this.removeFile(imageUrl);
     }
   }

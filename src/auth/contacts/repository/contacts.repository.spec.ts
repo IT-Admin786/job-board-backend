@@ -118,7 +118,157 @@ describe('ContactRepository', () => {
       await expect(
         contactRepository.updateWithoutRefresh(contact, { firstName: 'Jo' }),
       ).rejects.toBeInstanceOf(NotFoundException);
-      expect(transactionManager.save).not.toHaveBeenCalled();
+      expect(transactionManager.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('withLockedProfileUrl', () => {
+    // A query builder whose chain returns itself.
+    const lockedQuery = (entities: object[], raw: object[]) => {
+      const query: Record<string, jest.Mock> = {};
+      for (const method of [
+        'withDeleted',
+        'select',
+        'addSelect',
+        'where',
+        'setLock',
+      ]) {
+        query[method] = jest.fn(() => query);
+      }
+      query.getRawAndEntities = jest.fn(() =>
+        Promise.resolve({ entities, raw }),
+      );
+      transactionManager.getRepository.mockReturnValue({
+        createQueryBuilder: () => query,
+      } as never);
+      return query;
+    };
+
+    it('reads the url and whether another contact uses the image in one locked query', async () => {
+      const query = lockedQuery(
+        [{ profileUrl: 'https://files/new.png' }],
+        [{ used_elsewhere: true }],
+      );
+      const work = jest.fn(() => Promise.resolve());
+
+      await contactRepository.withLockedProfileUrl(
+        'contact-1',
+        'https://files/old.png',
+        work,
+      );
+
+      expect(query.withDeleted).toHaveBeenCalled();
+      expect(query.setLock).toHaveBeenCalledWith('pessimistic_write');
+      expect(query.getRawAndEntities).toHaveBeenCalledTimes(1);
+      expect(query.where).toHaveBeenCalledWith('contact.contactId = :id', {
+        id: 'contact-1',
+        imageUrl: 'https://files/old.png',
+      });
+      expect(work).toHaveBeenCalledWith({
+        profileUrl: 'https://files/new.png',
+        usedElsewhere: true,
+      });
+    });
+
+    it('gives null for a contact that does not exist', async () => {
+      lockedQuery([], []);
+      const work = jest.fn(() => Promise.resolve());
+
+      await contactRepository.withLockedProfileUrl('gone', 'x', work);
+
+      expect(work).toHaveBeenCalledWith(null);
+    });
+  });
+
+  describe('findCandidateProfile', () => {
+    // A query builder whose chain returns itself, resolving to the given rows.
+    const builder = (one: unknown, many: unknown[] = []) => {
+      const qb: Record<string, jest.Mock> = {};
+      for (const method of [
+        'leftJoinAndSelect',
+        'addSelect',
+        'where',
+        'orderBy',
+        'addOrderBy',
+      ]) {
+        qb[method] = jest.fn(() => qb);
+      }
+      qb.getOne = jest.fn(() => Promise.resolve(one));
+      qb.getMany = jest.fn(() => Promise.resolve(many));
+      return qb;
+    };
+    let repository: ReturnType<typeof createMock<Repository<ContactEntity>>>;
+
+    beforeEach(() => {
+      repository = createMock<Repository<ContactEntity>>();
+      (
+        repository.manager.transaction as unknown as jest.Mock
+      ).mockImplementation(
+        (_isolation: string, work: (manager: EntityManager) => unknown) =>
+          work(transactionManager),
+      );
+      contactRepository = new ContactRepository(repository);
+    });
+
+    it('reads the contact and every collection in one REPEATABLE READ transaction', async () => {
+      const contactQuery = builder({ contactId: 'contact-1' });
+      transactionManager.getRepository.mockReturnValue({
+        createQueryBuilder: () => contactQuery,
+      } as never);
+      const collectionQuery = builder(null, [{ id: 'row' }]);
+      transactionManager.createQueryBuilder.mockReturnValue(
+        collectionQuery as never,
+      );
+
+      const profile = await contactRepository.findCandidateProfile('contact-1');
+
+      expect(repository.manager.transaction).toHaveBeenCalledWith(
+        'REPEATABLE READ',
+        expect.any(Function),
+      );
+      expect(transactionManager.getRepository).toHaveBeenCalledWith(
+        ContactEntity,
+      );
+      // The seven collections, all through the transaction's manager.
+      expect(transactionManager.createQueryBuilder).toHaveBeenCalledTimes(7);
+      expect(repository.createQueryBuilder).not.toHaveBeenCalled();
+      expect(Object.keys(profile ?? {}).sort()).toEqual(
+        [
+          'contactId',
+          'addresses',
+          'employmentHistories',
+          'educations',
+          'documents',
+          'languages',
+          'references',
+          'certifications',
+        ].sort(),
+      );
+    });
+
+    it('returns empty collections as empty arrays', async () => {
+      transactionManager.getRepository.mockReturnValue({
+        createQueryBuilder: () => builder({ contactId: 'contact-1' }),
+      } as never);
+      transactionManager.createQueryBuilder.mockReturnValue(
+        builder(null, []) as never,
+      );
+
+      const profile = await contactRepository.findCandidateProfile('contact-1');
+
+      expect(profile?.addresses).toEqual([]);
+      expect(profile?.certifications).toEqual([]);
+    });
+
+    it('returns null without reading collections for a missing contact', async () => {
+      transactionManager.getRepository.mockReturnValue({
+        createQueryBuilder: () => builder(null),
+      } as never);
+
+      await expect(
+        contactRepository.findCandidateProfile('missing'),
+      ).resolves.toBeNull();
+      expect(transactionManager.createQueryBuilder).not.toHaveBeenCalled();
     });
   });
 });
