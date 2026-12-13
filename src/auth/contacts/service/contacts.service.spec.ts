@@ -446,7 +446,8 @@ describe('ContactsService', () => {
     const findProfileUrl = jest.fn();
     const contact = {
       contactId: 'contact-1',
-      role: { name: 'Candidate' },
+      roleId: 'candidate-role',
+      role: { roleId: 'candidate-role', name: 'Candidate' },
       profileUrl: 'https://files/old.png',
       emails: [],
       mobiles: [],
@@ -958,6 +959,26 @@ describe('ContactsService', () => {
 
       expect(fileUploadService.upload).not.toHaveBeenCalled();
       expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
+    });
+
+    it('refuses the update when the role changed before the contact was locked', async () => {
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          // Made an employer between the check and the lock.
+          options?.onLocked?.({ ...contact, roleId: 'employer-role' });
+          await options?.onUpdated?.(createMock<EntityManager>(), false);
+        },
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', { firstName: 'Jo' }, image),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      // Rolled back: the uploaded image is removed, the old one kept.
+      expect(fileUploadService.delete.mock.calls).toEqual([
+        ['https://files/new.png'],
+      ]);
+      expect(repository.saveCandidateLocation).not.toHaveBeenCalled();
     });
 
     it('removes the displaced image while the contact is still locked', async () => {

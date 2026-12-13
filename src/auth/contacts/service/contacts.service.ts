@@ -667,6 +667,11 @@ export class ContactsService {
         emailsAndMobiles,
         {
           onLocked: (current) => {
+            // The role may have changed since it was checked above; under
+            // the lock it can't change again before this commits.
+            if (current.roleId !== contact.role.roleId) {
+              throw new ForbiddenException('Contact is not a candidate');
+            }
             transaction.previousUrl = current.profileUrl;
           },
           onCreateEmailsAndMobiles: (
