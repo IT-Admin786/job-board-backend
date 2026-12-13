@@ -1,10 +1,22 @@
 import { randomUUID } from 'crypto';
-import { mkdir, unlink, writeFile } from 'fs/promises';
-import { extname, join, posix, resolve, sep } from 'path';
+import { mkdir, realpath, unlink, writeFile } from 'fs/promises';
+import {
+  basename,
+  dirname,
+  isAbsolute,
+  join,
+  posix,
+  relative,
+  resolve,
+  sep,
+} from 'path';
 import { Injectable } from '@nestjs/common';
 
 import { env } from '@/env';
-import { FILE_UPLOAD_LOCAL_STATIC_PATH } from '@/shared/constants';
+import {
+  FILE_UPLOAD_LOCAL_STATIC_PATH,
+  STORED_FILE_EXTENSION_BY_MIME_TYPE,
+} from '@/shared/constants';
 import { FileStorageProvider, UploadResult } from '@/shared/types';
 
 @Injectable()
@@ -32,7 +44,10 @@ export class LocalStorageProvider implements FileStorageProvider {
 
     // The key uses the OS separator for filesystem calls; getUrl() turns it
     // into "/" for the URL.
-    const key = join(folder, `${randomUUID()}${extname(file.originalname)}`);
+    // The name is generated and the extension picked from the MIME type, so
+    // nothing from the user's filename reaches the path or the url.
+    const extension = STORED_FILE_EXTENSION_BY_MIME_TYPE[file.mimetype] ?? '';
+    const key = join(folder, `${randomUUID()}${extension}`);
 
     await writeFile(join(this.basePath, key), file.buffer);
 
@@ -53,7 +68,7 @@ export class LocalStorageProvider implements FileStorageProvider {
 
   async delete(key: string): Promise<void> {
     try {
-      await unlink(join(this.basePath, key));
+      await unlink(await this.safePath(key));
     } catch (error) {
       // Deleting a file that's already gone is a no-op, not a failure -
       // callers shouldn't have to check existence before cleaning up.
@@ -68,8 +83,64 @@ export class LocalStorageProvider implements FileStorageProvider {
   }
 
   async getUrl(key: string): Promise<string> {
-    // Keys built on Windows hold "\\", which URLs must not.
-    return Promise.resolve(`${this.urlPrefix}${key.replace(/\\/g, '/')}`);
+    // Keys built on Windows hold "\\", which URLs must not. Each segment is
+    // encoded, so a name can't add a separator or a traversal to the url.
+    const path = key
+      .split(/[\\/]/)
+      .map((segment) => encodeURIComponent(segment))
+      .join('/');
+
+    return Promise.resolve(`${this.urlPrefix}${path}`);
+  }
+
+  // The file a key names, checked independently of every caller: a key that
+  // is absolute, holds a ".." segment or a NUL, or resolves - symlinks
+  // followed - outside basePath is refused, never deleted.
+  private async safePath(key: string): Promise<string> {
+    const segments = key.split(/[\\/]/);
+
+    if (
+      key === '' ||
+      key.includes('\0') ||
+      isAbsolute(key) ||
+      segments.includes('..')
+    ) {
+      throw new Error(`Refusing to delete unsafe storage key "${key}"`);
+    }
+
+    const root = await realpath(this.basePath);
+    const target = resolve(root, key);
+    // The folder is resolved through symlinks; the file itself is unlinked,
+    // not followed, so a symlink file removes only the link.
+    const folder = await realpath(dirname(target)).catch(
+      (error: NodeJS.ErrnoException) => {
+        if (error.code === 'ENOENT') {
+          return null;
+        }
+        throw error;
+      },
+    );
+
+    if (folder === null) {
+      return target;
+    }
+
+    if (!LocalStorageProvider.isInside(root, folder)) {
+      throw new Error(
+        `Refusing to delete storage key "${key}" outside storage`,
+      );
+    }
+
+    return join(folder, basename(target));
+  }
+
+  private static isInside(root: string, path: string): boolean {
+    const rel = relative(root, path);
+
+    return (
+      rel === '' ||
+      (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel))
+    );
   }
 
   isInFolder(key: string, folder: string): boolean {

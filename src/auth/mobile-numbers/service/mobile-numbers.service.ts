@@ -66,8 +66,8 @@ export class MobileNumbersService {
 
     const mobileNumber = await this.inContactLock(
       [contactId],
-      async (manager, lockedIds) => {
-        if (!lockedIds.has(contactId)) {
+      async (manager, activeIds) => {
+        if (!activeIds.has(contactId)) {
           throw new NotFoundException('Contact not found');
         }
 
@@ -139,8 +139,8 @@ export class MobileNumbersService {
     const isMove = targetId !== mobileNumber.contactId;
     const contactIds = [mobileNumber.contactId, targetId];
 
-    await this.inContactLock(contactIds, async (manager, lockedIds) => {
-      if (!lockedIds.has(targetId)) {
+    await this.inContactLock(contactIds, async (manager, activeIds) => {
+      if (!activeIds.has(targetId)) {
         throw new NotFoundException('Contact not found');
       }
 
@@ -267,8 +267,14 @@ export class MobileNumbersService {
     }
 
     // Under the contact's lock, a concurrent replace, move or restore of its
-    // mobile numbers runs entirely before or after this.
-    await this.inContactLock([contactId], async (manager) => {
+    // mobile numbers runs entirely before or after this. The check above
+    // only rejects early: the contact may be deleted before the lock, so it
+    // is checked again under it, before anything is read or written.
+    await this.inContactLock([contactId], async (manager, activeIds) => {
+      if (!activeIds.has(contactId)) {
+        throw new NotFoundException('Contact not found');
+      }
+
       const existingMobiles = await this.findMobilesForContact(
         contactId,
         mobileIds,
@@ -355,7 +361,12 @@ export class MobileNumbersService {
     }
 
     const { contactId } = mobileNumber;
-    await this.inContactLock([contactId], async (manager) => {
+    await this.inContactLock([contactId], async (manager, activeIds) => {
+      // A mobile of a deleted contact stays deleted with it.
+      if (!activeIds.has(contactId)) {
+        throw new NotFoundException('Contact not found');
+      }
+
       const current = await this.lockOwnedMobile(
         mobileNumberId,
         contactId,
@@ -452,18 +463,26 @@ export class MobileNumbersService {
   // Helpers
 
   // Runs the work in a transaction holding the contacts' locks (see
-  // MobileNumberRepository.lockContacts()), given the ids of those found.
+  // MobileNumberRepository.lockContacts()), given the ids of those found and
+  // not soft-deleted. Read under the lock, so a contact deleted while the
+  // work waited for it is not among them.
   private inContactLock<T>(
     contactIds: string[],
-    work: (manager: EntityManager, lockedIds: Set<string>) => Promise<T>,
+    work: (manager: EntityManager, activeIds: Set<string>) => Promise<T>,
   ) {
     return this.mobileNumberRepository.transaction(async (manager) => {
       const locked = await this.mobileNumberRepository.lockContacts(
         contactIds,
         manager,
       );
+      const activeIds = new Set<string>();
+      for (const { contactId, deletedAt } of locked) {
+        if (deletedAt == null) {
+          activeIds.add(contactId);
+        }
+      }
 
-      return work(manager, new Set(locked.map(({ contactId }) => contactId)));
+      return work(manager, activeIds);
     });
   }
 

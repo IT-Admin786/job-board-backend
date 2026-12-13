@@ -24,6 +24,11 @@ import { ContactsService } from '@/auth/contacts/service';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
 import { createLocation } from '@/shared/utils';
 
+// A value that is set and not empty.
+function isFilled(value: string | null | undefined): value is string {
+  return value != null && value !== '';
+}
+
 @Injectable()
 export class ContactAddressesService {
   constructor(
@@ -48,22 +53,32 @@ export class ContactAddressesService {
     fields: ResumeAddressFieldsDto,
   ): Promise<void> {
     if (
-      !fields.city &&
-      !fields.state &&
-      !fields.country &&
-      !fields.postalCode
+      !isFilled(fields.city) &&
+      !isFilled(fields.state) &&
+      !isFilled(fields.country) &&
+      !isFilled(fields.postalCode)
     ) {
       return;
     }
 
     const address =
       await this.contactAddressRepository.findOneForContact(contactId);
-    if (!address) return;
+    if (address == null) {
+      return;
+    }
 
-    if (fields.city) address.city = fields.city;
-    if (fields.state) address.state = fields.state;
-    if (fields.country) address.country = fields.country;
-    if (fields.postalCode) address.zipCode = fields.postalCode;
+    if (isFilled(fields.city)) {
+      address.city = fields.city;
+    }
+    if (isFilled(fields.state)) {
+      address.state = fields.state;
+    }
+    if (isFilled(fields.country)) {
+      address.country = fields.country;
+    }
+    if (isFilled(fields.postalCode)) {
+      address.zipCode = fields.postalCode;
+    }
 
     await this.contactAddressRepository.save(address);
   }
@@ -78,7 +93,7 @@ export class ContactAddressesService {
     const address =
       await this.contactAddressRepository.findById(contactAddressId);
 
-    if (!address) {
+    if (address == null) {
       throw new NotFoundException('Contact address not found');
     }
 
@@ -89,15 +104,24 @@ export class ContactAddressesService {
     const { latitude, longitude, ...addressDto } = dto;
 
     await this.contactsService.findOneById(dto.contactId);
-    await this.checkExistingAddress({
-      contactId: dto.contactId,
-      label: dto.label,
-    });
 
-    return this.contactAddressRepository.create({
-      ...addressDto,
-      location: createLocation(latitude, longitude),
-    });
+    // The label is checked under the contact's lock, so of two requests
+    // adding the same label the second sees the first's row and gets a 409.
+    return this.contactAddressRepository.withLockedContact(
+      dto.contactId,
+      async (manager) => {
+        await this.checkExistingAddress(
+          { contactId: dto.contactId, label: dto.label },
+          undefined,
+          manager,
+        );
+
+        return this.contactAddressRepository.create(
+          { ...addressDto, location: createLocation(latitude, longitude) },
+          manager,
+        );
+      },
+    );
   }
 
   // The location only changes when both coordinates are sent, so omitting
@@ -107,7 +131,7 @@ export class ContactAddressesService {
 
     const address = await this.findById(contactAddressId);
 
-    if (dto.label && dto.label !== address.label) {
+    if (isFilled(dto.label) && dto.label !== address.label) {
       await this.checkExistingAddress(
         { contactId: address.contactId, label: dto.label },
         contactAddressId,
@@ -118,7 +142,7 @@ export class ContactAddressesService {
 
     return this.contactAddressRepository.update(address, {
       ...addressDto,
-      ...(location && { location }),
+      ...(location !== null && { location }),
     });
   }
 
@@ -133,15 +157,36 @@ export class ContactAddressesService {
     const labels: string[] = [];
 
     for (const address of addresses) {
-      if (address.contactAddressId) addressIds.push(address.contactAddressId);
+      if (isFilled(address.contactAddressId)) {
+        addressIds.push(address.contactAddressId);
+      }
       labels.push(address.label);
     }
 
     this.checkDuplicateLabels(labels);
 
+    // Every read the writes depend on runs after the contact lock, in the
+    // same transaction (see withLockedContact).
+    await this.contactAddressRepository.withLockedContact(
+      contactId,
+      (manager) =>
+        this.writeAddresses(contactId, addresses, addressIds, labels, manager),
+    );
+
+    return this.contactAddressRepository.findAllForContact(contactId);
+  }
+
+  private async writeAddresses(
+    contactId: string,
+    addresses: UpsertManyContactAddressesDto['addresses'],
+    addressIds: string[],
+    labels: string[],
+    manager: EntityManager,
+  ) {
     const existingAddresses = await this.findAddressesForContact(
       contactId,
       addressIds,
+      manager,
     );
     const existingAddressesById = new Map(
       existingAddresses.map((address) => [address.contactAddressId, address]),
@@ -151,6 +196,7 @@ export class ContactAddressesService {
       await this.contactAddressRepository.findByLabelsForContact(
         contactId,
         labels,
+        manager,
       );
     const labelHoldersByLabel = new Map(
       labelHolders.map((address) => [address.label, address]),
@@ -163,9 +209,10 @@ export class ContactAddressesService {
         const location = createLocation(latitude, longitude);
         const labelHolder = labelHoldersByLabel.get(address.label);
         const isLabelTakenByOtherRow =
-          labelHolder && labelHolder.contactAddressId !== contactAddressId;
+          labelHolder !== undefined &&
+          labelHolder.contactAddressId !== contactAddressId;
 
-        if (contactAddressId) {
+        if (isFilled(contactAddressId)) {
           if (isLabelTakenByOtherRow) {
             throw new ConflictException(
               `Address label "${address.label}" is already used by another address of this contact`,
@@ -174,11 +221,11 @@ export class ContactAddressesService {
 
           return this.contactAddressRepository.assign(
             existingAddressesById.get(contactAddressId) as ContactAddressEntity,
-            { ...address, ...(location && { location }) },
+            { ...address, ...(location !== null && { location }) },
           );
         }
 
-        if (!labelHolder) {
+        if (labelHolder === undefined) {
           return this.contactAddressRepository.build({
             ...address,
             contactId,
@@ -186,7 +233,7 @@ export class ContactAddressesService {
           });
         }
 
-        if (!labelHolder.deletedAt) {
+        if (labelHolder.deletedAt === null) {
           throw new ConflictException(
             `Address label "${address.label}" is already used by another address of this contact`,
           );
@@ -197,14 +244,12 @@ export class ContactAddressesService {
 
         return this.contactAddressRepository.assign(labelHolder, {
           ...address,
-          ...(location && { location }),
+          ...(location !== null && { location }),
         });
       },
     );
 
-    await this.contactAddressRepository.saveMany(entities, restoreIds);
-
-    return this.contactAddressRepository.findAllForContact(contactId);
+    await this.contactAddressRepository.saveMany(entities, restoreIds, manager);
   }
 
   async deleteManyForContact({
@@ -231,7 +276,9 @@ export class ContactAddressesService {
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
     const skipped: ImportSkippedRow[] = [];
-    if (rows.length === 0) return { created: 0, skipped };
+    if (rows.length === 0) {
+      return { created: 0, skipped };
+    }
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -261,12 +308,12 @@ export class ContactAddressesService {
           index,
           message: `An earlier row already adds the address label "${row.label}" for this contact.`,
         });
-      } else if (existingAddress?.deletedAt) {
+      } else if (existingAddress?.deletedAt != null) {
         skipped.push({
           index,
           message: `A deleted address with the label "${row.label}" exists for this contact.`,
         });
-      } else if (existingAddress) {
+      } else if (existingAddress !== undefined) {
         skipped.push({
           index,
           message: `An address with the label "${row.label}" already exists for this contact.`,
@@ -298,19 +345,26 @@ export class ContactAddressesService {
       (label, index) => labels.indexOf(label) !== index,
     );
 
-    if (duplicates.length) {
+    if (duplicates.length > 0) {
       throw new BadRequestException(
         `Duplicate address labels in request: ${[...new Set(duplicates)].join(', ')}`,
       );
     }
   }
 
-  async findAddressesForContact(contactId: string, addressIds: string[]) {
-    if (addressIds.length === 0) return [];
+  async findAddressesForContact(
+    contactId: string,
+    addressIds: string[],
+    manager?: EntityManager,
+  ) {
+    if (addressIds.length === 0) {
+      return [];
+    }
 
     const addresses = await this.contactAddressRepository.findManyForContact(
       contactId,
       addressIds,
+      manager,
     );
 
     if (addresses.length !== new Set(addressIds).size) {
@@ -322,12 +376,22 @@ export class ContactAddressesService {
     return addresses;
   }
 
-  async checkExistingAddress(dto: ContactAddressFindOne, ignoreId?: string) {
-    const address = await this.contactAddressRepository.findOne(dto, ignoreId);
+  async checkExistingAddress(
+    dto: ContactAddressFindOne,
+    ignoreId?: string,
+    manager?: EntityManager,
+  ) {
+    const address = await this.contactAddressRepository.findOne(
+      dto,
+      ignoreId,
+      manager,
+    );
 
-    if (!address) return;
+    if (address == null) {
+      return;
+    }
 
-    if (address.deletedAt) {
+    if (address.deletedAt !== null) {
       throw new ConflictException(
         'A deleted address with same label exists for this contact',
       );

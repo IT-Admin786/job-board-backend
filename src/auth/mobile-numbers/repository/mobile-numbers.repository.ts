@@ -349,10 +349,10 @@ export class MobileNumberRepository {
   // Locks the contacts' rows, in a fixed order so two transactions locking
   // the same contacts can't deadlock. Every write to a contact's mobile
   // numbers takes its lock first, so they run one after another. Returns the
-  // contacts found.
+  // contacts found, soft-deleted ones included with their deletedAt.
   lockContacts(contactIds: string[], manager: EntityManager) {
     return manager.find(ContactEntity, {
-      select: { contactId: true },
+      select: { contactId: true, deletedAt: true },
       where: { contactId: In([...new Set(contactIds)]) },
       order: { contactId: 'ASC' },
       lock: { mode: 'pessimistic_write' },

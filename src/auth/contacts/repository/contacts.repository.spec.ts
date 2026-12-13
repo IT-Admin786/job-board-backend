@@ -22,12 +22,58 @@ describe('ContactRepository', () => {
   });
 
   describe('updateWithoutRefresh', () => {
+    // The contact-lock query, read with the mobiles it is about to replace.
+    const lockedRead = (current: object | null) => {
+      const query: Record<string, jest.Mock> = {};
+      for (const method of ['where', 'setLock', 'leftJoinAndSelect']) {
+        query[method] = jest.fn(() => query);
+      }
+      query.getOne = jest.fn(() => Promise.resolve(current));
+      transactionManager.getRepository.mockReturnValue({
+        createQueryBuilder: () => query,
+      } as never);
+      return query;
+    };
+
+    it('locks only the contact row and reads its mobiles in the same query', async () => {
+      const query = lockedRead({ ...contact, mobiles: [] });
+
+      await contactRepository.updateWithoutRefresh(
+        contact,
+        {},
+        { mobiles: ['4155550199'] },
+      );
+
+      expect(query.setLock).toHaveBeenCalledWith(
+        'pessimistic_write',
+        undefined,
+        ['contact'],
+      );
+      expect(query.leftJoinAndSelect).toHaveBeenCalledWith(
+        'contact.mobiles',
+        'mobile',
+      );
+      expect(query.getOne).toHaveBeenCalledTimes(1);
+      expect(transactionManager.find).not.toHaveBeenCalled();
+    });
+
+    it('joins no collection when none is replaced', async () => {
+      const query = lockedRead(contact);
+
+      await contactRepository.updateWithoutRefresh(contact, {
+        firstName: 'Jo',
+      });
+
+      expect(query.leftJoinAndSelect).not.toHaveBeenCalled();
+    });
     it('replaces every mobile, an alternate one included, with the one sent', async () => {
-      transactionManager.findOne.mockResolvedValue(contact);
-      transactionManager.find.mockResolvedValue([
-        { mobileId: 'primary', mobile: '4155550101' },
-        { mobileId: 'alternate', mobile: '4155550102' },
-      ] as MobileNumberEntity[]);
+      lockedRead({
+        ...contact,
+        mobiles: [
+          { mobileId: 'primary', mobile: '4155550101' },
+          { mobileId: 'alternate', mobile: '4155550102' },
+        ] as MobileNumberEntity[],
+      });
       const onRemoveEmailsAndMobiles = jest.fn();
       const onCreateEmailsAndMobiles = jest.fn();
 
@@ -50,10 +96,12 @@ describe('ContactRepository', () => {
     });
 
     it('starts adding mobiles only after the old ones are removed', async () => {
-      transactionManager.findOne.mockResolvedValue(contact);
-      transactionManager.find.mockResolvedValue([
-        { mobileId: 'old', mobile: '4155550101' },
-      ] as MobileNumberEntity[]);
+      lockedRead({
+        ...contact,
+        mobiles: [
+          { mobileId: 'old', mobile: '4155550101' },
+        ] as MobileNumberEntity[],
+      });
       let finishRemoval!: () => void;
       const onRemoveEmailsAndMobiles = jest.fn(
         () => new Promise<void>((resolve) => (finishRemoval = resolve)),
@@ -79,7 +127,7 @@ describe('ContactRepository', () => {
     });
 
     it('commits only after onUpdated resolves, passing it the transaction manager', async () => {
-      transactionManager.findOne.mockResolvedValue(contact);
+      lockedRead(contact);
       let finishCallback!: () => void;
       const onUpdated = jest.fn(
         () => new Promise<void>((resolve) => (finishCallback = resolve)),
@@ -100,7 +148,7 @@ describe('ContactRepository', () => {
     });
 
     it('rejects the update when onUpdated rejects', async () => {
-      transactionManager.findOne.mockResolvedValue(contact);
+      lockedRead(contact);
 
       await expect(
         contactRepository.updateWithoutRefresh(
@@ -113,12 +161,51 @@ describe('ContactRepository', () => {
     });
 
     it('rejects a contact deleted before it was locked', async () => {
-      transactionManager.findOne.mockResolvedValue(null);
+      lockedRead(null);
 
       await expect(
         contactRepository.updateWithoutRefresh(contact, { firstName: 'Jo' }),
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(transactionManager.update).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('setDeactivatedAt', () => {
+    it('locks the contact, then writes only deactivatedAt', async () => {
+      transactionManager.findOne.mockResolvedValue(contact);
+      const at = new Date();
+
+      await expect(
+        contactRepository.setDeactivatedAt('contact-1', at),
+      ).resolves.toBe(true);
+      expect(transactionManager.findOne).toHaveBeenCalledWith(
+        ContactEntity,
+        expect.objectContaining({ lock: { mode: 'pessimistic_write' } }),
+      );
+      expect(transactionManager.update).toHaveBeenCalledWith(
+        ContactEntity,
+        { contactId: 'contact-1' },
+        { deactivatedAt: at },
+      );
+      expect(transactionManager.save).not.toHaveBeenCalled();
+    });
+
+    it('writes nothing for a missing contact', async () => {
+      transactionManager.findOne.mockResolvedValue(null);
+
+      await expect(
+        contactRepository.setDeactivatedAt('gone', null),
+      ).resolves.toBe(false);
+      expect(transactionManager.update).not.toHaveBeenCalled();
+    });
+
+    it('rejects, rolling back, when the write fails', async () => {
+      transactionManager.findOne.mockResolvedValue(contact);
+      transactionManager.update.mockRejectedValue(new Error('write failed'));
+
+      await expect(
+        contactRepository.setDeactivatedAt('contact-1', null),
+      ).rejects.toThrow('write failed');
     });
   });
 

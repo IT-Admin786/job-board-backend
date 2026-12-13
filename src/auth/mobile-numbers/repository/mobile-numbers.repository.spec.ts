@@ -1,4 +1,6 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
+import { Test, TestingModule } from '@nestjs/testing';
+import { getRepositoryToken } from '@nestjs/typeorm';
 import { EntityManager, In, Not, Repository } from 'typeorm';
 
 import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
@@ -10,15 +12,27 @@ describe('MobileNumberRepository', () => {
   let manager: DeepMocked<EntityManager>;
   let transactionRepository: DeepMocked<Repository<MobileNumberEntity>>;
   let repository: MobileNumberRepository;
+  let module: TestingModule;
 
-  beforeEach(() => {
+  beforeEach(async () => {
     manager = createMock<EntityManager>();
     transactionRepository = createMock<Repository<MobileNumberEntity>>();
     manager.getRepository.mockReturnValue(transactionRepository);
-    repository = new MobileNumberRepository(
-      createMock<Repository<MobileNumberEntity>>(),
-    );
+
+    module = await Test.createTestingModule({
+      providers: [
+        MobileNumberRepository,
+        {
+          provide: getRepositoryToken(MobileNumberEntity, 'postgres'),
+          useValue: createMock<Repository<MobileNumberEntity>>(),
+        },
+      ],
+    }).compile();
+
+    repository = module.get(MobileNumberRepository);
   });
+
+  afterEach(() => module.close());
 
   describe('deleteMany', () => {
     it("deletes only the owner's rows when an owner is given", async () => {

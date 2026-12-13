@@ -49,8 +49,13 @@ export class ContactAddressRepository {
 
   // Includes soft-deleted rows: the (contact_id, label) unique index isn't
   // partial, so a deleted address still holds its label.
-  async findOne(dto: ContactAddressFindOne, ignoreId?: string) {
-    const queryBuilder = this.repository
+  async findOne(
+    dto: ContactAddressFindOne,
+    ignoreId?: string,
+    manager: EntityManager = this.repository.manager,
+  ) {
+    const queryBuilder = manager
+      .getRepository(ContactAddressEntity)
       .createQueryBuilder('contactAddress')
       .withDeleted()
       .addSelect('contactAddress.deletedAt')
@@ -79,16 +84,25 @@ export class ContactAddressRepository {
     });
   }
 
-  findManyForContact(contactId: string, contactAddressIds: string[]) {
-    return this.repository.find({
+  findManyForContact(
+    contactId: string,
+    contactAddressIds: string[],
+    manager: EntityManager = this.repository.manager,
+  ) {
+    return manager.getRepository(ContactAddressEntity).find({
       where: { contactId, contactAddressId: In(contactAddressIds) },
     });
   }
 
   // Includes soft-deleted rows: the (contact_id, label) unique index isn't
   // partial, so a deleted address still holds its label.
-  findByLabelsForContact(contactId: string, labels: string[]) {
-    return this.repository
+  findByLabelsForContact(
+    contactId: string,
+    labels: string[],
+    manager: EntityManager = this.repository.manager,
+  ) {
+    return manager
+      .getRepository(ContactAddressEntity)
       .createQueryBuilder('contactAddress')
       .withDeleted()
       .addSelect('contactAddress.deletedAt')
@@ -105,18 +119,34 @@ export class ContactAddressRepository {
     return this.repository.merge(address, dto);
   }
 
-  // Restores the given soft-deleted rows and saves every address in one
-  // transaction.
-  saveMany(addresses: ContactAddressEntity[], restoreIds: string[] = []) {
+  // Runs work in one transaction that first locks the contact row, as the
+  // candidate profile update does before writing its Home address: contact
+  // first, addresses second, so the two can't deadlock.
+  withLockedContact<T>(
+    contactId: string,
+    work: (manager: EntityManager) => Promise<T>,
+  ) {
     return this.repository.manager.transaction(async (manager) => {
-      const repository = manager.getRepository(ContactAddressEntity);
+      await this.lockContact(contactId, manager);
 
-      if (restoreIds.length > 0) {
-        await repository.restore({ contactAddressId: In(restoreIds) });
-      }
-
-      return repository.save(addresses);
+      return work(manager);
     });
+  }
+
+  // Restores the given soft-deleted rows and saves every address, in the
+  // caller's transaction.
+  async saveMany(
+    addresses: ContactAddressEntity[],
+    restoreIds: string[],
+    manager: EntityManager,
+  ) {
+    const repository = manager.getRepository(ContactAddressEntity);
+
+    if (restoreIds.length > 0) {
+      await repository.restore({ contactAddressId: In(restoreIds) });
+    }
+
+    return repository.save(addresses);
   }
 
   deleteMany(contactAddressIds: string[]) {
@@ -125,18 +155,19 @@ export class ContactAddressRepository {
     });
   }
 
-  // Locks the contact first, as the candidate profile update does before
-  // writing its Home address, so the two can't deadlock on the insert.
-  async create(dto: ContactAddressCreate) {
-    return this.repository.manager.transaction(async (manager) => {
-      await manager.findOne(ContactEntity, {
-        select: { contactId: true },
-        where: { contactId: dto.contactId },
-        lock: { mode: 'pessimistic_write' },
-      });
+  // In the caller's transaction, which holds the contact's lock (see
+  // withLockedContact()).
+  create(dto: ContactAddressCreate, manager: EntityManager) {
+    const repository = manager.getRepository(ContactAddressEntity);
 
-      const repository = manager.getRepository(ContactAddressEntity);
-      return repository.save(repository.create(dto));
+    return repository.save(repository.create(dto));
+  }
+
+  private lockContact(contactId: string, manager: EntityManager) {
+    return manager.findOne(ContactEntity, {
+      select: { contactId: true },
+      where: { contactId },
+      lock: { mode: 'pessimistic_write' },
     });
   }
 

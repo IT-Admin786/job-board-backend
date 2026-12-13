@@ -32,8 +32,6 @@ import {
   ContactUpdate,
   ContactUpdateOptions,
 } from '@/auth/contacts/type';
-import { EmailEntity } from '@/auth/emails/entity';
-import { MobileNumberEntity } from '@/auth/mobile-numbers/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum } from '@/shared/types';
@@ -331,38 +329,36 @@ export class ContactRepository {
         .addSelect([`${alias}.createdAt`, `${alias}.updatedAt`])
         .where(`${alias}.contactId = :contactId`, { contactId });
 
-    const [
-      addresses,
-      employmentHistories,
-      educations,
-      documents,
-      languages,
-      references,
-      certifications,
-    ] = await Promise.all([
-      collection(ContactAddressEntity, 'address')
-        .orderBy('address.createdAt', 'DESC')
-        .getMany(),
-      collection(ContactEmploymentHistoryEntity, 'employment')
-        .orderBy('employment.fromDate', 'DESC')
-        .getMany(),
-      collection(ContactEducationEntity, 'education')
-        .orderBy('education.graduationDate', 'DESC', 'NULLS FIRST')
-        .getMany(),
-      collection(ContactDocumentEntity, 'document')
-        .orderBy('document.type', 'ASC')
-        .addOrderBy('document.createdAt', 'DESC')
-        .getMany(),
-      collection(ContactLanguageEntity, 'language')
-        .orderBy('language.createdAt', 'DESC')
-        .getMany(),
-      collection(ContactReferenceEntity, 'reference')
-        .orderBy('reference.createdAt', 'DESC')
-        .getMany(),
-      collection(ContactCertificationEntity, 'certification')
-        .orderBy('certification.createdAt', 'DESC')
-        .getMany(),
-    ]);
+    // One after another: a transaction has one connection, which runs one
+    // query at a time anyway (pg deprecates queueing them in parallel).
+    const addresses = await collection(ContactAddressEntity, 'address')
+      .orderBy('address.createdAt', 'DESC')
+      .getMany();
+    const employmentHistories = await collection(
+      ContactEmploymentHistoryEntity,
+      'employment',
+    )
+      .orderBy('employment.fromDate', 'DESC')
+      .getMany();
+    const educations = await collection(ContactEducationEntity, 'education')
+      .orderBy('education.graduationDate', 'DESC', 'NULLS FIRST')
+      .getMany();
+    const documents = await collection(ContactDocumentEntity, 'document')
+      .orderBy('document.type', 'ASC')
+      .addOrderBy('document.createdAt', 'DESC')
+      .getMany();
+    const languages = await collection(ContactLanguageEntity, 'language')
+      .orderBy('language.createdAt', 'DESC')
+      .getMany();
+    const references = await collection(ContactReferenceEntity, 'reference')
+      .orderBy('reference.createdAt', 'DESC')
+      .getMany();
+    const certifications = await collection(
+      ContactCertificationEntity,
+      'certification',
+    )
+      .orderBy('certification.createdAt', 'DESC')
+      .getMany();
 
     return Object.assign(contact, {
       addresses,
@@ -506,23 +502,17 @@ export class ContactRepository {
     await this.repository.manager.transaction(async (manager) => {
       // Concurrent updates of the same contact run one after another, and
       // see the contact as the previous one left it.
-      const current = await manager.findOne(ContactEntity, {
-        where: { contactId },
-        lock: { mode: 'pessimistic_write' },
-      });
+      const current = await this.lockWithEmailsAndMobiles(
+        manager,
+        contactId,
+        emailsAndMobiles,
+      );
 
       // Deleted since it was read.
       if (current === null) {
         throw new NotFoundException('Contact not found');
       }
       await options.onLocked?.(current, manager);
-
-      const { contactEmails, contactMobiles } =
-        await this.findCurrentEmailsAndMobiles(
-          manager,
-          contactId,
-          emailsAndMobiles,
-        );
 
       // Only the changed fields are written, so values loaded earlier can't
       // overwrite a concurrent change (and a loaded role relation can't win
@@ -537,19 +527,9 @@ export class ContactRepository {
         await manager.update(ContactEntity, { contactId }, fields);
       }
 
-      const emailChanges = this.diffValues(
-        contactEmails.map(({ emailId, email }) => ({
-          id: emailId,
-          value: email,
-        })),
-        emailsAndMobiles.emails ?? [],
-      );
-      const mobileChanges = this.diffValues(
-        contactMobiles.map(({ mobileId, mobile }) => ({
-          id: mobileId,
-          value: mobile,
-        })),
-        emailsAndMobiles.mobiles ?? [],
+      const { emailChanges, mobileChanges } = this.diffEmailsAndMobiles(
+        current,
+        emailsAndMobiles,
       );
 
       const hasRemovals =
@@ -579,14 +559,25 @@ export class ContactRepository {
     });
   }
 
-  async deactivate(contact: ContactEntity) {
-    contact.deactivatedAt = new Date();
-    return this.repository.save(contact);
-  }
+  // Sets only deactivatedAt, under the contact's lock as every other contact
+  // update takes it, so a concurrent update is neither overwritten nor
+  // interleaved. False when the contact doesn't exist.
+  setDeactivatedAt(contactId: string, deactivatedAt: Date | null) {
+    return this.repository.manager.transaction(async (manager) => {
+      const current = await manager.findOne(ContactEntity, {
+        select: { contactId: true },
+        where: { contactId },
+        lock: { mode: 'pessimistic_write' },
+      });
 
-  async activate(contact: ContactEntity) {
-    contact.deactivatedAt = null;
-    return this.repository.save(contact);
+      if (current === null) {
+        return false;
+      }
+
+      await manager.update(ContactEntity, { contactId }, { deactivatedAt });
+
+      return true;
+    });
   }
 
   async delete(id: string) {
@@ -680,21 +671,53 @@ export class ContactRepository {
   // Read inside update()'s transaction, not taken from the contact passed in,
   // so the diff is made against the emails/mobiles saved now. Only the lists
   // being replaced are read.
-  private async findCurrentEmailsAndMobiles(
+  // Locks the contact's row and, in the same query, reads the active emails
+  // and mobiles about to be replaced. Only the contact row is locked
+  // (FOR UPDATE OF contact): every write to its emails and mobiles takes
+  // this lock first.
+  private lockWithEmailsAndMobiles(
     manager: EntityManager,
     contactId: string,
     { emails, mobiles }: ContactEmailsAndMobiles,
   ) {
-    const contactEmails =
-      (emails?.length ?? 0) > 0
-        ? await manager.find(EmailEntity, { where: { contactId } })
-        : [];
-    const contactMobiles =
-      (mobiles?.length ?? 0) > 0
-        ? await manager.find(MobileNumberEntity, { where: { contactId } })
-        : [];
+    const query = manager
+      .getRepository(ContactEntity)
+      .createQueryBuilder('contact')
+      .where('contact.contactId = :contactId', { contactId })
+      .setLock('pessimistic_write', undefined, ['contact']);
 
-    return { contactEmails, contactMobiles };
+    if ((emails?.length ?? 0) > 0) {
+      query.leftJoinAndSelect('contact.emails', 'email');
+    }
+    if ((mobiles?.length ?? 0) > 0) {
+      query.leftJoinAndSelect('contact.mobiles', 'mobile');
+    }
+
+    return query.getOne();
+  }
+
+  // What changes in the locked contact's emails and mobiles (see
+  // diffValues()).
+  private diffEmailsAndMobiles(
+    { emails, mobiles }: ContactEntity,
+    wanted: ContactEmailsAndMobiles,
+  ) {
+    return {
+      emailChanges: this.diffValues(
+        (emails ?? []).map(({ emailId, email }) => ({
+          id: emailId,
+          value: email,
+        })),
+        wanted.emails ?? [],
+      ),
+      mobileChanges: this.diffValues(
+        (mobiles ?? []).map(({ mobileId, mobile }) => ({
+          id: mobileId,
+          value: mobile,
+        })),
+        wanted.mobiles ?? [],
+      ),
+    };
   }
 
   // Compares a contact's current emails/mobiles with the wanted list. An

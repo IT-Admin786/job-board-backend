@@ -364,14 +364,26 @@ export class ContactsService {
     });
   }
 
-  async deactivate(id: string): Promise<ContactEntity> {
-    const contact = await this.findOneById(id);
-    return this.contactRepository.deactivate(contact);
+  deactivate(id: string): Promise<ContactEntity> {
+    return this.setDeactivatedAt(id, new Date());
   }
 
-  async activate(id: string): Promise<ContactEntity> {
-    const contact = await this.findOneById(id);
-    return this.contactRepository.activate(contact);
+  activate(id: string): Promise<ContactEntity> {
+    return this.setDeactivatedAt(id, null);
+  }
+
+  // Returns the contact as findOneById() does, read after the change.
+  private async setDeactivatedAt(id: string, deactivatedAt: Date | null) {
+    const updated = await this.contactRepository.setDeactivatedAt(
+      id,
+      deactivatedAt,
+    );
+
+    if (!updated) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return this.findOneById(id);
   }
 
   async remove(id: string) {

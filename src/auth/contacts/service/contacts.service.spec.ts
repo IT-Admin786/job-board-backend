@@ -69,6 +69,34 @@ describe('ContactsService', () => {
     expect(service).toBeDefined();
   });
 
+  describe.each([
+    ['deactivate', expect.any(Date)],
+    ['activate', null],
+  ] as const)('%s', (method, deactivatedAt) => {
+    it('sets only deactivatedAt under the lock, then returns the contact read fresh', async () => {
+      const fresh = { contactId: 'contact-1', firstName: 'Renamed' };
+      repository.setDeactivatedAt.mockResolvedValue(true);
+      repository.findOneById.mockResolvedValue(fresh as ContactEntity);
+
+      await expect(service[method]('contact-1')).resolves.toBe(fresh);
+      expect(repository.setDeactivatedAt).toHaveBeenCalledWith(
+        'contact-1',
+        deactivatedAt,
+      );
+      expect(
+        repository.setDeactivatedAt.mock.invocationCallOrder[0],
+      ).toBeLessThan(repository.findOneById.mock.invocationCallOrder[0]);
+    });
+
+    it('is a 404 for a missing contact', async () => {
+      repository.setDeactivatedAt.mockResolvedValue(false);
+
+      await expect(service[method]('gone')).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
   describe('Do Not Disturb', () => {
     const dndAt = new Date('2026-10-01T00:00:00.000Z');
 
