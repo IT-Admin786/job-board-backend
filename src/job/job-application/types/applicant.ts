@@ -4,3 +4,18 @@ export enum ApplicantSortByEnum {
   EXPERIENCE = 'experience',
   CURRENT_STAGE = 'current_stage',
 }
+
+export interface ApplicantNavigation {
+  previousJobApplicationId: string | null;
+  nextJobApplicationId: string | null;
+  position: number | null;
+  total: number;
+}
+
+// Raw row of the navigation window query; Postgres bigints come as strings.
+export interface ApplicantNavigationRow {
+  previousId: string | null;
+  nextId: string | null;
+  position: string;
+  total: string;
+}
