@@ -272,7 +272,7 @@ export function getDistanceSelect<Entity extends ObjectLiteral>(
 }
 
 // False for null, undefined and ''.
-function hasValue(value: string | null | undefined): value is string {
+export function hasValue(value: string | null | undefined): value is string {
   return value != null && value !== '';
 }
 

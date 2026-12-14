@@ -32,7 +32,7 @@ import {
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { createLocation, paginate } from '@/shared/utils';
+import { createLocation, hasValue, paginate } from '@/shared/utils';
 
 @Injectable()
 export class JobApplicationRepository {
@@ -61,32 +61,32 @@ export class JobApplicationRepository {
   async findOne(input: FindOneJobApplication) {
     const queryBuilder = this.repository.createQueryBuilder('jobApplication');
 
-    if (input.ignoreId) {
+    if (hasValue(input.ignoreId)) {
       queryBuilder.andWhere('jobApplication.jobApplicationId != :ignoreId', {
         ignoreId: input.ignoreId,
       });
     }
 
-    if (input.jobApplicationId) {
+    if (hasValue(input.jobApplicationId)) {
       queryBuilder.andWhere(
         'jobApplication.jobApplicationId = :jobApplicationId',
         { jobApplicationId: input.jobApplicationId },
       );
     }
 
-    if (input.jobId) {
+    if (hasValue(input.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: input.jobId,
       });
     }
 
-    if (input.email) {
+    if (hasValue(input.email)) {
       queryBuilder.andWhere('jobApplication.email = :email', {
         email: input.email,
       });
     }
 
-    if (input.primaryMobile) {
+    if (hasValue(input.primaryMobile)) {
       queryBuilder.andWhere('jobApplication.primaryMobile = :primaryMobile', {
         primaryMobile: input.primaryMobile,
       });
@@ -96,7 +96,7 @@ export class JobApplicationRepository {
   }
 
   async findConflicting(input: JobApplicationConflictInput) {
-    if (!input.email && !input.primaryMobile) {
+    if (!hasValue(input.email) && !hasValue(input.primaryMobile)) {
       return null;
     }
 
@@ -104,7 +104,7 @@ export class JobApplicationRepository {
       .createQueryBuilder('jobApplication')
       .where('jobApplication.jobId = :jobId', { jobId: input.jobId });
 
-    if (input.ignoreId) {
+    if (hasValue(input.ignoreId)) {
       queryBuilder.andWhere('jobApplication.jobApplicationId != :ignoreId', {
         ignoreId: input.ignoreId,
       });
@@ -112,11 +112,11 @@ export class JobApplicationRepository {
 
     queryBuilder.andWhere(
       new Brackets((qb) => {
-        if (input.email) {
+        if (hasValue(input.email)) {
           qb.orWhere('jobApplication.email = :email', { email: input.email });
         }
 
-        if (input.primaryMobile) {
+        if (hasValue(input.primaryMobile)) {
           qb.orWhere('jobApplication.primaryMobile = :primaryMobile', {
             primaryMobile: input.primaryMobile,
           });
@@ -141,20 +141,20 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.search) {
+    if (hasValue(dto.search)) {
       queryBuilder.andWhere(
         `CONCAT_WS(' ', jobApplication.firstName, jobApplication.middleName, jobApplication.lastName) ILIKE :search`,
         { search: `%${dto.search}%` },
       );
     }
 
-    if (dto.jobId) {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
     }
 
-    if (dto.status) {
+    if (hasValue(dto.status)) {
       queryBuilder.andWhere('jobApplication.status = :status', {
         status: dto.status,
       });
@@ -207,7 +207,7 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.search) {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -220,19 +220,19 @@ export class JobApplicationRepository {
       );
     }
 
-    if (dto.jobId) {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
     }
 
-    if (dto.stage) {
+    if (hasValue(dto.stage)) {
       queryBuilder.andWhere('jobApplication.status = :stage', {
         stage: dto.stage,
       });
     }
 
-    if (dto.location) {
+    if (hasValue(dto.location)) {
       const location = `%${dto.location}%`;
 
       queryBuilder.andWhere(
@@ -245,14 +245,14 @@ export class JobApplicationRepository {
     }
 
     // Whole days: dateTo includes every application made on that day.
-    if (dto.dateFrom) {
+    if (hasValue(dto.dateFrom)) {
       queryBuilder.andWhere(
         'jobApplication.appliedAt >= CAST(:dateFrom AS date)',
         { dateFrom: dto.dateFrom },
       );
     }
 
-    if (dto.dateTo) {
+    if (hasValue(dto.dateTo)) {
       queryBuilder.andWhere(
         'jobApplication.appliedAt < CAST(:dateTo AS date) + 1',
         { dateTo: dto.dateTo },
@@ -308,7 +308,7 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.search) {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -321,7 +321,7 @@ export class JobApplicationRepository {
       );
     }
 
-    if (dto.jobId) {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
@@ -357,13 +357,13 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.status) {
+    if (hasValue(dto.status)) {
       queryBuilder.andWhere('jobApplication.status = :status', {
         status: dto.status,
       });
     }
 
-    if (dto.search) {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -473,7 +473,7 @@ export class JobApplicationRepository {
   async findAll(dto: FindJobApplicationDto) {
     const queryBuilder = this.repository.createQueryBuilder('jobApplication');
 
-    if (dto.search) {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -489,19 +489,19 @@ export class JobApplicationRepository {
       );
     }
 
-    if (dto.jobId) {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
     }
 
-    if (dto.contactId) {
+    if (hasValue(dto.contactId)) {
       queryBuilder.andWhere('jobApplication.contactId = :contactId', {
         contactId: dto.contactId,
       });
     }
 
-    if (dto.status) {
+    if (hasValue(dto.status)) {
       queryBuilder.andWhere('jobApplication.status = :status', {
         status: dto.status,
       });
@@ -561,7 +561,7 @@ export class JobApplicationRepository {
       },
     });
 
-    if (!foundJobApplication) {
+    if (foundJobApplication == null) {
       return undefined;
     }
 
@@ -573,8 +573,8 @@ export class JobApplicationRepository {
     const addressRepository = this.repository.manager.getRepository(
       JobApplicationAddressEntity,
     );
-    if (address) {
-      if (jobApplication.address) {
+    if (address != null) {
+      if (jobApplication.address != null) {
         const { latitude, longitude, ...restOfAddress } = address;
 
         const location = createLocation(latitude, longitude);
@@ -687,6 +687,25 @@ export class JobApplicationRepository {
     return urls.filter((url) => !shared.has(url));
   }
 
+  // Soft deletes the application and its attachments, and returns the
+  // attachment URLs no other record still uses, for the caller to delete
+  // from storage.
+  async removeWithAttachments(jobApplicationId: string): Promise<string[]> {
+    return this.repository.manager.transaction(async (manager) => {
+      const attachments = await manager.find(JobAttachmentEntity, {
+        where: { jobApplicationId },
+      });
+
+      await manager.softDelete(JobAttachmentEntity, { jobApplicationId });
+      await manager.softDelete(JobApplicationEntity, { jobApplicationId });
+
+      return this.withoutSharedFiles(
+        manager,
+        attachments.map((attachment) => attachment.attachmentUrl),
+      );
+    });
+  }
+
   async runReplaceDuplicates(
     jobApplicationId: string,
     jobId: string,
@@ -736,7 +755,7 @@ export class JobApplicationRepository {
     manager: EntityManager,
     input: JobApplicationConflictInput,
   ): Promise<string[]> {
-    if (!input.email && !input.primaryMobile) {
+    if (!hasValue(input.email) && !hasValue(input.primaryMobile)) {
       return [];
     }
 
@@ -749,13 +768,13 @@ export class JobApplicationRepository {
       })
       .andWhere(
         new Brackets((qb) => {
-          if (input.email) {
+          if (hasValue(input.email)) {
             qb.orWhere('jobApplication.email = :email', {
               email: input.email,
             });
           }
 
-          if (input.primaryMobile) {
+          if (hasValue(input.primaryMobile)) {
             qb.orWhere('jobApplication.primaryMobile = :primaryMobile', {
               primaryMobile: input.primaryMobile,
             });

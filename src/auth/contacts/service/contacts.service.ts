@@ -141,6 +141,10 @@ export class ContactsService {
     return await this.contactRepository.findByEmail(email);
   }
 
+  async existsVerifiedAccountByEmail(email: string): Promise<boolean> {
+    return this.contactRepository.existsVerifiedAccountByEmail(email);
+  }
+
   async findOneByEmailForAuth(email: string): Promise<ContactEntity | null> {
     return this.contactRepository.findByEmailWithPassword(email);
   }

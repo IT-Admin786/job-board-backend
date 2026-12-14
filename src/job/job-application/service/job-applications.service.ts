@@ -7,10 +7,13 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
+import { ContactsService } from '@/auth/contacts/service';
+import { env } from '@/env';
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
@@ -24,8 +27,11 @@ import {
   FindCandidateApplicationsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
+  JobApplicationPublicResponse,
+  JobApplicationPublicSaveResponse,
   UpdateJobApplicationDto,
   UpdateJobApplicationStatusDto,
+  UpdatePublicJobApplicationDto,
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
@@ -35,8 +41,13 @@ import {
   CandidateApplicationStatusCounts,
   JobApplicationConflictInput,
   JobApplicationSubmission,
+  JobApplicationTokenPayload,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
+import {
+  getApplicationToken,
+  toJobApplicationPublicResponse,
+} from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
@@ -46,7 +57,7 @@ import { isEmployerJobOwner } from '@/job/jobs/utils';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
-import { capitalize } from '@/shared/utils';
+import { capitalize, hasValue } from '@/shared/utils';
 import { JobApplicationNotificationsService } from './job-application-notifications.service';
 
 @Injectable()
@@ -62,6 +73,8 @@ export class JobApplicationsService {
     private readonly jobApplicationActivitiesService: JobApplicationActivitiesService,
     private readonly jobApplicationNotificationsService: JobApplicationNotificationsService,
     private readonly contactDocumentsService: ContactDocumentsService,
+    private readonly contactsService: ContactsService,
+    private readonly jwtService: JwtService,
   ) {}
 
   /**
@@ -80,13 +93,23 @@ export class JobApplicationsService {
     });
   }
 
-  // contact is the logged-in candidate, or null/undefined for a guest.
+  async saveJobApplicationPublic(
+    dto: CreateJobApplicationDto,
+    resume?: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
+  ): Promise<JobApplicationPublicSaveResponse> {
+    await this.checkNotVerifiedAccountEmail(dto.email);
+    const application = await this.saveJobApplication(dto, resume, coverLetter);
+    const token = await getApplicationToken(this.jwtService, application);
+    return { application: toJobApplicationPublicResponse(application), token };
+  }
+
   async saveJobApplication(
     dto: CreateJobApplicationDto,
     resume?: Express.Multer.File,
     coverLetter?: Express.Multer.File,
     contact?: ContactEntity | null,
-  ) {
+  ): Promise<JobApplicationEntity> {
     const { useProfileResume, coverLetterDocumentId, ...applicationDto } = dto;
 
     await this.findJobOpenToApply(applicationDto.jobId);
@@ -103,7 +126,7 @@ export class JobApplicationsService {
       coverLetterDocumentId,
     });
 
-    if (!files.resume) {
+    if (files.resume == null) {
       throw new BadRequestException('Resume is required');
     }
 
@@ -127,13 +150,57 @@ export class JobApplicationsService {
     contact: ContactEntity,
   ) {
     const { useProfileResume, coverLetterDocumentId, ...applicationDto } = dto;
-    dto = applicationDto;
 
     const existing = await this.findOneOrFail(jobApplicationId);
 
     this.checkIsDraft(existing);
     this.assertOwner(existing, contact);
-    // Checked before any file is uploaded.
+
+    return this.applyUpdate(existing, applicationDto, () =>
+      this.resolveApplicationFiles(contact, {
+        resume,
+        coverLetter,
+        useProfileResume,
+        coverLetterDocumentId,
+      }),
+    );
+  }
+
+  // Guest edit of a draft, e.g. one created by POST /job-applications/resume.
+  // Takes only uploaded files; profile documents need login.
+  async updatePublicJobApplication(
+    jobApplicationId: string,
+    dto: UpdatePublicJobApplicationDto,
+    resume?: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
+  ): Promise<JobApplicationPublicResponse> {
+    const existing = await this.findOneOrFail(jobApplicationId);
+    const { token, ...restOfDto } = dto;
+    await this.verifyApplicationToken(existing, token);
+
+    this.checkIsDraft(existing);
+    await this.checkNotVerifiedAccountEmail(restOfDto.email ?? existing.email);
+
+    const application = await this.applyUpdate(existing, restOfDto, () =>
+      Promise.resolve({ resume, coverLetter }),
+    );
+
+    return toJobApplicationPublicResponse(application);
+  }
+
+  // Shared by the candidate and public updates, after the caller has checked
+  // the application is a draft it may change. Files are resolved only after
+  // the job and conflict checks, so nothing is uploaded for a rejected update.
+  private async applyUpdate(
+    existing: JobApplicationEntity,
+    dto: UpdateJobApplicationDto,
+    resolveFiles: () => Promise<{
+      resume?: ApplicationFile;
+      coverLetter?: ApplicationFile;
+    }>,
+  ) {
+    const { jobApplicationId } = existing;
+
     await this.findJobOpenToApply(existing.jobId);
 
     // The dto is partial, so check against the values the application will
@@ -145,12 +212,7 @@ export class JobApplicationsService {
       ignoreId: jobApplicationId,
     });
 
-    const files = await this.resolveApplicationFiles(contact, {
-      resume,
-      coverLetter,
-      useProfileResume,
-      coverLetterDocumentId,
-    });
+    const files = await resolveFiles();
 
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
@@ -160,7 +222,7 @@ export class JobApplicationsService {
       files.coverLetter,
     );
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -212,7 +274,7 @@ export class JobApplicationsService {
       ),
     ]);
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -235,7 +297,7 @@ export class JobApplicationsService {
       jobApplicationId,
     );
 
-    if (!job) {
+    if (job == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -284,7 +346,11 @@ export class JobApplicationsService {
 
   // Same job scoping as findRecentApplicants.
   async findApplicants(employer: ContactEntity, dto: FindApplicantsDto) {
-    if (dto.dateFrom && dto.dateTo && dto.dateFrom > dto.dateTo) {
+    if (
+      hasValue(dto.dateFrom) &&
+      hasValue(dto.dateTo) &&
+      dto.dateFrom > dto.dateTo
+    ) {
       throw new BadRequestException('dateFrom must not be after dateTo');
     }
 
@@ -309,7 +375,7 @@ export class JobApplicationsService {
         jobApplicationId,
       );
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -329,12 +395,17 @@ export class JobApplicationsService {
     const answers =
       await this.jobApplicationRepository.findQuestionAnswers(jobApplicationId);
 
-    const questions = answers.length
-      ? await this.jobScreeningQuestionsService.findByIds(
-          [...new Set(answers.map((answer) => answer.jobScreeningQuestionId))],
-          jobApplicationId,
-        )
-      : [];
+    const questions =
+      answers.length !== 0
+        ? await this.jobScreeningQuestionsService.findByIds(
+            [
+              ...new Set(
+                answers.map((answer) => answer.jobScreeningQuestionId),
+              ),
+            ],
+            jobApplicationId,
+          )
+        : [];
 
     // Questions without an ideal answer or numeric range are not evaluated.
     const evaluatedQuestions = questions.filter(
@@ -352,9 +423,10 @@ export class JobApplicationsService {
     return {
       jobApplicationId,
       matchScore: {
-        percentage: totalApplicableQuestions
-          ? Math.round((matchedQuestions / totalApplicableQuestions) * 100)
-          : null,
+        percentage:
+          totalApplicableQuestions !== 0
+            ? Math.round((matchedQuestions / totalApplicableQuestions) * 100)
+            : null,
         matchedQuestions,
         unmatchedQuestions,
         notEvaluatedQuestions: questions.length - totalApplicableQuestions,
@@ -410,10 +482,10 @@ export class JobApplicationsService {
     const jobApplication =
       await this.jobApplicationRepository.findById(jobApplicationId);
     const isEmployerJob =
-      !!jobApplication && isEmployerJobOwner(owner, jobApplication.job);
+      jobApplication != null && isEmployerJobOwner(owner, jobApplication.job);
 
     if (
-      !jobApplication ||
+      jobApplication == null ||
       !isEmployerJob ||
       jobApplication.status === JobApplicationStatusEnum.DRAFT
     ) {
@@ -517,7 +589,7 @@ export class JobApplicationsService {
   ) {
     const { jobApplicationId } = jobApplication;
 
-    if (!jobApplication.reviewedAt) {
+    if (jobApplication.reviewedAt == null) {
       await this.jobApplicationActivitiesService.record({
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.REVIEWED,
@@ -577,11 +649,12 @@ export class JobApplicationsService {
     const screeningQuestions =
       await this.jobScreeningQuestionsService.findByJobId(jobApplication.jobId);
 
-    if (screeningQuestions.length > 0) {
-      return jobApplication;
+    if (screeningQuestions.length === 0) {
+      await this.submit(jobApplication.jobApplicationId);
     }
-    await this.submit(jobApplication.jobApplicationId);
 
+    // Reloaded so the resume and cover letter come back even when the update
+    // didn't replace them.
     return this.findWithAttachmentsOrFail(jobApplication.jobApplicationId);
   }
 
@@ -589,7 +662,7 @@ export class JobApplicationsService {
     const jobApplication =
       await this.jobApplicationRepository.findById(jobApplicationId);
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -602,7 +675,7 @@ export class JobApplicationsService {
   async findJobOpenToApply(jobId: string) {
     const job = await this.jobsService.findById(jobId);
 
-    if (job.schoolId && !job.school?.verifiedAt) {
+    if (hasValue(job.schoolId) && job.school?.verifiedAt == null) {
       throw new BadRequestException(
         "This job isn't accepting applications yet. Please check back later.",
       );
@@ -619,7 +692,7 @@ export class JobApplicationsService {
     resume: Express.Multer.File | undefined,
     useProfileResume: boolean | undefined,
   ): Promise<ApplicationFile | undefined> {
-    if (resume || !useProfileResume) {
+    if (resume != null || useProfileResume !== true) {
       return resume;
     }
 
@@ -645,7 +718,7 @@ export class JobApplicationsService {
 
     let coverLetter: ApplicationFile | undefined = input.coverLetter;
 
-    if (!coverLetter && input.coverLetterDocumentId) {
+    if (coverLetter == null && hasValue(input.coverLetterDocumentId)) {
       coverLetter = await this.contactDocumentsService.getCoverLetter(
         this.requireContact(contact).contactId,
         input.coverLetterDocumentId,
@@ -672,7 +745,7 @@ export class JobApplicationsService {
         jobApplicationId,
       );
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -680,7 +753,7 @@ export class JobApplicationsService {
   }
 
   private requireContact(contact: ContactEntity | null | undefined) {
-    if (!contact) {
+    if (contact == null) {
       throw new UnauthorizedException(
         'Log in to use documents from your profile',
       );
@@ -696,7 +769,7 @@ export class JobApplicationsService {
     resume?: ApplicationFile,
     coverLetter?: ApplicationFile,
   ) {
-    if (resume) {
+    if (resume != null) {
       jobApplication.resumeId = await this.replaceAttachment(
         jobApplication.jobApplicationId,
         jobApplication.resumeId,
@@ -705,7 +778,7 @@ export class JobApplicationsService {
       );
     }
 
-    if (coverLetter) {
+    if (coverLetter != null) {
       jobApplication.coverLetterId = await this.replaceAttachment(
         jobApplication.jobApplicationId,
         jobApplication.coverLetterId,
@@ -729,11 +802,11 @@ export class JobApplicationsService {
       folder,
     );
 
-    if (!newAttachmentId) {
+    if (!hasValue(newAttachmentId)) {
       return currentAttachmentId;
     }
 
-    if (currentAttachmentId) {
+    if (hasValue(currentAttachmentId)) {
       await this.jobAttachmentsService.softDelete(currentAttachmentId);
     }
 
@@ -750,7 +823,7 @@ export class JobApplicationsService {
         ? await this.fileUploadService.upload(file, folder)
         : file;
 
-    if (!metadata.fileUrl) {
+    if (!hasValue(metadata.fileUrl)) {
       return null;
     }
 
@@ -763,12 +836,66 @@ export class JobApplicationsService {
     return attachment.jobAttachmentId;
   }
 
+  // Guests can't apply under an email any account has verified: its owner
+  // has to log in to apply with it.
+  async checkNotVerifiedAccountEmail(email: string | null | undefined) {
+    if (email == null || email === '') {
+      return;
+    }
+
+    if (await this.contactsService.existsVerifiedAccountByEmail(email)) {
+      throw new ConflictException(
+        'An account with this email already exists. Please log in to apply.',
+      );
+    }
+  }
+
+  // Soft deletes a draft and its attachments, e.g. a public resume upload
+  // rejected after parsing. Storage cleanup is best effort, as in
+  // replaceDuplicatesAndUpdateCandidateFields.
+  async discard(jobApplicationId: string) {
+    const removedAttachmentUrls =
+      await this.jobApplicationRepository.removeWithAttachments(
+        jobApplicationId,
+      );
+
+    if (removedAttachmentUrls.length === 0) {
+      return;
+    }
+
+    await this.fileUploadService
+      .deleteMany(removedAttachmentUrls)
+      .catch((error) => {
+        this.logger.warn(
+          `Failed to delete discarded job application files: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+  }
+
   private async checkForConflict(input: JobApplicationConflictInput) {
     const jobApplication =
       await this.jobApplicationRepository.findConflicting(input);
 
-    if (jobApplication) {
+    if (jobApplication != null) {
       throw new ConflictException('Job application already exists');
+    }
+  }
+
+  private async verifyApplicationToken(
+    jobApplication: JobApplicationEntity,
+    token: string,
+  ) {
+    try {
+      const { id } =
+        await this.jwtService.verifyAsync<JobApplicationTokenPayload>(token, {
+          secret: env.JWT_ACCESS_SECRET,
+        });
+
+      if (jobApplication.jobApplicationId !== id) {
+        throw new Error();
+      }
+    } catch {
+      throw new UnauthorizedException('Not authorized');
     }
   }
 }

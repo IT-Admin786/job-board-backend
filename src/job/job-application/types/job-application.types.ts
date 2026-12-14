@@ -81,3 +81,7 @@ export type JobApplicationConflictInput = Omit<
   FindOneJobApplication,
   'jobApplicationId'
 >;
+
+export type JobApplicationTokenPayload = {
+  id: string;
+};
