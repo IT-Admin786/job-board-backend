@@ -22,10 +22,13 @@ describe('ContactRepository', () => {
   });
 
   describe('updateWithoutRefresh', () => {
-    // The contact-lock query, read with the mobiles it is about to replace.
-    const lockedRead = (current: object | null) => {
+    // The contact's lock, then a separate read of the lists it replaces.
+    const lockedRead = (current: ContactEntity | null) => {
+      transactionManager.findOne.mockResolvedValue(
+        current === null ? null : { ...current },
+      );
       const query: Record<string, jest.Mock> = {};
-      for (const method of ['where', 'setLock', 'leftJoinAndSelect']) {
+      for (const method of ['select', 'where', 'leftJoinAndSelect']) {
         query[method] = jest.fn(() => query);
       }
       query.getOne = jest.fn(() => Promise.resolve(current));
@@ -35,7 +38,7 @@ describe('ContactRepository', () => {
       return query;
     };
 
-    it('locks only the contact row and reads its mobiles in the same query', async () => {
+    it('locks the contact, then reads its mobiles in a new statement', async () => {
       const query = lockedRead({ ...contact, mobiles: [] });
 
       await contactRepository.updateWithoutRefresh(
@@ -44,28 +47,29 @@ describe('ContactRepository', () => {
         { mobiles: ['4155550199'] },
       );
 
-      expect(query.setLock).toHaveBeenCalledWith(
-        'pessimistic_write',
-        undefined,
-        ['contact'],
-      );
+      expect(transactionManager.findOne).toHaveBeenCalledWith(ContactEntity, {
+        where: { contactId: 'contact-1' },
+        lock: { mode: 'pessimistic_write' },
+      });
       expect(query.leftJoinAndSelect).toHaveBeenCalledWith(
         'contact.mobiles',
         'mobile',
       );
-      expect(query.getOne).toHaveBeenCalledTimes(1);
-      expect(transactionManager.find).not.toHaveBeenCalled();
+      expect(
+        transactionManager.findOne.mock.invocationCallOrder[0],
+      ).toBeLessThan(query.getOne.mock.invocationCallOrder[0]);
     });
 
-    it('joins no collection when none is replaced', async () => {
+    it('reads no collection when none is replaced', async () => {
       const query = lockedRead(contact);
 
       await contactRepository.updateWithoutRefresh(contact, {
         firstName: 'Jo',
       });
 
-      expect(query.leftJoinAndSelect).not.toHaveBeenCalled();
+      expect(query.getOne).not.toHaveBeenCalled();
     });
+
     it('replaces every mobile, an alternate one included, with the one sent', async () => {
       lockedRead({
         ...contact,

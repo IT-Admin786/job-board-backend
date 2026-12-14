@@ -252,7 +252,10 @@ export class MobileNumbersService {
 
   // Creates rows without a mobileId and updates rows with one, all in one
   // transaction. Changing a number clears its verification.
-  async upsertMany({ contactId, mobiles }: UpsertManyMobileNumbersDto) {
+  async upsertMany(dto: UpsertManyMobileNumbersDto) {
+    // Lowercased as Postgres returns uuids, so the locked row matches it.
+    const contactId = dto.contactId.toLowerCase();
+    const { mobiles } = dto;
     await this.checkContactExists(contactId);
 
     const mobileIds: string[] = [];

@@ -490,7 +490,7 @@ describe('ContactsService', () => {
     beforeEach(() => {
       // The update reads the contact, the cleanup re-reads its image after
       // commit.
-      repository.findOneLean.mockResolvedValue(contact);
+      repository.findOneLean.mockResolvedValue({ contact, hasConflict: false });
       findProfileUrl.mockReset();
       isUsedElsewhere.mockReset().mockResolvedValue(false);
       repository.withLockedProfileUrl.mockImplementation(
@@ -573,7 +573,10 @@ describe('ContactsService', () => {
         // Each of them replaces it in turn.
         for (const id of ['contact-1', 'contact-2', 'contact-3']) {
           const owner = { ...contact, contactId: id };
-          repository.findOneLean.mockResolvedValue(owner);
+          repository.findOneLean.mockResolvedValue({
+            contact: owner,
+            hasConflict: false,
+          });
           repository.updateWithoutRefresh.mockImplementation(
             async (_contact, _dto, _emailsAndMobiles, options) => {
               await options?.onLocked?.(owner, lockManager);
@@ -1139,9 +1142,9 @@ describe('ContactsService', () => {
 
     it("refuses to update an employer's profile before uploading", async () => {
       repository.findOneLean.mockResolvedValue({
-        ...contact,
-        role: { name: 'employer' },
-      } as ContactEntity);
+        contact: { ...contact, role: { name: 'employer' } } as ContactEntity,
+        hasConflict: true,
+      });
 
       await expect(
         service.updateCandidateProfile('contact-1', { firstName: 'Jo' }, image),
@@ -1256,7 +1259,7 @@ describe('ContactsService', () => {
     });
 
     it('rejects a mobile owned by another contact before uploading', async () => {
-      repository.findConflict.mockResolvedValue(true);
+      repository.findOneLean.mockResolvedValue({ contact, hasConflict: true });
 
       await expect(
         service.updateCandidateProfile(
@@ -1267,6 +1270,34 @@ describe('ContactsService', () => {
       ).rejects.toBeInstanceOf(ConflictException);
 
       expect(fileUploadService.upload).not.toHaveBeenCalled();
+      // Checked in the contact read: no separate conflict query.
+      expect(repository.findOneLean).toHaveBeenCalledWith('contact-1', {
+        mobiles: ['9175550184'],
+        linkedinUrl: undefined,
+      });
+      expect(repository.findConflict).not.toHaveBeenCalled();
+    });
+  });
+
+  // Checked by the global ValidationPipe before the service runs.
+  describe('UpdateCandidateProfileDto mobile', () => {
+    const errorsFor = (body: object) =>
+      validate(plainToInstance(UpdateCandidateProfileDto, body));
+
+    it.each([
+      ['omitted', {}],
+      ['a valid number', { mobile: '4155550199' }],
+    ])('accepts a mobile %s', async (_, body) => {
+      expect(await errorsFor(body)).toEqual([]);
+    });
+
+    it.each([
+      ['null', { mobile: null }],
+      ['not a number', { mobile: 'abc' }],
+    ])('rejects a mobile that is %s', async (_, body) => {
+      const errors = await errorsFor(body);
+
+      expect(errors.map(({ property }) => property)).toEqual(['mobile']);
     });
   });
 });

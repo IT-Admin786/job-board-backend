@@ -252,6 +252,25 @@ describe('MobileNumbersService', () => {
         expectNothingWritten();
       });
 
+      it('matches an uppercase contactId to the lowercase locked row', async () => {
+        const upper = 'AAAAAAAA-BBBB-4CCC-8DDD-EEEEEEEEEEEE';
+        const lower = upper.toLowerCase();
+        repository.lockContacts.mockResolvedValue([
+          { contactId: lower, deletedAt: null } as ContactEntity,
+        ]);
+
+        await service.upsertMany({
+          contactId: upper,
+          mobiles: [{ mobile: '4155550102' }],
+        });
+
+        expect(repository.lockContacts).toHaveBeenCalledWith([lower], manager);
+        expect(repository.saveMany).toHaveBeenCalledWith(
+          [expect.objectContaining({ contactId: lower })],
+          manager,
+        );
+      });
+
       it('rejects a contact gone by the time it is locked', async () => {
         repository.lockContacts.mockResolvedValue([]);
 

@@ -51,50 +51,67 @@ export class ContactRepository {
   ) {}
 
   async findConflict(fields: ContactUniqueFields, ignoreId?: string) {
+    const query = this.conflictQuery(fields, ignoreId);
+
+    return query === null ? false : query.getExists();
+  }
+
+  // Contacts other than ignoreId with one of the emails, mobiles or the
+  // LinkedIn URL; null when none is given. alias names the contact table, so
+  // the query can sit inside another one on contacts.
+  private conflictQuery(
+    fields: ContactUniqueFields,
+    ignoreId?: string,
+    alias = 'contact',
+  ) {
     const hasEmails = (fields.emails?.length ?? 0) > 0;
     const hasMobiles = (fields.mobiles?.length ?? 0) > 0;
     const hasLinkedinUrl =
       fields.linkedinUrl != null && fields.linkedinUrl !== '';
 
     if (!hasEmails && !hasMobiles && !hasLinkedinUrl) {
-      return false;
+      return null;
     }
 
-    const queryBuilder = this.repository.createQueryBuilder('contact');
+    const queryBuilder = this.repository.createQueryBuilder(alias);
 
     if (hasEmails) {
-      queryBuilder.leftJoin('contact.emails', 'emails');
+      queryBuilder.leftJoin(`${alias}.emails`, `${alias}_emails`);
     }
 
     if (hasMobiles) {
-      queryBuilder.leftJoin('contact.mobiles', 'mobiles');
+      queryBuilder.leftJoin(`${alias}.mobiles`, `${alias}_mobiles`);
     }
 
     queryBuilder.andWhere(
       new Brackets((qb) => {
         if (hasEmails) {
-          qb.orWhere('emails.email IN (:...emails)', { emails: fields.emails });
+          qb.orWhere(`${alias}_emails.email IN (:...conflictEmails)`, {
+            conflictEmails: fields.emails,
+          });
         }
 
         if (hasMobiles) {
-          qb.orWhere('mobiles.mobile IN (:...mobiles)', {
-            mobiles: fields.mobiles,
+          qb.orWhere(`${alias}_mobiles.mobile IN (:...conflictMobiles)`, {
+            conflictMobiles: fields.mobiles,
           });
         }
 
         if (hasLinkedinUrl) {
-          qb.orWhere('contact.linkedinUrl = :linkedinUrl', {
-            linkedinUrl: fields.linkedinUrl,
+          qb.orWhere(`${alias}.linkedinUrl = :conflictLinkedinUrl`, {
+            conflictLinkedinUrl: fields.linkedinUrl,
           });
         }
       }),
     );
 
     if (ignoreId !== undefined && ignoreId !== '') {
-      queryBuilder.andWhere('contact.contactId != :ignoreId', { ignoreId });
+      queryBuilder.andWhere(`${alias}.contactId != :conflictIgnoreId`, {
+        conflictIgnoreId: ignoreId,
+      });
     }
 
-    return queryBuilder.getExists();
+    return queryBuilder;
   }
 
   findAll(dto: FindContactDto) {
@@ -186,14 +203,31 @@ export class ContactRepository {
   }
 
   // Only the id and role name, to check that an active contact exists and
-  // what role it has. One query: role is a many-to-one join.
-  findOneLean(id: string) {
-    return this.repository
+  // what role it has, with whether another contact already has one of the
+  // unique fields (see findConflict()). One query: role is a many-to-one
+  // join and the conflict check a subquery. Null when the contact is missing.
+  async findOneLean(id: string, uniqueFields: ContactUniqueFields = {}) {
+    const query = this.repository
       .createQueryBuilder('contact')
       .leftJoin('contact.role', 'role')
       .select(['contact.contactId', 'role.roleId', 'role.name'])
-      .where('contact.contactId = :id', { id })
-      .getOne();
+      .where('contact.contactId = :id', { id });
+    const conflict = this.conflictQuery(uniqueFields, id, 'other');
+
+    if (conflict !== null) {
+      query
+        .addSelect(`EXISTS (${conflict.select('1').getQuery()})`, 'conflict')
+        .setParameters({ ...conflict.getParameters(), id });
+    }
+
+    const { entities, raw } = await query.getRawAndEntities<{
+      conflict?: boolean;
+    }>();
+    const contact = entities.at(0);
+
+    return contact === undefined
+      ? null
+      : { contact, hasConflict: raw[0].conflict === true };
   }
 
   // Runs the work in a transaction holding the contact's row lock, given its
@@ -668,32 +702,45 @@ export class ContactRepository {
     return contact;
   }
 
-  // Read inside update()'s transaction, not taken from the contact passed in,
-  // so the diff is made against the emails/mobiles saved now. Only the lists
-  // being replaced are read.
-  // Locks the contact's row and, in the same query, reads the active emails
-  // and mobiles about to be replaced. Only the contact row is locked
-  // (FOR UPDATE OF contact): every write to its emails and mobiles takes
-  // this lock first.
-  private lockWithEmailsAndMobiles(
+  // Locks the contact's row, then reads the active emails and mobiles about
+  // to be replaced in a second statement. Not joined into the locking one:
+  // under READ COMMITTED a statement that waited for the lock still reads
+  // joined rows from the snapshot it started with, so a change committed by
+  // the transaction it waited for would be missed. The new statement sees
+  // it. Every write to a contact's emails and mobiles takes this lock first.
+  private async lockWithEmailsAndMobiles(
     manager: EntityManager,
     contactId: string,
     { emails, mobiles }: ContactEmailsAndMobiles,
   ) {
+    const contact = await manager.findOne(ContactEntity, {
+      where: { contactId },
+      lock: { mode: 'pessimistic_write' },
+    });
+    const withEmails = (emails?.length ?? 0) > 0;
+    const withMobiles = (mobiles?.length ?? 0) > 0;
+
+    if (contact === null || (!withEmails && !withMobiles)) {
+      return contact;
+    }
+
     const query = manager
       .getRepository(ContactEntity)
       .createQueryBuilder('contact')
-      .where('contact.contactId = :contactId', { contactId })
-      .setLock('pessimistic_write', undefined, ['contact']);
-
-    if ((emails?.length ?? 0) > 0) {
+      .select('contact.contactId')
+      .where('contact.contactId = :contactId', { contactId });
+    if (withEmails) {
       query.leftJoinAndSelect('contact.emails', 'email');
     }
-    if ((mobiles?.length ?? 0) > 0) {
+    if (withMobiles) {
       query.leftJoinAndSelect('contact.mobiles', 'mobile');
     }
+    const current = await query.getOne();
 
-    return query.getOne();
+    return Object.assign(contact, {
+      emails: current?.emails ?? [],
+      mobiles: current?.mobiles ?? [],
+    });
   }
 
   // What changes in the locked contact's emails and mobiles (see

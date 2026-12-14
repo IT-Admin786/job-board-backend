@@ -594,10 +594,14 @@ export class ContactsService {
     );
 
     if (conflictingContact) {
-      throw new ConflictException(
-        'A contact with the same email, mobile number or LinkedIn URL already exists',
-      );
+      this.throwConflict();
     }
+  }
+
+  private throwConflict(): never {
+    throw new ConflictException(
+      'A contact with the same email, mobile number or LinkedIn URL already exists',
+    );
   }
 
   async findCandidateProfile(contactId: string) {
@@ -648,24 +652,14 @@ export class ContactsService {
       );
     }
 
-    // Only the id and role are used; the update locks and re-reads the
-    // contact.
-    const contact = await this.contactRepository.findOneLean(contactId);
-
-    if (contact === null) {
-      throw new NotFoundException('Contact not found');
-    }
-
-    this.checkCandidate(contact);
-
     const emailsAndMobiles = {
       mobiles: mobile !== undefined ? [mobile] : undefined,
     };
 
-    await this.checkForConflicts(
-      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
-      contact.contactId,
-    );
+    const contact = await this.findCandidateToUpdate(contactId, {
+      ...emailsAndMobiles,
+      linkedinUrl: profile.linkedinUrl,
+    });
 
     // Read inside the update's transaction, so of two concurrent image
     // replacements only the one that ran first removes the old image.
@@ -714,7 +708,7 @@ export class ContactsService {
               manager,
               updatedContact,
               newEmailsAndMobiles,
-              // findConflict() checked the numbers before the transaction;
+              // findOneLean() checked the numbers before the transaction;
               // the unique index catches one taken since.
               { syncPrimary: false, hasMobiles: false, checked: true },
             ),
@@ -774,6 +768,31 @@ export class ContactsService {
     // Not checked again: the role was checked under lock in the committed
     // update, and a change made since mustn't turn it into a 403.
     return this.loadCandidateProfile(contactId);
+  }
+
+  // Only the id and role are used; the update locks and re-reads the
+  // contact. The conflict check comes in the same query: 404, then 403, then
+  // 409.
+  private async findCandidateToUpdate(
+    contactId: string,
+    uniqueFields: ContactUniqueFields,
+  ) {
+    const found = await this.contactRepository.findOneLean(
+      contactId,
+      uniqueFields,
+    );
+
+    if (found === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    this.checkCandidate(found.contact);
+
+    if (found.hasConflict) {
+      this.throwConflict();
+    }
+
+    return found.contact;
   }
 
   // A connection failure during COMMIT can leave its outcome unknown. Upload
