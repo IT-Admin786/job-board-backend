@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, IsNull, Not, Repository } from 'typeorm';
+import {
+  Brackets,
+  In,
+  IsNull,
+  Not,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { JobEntity } from '@/job/jobs/entity';
@@ -17,7 +24,13 @@ import {
   SchoolWithTeamCount,
 } from '@/school/schools/types';
 import { EMPLOYER_ROLE } from '@/shared/constants/role';
-import { SchoolSortByEnum } from '@/shared/types';
+import { CoordinatesDto } from '@/shared/dto/swagger';
+import {
+  SchoolLevelEnum,
+  SchoolSectorEnum,
+  SchoolSortByEnum,
+  SchoolTypeEnum,
+} from '@/shared/types';
 import { getRadialWhereClause, paginate } from '@/shared/utils';
 
 @Injectable()
@@ -47,9 +60,17 @@ export class SchoolRepository {
       .leftJoinAndSelect('school.district', 'district');
 
     if (params.search != null && params.search !== '') {
-      queryBuilder.andWhere('school.name ILIKE :search', {
-        search: `%${params.search}%`,
-      });
+      queryBuilder.andWhere(
+        new Brackets((qb) => {
+          qb.where('school.name ILIKE :search', {
+            search: `%${params.search}%`,
+          });
+
+          qb.orWhere('district.name ILIKE :search', {
+            search: `%${params.search}%`,
+          });
+        }),
+      );
     }
 
     if (params.employerId != null && params.employerId !== '') {
@@ -74,11 +95,7 @@ export class SchoolRepository {
       .getManyAndCount();
   }
 
-  // Verified schools only: the ones employers added stay out until staff
-  // verify them. Each school comes with the number of its open jobs.
-  async findAllPublic(
-    dto: FindSchoolPublicDto,
-  ): Promise<[SchoolWithOpenJobsCount[], number]> {
+  private createSchoolQuery(isHiringOnly?: boolean) {
     const queryBuilder = this.repository
       .createQueryBuilder('school')
       .leftJoinAndSelect('school.address', 'address')
@@ -92,7 +109,7 @@ export class SchoolRepository {
       .addGroupBy('district.districtId');
 
     // Hiring only: the inner join drops schools without an open job.
-    if (dto.isHiringOnly === true) {
+    if (isHiringOnly === true) {
       queryBuilder.innerJoin(
         'school.jobs',
         'openJob',
@@ -106,18 +123,37 @@ export class SchoolRepository {
       );
     }
 
-    if (dto.search != null && dto.search !== '') {
-      queryBuilder.andWhere(
-        new Brackets((qb) => {
-          qb.where('school.name ILIKE :search')
-            .orWhere('district.name ILIKE :search')
-            .orWhere('address.city ILIKE :search')
-            .orWhere('address.state ILIKE :search');
-        }),
-        { search: `%${dto.search}%` },
-      );
+    return queryBuilder;
+  }
+
+  private applySearchFilter(
+    queryBuilder: SelectQueryBuilder<SchoolEntity>,
+    search?: string,
+  ): void {
+    if (search == null || search === '') {
+      return;
     }
 
+    queryBuilder.andWhere(
+      new Brackets((qb) => {
+        qb.where('school.name ILIKE :search')
+          .orWhere('district.name ILIKE :search')
+          .orWhere('address.city ILIKE :search')
+          .orWhere('address.state ILIKE :search');
+      }),
+      { search: `%${search}%` },
+    );
+  }
+
+  private applyLocationFilters(
+    queryBuilder: SelectQueryBuilder<SchoolEntity>,
+    dto: {
+      stateCode?: string;
+      zipCode?: string;
+      coordinates?: CoordinatesDto;
+      radialDistanceInMiles?: number;
+    },
+  ): void {
     if (dto.stateCode != null && dto.stateCode !== '') {
       queryBuilder.andWhere('address.stateCode = :stateCode', {
         stateCode: dto.stateCode,
@@ -140,7 +176,16 @@ export class SchoolRepository {
         dto.radialDistanceInMiles,
       );
     }
+  }
 
+  private applyClassificationFilters(
+    queryBuilder: SelectQueryBuilder<SchoolEntity>,
+    dto: {
+      sectors?: SchoolSectorEnum[];
+      types?: SchoolTypeEnum[];
+      levels?: SchoolLevelEnum[];
+    },
+  ): void {
     if (dto.sectors != null && dto.sectors.length > 0) {
       queryBuilder.andWhere('school.sector IN (:...sectors)', {
         sectors: dto.sectors,
@@ -159,20 +204,40 @@ export class SchoolRepository {
         { levels: dto.levels },
       );
     }
+  }
 
-    switch (dto.sortBy ?? SchoolSortByEnum.MOST_OPEN_JOBS) {
+  private applySorting(
+    queryBuilder: SelectQueryBuilder<SchoolEntity>,
+    sortBy?: SchoolSortByEnum,
+  ): void {
+    switch (sortBy ?? SchoolSortByEnum.MOST_OPEN_JOBS) {
       case SchoolSortByEnum.MOST_OPEN_JOBS:
         queryBuilder.orderBy('open_jobs_count', 'DESC');
         break;
+
       case SchoolSortByEnum.LARGEST:
         queryBuilder.orderBy('school.studentCount', 'DESC', 'NULLS LAST');
         break;
+
       case SchoolSortByEnum.NAME_A_TO_Z:
         break;
     }
 
     // Also the tie-breaker so pages stay stable.
     queryBuilder.addOrderBy('school.name', 'ASC').addOrderBy('school.schoolId');
+  }
+
+  // Verified schools only: the ones employers added stay out until staff
+  // verify them. Each school comes with the number of its open jobs.
+  async findAllPublic(
+    dto: FindSchoolPublicDto,
+  ): Promise<[SchoolWithOpenJobsCount[], number]> {
+    const queryBuilder = this.createSchoolQuery(dto.isHiringOnly);
+
+    this.applySearchFilter(queryBuilder, dto.search);
+    this.applyLocationFilters(queryBuilder, dto);
+    this.applyClassificationFilters(queryBuilder, dto);
+    this.applySorting(queryBuilder, dto.sortBy);
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
 
@@ -204,7 +269,9 @@ export class SchoolRepository {
       relations: { address: true, district: true },
     });
 
-    if (school == null) return null;
+    if (school == null) {
+      return null;
+    }
 
     const openJobsCount = await this.repository.manager.count(JobEntity, {
       where: { schoolId: school.schoolId, status: JobStatusEnum.OPEN },
