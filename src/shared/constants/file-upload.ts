@@ -12,6 +12,9 @@ export const DOCUMENT_MIME_TYPES = [
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
 ];
 
+// Candidate profile pictures.
+export const IMAGE_MIME_TYPES = ['image/jpeg', 'image/png'];
+
 export const DOCUMENT_AND_IMAGE_MIME_TYPES = [
   ...DOCUMENT_MIME_TYPES,
   'image/jpeg',
@@ -35,4 +38,26 @@ export const FILE_EXTENSIONS_BY_MIME_TYPE: Record<string, string[]> = {
   ],
   'image/jpeg': ['.jpg', '.jpeg'],
   'image/png': ['.png'],
+};
+
+// Extension a stored file gets, chosen by the server from the upload's MIME
+// type - never taken from the user's filename. Any other type is stored
+// without one.
+export const STORED_FILE_EXTENSION_BY_MIME_TYPE: Record<string, string> = {
+  'application/pdf': '.pdf',
+  'application/msword': '.doc',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document':
+    '.docx',
+  'application/vnd.ms-excel': '.xls',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': '.xlsx',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation':
+    '.pptx',
+  'application/zip': '.zip',
+  'text/csv': '.csv',
+  'image/jpeg': '.jpg',
+  'image/png': '.png',
+  'image/webp': '.webp',
+  'image/gif': '.gif',
+  'video/mp4': '.mp4',
+  'video/webm': '.webm',
 };

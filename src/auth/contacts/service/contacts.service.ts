@@ -1,7 +1,9 @@
 import {
+  BadRequestException,
   ConflictException,
   ForbiddenException,
   Injectable,
+  Logger,
   NotFoundException,
 } from '@nestjs/common';
 import argon2 from 'argon2';
@@ -12,12 +14,14 @@ import {
   FindContactDto,
   SaveEmployerAccountDto,
   SignupContactDto,
+  UpdateCandidateProfileDto,
   UpdateContactDto,
   UpdateEmployerAccountDto,
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import {
+  CandidateLocation,
   ContactCreate,
   ContactEmailsAndMobiles,
   ContactImportCreate,
@@ -31,19 +35,42 @@ import {
 } from '@/auth/contacts/type';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
+import { ProfileImageCleanupsService } from '@/auth/profile-image-cleanups/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
-import { EMPLOYER_ROLE } from '@/shared/constants/role';
+import { APPLICANT_ROLE_NAME, EMPLOYER_ROLE } from '@/shared/constants/role';
+import { FileUploadService } from '@/shared/modules';
+import {
+  CandidateProfileCompletion,
+  CandidateProfileSectionEnum,
+  ContactDocumentTypeEnum,
+  FileUploadFolderEnum,
+} from '@/shared/types';
+import { candidateFolder } from '@/shared/utils';
+
+// Profile fields stored in NOT NULL columns, or turned into rows that need a
+// value. They may be omitted, but not sent as null.
+const NON_NULLABLE_PROFILE_FIELDS = [
+  'firstName',
+  'mobile',
+  'city',
+  'state',
+  'zipCode',
+] as const satisfies (keyof UpdateCandidateProfileDto)[];
 
 @Injectable()
 export class ContactsService {
+  private readonly logger = new Logger(ContactsService.name);
+
   constructor(
     private readonly contactRepository: ContactRepository,
     private readonly rolesService: RolesService,
     private readonly schoolsService: SchoolsService,
     private readonly emailsService: EmailsService,
     private readonly mobileNumbersService: MobileNumbersService,
+    private readonly fileUploadService: FileUploadService,
+    private readonly profileImageCleanups: ProfileImageCleanupsService,
   ) {}
 
   async findAll(dto: FindContactDto) {
@@ -121,7 +148,10 @@ export class ContactsService {
           newEmailsAndMobiles,
         ),
       onRemoveEmailsAndMobiles: (manager, removedIds) =>
-        this.removeEmailsAndMobiles(manager, removedIds),
+        this.removeEmailsAndMobiles(manager, removedIds, {
+          syncPrimary: true,
+          contactId: contact.contactId,
+        }),
     });
 
     return this.findOneById(contact.contactId);
@@ -184,6 +214,13 @@ export class ContactsService {
       {
         onCreateEmailsAndMobiles: (manager, contact, newEmailsAndMobiles) =>
           this.createEmailsAndMobiles(manager, contact, newEmailsAndMobiles),
+        ...(rest.profileUrl != null && {
+          onBeforeCreate: (manager: EntityManager) =>
+            this.profileImageCleanups.reserveForAssignment(
+              manager,
+              rest.profileUrl as string,
+            ),
+        }),
       },
     );
   }
@@ -276,6 +313,20 @@ export class ContactsService {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
   }
 
+  // The candidate profile is only a candidate's, like the employer account
+  // is only an employer's (see isEmployer()).
+  private checkCandidate(contact: { role?: RoleEntity | null }) {
+    if (contact.role?.name.toLowerCase() !== APPLICANT_ROLE_NAME) {
+      throw new ForbiddenException('Contact is not a candidate');
+    }
+  }
+
+  // Bulk import: locks the existing contacts it may write to, in id order,
+  // before any of them is written (see ContactRepository.lockContacts()).
+  lockContactsForImport(contactIds: string[], manager: EntityManager) {
+    return this.contactRepository.lockContacts(contactIds, manager);
+  }
+
   async updateCandidateFields(contactId: string, dto: ContactUpdate) {
     if (dto.linkedinUrl != null) {
       await this.checkForConflicts({ linkedinUrl: dto.linkedinUrl }, contactId);
@@ -315,21 +366,75 @@ export class ContactsService {
       contact.contactId,
     );
 
-    return this.contactRepository.update(contact, {
-      ...updateDto,
+    const fields = { ...updateDto, deactivatedAt, dndAt };
+
+    if (updateDto.profileUrl === undefined) {
+      return this.contactRepository.update(contact, fields);
+    }
+
+    const updated = await this.contactRepository.update(
+      contact,
+      fields,
+      {},
+      this.profileUrlChange(contact.contactId, updateDto.profileUrl),
+    );
+    await this.profileImageCleanups.trigger();
+
+    return updated;
+  }
+
+  // Staff setting profileUrl: the new url's pending deletion is stopped (or
+  // the change refused while the file is being deleted), and the displaced
+  // image recorded for cleanup, all in the update's transaction.
+  private profileUrlChange(contactId: string, profileUrl: string | null) {
+    let previousUrl: string | null = null;
+
+    return {
+      onLocked: async (current: ContactEntity, manager: EntityManager) => {
+        previousUrl = current.profileUrl;
+        if (profileUrl !== null) {
+          await this.profileImageCleanups.reserveForAssignment(
+            manager,
+            profileUrl,
+          );
+        }
+      },
+      onUpdated: async (manager: EntityManager) => {
+        if (
+          previousUrl !== null &&
+          (profileUrl === null ||
+            !this.fileUploadService.isSameFile(previousUrl, profileUrl))
+        ) {
+          await this.profileImageCleanups.recordDisplaced(
+            manager,
+            previousUrl,
+            contactId,
+          );
+        }
+      },
+    };
+  }
+
+  deactivate(id: string): Promise<ContactEntity> {
+    return this.setDeactivatedAt(id, new Date());
+  }
+
+  activate(id: string): Promise<ContactEntity> {
+    return this.setDeactivatedAt(id, null);
+  }
+
+  // Returns the contact as findOneById() does, read after the change.
+  private async setDeactivatedAt(id: string, deactivatedAt: Date | null) {
+    const updated = await this.contactRepository.setDeactivatedAt(
+      id,
       deactivatedAt,
-      dndAt,
-    });
-  }
+    );
 
-  async deactivate(id: string): Promise<ContactEntity> {
-    const contact = await this.findOneById(id);
-    return this.contactRepository.deactivate(contact);
-  }
+    if (!updated) {
+      throw new NotFoundException('Contact not found');
+    }
 
-  async activate(id: string): Promise<ContactEntity> {
-    const contact = await this.findOneById(id);
-    return this.contactRepository.activate(contact);
+    return this.findOneById(id);
   }
 
   async remove(id: string) {
@@ -473,6 +578,11 @@ export class ContactsService {
     manager: EntityManager,
     contact: ContactEntity,
     emailsAndMobiles: ContactEmailsAndMobiles,
+    mobileOptions?: {
+      syncPrimary: boolean;
+      hasMobiles?: boolean;
+      checked?: boolean;
+    },
   ) {
     if (
       emailsAndMobiles.emails !== undefined &&
@@ -499,6 +609,7 @@ export class ContactsService {
           verified: false,
         },
         manager,
+        mobileOptions,
       );
     }
   }
@@ -509,13 +620,18 @@ export class ContactsService {
   private async removeEmailsAndMobiles(
     manager: EntityManager,
     { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
+    mobileOptions?: { syncPrimary: boolean; contactId?: string },
   ) {
     if (emailIds.length > 0) {
       await this.emailsService.deleteMany(emailIds, manager);
     }
 
     if (mobileIds.length > 0) {
-      await this.mobileNumbersService.deleteMany(mobileIds, manager);
+      await this.mobileNumbersService.deleteMany(
+        mobileIds,
+        manager,
+        mobileOptions,
+      );
     }
   }
 
@@ -529,9 +645,283 @@ export class ContactsService {
     );
 
     if (conflictingContact) {
-      throw new ConflictException(
-        'A contact with the same email, mobile number or LinkedIn URL already exists',
+      this.throwConflict();
+    }
+  }
+
+  private throwConflict(): never {
+    throw new ConflictException(
+      'A contact with the same email, mobile number or LinkedIn URL already exists',
+    );
+  }
+
+  async findCandidateProfile(contactId: string) {
+    const profile = await this.loadCandidateProfile(contactId);
+
+    this.checkCandidate(profile);
+
+    return profile;
+  }
+
+  private async loadCandidateProfile(contactId: string) {
+    const contact =
+      await this.contactRepository.findCandidateProfile(contactId);
+
+    if (contact === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return {
+      ...contact,
+      profileCompletion: this.calculateProfileCompletion(contact),
+    };
+  }
+
+  // Only the fields sent are changed. mobile replaces the candidate's mobiles.
+  // A new profile image is stored in the candidate's folder and its url saved
+  // as profileUrl; the previous image is recorded for cleanup with it (see
+  // ProfileImageCleanupsService).
+  async updateCandidateProfile(
+    contactId: string,
+    dto: UpdateCandidateProfileDto,
+    profileImage?: Express.Multer.File,
+  ) {
+    const nullFields = NON_NULLABLE_PROFILE_FIELDS.filter(
+      (field) => (dto[field] as unknown) === null,
+    );
+
+    if (nullFields.length > 0) {
+      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
+    }
+
+    const { mobile, city, state, zipCode, ...profile } = dto;
+    const locationFields = [city, state, zipCode];
+    const hasLocation = locationFields.some((field) => field !== undefined);
+
+    if (hasLocation && locationFields.includes(undefined)) {
+      throw new BadRequestException(
+        'city, state and zipCode must be sent together',
       );
     }
+
+    const emailsAndMobiles = {
+      mobiles: mobile !== undefined ? [mobile] : undefined,
+    };
+
+    const contact = await this.findCandidateToUpdate(contactId, {
+      ...emailsAndMobiles,
+      linkedinUrl: profile.linkedinUrl,
+    });
+
+    // Read inside the update's transaction, so of two concurrent image
+    // replacements only the one that ran first removes the old image.
+    const transaction: { previousUrl: string | null; writesFinished: boolean } =
+      { previousUrl: null, writesFinished: false };
+    let profileUrl: string | undefined;
+
+    if (profileImage !== undefined) {
+      const { fileUrl } = await this.fileUploadService.upload(
+        profileImage,
+        candidateFolder(contactId, FileUploadFolderEnum.PROFILE_IMAGES),
+      );
+      profileUrl = fileUrl;
+    }
+
+    try {
+      // This resolves on commit; the profile refresh happens after cleanup.
+      await this.contactRepository.updateWithoutRefresh(
+        contact,
+        { ...profile, ...(profileUrl !== undefined && { profileUrl }) },
+        emailsAndMobiles,
+        {
+          onLocked: async (current, manager) => {
+            if (current.deactivatedAt !== null) {
+              throw new ForbiddenException('Contact is deactivated');
+            }
+            // The role may have been reassigned, renamed or deleted since it
+            // was checked above. Checked again from the database: the
+            // contact's lock keeps it from being reassigned, the role's from
+            // being renamed or deleted, until this commits.
+            const role = await this.contactRepository.findRoleForUpdate(
+              current.roleId,
+              manager,
+            );
+            this.checkCandidate({ role });
+            transaction.previousUrl = current.profileUrl;
+          },
+          onCreateEmailsAndMobiles: (
+            manager,
+            updatedContact,
+            newEmailsAndMobiles,
+          ) =>
+            // mobile replaces every mobile, and a new one is only added
+            // when it isn't among them, so by now all of them were removed.
+            this.createEmailsAndMobiles(
+              manager,
+              updatedContact,
+              newEmailsAndMobiles,
+              // findOneLean() checked the numbers before the transaction;
+              // the unique index catches one taken since.
+              { syncPrimary: false, hasMobiles: false, checked: true },
+            ),
+          // Scoped to this contact: a number moved to another one meanwhile
+          // is never deleted.
+          onRemoveEmailsAndMobiles: (manager, removedIds) =>
+            this.removeEmailsAndMobiles(manager, removedIds, {
+              syncPrimary: false,
+              contactId,
+            }),
+          onUpdated:
+            mobile !== undefined || hasLocation || profileUrl !== undefined
+              ? async (manager, mobilesChanged) => {
+                  // The update already holds the contact's lock.
+                  if (mobilesChanged) {
+                    await this.mobileNumbersService.syncPrimary(
+                      contactId,
+                      manager,
+                      { locked: true },
+                    );
+                  }
+                  if (hasLocation) {
+                    await this.contactRepository.saveCandidateLocation(
+                      manager,
+                      contactId,
+                      { city, state, zipCode } as CandidateLocation,
+                    );
+                  }
+                  // Deleted later by the cleanup worker, once no contact
+                  // uses it; recorded here so it commits with the update.
+                  const { previousUrl } = transaction;
+                  if (
+                    profileUrl !== undefined &&
+                    previousUrl !== null &&
+                    !this.fileUploadService.isSameFile(previousUrl, profileUrl)
+                  ) {
+                    await this.profileImageCleanups.recordDisplaced(
+                      manager,
+                      previousUrl,
+                      contactId,
+                    );
+                  }
+                  transaction.writesFinished = true;
+                }
+              : undefined,
+        },
+      );
+    } catch (error) {
+      if (profileUrl !== undefined) {
+        if (!transaction.writesFinished) {
+          // Rolled back: the new upload was never saved anywhere.
+          await this.removeFile(profileUrl);
+        } else {
+          await this.recordUncertainImages(
+            contactId,
+            profileUrl,
+            transaction.previousUrl,
+          );
+        }
+      }
+      throw error;
+    }
+
+    if (profileUrl !== undefined) {
+      await this.profileImageCleanups.trigger();
+    }
+
+    // Not checked again: the role was checked under lock in the committed
+    // update, and a change made since mustn't turn it into a 403.
+    return this.loadCandidateProfile(contactId);
+  }
+
+  // Only the id and role are used; the update locks and re-reads the
+  // contact. The conflict check comes in the same query: 404, then 403, then
+  // 409.
+  private async findCandidateToUpdate(
+    contactId: string,
+    uniqueFields: ContactUniqueFields,
+  ) {
+    const found = await this.contactRepository.findOneLean(
+      contactId,
+      uniqueFields,
+    );
+
+    if (found === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    this.checkCandidate(found.contact);
+
+    if (found.hasConflict) {
+      this.throwConflict();
+    }
+
+    return found.contact;
+  }
+
+  // A connection failure during COMMIT can leave its outcome unknown: both
+  // images are recorded, and the cleanup worker keeps whichever a contact
+  // uses. Only images in this contact's folder are recorded. Logged, not
+  // thrown, if that fails too: the update's own error is what's reported.
+  private async recordUncertainImages(
+    contactId: string,
+    profileUrl: string,
+    previousUrl: string | null,
+  ) {
+    try {
+      await this.profileImageCleanups.recordUncertain(
+        previousUrl === null ? [profileUrl] : [profileUrl, previousUrl],
+        contactId,
+      );
+      await this.profileImageCleanups.trigger();
+    } catch (error) {
+      this.logger.error(
+        `Could not record ${profileUrl} for cleanup; keeping it`,
+        error,
+      );
+    }
+  }
+
+  // A file that can't be removed (e.g. an external url) is logged, not thrown.
+  private async removeFile(fileUrl: string) {
+    try {
+      await this.fileUploadService.delete(fileUrl);
+    } catch (error) {
+      this.logger.error(`Could not remove file ${fileUrl}`, error);
+    }
+  }
+
+  calculateProfileCompletion(
+    contact: Pick<
+      ContactEntity,
+      'emails' | 'mobiles' | 'documents' | 'employmentHistories'
+    >,
+  ): CandidateProfileCompletion {
+    const hasItems = (items?: unknown[] | null) => (items?.length ?? 0) > 0;
+
+    const sections: Record<CandidateProfileSectionEnum, boolean> = {
+      [CandidateProfileSectionEnum.CONTACT_INFORMATION]:
+        hasItems(contact.emails) && hasItems(contact.mobiles),
+      [CandidateProfileSectionEnum.RESUME]: (contact.documents ?? []).some(
+        (document) => document.type === ContactDocumentTypeEnum.RESUME,
+      ),
+      [CandidateProfileSectionEnum.WORK_EXPERIENCE]: hasItems(
+        contact.employmentHistories,
+      ),
+    };
+
+    const completedSections: CandidateProfileSectionEnum[] = [];
+    const pendingSections: CandidateProfileSectionEnum[] = [];
+
+    for (const section of Object.values(CandidateProfileSectionEnum)) {
+      (sections[section] ? completedSections : pendingSections).push(section);
+    }
+
+    const total = completedSections.length + pendingSections.length;
+
+    return {
+      percentage: Math.round((completedSections.length / total) * 100),
+      completedSections,
+      pendingSections,
+    };
   }
 }

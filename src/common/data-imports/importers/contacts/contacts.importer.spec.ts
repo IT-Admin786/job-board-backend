@@ -549,4 +549,47 @@ describe('ContactsImporter', () => {
       },
     ]);
   });
+
+  // Two imports with overlapping contacts must lock them in one order: all
+  // of them, sorted by the database, before any contact or child row is
+  // written.
+  it('locks every existing contact it may write to before writing any', async () => {
+    contactsService.findAllByIdsForImport.mockResolvedValue([
+      existingContact({ contactId: EXISTING_ID, email: 'bo@example.com' }),
+    ]);
+    contactsService.findAllByImportIdentifiers.mockResolvedValue([
+      existingContact({ email: 'ann@example.com' }),
+    ]);
+
+    await process({
+      Contacts: [
+        [...CONTACTS_HEADING, 'bio'],
+        ['C1', 'candidate', 'Ann', 'Ignored', 'New bio'],
+      ],
+      Emails: [
+        EMAILS_HEADING,
+        ['C1', 'ann@example.com'],
+        [EXISTING_ID, 'bo2@example.com'],
+      ],
+      Phones: [
+        ['contact_key', 'mobile'],
+        [EXISTING_ID, '4155550101'],
+      ],
+    });
+
+    const lock = contactsService.lockContactsForImport.mock;
+    expect(lock.calls).toHaveLength(1);
+    expect(new Set(lock.calls[0][0])).toEqual(
+      new Set([EXISTING_ID, 'existing-1']),
+    );
+    const lockedAt = lock.invocationCallOrder[0];
+    for (const { invocationCallOrder } of [
+      contactsService.updateForImport.mock,
+      contactsService.createManyForImport.mock,
+      emailsService.importMany.mock,
+      mobileNumbersService.importMany.mock,
+    ]) {
+      expect(lockedAt).toBeLessThan(invocationCallOrder[0]);
+    }
+  });
 });

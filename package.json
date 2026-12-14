@@ -18,6 +18,7 @@
     "test:cov": "NODE_OPTIONS=--experimental-vm-modules jest --coverage",
     "test:debug": "node --inspect-brk -r tsconfig-paths/register -r ts-node/register node_modules/.bin/jest --runInBand",
     "test:e2e": "jest --passWithNoTests --config ./test/jest-e2e.json",
+    "test:integration": "NODE_OPTIONS=--experimental-vm-modules jest --passWithNoTests --testRegex \"\\\\.integration-spec\\\\.ts$\"",
     "prepare": "husky",
     "typeorm": "node -r ts-node/register -r tsconfig-paths/register ./node_modules/typeorm/cli.js",
     "migration:generate": "bash scripts/migration-generate.sh",

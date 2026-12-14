@@ -13,3 +13,4 @@ export * from './logging';
 export * from './notification';
 export * from './metrics';
 export * from './school';
+export * from './profile-image-cleanup';

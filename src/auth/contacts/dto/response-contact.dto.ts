@@ -8,11 +8,12 @@ import {
   DateWithTimeZoneField,
   GenderField,
   NameField,
+  StringField,
   UrlField,
   UuidField,
 } from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
-import { GenderEnum } from '@/shared/types';
+import { GenderEnum, PreferredContactMethod } from '@/shared/types';
 
 export class ContactResponseDto extends BaseResponseDto {
   @UuidField({})
@@ -38,6 +39,13 @@ export class ContactResponseDto extends BaseResponseDto {
 
   @GenderField({})
   gender: GenderEnum | null;
+
+  @StringField({
+    example: PreferredContactMethod.EMAIL,
+    enum: PreferredContactMethod,
+    nullable: true,
+  })
+  preferredContactMethod: PreferredContactMethod | null;
 
   @DateField({ example: '1990-01-01' })
   dob: Date | null;
