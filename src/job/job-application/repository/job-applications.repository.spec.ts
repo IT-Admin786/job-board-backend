@@ -3,8 +3,10 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
+  ApplicantNavigationRow,
   ApplicantSortByEnum,
   RecentApplicantSortByEnum,
   SortOrderEnum,
@@ -395,6 +397,69 @@ describe('JobApplicationRepository', () => {
       expect(queryBuilder.take).toHaveBeenCalledWith(10);
     });
 
+    it('applies false profile flags and inclusive zero experience bounds', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicants(owner, {
+        isAuthorizedToWork: false,
+        willingToRelocate: false,
+        minYearsOfExperience: 0,
+        maxYearsOfExperience: 0,
+      });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.isAuthorizedToWork = :isAuthorizedToWork',
+        { isAuthorizedToWork: false },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.willingToRelocate = :willingToRelocate',
+        { willingToRelocate: false },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.yearsOfExperience >= :minYearsOfExperience',
+        { minYearsOfExperience: 0 },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.yearsOfExperience <= :maxYearsOfExperience',
+        { maxYearsOfExperience: 0 },
+      );
+    });
+
+    it('matches the role against current employment for the applicant contact', async () => {
+      const queryBuilder = mockQueryBuilder();
+      const subQuery = {
+        select: jest.fn().mockReturnThis(),
+        from: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        getQuery: jest.fn().mockReturnValue('(SELECT 1)'),
+      };
+      const builder = { subQuery: jest.fn().mockReturnValue(subQuery) };
+
+      await repository.findApplicants(owner, { currentRole: 'Teacher' });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(expect.any(Function), {
+        currentRole: '%Teacher%',
+      });
+      const [condition] = queryBuilder.andWhere.mock.lastCall as [
+        (qb: typeof builder) => string,
+      ];
+      expect(condition(builder)).toBe('EXISTS (SELECT 1)');
+      expect(subQuery.from).toHaveBeenCalledWith(
+        ContactEmploymentHistoryEntity,
+        'currentJob',
+      );
+      expect(subQuery.where).toHaveBeenCalledWith(
+        'currentJob.contactId = jobApplication.contactId',
+      );
+      expect(subQuery.andWhere).toHaveBeenCalledWith(
+        'currentJob.currentlyWorking = true',
+      );
+      expect(subQuery.andWhere).toHaveBeenCalledWith(
+        'currentJob.title ILIKE :currentRole',
+      );
+    });
+
     it.each([
       [ApplicantSortByEnum.APPLICATION_DATE, ['jobApplication.appliedAt']],
       [
@@ -588,6 +653,150 @@ describe('JobApplicationRepository', () => {
         position: null,
         total: 5,
       });
+      expect(filtered.getCount).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('findApplicantNavigation', () => {
+    const owner: EmployerJobOwner = {
+      schoolId: 'school-1',
+      managerId: 'manager-1',
+    };
+    const filters = {
+      sortBy: ApplicantSortByEnum.EXPERIENCE,
+      sortOrder: SortOrderEnum.ASC,
+      willingToRelocate: false,
+    };
+    const parameters = {
+      ...owner,
+      draftStatus: JobApplicationStatusEnum.DRAFT,
+      willingToRelocate: false,
+    };
+
+    const mockNavigationQuery = (row?: ApplicantNavigationRow) => {
+      const filtered = {
+        innerJoin: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        andWhere: jest.fn().mockReturnThis(),
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        escape: jest.fn((name: string) => `"${name}"`),
+        getQuery: jest.fn().mockReturnValue('SELECT ranked_applicants'),
+        getParameters: jest.fn().mockReturnValue(parameters),
+        getCount: jest.fn().mockResolvedValue(3),
+      };
+      const ranked = {
+        select: jest.fn().mockReturnThis(),
+        addSelect: jest.fn().mockReturnThis(),
+        from: jest.fn().mockReturnThis(),
+        where: jest.fn().mockReturnThis(),
+        setParameters: jest.fn().mockReturnThis(),
+        getRawOne: jest.fn().mockResolvedValue(row),
+      };
+      const columns: Record<string, string> = {
+        yearsOfExperience: 'years_of_experience',
+        jobApplicationId: 'job_application_id',
+      };
+      jest
+        .spyOn(ormRepository.metadata, 'findColumnWithPropertyName')
+        .mockImplementation(
+          (name) => ({ databaseName: columns[name] }) as never,
+        );
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(filtered as never);
+      jest
+        .spyOn(ormRepository.manager, 'createQueryBuilder')
+        .mockReturnValue(ranked as never);
+      return { filtered, ranked };
+    };
+
+    it.each([
+      ['first', 'application-1', null, 'application-2', 1],
+      ['middle', 'application-2', 'application-1', 'application-3', 2],
+      ['last', 'application-3', 'application-2', null, 3],
+    ])(
+      'returns the %s applicant in stable order when experience is tied',
+      async (_boundary, id, previousId, nextId, position) => {
+        const { filtered, ranked } = mockNavigationQuery({
+          previousId,
+          nextId,
+          position: String(position),
+          total: '3',
+        });
+
+        await expect(
+          repository.findApplicantNavigation(owner, id, filters),
+        ).resolves.toEqual({
+          previousJobApplicationId: previousId,
+          nextJobApplicationId: nextId,
+          position,
+          total: 3,
+        });
+
+        const idColumn = '"jobApplication"."job_application_id"';
+        const order = `"jobApplication"."years_of_experience" ASC NULLS LAST, ${idColumn} ASC`;
+        expect(filtered.addSelect).toHaveBeenCalledWith(
+          `LAG(${idColumn}) OVER (ORDER BY ${order})`,
+          'previous_id',
+        );
+        expect(filtered.addSelect).toHaveBeenCalledWith(
+          `LEAD(${idColumn}) OVER (ORDER BY ${order})`,
+          'next_id',
+        );
+        expect(filtered.addSelect).toHaveBeenCalledWith(
+          `ROW_NUMBER() OVER (ORDER BY ${order})`,
+          'position',
+        );
+        expect(ranked.from).toHaveBeenCalledWith(
+          '(SELECT ranked_applicants)',
+          'ranked',
+        );
+        expect(ranked.where).toHaveBeenCalledWith(
+          'ranked.id = :jobApplicationId',
+          {
+            jobApplicationId: id,
+          },
+        );
+        expect(ranked.setParameters).toHaveBeenCalledWith(parameters);
+        expect(filtered.getCount).not.toHaveBeenCalled();
+      },
+    );
+
+    it('returns the filtered total and null navigation for an excluded applicant', async () => {
+      const { filtered } = mockNavigationQuery();
+
+      await expect(
+        repository.findApplicantNavigation(owner, 'excluded', filters),
+      ).resolves.toEqual({
+        previousJobApplicationId: null,
+        nextJobApplicationId: null,
+        position: null,
+        total: 3,
+      });
+      expect(filtered.where).toHaveBeenNthCalledWith(
+        2,
+        EMPLOYER_JOB_SCOPE,
+        owner,
+      );
+      expect(filtered.andWhere.mock.calls).toEqual([
+        [
+          'jobApplication.status != :draftStatus',
+          { draftStatus: JobApplicationStatusEnum.DRAFT },
+        ],
+        [
+          'jobApplication.willingToRelocate = :willingToRelocate',
+          { willingToRelocate: false },
+        ],
+        [
+          'jobApplication.status != :draftStatus',
+          { draftStatus: JobApplicationStatusEnum.DRAFT },
+        ],
+        [
+          'jobApplication.willingToRelocate = :willingToRelocate',
+          { willingToRelocate: false },
+        ],
+      ]);
       expect(filtered.getCount).toHaveBeenCalledTimes(1);
     });
   });

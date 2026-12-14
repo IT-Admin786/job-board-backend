@@ -295,12 +295,12 @@ export class JobApplicationsService {
   }
 
   private validateApplicantFilters(dto: FindApplicantNavigationDto) {
+    // Discard the time and offset, just as the repository's date casts do.
+    const calendarDay = (value: string) => value.slice(0, 10);
     if (
       dto.dateFrom != null &&
       dto.dateTo != null &&
-      // Compare calendar days: either bound may carry a time, which the
-      // repository drops when filtering.
-      dto.dateFrom.slice(0, 10) > dto.dateTo.slice(0, 10)
+      calendarDay(dto.dateFrom) > calendarDay(dto.dateTo)
     ) {
       throw new BadRequestException('dateFrom must not be after dateTo');
     }

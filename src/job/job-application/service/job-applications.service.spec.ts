@@ -1049,11 +1049,28 @@ describe('JobApplicationsService', () => {
     it('rejects a date range that ends before it starts', async () => {
       await expect(
         service.findApplicants(employer, {
-          dateFrom: '2026-10-31',
-          dateTo: '2026-10-01',
+          dateFrom: '2026-10-02T00:00:00+14:00',
+          dateTo: '2026-10-01T23:00:00Z',
         }),
       ).rejects.toThrow(BadRequestException);
       expect(jobApplicationRepository.findApplicants).not.toHaveBeenCalled();
+    });
+
+    it('accepts a timestamp and a day-only bound on the same day', async () => {
+      const dto = {
+        dateFrom: '2026-10-01T23:30:00-07:00',
+        dateTo: '2026-10-01',
+      };
+      jobApplicationRepository.findApplicants.mockResolvedValue([[], 0]);
+
+      await expect(service.findApplicants(employer, dto)).resolves.toEqual({
+        data: [],
+        total: 0,
+      });
+      expect(jobApplicationRepository.findApplicants).toHaveBeenCalledWith(
+        { schoolId: 'school-1', managerId: 'contact-1' },
+        dto,
+      );
     });
   });
 
@@ -1289,29 +1306,27 @@ describe('JobApplicationsService', () => {
       job: { jobId: JOB_ID, title: 'Special Education Teacher' },
     } as unknown as JobApplicationEntity;
 
-    it("queries within the employer's jobs and returns the application with its contact", async () => {
+    it('returns the application with its contact and filtered navigation', async () => {
+      const owner = { schoolId: 'school-1', managerId: 'contact-1' };
+      const dto = {
+        stage: JobApplicationStatusEnum.APPLIED,
+        dateFrom: '2026-10-01T23:00:00Z',
+        dateTo: '2026-10-01T01:00:00Z',
+      };
       jobApplicationRepository.findApplicantDetails.mockResolvedValue({
         ...jobApplication,
       });
-      const navigation = {
-        previousJobApplicationId: 'previous-application',
-        nextJobApplicationId: 'next-application',
+      jobApplicationRepository.findApplicantNavigation.mockResolvedValue({
+        previousJobApplicationId: 'application-1',
+        nextJobApplicationId: 'application-3',
         position: 2,
         total: 3,
-      };
-      jobApplicationRepository.findApplicantNavigation.mockResolvedValue(
-        navigation,
-      );
-      const filters = {
-        stage: JobApplicationStatusEnum.APPLIED,
-        search: 'irshad',
-      };
-      const owner = { schoolId: 'school-1', managerId: 'contact-1' };
+      });
 
       const result = await service.findApplicantDetails(
         employer,
         JOB_APPLICATION_ID,
-        filters,
+        dto,
       );
 
       expect(
@@ -1319,15 +1334,30 @@ describe('JobApplicationsService', () => {
       ).toHaveBeenCalledWith(owner, JOB_APPLICATION_ID);
       expect(
         jobApplicationRepository.findApplicantNavigation,
-      ).toHaveBeenCalledWith(owner, JOB_APPLICATION_ID, filters);
-      expect(result).toMatchObject({
-        jobApplicationId: JOB_APPLICATION_ID,
-        firstName: 'Irshad',
+      ).toHaveBeenCalledWith(owner, JOB_APPLICATION_ID, dto);
+      expect(result).toMatchObject(jobApplication);
+      expect(result.navigation).toEqual({
+        previousJobApplicationId: 'application-1',
+        nextJobApplicationId: 'application-3',
+        position: 2,
+        total: 3,
       });
-      expect(result.navigation).toEqual(navigation);
-      expect(jobApplication).not.toHaveProperty('navigation');
     });
 
+    it('rejects reversed days before looking up the application or navigation', async () => {
+      await expect(
+        service.findApplicantDetails(employer, JOB_APPLICATION_ID, {
+          dateFrom: '2026-10-02',
+          dateTo: '2026-10-01T23:59:59Z',
+        }),
+      ).rejects.toThrow('dateFrom must not be after dateTo');
+      expect(
+        jobApplicationRepository.findApplicantDetails,
+      ).not.toHaveBeenCalled();
+      expect(
+        jobApplicationRepository.findApplicantNavigation,
+      ).not.toHaveBeenCalled();
+    });
     it("throws NotFoundException when the application is not for the employer's jobs", async () => {
       jobApplicationRepository.findApplicantDetails.mockResolvedValue(null);
 
