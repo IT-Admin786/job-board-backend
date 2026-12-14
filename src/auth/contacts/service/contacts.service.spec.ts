@@ -17,6 +17,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
+import { ProfileImageCleanupsService } from '@/auth/profile-image-cleanups/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
@@ -34,6 +35,7 @@ describe('ContactsService', () => {
   let rolesService: DeepMocked<RolesService>;
   let mobileNumbersService: DeepMocked<MobileNumbersService>;
   let fileUploadService: DeepMocked<FileUploadService>;
+  let cleanups: DeepMocked<ProfileImageCleanupsService>;
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -54,6 +56,10 @@ describe('ContactsService', () => {
           provide: FileUploadService,
           useValue: createMock<FileUploadService>(),
         },
+        {
+          provide: ProfileImageCleanupsService,
+          useValue: createMock<ProfileImageCleanupsService>(),
+        },
       ],
     }).compile();
 
@@ -62,6 +68,7 @@ describe('ContactsService', () => {
     rolesService = module.get(RolesService);
     mobileNumbersService = module.get(MobileNumbersService);
     fileUploadService = module.get(FileUploadService);
+    cleanups = module.get(ProfileImageCleanupsService);
     repository.findConflict.mockResolvedValue(false);
   });
 
@@ -470,8 +477,6 @@ describe('ContactsService', () => {
   });
 
   describe('Update candidate profile', () => {
-    // The cleanup's read of the saved image, made under the contact's lock.
-    const findProfileUrl = jest.fn();
     const contact = {
       contactId: 'contact-1',
       roleId: 'candidate-role',
@@ -484,47 +489,27 @@ describe('ContactsService', () => {
     const image = { originalname: 'me.png' } as Express.Multer.File;
     // The update's transaction, holding the contact's lock.
     const lockManager = createMock<EntityManager>();
-    // Whether another contact uses the image, read with the cleanup's lock.
-    const isUsedElsewhere = jest.fn();
+    // Whether the update's transaction is still open.
+    let inTransaction = false;
 
     beforeEach(() => {
-      // The update reads the contact, the cleanup re-reads its image after
-      // commit.
+      inTransaction = false;
       repository.findOneLean.mockResolvedValue({ contact, hasConflict: false });
-      findProfileUrl.mockReset();
-      isUsedElsewhere.mockReset().mockResolvedValue(false);
-      repository.withLockedProfileUrl.mockImplementation(
-        async (id, imageUrl, work) => {
-          const saved = (await findProfileUrl(id)) as ContactEntity | null;
-
-          return work(
-            saved === null
-              ? null
-              : {
-                  profileUrl: saved.profileUrl,
-                  usedElsewhere: (await isUsedElsewhere(
-                    imageUrl,
-                    id,
-                  )) as boolean,
-                },
-          );
-        },
-      );
-      findProfileUrl.mockResolvedValue({
-        ...contact,
-        profileUrl: 'https://files/new.png',
-      });
       repository.updateWithoutRefresh.mockImplementation(
         async (_contact, _dto, _emailsAndMobiles, options) => {
-          await options?.onLocked?.(contact, lockManager);
-          return;
+          inTransaction = true;
+          try {
+            await options?.onLocked?.(contact, lockManager);
+            await options?.onUpdated?.(lockManager, false);
+          } finally {
+            inTransaction = false;
+          }
         },
       );
       repository.findCandidateProfile.mockResolvedValue(contact as never);
       fileUploadService.upload.mockResolvedValue({
         fileUrl: 'https://files/new.png',
       } as never);
-      fileUploadService.isInFolder.mockReturnValue(true);
       fileUploadService.isSameFile.mockImplementation((a, b) => a === b);
       repository.findRoleForUpdate.mockResolvedValue({
         roleId: 'candidate-role',
@@ -532,104 +517,137 @@ describe('ContactsService', () => {
       } as RoleEntity);
     });
 
-    describe('an image other contacts may also use', () => {
-      // Which contacts have each url, as staff may set one on several.
-      let usedBy: Map<string, Set<string>>;
-
-      beforeEach(() => {
-        usedBy = new Map([['https://files/old.png', new Set(['contact-1'])]]);
-        isUsedElsewhere.mockImplementation((url: string, id: string) =>
-          Promise.resolve(
-            [...(usedBy.get(url) ?? [])].some((other) => other !== id),
-          ),
-        );
-      });
-
-      it('removes an image only this candidate used once it is replaced', async () => {
+    // Deleting is the cleanup worker's (see ProfileImageCleanupsService);
+    // the update only records the displaced image, in its transaction.
+    describe('the displaced image', () => {
+      it('is recorded for cleanup in the update transaction, then the worker triggered', async () => {
         await service.updateCandidateProfile('contact-1', {}, image);
 
-        expect(repository.withLockedProfileUrl).toHaveBeenCalledWith(
+        expect(cleanups.recordDisplaced).toHaveBeenCalledWith(
+          lockManager,
+          'https://files/old.png',
           'contact-1',
-          'https://files/old.png',
-          expect.any(Function),
         );
-        expect(fileUploadService.delete.mock.calls).toEqual([
-          ['https://files/old.png'],
-        ]);
-      });
-
-      it('keeps an image another candidate also uses', async () => {
-        usedBy.get('https://files/old.png')?.add('contact-2');
-
-        await service.updateCandidateProfile('contact-1', {}, image);
-
+        expect(
+          cleanups.recordDisplaced.mock.invocationCallOrder[0],
+        ).toBeLessThan(cleanups.trigger.mock.invocationCallOrder[0]);
         expect(fileUploadService.delete).not.toHaveBeenCalled();
       });
 
-      it('keeps a shared image until its last user replaces it', async () => {
-        const users = usedBy.get('https://files/old.png');
-        users?.add('contact-2').add('contact-3');
-
-        // Each of them replaces it in turn.
-        for (const id of ['contact-1', 'contact-2', 'contact-3']) {
-          const owner = { ...contact, contactId: id };
-          repository.findOneLean.mockResolvedValue({
-            contact: owner,
-            hasConflict: false,
-          });
-          repository.updateWithoutRefresh.mockImplementation(
-            async (_contact, _dto, _emailsAndMobiles, options) => {
-              await options?.onLocked?.(owner, lockManager);
-              return;
-            },
-          );
-
-          await service.updateCandidateProfile(id, {}, image);
-          users?.delete(id);
-
-          expect(fileUploadService.delete).toHaveBeenCalledTimes(
-            id === 'contact-3' ? 1 : 0,
-          );
-        }
-        expect(fileUploadService.delete).toHaveBeenCalledWith(
-          'https://files/old.png',
-        );
-      });
-
-      it('never removes an image outside the candidate folder', async () => {
-        fileUploadService.isInFolder.mockReturnValue(false);
+      it('is never deleted while the update transaction is open', async () => {
+        let deletedInTransaction = false;
+        cleanups.recordDisplaced.mockImplementation(() => {
+          deletedInTransaction ||=
+            fileUploadService.delete.mock.calls.length > 0;
+          return Promise.resolve();
+        });
 
         await service.updateCandidateProfile('contact-1', {}, image);
 
-        expect(fileUploadService.delete).not.toHaveBeenCalled();
+        expect(cleanups.recordDisplaced).toHaveBeenCalled();
+        expect(deletedInTransaction).toBe(false);
+        expect(inTransaction).toBe(false);
       });
 
-      it('cleans up nothing when there was no previous image', async () => {
-        const withoutImage = { ...contact, profileUrl: null } as ContactEntity;
+      it('is not recorded when there was none', async () => {
         repository.updateWithoutRefresh.mockImplementation(
           async (_contact, _dto, _emailsAndMobiles, options) => {
-            await options?.onLocked?.(withoutImage, lockManager);
-            return;
+            await options?.onLocked?.(
+              { ...contact, profileUrl: null },
+              lockManager,
+            );
+            await options?.onUpdated?.(lockManager, false);
           },
         );
 
         await service.updateCandidateProfile('contact-1', {}, image);
 
-        expect(repository.withLockedProfileUrl).not.toHaveBeenCalled();
-        expect(isUsedElsewhere).not.toHaveBeenCalled();
-        expect(fileUploadService.delete).not.toHaveBeenCalled();
+        expect(cleanups.recordDisplaced).not.toHaveBeenCalled();
       });
 
-      it('keeps the displaced image after an uncertain commit when another candidate uses it', async () => {
-        usedBy.get('https://files/old.png')?.add('contact-2');
-        findProfileUrl.mockResolvedValueOnce({
-          ...contact,
-          profileUrl: 'https://files/new.png',
-        });
+      it('is not recorded when it is another spelling of the new image', async () => {
+        fileUploadService.isSameFile.mockReturnValue(true);
+
+        await service.updateCandidateProfile('contact-1', {}, image);
+
+        expect(cleanups.recordDisplaced).not.toHaveBeenCalled();
+      });
+
+      it('records each displaced image once over two consecutive replacements', async () => {
+        let current = contact;
+        repository.updateWithoutRefresh.mockImplementation(
+          async (_contact, dto, _emailsAndMobiles, options) => {
+            await options?.onLocked?.(current, lockManager);
+            await options?.onUpdated?.(lockManager, false);
+            current = { ...current, ...dto } as ContactEntity;
+          },
+        );
+        fileUploadService.upload
+          .mockResolvedValueOnce({ fileUrl: 'https://files/a.png' } as never)
+          .mockResolvedValueOnce({ fileUrl: 'https://files/b.png' } as never);
+
+        await service.updateCandidateProfile('contact-1', {}, image);
+        await service.updateCandidateProfile('contact-1', {}, image);
+
+        expect(cleanups.recordDisplaced.mock.calls).toEqual([
+          [lockManager, 'https://files/old.png', 'contact-1'],
+          [lockManager, 'https://files/a.png', 'contact-1'],
+        ]);
+      });
+    });
+
+    it('removes only the uploaded image when the transaction rolls back', async () => {
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          await options?.onLocked?.(contact, lockManager);
+          return Promise.reject(new Error('update rolled back'));
+        },
+      );
+
+      await expect(
+        service.updateCandidateProfile('contact-1', {}, image),
+      ).rejects.toThrow('update rolled back');
+
+      expect(fileUploadService.delete.mock.calls).toEqual([
+        ['https://files/new.png'],
+      ]);
+      expect(cleanups.recordDisplaced).not.toHaveBeenCalled();
+      expect(cleanups.recordUncertain).not.toHaveBeenCalled();
+      expect(repository.findCandidateProfile).not.toHaveBeenCalled();
+    });
+
+    describe('when the commit outcome is uncertain', () => {
+      beforeEach(() =>
         repository.updateWithoutRefresh.mockImplementation(
           async (_contact, _dto, _emailsAndMobiles, options) => {
             await options?.onLocked?.(contact, lockManager);
-            await options?.onUpdated?.(createMock<EntityManager>(), false);
+            await options?.onUpdated?.(lockManager, false);
+            throw new Error('connection lost during commit');
+          },
+        ),
+      );
+
+      it('records both images, so the worker keeps whichever is used', async () => {
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
+        expect(cleanups.recordUncertain).toHaveBeenCalledWith(
+          ['https://files/new.png', 'https://files/old.png'],
+          'contact-1',
+        );
+        expect(cleanups.trigger).toHaveBeenCalled();
+        expect(fileUploadService.delete).not.toHaveBeenCalled();
+      });
+
+      it('records only the new image when there was none before', async () => {
+        repository.updateWithoutRefresh.mockImplementation(
+          async (_contact, _dto, _emailsAndMobiles, options) => {
+            await options?.onLocked?.(
+              { ...contact, profileUrl: null },
+              lockManager,
+            );
+            await options?.onUpdated?.(lockManager, false);
             throw new Error('connection lost during commit');
           },
         );
@@ -638,29 +656,21 @@ describe('ContactsService', () => {
           service.updateCandidateProfile('contact-1', {}, image),
         ).rejects.toThrow('connection lost during commit');
 
+        expect(cleanups.recordUncertain).toHaveBeenCalledWith(
+          ['https://files/new.png'],
+          'contact-1',
+        );
+      });
+
+      it('keeps both images, reporting the update error, when they cannot be recorded', async () => {
+        cleanups.recordUncertain.mockRejectedValue(new Error('database down'));
+
+        await expect(
+          service.updateCandidateProfile('contact-1', {}, image),
+        ).rejects.toThrow('connection lost during commit');
+
         expect(fileUploadService.delete).not.toHaveBeenCalled();
       });
-    });
-
-    it('leaves a previous image outside the candidate folder untouched', async () => {
-      fileUploadService.isInFolder.mockReturnValue(false);
-
-      await service.updateCandidateProfile('contact-1', {}, image);
-
-      expect(fileUploadService.isInFolder).toHaveBeenCalledWith(
-        'https://files/old.png',
-        'candidates/contact-1/profile-images',
-      );
-      expect(fileUploadService.delete).not.toHaveBeenCalled();
-    });
-
-    it('keeps the previous image when it was set back on the contact meanwhile', async () => {
-      findProfileUrl.mockResolvedValue(contact);
-
-      await service.updateCandidateProfile('contact-1', {}, image);
-
-      expect(findProfileUrl).toHaveBeenLastCalledWith('contact-1');
-      expect(fileUploadService.delete).not.toHaveBeenCalled();
     });
 
     it('saves the fields without touching the image when none is sent', async () => {
@@ -676,7 +686,7 @@ describe('ContactsService', () => {
       expect(fileUploadService.delete).not.toHaveBeenCalled();
     });
 
-    it('stores a new image in the candidate folder and removes the old one', async () => {
+    it('stores a new image in the candidate folder and saves its url', async () => {
       await service.updateCandidateProfile('contact-1', {}, image);
 
       expect(fileUploadService.upload).toHaveBeenCalledWith(
@@ -689,28 +699,6 @@ describe('ContactsService', () => {
         { mobiles: undefined },
         expect.any(Object),
       );
-      expect(fileUploadService.delete).toHaveBeenCalledWith(
-        'https://files/old.png',
-      );
-    });
-
-    it('removes only the uploaded image when the transaction rolls back', async () => {
-      repository.updateWithoutRefresh.mockImplementation(
-        async (_contact, _dto, _emailsAndMobiles, options) => {
-          await options?.onLocked?.(contact, lockManager);
-          return Promise.reject(new Error('update rolled back'));
-        },
-      );
-
-      await expect(
-        service.updateCandidateProfile('contact-1', {}, image),
-      ).rejects.toThrow('update rolled back');
-
-      expect(fileUploadService.delete).toHaveBeenCalledWith(
-        'https://files/new.png',
-      );
-      expect(fileUploadService.delete).toHaveBeenCalledTimes(1);
-      expect(repository.findCandidateProfile).not.toHaveBeenCalled();
     });
 
     it('rejects mobile: null before changing anything', async () => {
@@ -724,7 +712,7 @@ describe('ContactsService', () => {
       expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
     });
 
-    it('removes only the displaced image when the profile refresh fails after commit', async () => {
+    it('keeps the recorded cleanup when the profile refresh fails after commit', async () => {
       repository.findCandidateProfile.mockRejectedValue(
         new Error('refresh failed'),
       );
@@ -733,177 +721,9 @@ describe('ContactsService', () => {
         service.updateCandidateProfile('contact-1', {}, image),
       ).rejects.toThrow('refresh failed');
 
-      expect(fileUploadService.delete).toHaveBeenCalledTimes(1);
-      expect(fileUploadService.delete).toHaveBeenCalledWith(
-        'https://files/old.png',
-      );
-    });
-
-    it('keeps the committed image when the transaction result is uncertain', async () => {
-      findProfileUrl.mockResolvedValueOnce({
-        ...contact,
-        profileUrl: 'https://files/new.png',
-      });
-      repository.updateWithoutRefresh.mockImplementation(
-        async (_contact, _dto, _emailsAndMobiles, options) => {
-          await options?.onLocked?.(contact, lockManager);
-          await options?.onUpdated?.(createMock<EntityManager>(), false);
-          throw new Error('connection lost during commit');
-        },
-      );
-
-      await expect(
-        service.updateCandidateProfile('contact-1', {}, image),
-      ).rejects.toThrow('connection lost during commit');
-
-      expect(fileUploadService.delete).toHaveBeenCalledTimes(1);
-      expect(fileUploadService.delete).toHaveBeenCalledWith(
-        'https://files/old.png',
-      );
-    });
-
-    describe('when the commit outcome is uncertain', () => {
-      const failCommit = () =>
-        repository.updateWithoutRefresh.mockImplementation(
-          async (_contact, _dto, _emailsAndMobiles, options) => {
-            await options?.onLocked?.(contact, lockManager);
-            await options?.onUpdated?.(createMock<EntityManager>(), false);
-            throw new Error('connection lost during commit');
-          },
-        );
-      const savedUrl = (profileUrl: string) =>
-        findProfileUrl.mockResolvedValueOnce({
-          ...contact,
-          profileUrl,
-        });
-
-      beforeEach(failCommit);
-
-      it('removes the original image when a later replacement displaced ours', async () => {
-        savedUrl('https://files/later.png');
-
-        await expect(
-          service.updateCandidateProfile('contact-1', {}, image),
-        ).rejects.toThrow('connection lost during commit');
-
-        expect(fileUploadService.delete.mock.calls).toEqual([
-          ['https://files/new.png'],
-          ['https://files/old.png'],
-        ]);
-      });
-
-      it('reads a soft-deleted contact too, keeping the image it holds', async () => {
-        savedUrl('https://files/new.png');
-
-        await expect(
-          service.updateCandidateProfile('contact-1', {}, image),
-        ).rejects.toThrow('connection lost during commit');
-
-        expect(findProfileUrl).toHaveBeenLastCalledWith('contact-1');
-        expect(fileUploadService.delete.mock.calls).toEqual([
-          ['https://files/old.png'],
-        ]);
-      });
-
-      it('leaves an unmanaged original image when a later replacement displaced ours', async () => {
-        savedUrl('https://files/later.png');
-        fileUploadService.isInFolder.mockReturnValue(false);
-
-        await expect(
-          service.updateCandidateProfile('contact-1', {}, image),
-        ).rejects.toThrow('connection lost during commit');
-
-        expect(fileUploadService.delete.mock.calls).toEqual([
-          ['https://files/new.png'],
-        ]);
-      });
-
-      it('keeps the original image when the update did not commit', async () => {
-        savedUrl('https://files/old.png');
-
-        await expect(
-          service.updateCandidateProfile('contact-1', {}, image),
-        ).rejects.toThrow('connection lost during commit');
-
-        expect(fileUploadService.delete.mock.calls).toEqual([
-          ['https://files/new.png'],
-        ]);
-      });
-
-      it('keeps our image when the saved url is another spelling of it', async () => {
-        // e.g. a query suffix: the same stored file.
-        fileUploadService.isSameFile.mockImplementation(
-          (a, b) => a.split('?')[0] === b.split('?')[0],
-        );
-        savedUrl('https://files/new.png?v=2');
-
-        await expect(
-          service.updateCandidateProfile('contact-1', {}, image),
-        ).rejects.toThrow('connection lost during commit');
-
-        expect(fileUploadService.delete.mock.calls).toEqual([
-          ['https://files/old.png'],
-        ]);
-      });
-
-      it('keeps both images when the saved image cannot be read', async () => {
-        findProfileUrl.mockRejectedValueOnce(new Error('database down'));
-
-        await expect(
-          service.updateCandidateProfile('contact-1', {}, image),
-        ).rejects.toThrow('connection lost during commit');
-
-        expect(fileUploadService.delete).not.toHaveBeenCalled();
-      });
-
-      it('goes on when an image was already removed by another request', async () => {
-        savedUrl('https://files/later.png');
-        fileUploadService.delete
-          .mockRejectedValueOnce(new Error('file not found'))
-          .mockResolvedValueOnce(undefined);
-
-        await expect(
-          service.updateCandidateProfile('contact-1', {}, image),
-        ).rejects.toThrow('connection lost during commit');
-
-        expect(fileUploadService.delete).toHaveBeenCalledTimes(2);
-        expect(fileUploadService.delete).toHaveBeenLastCalledWith(
-          'https://files/old.png',
-        );
-      });
-    });
-
-    it('removes each displaced image once over two consecutive replacements', async () => {
-      let current = contact;
-      // The cleanup reads the image the last update committed.
-      findProfileUrl.mockImplementation(() => Promise.resolve(current));
-      repository.updateWithoutRefresh.mockImplementation(
-        async (_contact, dto, _emailsAndMobiles, options) => {
-          await options?.onLocked?.(current, lockManager);
-          current = { ...current, ...dto } as ContactEntity;
-          return;
-        },
-      );
-      fileUploadService.upload
-        .mockResolvedValueOnce({ fileUrl: 'https://files/a.png' } as never)
-        .mockResolvedValueOnce({ fileUrl: 'https://files/b.png' } as never);
-
-      await service.updateCandidateProfile('contact-1', {}, image);
-      await service.updateCandidateProfile('contact-1', {}, image);
-
-      expect(fileUploadService.delete.mock.calls).toEqual([
-        ['https://files/old.png'],
-        ['https://files/a.png'],
-      ]);
-      expect(
-        (
-          await Promise.all(
-            findProfileUrl.mock.results.map(
-              (r) => r.value as Promise<ContactEntity>,
-            ),
-          )
-        ).map(({ profileUrl }) => profileUrl),
-      ).toEqual(['https://files/a.png', 'https://files/b.png']);
+      expect(cleanups.recordDisplaced).toHaveBeenCalledTimes(1);
+      expect(cleanups.trigger).toHaveBeenCalled();
+      expect(fileUploadService.delete).not.toHaveBeenCalled();
     });
 
     it('refuses the update when the contact was deactivated before it was locked', async () => {
@@ -1229,35 +1049,6 @@ describe('ContactsService', () => {
       });
     });
 
-    it('removes the displaced image while the contact is still locked', async () => {
-      let locked = false;
-      let removedWhileLocked: boolean | undefined;
-      repository.withLockedProfileUrl.mockImplementation(
-        async (_id, _imageUrl, work) => {
-          locked = true;
-          try {
-            return await work({
-              profileUrl: 'https://files/new.png',
-              usedElsewhere: false,
-            });
-          } finally {
-            locked = false;
-          }
-        },
-      );
-      fileUploadService.delete.mockImplementation(() => {
-        removedWhileLocked = locked;
-        return Promise.resolve();
-      });
-
-      await service.updateCandidateProfile('contact-1', {}, image);
-
-      expect(fileUploadService.delete).toHaveBeenCalledWith(
-        'https://files/old.png',
-      );
-      expect(removedWhileLocked).toBe(true);
-    });
-
     it('rejects a mobile owned by another contact before uploading', async () => {
       repository.findOneLean.mockResolvedValue({ contact, hasConflict: true });
 
@@ -1279,25 +1070,98 @@ describe('ContactsService', () => {
     });
   });
 
-  // Checked by the global ValidationPipe before the service runs.
-  describe('UpdateCandidateProfileDto mobile', () => {
-    const errorsFor = (body: object) =>
-      validate(plainToInstance(UpdateCandidateProfileDto, body));
+  // Staff may set any url, an image another contact uses or one waiting to
+  // be deleted included (see ProfileImageCleanupsService).
+  describe('profileUrl set by staff', () => {
+    const contact = {
+      contactId: 'contact-1',
+      roleId: 'role-1',
+      profileUrl: 'https://files/old.png',
+      deactivatedAt: null,
+      dndAt: null,
+    } as ContactEntity;
+    const manager = createMock<EntityManager>();
 
-    it.each([
-      ['omitted', {}],
-      ['a valid number', { mobile: '4155550199' }],
-    ])('accepts a mobile %s', async (_, body) => {
-      expect(await errorsFor(body)).toEqual([]);
+    beforeEach(() => {
+      repository.findOneById.mockResolvedValue(contact);
+      fileUploadService.isSameFile.mockImplementation((a, b) => a === b);
+      repository.update.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          await options?.onLocked?.(contact, manager);
+          await options?.onUpdated?.(manager, false);
+          return contact;
+        },
+      );
     });
 
-    it.each([
-      ['null', { mobile: null }],
-      ['not a number', { mobile: 'abc' }],
-    ])('rejects a mobile that is %s', async (_, body) => {
-      const errors = await errorsFor(body);
+    it('reserves the new image and records the displaced one in the update', async () => {
+      await service.update('contact-1', {
+        profileUrl: 'https://files/shared.png',
+      });
 
-      expect(errors.map(({ property }) => property)).toEqual(['mobile']);
+      expect(cleanups.reserveForAssignment).toHaveBeenCalledWith(
+        manager,
+        'https://files/shared.png',
+      );
+      expect(cleanups.recordDisplaced).toHaveBeenCalledWith(
+        manager,
+        'https://files/old.png',
+        'contact-1',
+      );
+      expect(cleanups.trigger).toHaveBeenCalled();
+    });
+
+    it('records the image when profileUrl is cleared', async () => {
+      await service.update('contact-1', { profileUrl: null } as never);
+
+      expect(cleanups.reserveForAssignment).not.toHaveBeenCalled();
+      expect(cleanups.recordDisplaced).toHaveBeenCalledWith(
+        manager,
+        'https://files/old.png',
+        'contact-1',
+      );
+    });
+
+    it('is refused while the image is being deleted', async () => {
+      cleanups.reserveForAssignment.mockRejectedValue(
+        new ConflictException('This image is being deleted; upload it again'),
+      );
+
+      await expect(
+        service.update('contact-1', { profileUrl: 'https://files/gone.png' }),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(cleanups.recordDisplaced).not.toHaveBeenCalled();
+    });
+
+    it('leaves images alone when profileUrl is not sent', async () => {
+      await service.update('contact-1', { firstName: 'Jo' });
+
+      expect(repository.update).toHaveBeenCalledWith(contact, {
+        firstName: 'Jo',
+        deactivatedAt: null,
+        dndAt: null,
+      });
+      expect(cleanups.trigger).not.toHaveBeenCalled();
+    });
+
+    it('reserves the url of a contact created with one, in its transaction', async () => {
+      repository.create.mockImplementation(
+        async (_dto, _emailsAndMobiles, options) => {
+          await options?.onBeforeCreate?.(manager);
+          return contact;
+        },
+      );
+
+      await service.create({
+        firstName: 'Jo',
+        roleId: 'role-1',
+        profileUrl: 'https://files/shared.png',
+      });
+
+      expect(cleanups.reserveForAssignment).toHaveBeenCalledWith(
+        manager,
+        'https://files/shared.png',
+      );
     });
   });
 });

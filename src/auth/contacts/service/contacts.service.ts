@@ -35,6 +35,7 @@ import {
 } from '@/auth/contacts/type';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
+import { ProfileImageCleanupsService } from '@/auth/profile-image-cleanups/service';
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
@@ -69,6 +70,7 @@ export class ContactsService {
     private readonly emailsService: EmailsService,
     private readonly mobileNumbersService: MobileNumbersService,
     private readonly fileUploadService: FileUploadService,
+    private readonly profileImageCleanups: ProfileImageCleanupsService,
   ) {}
 
   async findAll(dto: FindContactDto) {
@@ -212,6 +214,13 @@ export class ContactsService {
       {
         onCreateEmailsAndMobiles: (manager, contact, newEmailsAndMobiles) =>
           this.createEmailsAndMobiles(manager, contact, newEmailsAndMobiles),
+        ...(rest.profileUrl != null && {
+          onBeforeCreate: (manager: EntityManager) =>
+            this.profileImageCleanups.reserveForAssignment(
+              manager,
+              rest.profileUrl as string,
+            ),
+        }),
       },
     );
   }
@@ -357,11 +366,53 @@ export class ContactsService {
       contact.contactId,
     );
 
-    return this.contactRepository.update(contact, {
-      ...updateDto,
-      deactivatedAt,
-      dndAt,
-    });
+    const fields = { ...updateDto, deactivatedAt, dndAt };
+
+    if (updateDto.profileUrl === undefined) {
+      return this.contactRepository.update(contact, fields);
+    }
+
+    const updated = await this.contactRepository.update(
+      contact,
+      fields,
+      {},
+      this.profileUrlChange(contact.contactId, updateDto.profileUrl),
+    );
+    await this.profileImageCleanups.trigger();
+
+    return updated;
+  }
+
+  // Staff setting profileUrl: the new url's pending deletion is stopped (or
+  // the change refused while the file is being deleted), and the displaced
+  // image recorded for cleanup, all in the update's transaction.
+  private profileUrlChange(contactId: string, profileUrl: string | null) {
+    let previousUrl: string | null = null;
+
+    return {
+      onLocked: async (current: ContactEntity, manager: EntityManager) => {
+        previousUrl = current.profileUrl;
+        if (profileUrl !== null) {
+          await this.profileImageCleanups.reserveForAssignment(
+            manager,
+            profileUrl,
+          );
+        }
+      },
+      onUpdated: async (manager: EntityManager) => {
+        if (
+          previousUrl !== null &&
+          (profileUrl === null ||
+            !this.fileUploadService.isSameFile(previousUrl, profileUrl))
+        ) {
+          await this.profileImageCleanups.recordDisplaced(
+            manager,
+            previousUrl,
+            contactId,
+          );
+        }
+      },
+    };
   }
 
   deactivate(id: string): Promise<ContactEntity> {
@@ -628,7 +679,8 @@ export class ContactsService {
 
   // Only the fields sent are changed. mobile replaces the candidate's mobiles.
   // A new profile image is stored in the candidate's folder and its url saved
-  // as profileUrl; the previous image is removed once the new one is saved.
+  // as profileUrl; the previous image is recorded for cleanup with it (see
+  // ProfileImageCleanupsService).
   async updateCandidateProfile(
     contactId: string,
     dto: UpdateCandidateProfileDto,
@@ -737,6 +789,20 @@ export class ContactsService {
                       { city, state, zipCode } as CandidateLocation,
                     );
                   }
+                  // Deleted later by the cleanup worker, once no contact
+                  // uses it; recorded here so it commits with the update.
+                  const { previousUrl } = transaction;
+                  if (
+                    profileUrl !== undefined &&
+                    previousUrl !== null &&
+                    !this.fileUploadService.isSameFile(previousUrl, profileUrl)
+                  ) {
+                    await this.profileImageCleanups.recordDisplaced(
+                      manager,
+                      previousUrl,
+                      contactId,
+                    );
+                  }
                   transaction.writesFinished = true;
                 }
               : undefined,
@@ -745,9 +811,10 @@ export class ContactsService {
     } catch (error) {
       if (profileUrl !== undefined) {
         if (!transaction.writesFinished) {
+          // Rolled back: the new upload was never saved anywhere.
           await this.removeFile(profileUrl);
         } else {
-          await this.reconcileProfileImage(
+          await this.recordUncertainImages(
             contactId,
             profileUrl,
             transaction.previousUrl,
@@ -758,11 +825,7 @@ export class ContactsService {
     }
 
     if (profileUrl !== undefined) {
-      await this.removeDisplacedProfileImage(
-        contactId,
-        transaction.previousUrl,
-        profileUrl,
-      );
+      await this.profileImageCleanups.trigger();
     }
 
     // Not checked again: the role was checked under lock in the committed
@@ -795,116 +858,26 @@ export class ContactsService {
     return found.contact;
   }
 
-  // A connection failure during COMMIT can leave its outcome unknown. Upload
-  // urls are never reused, so an image that isn't the saved one is no longer
-  // referenced: our new image when the update didn't commit or was replaced
-  // since, and the previous one when our update or a later one displaced it.
-  // A later replacement removes the image it displaced too; removing twice is
-  // harmless, removeFile() only logs a failure. A soft-deleted contact still
-  // holds its image, so it is read too.
-  private async reconcileProfileImage(
+  // A connection failure during COMMIT can leave its outcome unknown: both
+  // images are recorded, and the cleanup worker keeps whichever a contact
+  // uses. Only images in this contact's folder are recorded. Logged, not
+  // thrown, if that fails too: the update's own error is what's reported.
+  private async recordUncertainImages(
     contactId: string,
     profileUrl: string,
     previousUrl: string | null,
   ) {
     try {
-      // Removed while the contact is locked, so neither url can be set on
-      // it again between the check and the removal.
-      await this.contactRepository.withLockedProfileUrl(
+      await this.profileImageCleanups.recordUncertain(
+        previousUrl === null ? [profileUrl] : [profileUrl, previousUrl],
         contactId,
-        previousUrl ?? profileUrl,
-        async (saved) => {
-          const savedUrl = saved?.profileUrl ?? null;
-
-          if (!this.isSameUrl(savedUrl, profileUrl)) {
-            await this.removeFile(profileUrl);
-          }
-          // A contact gone meanwhile says nothing about the previous image.
-          if (
-            saved !== null &&
-            previousUrl !== null &&
-            !this.isSameUrl(savedUrl, previousUrl)
-          ) {
-            await this.removeOwnedProfileImage(
-              contactId,
-              previousUrl,
-              saved.usedElsewhere,
-            );
-          }
-        },
       );
+      await this.profileImageCleanups.trigger();
     } catch (error) {
       this.logger.error(
-        `Could not check whether ${profileUrl} was saved; keeping it`,
+        `Could not record ${profileUrl} for cleanup; keeping it`,
         error,
       );
-    }
-  }
-
-  private async removeDisplacedProfileImage(
-    contactId: string,
-    previousUrl: string | null,
-    profileUrl: string,
-  ) {
-    if (previousUrl === null || previousUrl === profileUrl) {
-      return;
-    }
-
-    // The url may have been set back on the contact (e.g. by staff) since our
-    // update committed; it is then in use again and kept. Removed while the
-    // contact is locked, so it can't be set back between the check and the
-    // removal.
-    try {
-      await this.contactRepository.withLockedProfileUrl(
-        contactId,
-        previousUrl,
-        async (current) => {
-          if (
-            current === null ||
-            this.isSameUrl(current.profileUrl, previousUrl)
-          ) {
-            return;
-          }
-
-          await this.removeOwnedProfileImage(
-            contactId,
-            previousUrl,
-            current.usedElsewhere,
-          );
-        },
-      );
-    } catch (error) {
-      this.logger.error(
-        `Could not check whether ${previousUrl} is still used; keeping it`,
-        error,
-      );
-    }
-  }
-
-  // Whether the saved url names the same stored file as the url.
-  private isSameUrl(savedUrl: string | null, url: string) {
-    return (
-      savedUrl !== null && this.fileUploadService.isSameFile(savedUrl, url)
-    );
-  }
-
-  // profileUrl can also be set to any url (an OAuth picture, or by staff), so
-  // only an image uploaded to this candidate's profile image folder is
-  // removed; anything else is left untouched. Staff may also have set it on
-  // another contact, which then still uses it; it is kept then. The caller
-  // has already checked this contact no longer uses it.
-  private async removeOwnedProfileImage(
-    contactId: string,
-    imageUrl: string,
-    usedElsewhere: boolean,
-  ) {
-    const folder = candidateFolder(
-      contactId,
-      FileUploadFolderEnum.PROFILE_IMAGES,
-    );
-
-    if (this.fileUploadService.isInFolder(imageUrl, folder) && !usedElsewhere) {
-      await this.removeFile(imageUrl);
     }
   }
 

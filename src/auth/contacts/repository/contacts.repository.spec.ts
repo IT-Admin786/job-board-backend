@@ -22,11 +22,16 @@ describe('ContactRepository', () => {
   });
 
   describe('updateWithoutRefresh', () => {
-    // The contact's lock, then a separate read of the lists it replaces.
+    // The contact's lock, then a separate read of the lists it replaces. The
+    // lock read gives only the contact's own fields; its emails and mobiles
+    // come only from the second read.
     const lockedRead = (current: ContactEntity | null) => {
-      transactionManager.findOne.mockResolvedValue(
-        current === null ? null : { ...current },
-      );
+      if (current === null) {
+        transactionManager.findOne.mockResolvedValue(null);
+      } else {
+        const { emails: _emails, mobiles: _mobiles, ...fields } = current;
+        transactionManager.findOne.mockResolvedValue(fields);
+      }
       const query: Record<string, jest.Mock> = {};
       for (const method of ['select', 'where', 'leftJoinAndSelect']) {
         query[method] = jest.fn(() => query);
@@ -210,64 +215,6 @@ describe('ContactRepository', () => {
       await expect(
         contactRepository.setDeactivatedAt('contact-1', null),
       ).rejects.toThrow('write failed');
-    });
-  });
-
-  describe('withLockedProfileUrl', () => {
-    // A query builder whose chain returns itself.
-    const lockedQuery = (entities: object[], raw: object[]) => {
-      const query: Record<string, jest.Mock> = {};
-      for (const method of [
-        'withDeleted',
-        'select',
-        'addSelect',
-        'where',
-        'setLock',
-      ]) {
-        query[method] = jest.fn(() => query);
-      }
-      query.getRawAndEntities = jest.fn(() =>
-        Promise.resolve({ entities, raw }),
-      );
-      transactionManager.getRepository.mockReturnValue({
-        createQueryBuilder: () => query,
-      } as never);
-      return query;
-    };
-
-    it('reads the url and whether another contact uses the image in one locked query', async () => {
-      const query = lockedQuery(
-        [{ profileUrl: 'https://files/new.png' }],
-        [{ used_elsewhere: true }],
-      );
-      const work = jest.fn(() => Promise.resolve());
-
-      await contactRepository.withLockedProfileUrl(
-        'contact-1',
-        'https://files/old.png',
-        work,
-      );
-
-      expect(query.withDeleted).toHaveBeenCalled();
-      expect(query.setLock).toHaveBeenCalledWith('pessimistic_write');
-      expect(query.getRawAndEntities).toHaveBeenCalledTimes(1);
-      expect(query.where).toHaveBeenCalledWith('contact.contactId = :id', {
-        id: 'contact-1',
-        imageUrl: 'https://files/old.png',
-      });
-      expect(work).toHaveBeenCalledWith({
-        profileUrl: 'https://files/new.png',
-        usedElsewhere: true,
-      });
-    });
-
-    it('gives null for a contact that does not exist', async () => {
-      lockedQuery([], []);
-      const work = jest.fn(() => Promise.resolve());
-
-      await contactRepository.withLockedProfileUrl('gone', 'x', work);
-
-      expect(work).toHaveBeenCalledWith(null);
     });
   });
 

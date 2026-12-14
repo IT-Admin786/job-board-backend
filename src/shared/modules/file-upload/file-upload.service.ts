@@ -68,13 +68,20 @@ export class FileUploadService {
       return true;
     }
 
+    const firstKey = this.fileKey(firstUrl);
+
+    return firstKey !== null && firstKey === this.fileKey(secondUrl);
+  }
+
+  // The storage's own identity of the file the url names: the key delete()
+  // resolves it to, so every spelling of one file gives the same key (see
+  // the provider's keyFromUrl()). Null for a url this storage doesn't hold,
+  // or can't read safely.
+  fileKey(fileUrl: string): string | null {
     try {
-      return (
-        this.provider.keyFromUrl(firstUrl) ===
-        this.provider.keyFromUrl(secondUrl)
-      );
+      return this.provider.keyFromUrl(fileUrl);
     } catch {
-      return false;
+      return null;
     }
   }
 

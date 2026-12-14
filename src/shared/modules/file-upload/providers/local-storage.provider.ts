@@ -161,10 +161,22 @@ export class LocalStorageProvider implements FileStorageProvider {
     // file.
     // Decoded as the static server does, so an encoded spelling names the
     // same file; a malformed encoding throws and is treated as unmanaged.
-    return posix.normalize(
+    // A key leaving the storage folder names no stored file.
+    const key = posix.normalize(
       decodeURIComponent(
         url.slice(this.urlPrefix.length).replace(/[?#].*$/, ''),
       ),
     );
+
+    if (
+      key.includes('\0') ||
+      posix.isAbsolute(key) ||
+      key === '..' ||
+      key.startsWith('../')
+    ) {
+      throw new Error(`"${url}" names a path outside storage`);
+    }
+
+    return key;
   }
 }

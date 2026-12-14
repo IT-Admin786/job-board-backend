@@ -262,4 +262,87 @@ describe('FileUploadService', () => {
       ).toBe(false);
     });
   });
+
+  // The identity cleanups compare: one key for every spelling of a file.
+  describe('fileKey', () => {
+    describe('local storage', () => {
+      const service = new FileUploadService(
+        Object.assign(
+          Object.create(LocalStorageProvider.prototype) as FileStorageProvider,
+          { urlPrefix: 'https://files/uploads/' },
+        ),
+      );
+      const url = (path: string) => `https://files/uploads/${path}`;
+      const key = `${folder}/me.png`;
+
+      it.each([
+        ['the plain url', `${folder}/me.png`],
+        ['a query', `${folder}/me.png?v=2`],
+        ['a fragment', `${folder}/me.png#top`],
+        ['an encoded letter', `${folder}/%6De.png`],
+        [
+          'an encoded separator',
+          'candidates%2Fcontact-1/profile-images/me.png',
+        ],
+        ['a ./ segment', `${folder}/./me.png`],
+      ])('gives one key for %s', (_, path) => {
+        expect(service.fileKey(url(path))).toBe(key);
+      });
+
+      it.each([
+        ['a malformed encoding', `${folder}/%E0%A4%A.png`],
+        ['a traversal out of storage', '../secret.png'],
+        ['an encoded traversal out of storage', '%2e%2e/secret.png'],
+      ])('gives no key for %s', (_, path) => {
+        expect(service.fileKey(url(path))).toBeNull();
+      });
+
+      it('gives no key for an external url', () => {
+        expect(service.fileKey('https://example.com/me.png')).toBeNull();
+      });
+
+      it('tells different files apart', () => {
+        expect(service.fileKey(url(`${folder}/me.png`))).not.toBe(
+          service.fileKey(url(`${folder}/you.png`)),
+        );
+      });
+    });
+
+    describe('Cloudinary', () => {
+      const service = new FileUploadService(
+        Object.create(
+          CloudinaryStorageProvider.prototype,
+        ) as FileStorageProvider,
+      );
+      const url = (path: string) =>
+        `https://res.cloudinary.com/our-cloud/image/upload/${path}`;
+
+      beforeEach(() => {
+        jest.replaceProperty(env, 'CLOUDINARY_CLOUD_NAME', 'our-cloud');
+      });
+
+      afterEach(() => {
+        jest.restoreAllMocks();
+      });
+
+      it('gives the public id, versioned or not, without path rules', () => {
+        expect(service.fileKey(url(`v12/${folder}/me.png`))).toBe(
+          `image:${folder}/me`,
+        );
+        expect(service.fileKey(url(`${folder}/me.png`))).toBe(
+          `image:${folder}/me`,
+        );
+        // Not decoded as local paths are: an encoded / stays part of the id.
+        expect(service.fileKey(url(`${folder}/a%2Fme.png`))).toBe(
+          `image:${folder}/a%2Fme`,
+        );
+      });
+
+      it('tells different public ids apart', () => {
+        expect(service.fileKey(url(`${folder}/me.png`))).not.toBe(
+          service.fileKey(url(`${folder}/you.png`)),
+        );
+      });
+    });
+  });
 });

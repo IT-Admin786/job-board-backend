@@ -32,6 +32,8 @@ export type ContactUpdate = Partial<ContactCreate>;
 
 export type ContactCreateOptions = {
   onCreateEmailsAndMobiles?: CreateEmailsAndMobilesCallback;
+  // Runs in the transaction before the contact is saved.
+  onBeforeCreate?: (manager: EntityManager) => Promise<void>;
 };
 
 export type ContactUpdateOptions = {

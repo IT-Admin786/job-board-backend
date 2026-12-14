@@ -39,10 +39,6 @@ import { paginate } from '@/shared/utils';
 
 const CANDIDATE_HOME_ADDRESS_LABEL = 'Home';
 
-type LockedProfileImage = Pick<ContactEntity, 'profileUrl'> & {
-  usedElsewhere: boolean;
-};
-
 @Injectable()
 export class ContactRepository {
   constructor(
@@ -228,48 +224,6 @@ export class ContactRepository {
     return contact === undefined
       ? null
       : { contact, hasConflict: raw[0].conflict === true };
-  }
-
-  // Runs the work in a transaction holding the contact's row lock, given its
-  // profile url (soft-deleted contacts included; null when it doesn't
-  // exist). Every profileUrl write (updateWithoutRefresh()) takes the same
-  // lock, so the url can't be set meanwhile.
-  // usedElsewhere: whether another contact - soft-deleted ones included,
-  // since a restore brings their image back - has imageUrl as its profile
-  // image, read in the same query. Exact match: another spelling of the same
-  // file isn't found.
-  withLockedProfileUrl<T>(
-    id: string,
-    imageUrl: string,
-    work: (contact: LockedProfileImage | null) => Promise<T>,
-  ) {
-    return this.repository.manager.transaction(async (manager) => {
-      const { entities, raw } = await manager
-        .getRepository(ContactEntity)
-        .createQueryBuilder('contact')
-        .withDeleted()
-        .select(['contact.contactId', 'contact.profileUrl'])
-        .addSelect(
-          `EXISTS (SELECT 1 FROM "auth"."contacts" other
-            WHERE other.profile_url = :imageUrl
-            AND other.contact_id <> contact.contact_id)`,
-          'used_elsewhere',
-        )
-        .where('contact.contactId = :id', { id, imageUrl })
-        .setLock('pessimistic_write')
-        .getRawAndEntities<{ used_elsewhere: boolean }>();
-
-      const contact = entities.at(0);
-
-      return work(
-        contact === undefined
-          ? null
-          : {
-              profileUrl: contact.profileUrl,
-              usedElsewhere: raw[0].used_elsewhere,
-            },
-      );
-    });
   }
 
   // The contact's role, share-locked until the transaction ends, so it can't
@@ -485,10 +439,11 @@ export class ContactRepository {
     emailsAndMobiles: ContactEmailsAndMobiles = {},
     options: ContactCreateOptions = {},
   ) {
-    const { onCreateEmailsAndMobiles } = options;
+    const { onCreateEmailsAndMobiles, onBeforeCreate } = options;
 
     const contact = await this.repository.manager.transaction(
       async (manager) => {
+        await onBeforeCreate?.(manager);
         const newContact = manager.create(ContactEntity, dto);
         const savedContact = await manager.save(newContact);
 

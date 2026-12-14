@@ -3,6 +3,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { EmailsModule } from '@/auth/emails/emails.module';
 import { MobileNumbersModule } from '@/auth/mobile-numbers/mobile-numbers.module';
+import { ProfileImageCleanupsModule } from '@/auth/profile-image-cleanups/profile-image-cleanups.module';
 import { RolesModule } from '@/auth/roles/roles.module';
 import { SchoolsModule } from '@/school/schools/schools.module';
 import {
@@ -20,6 +21,7 @@ import { ContactsService } from './service/contacts.service';
     RolesModule,
     EmailsModule,
     MobileNumbersModule,
+    ProfileImageCleanupsModule,
     SchoolsModule,
   ],
   controllers: [
