@@ -1290,23 +1290,42 @@ describe('JobApplicationsService', () => {
     } as unknown as JobApplicationEntity;
 
     it("queries within the employer's jobs and returns the application with its contact", async () => {
-      jobApplicationRepository.findApplicantDetails.mockResolvedValue(
-        jobApplication,
+      jobApplicationRepository.findApplicantDetails.mockResolvedValue({
+        ...jobApplication,
+      });
+      const navigation = {
+        previousJobApplicationId: 'previous-application',
+        nextJobApplicationId: 'next-application',
+        position: 2,
+        total: 3,
+      };
+      jobApplicationRepository.findApplicantNavigation.mockResolvedValue(
+        navigation,
       );
+      const filters = {
+        stage: JobApplicationStatusEnum.APPLIED,
+        search: 'irshad',
+      };
+      const owner = { schoolId: 'school-1', managerId: 'contact-1' };
 
       const result = await service.findApplicantDetails(
         employer,
         JOB_APPLICATION_ID,
-        {},
+        filters,
       );
 
       expect(
         jobApplicationRepository.findApplicantDetails,
-      ).toHaveBeenCalledWith(
-        { schoolId: 'school-1', managerId: 'contact-1' },
-        JOB_APPLICATION_ID,
-      );
-      expect(result).toBe(jobApplication);
+      ).toHaveBeenCalledWith(owner, JOB_APPLICATION_ID);
+      expect(
+        jobApplicationRepository.findApplicantNavigation,
+      ).toHaveBeenCalledWith(owner, JOB_APPLICATION_ID, filters);
+      expect(result).toMatchObject({
+        jobApplicationId: JOB_APPLICATION_ID,
+        firstName: 'Irshad',
+      });
+      expect(result.navigation).toEqual(navigation);
+      expect(jobApplication).not.toHaveProperty('navigation');
     });
 
     it("throws NotFoundException when the application is not for the employer's jobs", async () => {
@@ -1315,6 +1334,23 @@ describe('JobApplicationsService', () => {
       await expect(
         service.findApplicantDetails(employer, JOB_APPLICATION_ID, {}),
       ).rejects.toThrow(NotFoundException);
+    });
+
+    it('compares date bounds by calendar day', async () => {
+      jobApplicationRepository.findApplicantDetails.mockResolvedValue(null);
+
+      await expect(
+        service.findApplicantDetails(employer, JOB_APPLICATION_ID, {
+          dateFrom: '2026-10-01T18:00:00Z',
+          dateTo: '2026-10-01',
+        }),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        service.findApplicantDetails(employer, JOB_APPLICATION_ID, {
+          dateFrom: '2026-10-02',
+          dateTo: '2026-10-01T23:59:59Z',
+        }),
+      ).rejects.toThrow(BadRequestException);
     });
 
     it('queries the jobs an employer without a school posted', async () => {

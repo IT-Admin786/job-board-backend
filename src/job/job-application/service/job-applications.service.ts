@@ -298,7 +298,9 @@ export class JobApplicationsService {
     if (
       dto.dateFrom != null &&
       dto.dateTo != null &&
-      dto.dateFrom > dto.dateTo
+      // Compare calendar days: either bound may carry a time, which the
+      // repository drops when filtering.
+      dto.dateFrom.slice(0, 10) > dto.dateTo.slice(0, 10)
     ) {
       throw new BadRequestException('dateFrom must not be after dateTo');
     }

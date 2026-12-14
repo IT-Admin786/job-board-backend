@@ -419,6 +419,177 @@ describe('JobApplicationRepository', () => {
         ]);
       }
     });
+    it('applies false profile filters and zero experience bounds', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicants(owner, {
+        isAuthorizedToWork: false,
+        willingToRelocate: false,
+        minYearsOfExperience: 0,
+        maxYearsOfExperience: 0,
+      });
+
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.isAuthorizedToWork = :isAuthorizedToWork',
+        { isAuthorizedToWork: false },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.willingToRelocate = :willingToRelocate',
+        { willingToRelocate: false },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.yearsOfExperience >= :minYearsOfExperience',
+        { minYearsOfExperience: 0 },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.yearsOfExperience <= :maxYearsOfExperience',
+        { maxYearsOfExperience: 0 },
+      );
+    });
+
+    it('matches the current role through a currently-working job', async () => {
+      const queryBuilder = mockQueryBuilder();
+      const subQuery: Record<string, jest.Mock> = {};
+      for (const method of [
+        'subQuery',
+        'select',
+        'from',
+        'where',
+        'andWhere',
+      ]) {
+        subQuery[method] = jest.fn().mockReturnValue(subQuery);
+      }
+      subQuery.getQuery = jest.fn().mockReturnValue('(sub)');
+
+      await repository.findApplicants(owner, { currentRole: 'teacher' });
+
+      const call = queryBuilder.andWhere.mock.calls.find(
+        ([condition]: unknown[]) => typeof condition === 'function',
+      ) as [(qb: unknown) => string, Record<string, string>];
+      expect(call[1]).toEqual({ currentRole: '%teacher%' });
+      expect(call[0](subQuery)).toBe('EXISTS (sub)');
+      expect(subQuery.where).toHaveBeenCalledWith(
+        'currentJob.contactId = jobApplication.contactId',
+      );
+      expect(subQuery.andWhere).toHaveBeenCalledWith(
+        'currentJob.currentlyWorking = true',
+      );
+      expect(subQuery.andWhere).toHaveBeenCalledWith(
+        'currentJob.title ILIKE :currentRole',
+      );
+    });
+  });
+
+  describe('findApplicantNavigation', () => {
+    const owner: EmployerJobOwner = {
+      schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+      managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
+    };
+    const jobApplicationId = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+
+    // Filtered query and the outer ranked query; row is what the outer
+    // query finds for the applicant (undefined when not in the list).
+    const mockQueries = (
+      row: Record<string, unknown> | undefined,
+      count = 0,
+    ) => {
+      const filtered: Record<string, jest.Mock> = {};
+      for (const method of [
+        'innerJoin',
+        'where',
+        'andWhere',
+        'select',
+        'addSelect',
+      ]) {
+        filtered[method] = jest.fn().mockReturnValue(filtered);
+      }
+      filtered.escape = jest.fn((name: string) => `"${name}"`);
+      filtered.getQuery = jest.fn().mockReturnValue('SELECT filtered');
+      filtered.getParameters = jest.fn().mockReturnValue({});
+      filtered.getCount = jest.fn().mockResolvedValue(count);
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(filtered as never);
+
+      const ranked: Record<string, jest.Mock> = {};
+      for (const method of [
+        'select',
+        'addSelect',
+        'from',
+        'where',
+        'setParameters',
+      ]) {
+        ranked[method] = jest.fn().mockReturnValue(ranked);
+      }
+      ranked.getRawOne = jest.fn().mockResolvedValue(row);
+      Object.assign(ormRepository, {
+        metadata: {
+          findColumnWithPropertyName: (propertyName: string) => ({
+            databaseName: propertyName,
+          }),
+        },
+        manager: { createQueryBuilder: () => ranked },
+      });
+
+      return { filtered, ranked };
+    };
+
+    it('breaks ties on the id so equal sort values keep a stable order', async () => {
+      const { filtered } = mockQueries({
+        previousId: 'a',
+        nextId: 'c',
+        position: '2',
+        total: '3',
+      });
+
+      await expect(
+        repository.findApplicantNavigation(owner, jobApplicationId, {
+          sortBy: ApplicantSortByEnum.EXPERIENCE,
+          sortOrder: SortOrderEnum.ASC,
+        }),
+      ).resolves.toEqual({
+        previousJobApplicationId: 'a',
+        nextJobApplicationId: 'c',
+        position: 2,
+        total: 3,
+      });
+      expect(filtered.addSelect).toHaveBeenCalledWith(
+        'LAG("jobApplication"."jobApplicationId") OVER (ORDER BY "jobApplication"."yearsOfExperience" ASC NULLS LAST, "jobApplication"."jobApplicationId" ASC)',
+        'previous_id',
+      );
+    });
+
+    it.each([
+      ['first', { previousId: null, nextId: 'b', position: '1', total: '3' }],
+      ['last', { previousId: 'b', nextId: null, position: '3', total: '3' }],
+    ])('returns a null neighbour for the %s applicant', async (_, row) => {
+      mockQueries(row);
+
+      await expect(
+        repository.findApplicantNavigation(owner, jobApplicationId, {}),
+      ).resolves.toEqual({
+        previousJobApplicationId: row.previousId,
+        nextJobApplicationId: row.nextId,
+        position: Number(row.position),
+        total: 3,
+      });
+    });
+
+    it('reports only the total when the applicant is outside the list', async () => {
+      const { filtered } = mockQueries(undefined, 5);
+
+      await expect(
+        repository.findApplicantNavigation(owner, jobApplicationId, {
+          stage: JobApplicationStatusEnum.HIRED,
+        }),
+      ).resolves.toEqual({
+        previousJobApplicationId: null,
+        nextJobApplicationId: null,
+        position: null,
+        total: 5,
+      });
+      expect(filtered.getCount).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('findCandidateApplications', () => {
