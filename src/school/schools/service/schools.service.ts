@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   NotFoundException,
@@ -25,6 +26,7 @@ import {
   ProfileSectionEnum,
   SchoolFindOne,
 } from '@/school/schools/types';
+import { SchoolGradeEnum } from '@/shared/types';
 import { handleForeignKeyNotFound } from '@/shared/utils';
 
 const isFilled = (value: string | null | undefined) =>
@@ -82,7 +84,7 @@ const PROFILE_SECTIONS: ProfileSectionDefinition[] = [
         // or soft-deleted address.
         key: 'address',
         isComplete: ({ school }) =>
-          !!school.address &&
+          school.address != null &&
           isFilled(school.address.addressLine1) &&
           isFilled(school.address.city) &&
           isFilled(school.address.state) &&
@@ -140,10 +142,20 @@ export class SchoolsService {
     return this.schoolRepository.getPublicSummary();
   }
 
+  async findPublicBySlug(slug: string) {
+    const school = await this.schoolRepository.findOnePublicBySlug(slug);
+
+    if (school == null) {
+      throw new NotFoundException('School not found');
+    }
+
+    return school;
+  }
+
   async findById(schoolId: string) {
     const school = await this.schoolRepository.findById(schoolId);
 
-    if (!school) {
+    if (school == null) {
       throw new NotFoundException('School not found');
     }
 
@@ -152,7 +164,7 @@ export class SchoolsService {
 
   // null when the employer isn't linked to a school yet.
   async findEmployerSchool(employer: ContactEntity) {
-    if (!employer.schoolId) return null;
+    if (employer.schoolId == null) return null;
 
     return await this.schoolRepository.findById(employer.schoolId);
   }
@@ -161,18 +173,20 @@ export class SchoolsService {
   async getProfileCompletion(
     employer: ContactEntity,
   ): Promise<ProfileCompletion> {
-    const profile = employer.schoolId
-      ? await this.schoolRepository.findWithTeamCount(
-          employer.schoolId,
-          employer.contactId,
-        )
-      : null;
+    const profile =
+      employer.schoolId != null
+        ? await this.schoolRepository.findWithTeamCount(
+            employer.schoolId,
+            employer.contactId,
+          )
+        : null;
 
     const sections: ProfileSectionCompletion[] = PROFILE_SECTIONS.map(
       (section) => {
-        const completedFields = profile
-          ? section.fields.filter((field) => field.isComplete(profile)).length
-          : 0;
+        const completedFields =
+          profile != null
+            ? section.fields.filter((field) => field.isComplete(profile)).length
+            : 0;
         const totalFields = section.fields.length;
 
         return {
@@ -203,6 +217,7 @@ export class SchoolsService {
   // Schools staff add are verified straight away.
   async create(dto: CreateSchoolDto, staff: StaffEntity) {
     await this.checkExistingSchool({ name: dto.name });
+    this.checkGradeRange(dto.lowestGrade, dto.highestGrade);
 
     return await this.schoolRepository.create({
       ...dto,
@@ -239,8 +254,15 @@ export class SchoolsService {
 
   async update(schoolId: string, dto: UpdateSchoolDto) {
     const school = await this.findById(schoolId);
+    this.checkGradeRange(
+      dto.lowestGrade ?? school.lowestGrade,
+      dto.highestGrade ?? school.highestGrade,
+    );
 
-    if (dto.name || dto.slug) {
+    if (
+      (dto.name != null && dto.name !== '') ||
+      (dto.slug != null && dto.slug !== '')
+    ) {
       await this.checkExistingSchool(
         { name: dto.name, slug: dto.slug },
         schoolId,
@@ -262,7 +284,7 @@ export class SchoolsService {
   async restore(schoolId: string) {
     const school = await this.schoolRepository.findById(schoolId, true);
 
-    if (!school) {
+    if (school == null) {
       throw new NotFoundException('School not found');
     }
 
@@ -293,12 +315,28 @@ export class SchoolsService {
     };
   }
 
+  // Grades compare in school order, so pre-K comes before grade 1.
+  checkGradeRange(
+    lowestGrade?: SchoolGradeEnum | null,
+    highestGrade?: SchoolGradeEnum | null,
+  ) {
+    if (lowestGrade == null || highestGrade == null) return;
+
+    const grades = Object.values(SchoolGradeEnum);
+    if (grades.indexOf(lowestGrade) > grades.indexOf(highestGrade)) {
+      throw new BadRequestException(
+        'Lowest grade cannot be above the highest grade',
+      );
+    }
+  }
+
   async generateUniqueSlug(name: string) {
-    const baseSlug = slugify(name) || 'school';
+    const slugifiedName = slugify(name);
+    const baseSlug = slugifiedName !== '' ? slugifiedName : 'school';
     let slug = baseSlug;
     let suffix = 1;
 
-    while (await this.schoolRepository.exists({ slug })) {
+    while ((await this.schoolRepository.exists({ slug })) != null) {
       suffix += 1;
       slug = `${baseSlug}-${suffix}`;
     }
@@ -309,7 +347,7 @@ export class SchoolsService {
   async checkExistingSchool(dto: SchoolFindOne, ignoreId?: string) {
     const existingDistrict = await this.schoolRepository.exists(dto, ignoreId);
 
-    if (existingDistrict) {
+    if (existingDistrict != null) {
       throw new ConflictException(
         `School with same name, or slug already exists`,
       );

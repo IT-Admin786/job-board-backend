@@ -108,6 +108,12 @@ export class JobRepository {
     this.applyCommonJobFilters(queryBuilder, 'job', dto);
     const payBy = dto.payBy ?? JobShowPayByEnum.HOURLY;
 
+    if (dto.schoolId != null) {
+      queryBuilder.andWhere('job.schoolId = :schoolId', {
+        schoolId: dto.schoolId,
+      });
+    }
+
     if (dto.contractType != null) {
       queryBuilder.andWhere('job.contractType IN (:...contractType)', {
         contractType: dto.contractType,

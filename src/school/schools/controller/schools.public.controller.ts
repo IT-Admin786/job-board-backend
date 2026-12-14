@@ -11,7 +11,11 @@ import {
   SchoolPublicSummary,
   SchoolWithOpenJobsCount,
 } from '@/school/schools/types';
-import { ApiPaginationResponse, ApiSuccessResponse } from '@/shared/decorators';
+import {
+  ApiPaginationResponse,
+  ApiSuccessResponse,
+  SlugParam,
+} from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 
 @Controller('schools')
@@ -55,6 +59,24 @@ export class SchoolsPublicController {
       success: true,
       message: 'School summary fetched successfully',
       data: summary,
+    };
+  }
+
+  // After summary, so "summary" isn't read as a slug.
+  @Get(':slug')
+  @ApiOperation({
+    summary: 'Find a listed school by its slug, for job seekers',
+  })
+  @ApiSuccessResponse(SchoolPublicResponseDto, 'School found successfully')
+  async findBySlug(
+    @SlugParam('slug') slug: string,
+  ): Promise<ApiResponseDto<SchoolWithOpenJobsCount>> {
+    const school = await this.schoolsService.findPublicBySlug(slug);
+
+    return {
+      success: true,
+      message: 'School found successfully',
+      data: school,
     };
   }
 }

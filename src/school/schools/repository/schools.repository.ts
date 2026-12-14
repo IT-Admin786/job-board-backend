@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, In, Repository } from 'typeorm';
+import { Brackets, In, IsNull, Not, Repository } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { JobEntity } from '@/job/jobs/entity';
@@ -30,7 +30,7 @@ export class SchoolRepository {
   async count(dto: FindSchoolDto) {
     const queryBuilder = this.repository.createQueryBuilder('school');
 
-    if (dto.search) {
+    if (dto.search != null && dto.search !== '') {
       queryBuilder.andWhere('school.name ILIKE :search', {
         search: `%${dto.search}%`,
       });
@@ -46,13 +46,13 @@ export class SchoolRepository {
       .leftJoinAndSelect('school.address', 'address')
       .leftJoinAndSelect('school.district', 'district');
 
-    if (params.search) {
+    if (params.search != null && params.search !== '') {
       queryBuilder.andWhere('school.name ILIKE :search', {
         search: `%${params.search}%`,
       });
     }
 
-    if (params.employerId) {
+    if (params.employerId != null && params.employerId !== '') {
       queryBuilder.andWhere(
         new Brackets((qb) => {
           qb.where(
@@ -92,7 +92,7 @@ export class SchoolRepository {
       .addGroupBy('district.districtId');
 
     // Hiring only: the inner join drops schools without an open job.
-    if (dto.isHiringOnly) {
+    if (dto.isHiringOnly === true) {
       queryBuilder.innerJoin(
         'school.jobs',
         'openJob',
@@ -106,7 +106,7 @@ export class SchoolRepository {
       );
     }
 
-    if (dto.search) {
+    if (dto.search != null && dto.search !== '') {
       queryBuilder.andWhere(
         new Brackets((qb) => {
           qb.where('school.name ILIKE :search')
@@ -118,21 +118,21 @@ export class SchoolRepository {
       );
     }
 
-    if (dto.stateCode) {
+    if (dto.stateCode != null && dto.stateCode !== '') {
       queryBuilder.andWhere('address.stateCode = :stateCode', {
         stateCode: dto.stateCode,
       });
     }
 
     // A school without an address has no zip code, so it is left out.
-    if (dto.zipCode) {
+    if (dto.zipCode != null && dto.zipCode !== '') {
       queryBuilder.andWhere('address.zipCode = :zipCode', {
         zipCode: dto.zipCode,
       });
     }
 
     // A school without an address has no location, so it is left out.
-    if (dto.coordinates) {
+    if (dto.coordinates != null) {
       getRadialWhereClause(
         queryBuilder,
         'address.location',
@@ -141,13 +141,19 @@ export class SchoolRepository {
       );
     }
 
-    if (dto.types?.length) {
+    if (dto.sectors != null && dto.sectors.length > 0) {
+      queryBuilder.andWhere('school.sector IN (:...sectors)', {
+        sectors: dto.sectors,
+      });
+    }
+
+    if (dto.types != null && dto.types.length > 0) {
       queryBuilder.andWhere('school.type IN (:...types)', {
         types: dto.types,
       });
     }
 
-    if (dto.levels?.length) {
+    if (dto.levels != null && dto.levels.length > 0) {
       queryBuilder.andWhere(
         'school.levels && CAST(:levels AS "school"."schools_levels_enum"[])',
         { levels: dto.levels },
@@ -189,6 +195,24 @@ export class SchoolRepository {
     ];
   }
 
+  // A listed (verified) school with the number of its open jobs.
+  async findOnePublicBySlug(
+    slug: string,
+  ): Promise<SchoolWithOpenJobsCount | null> {
+    const school = await this.repository.findOne({
+      where: { slug, verifiedAt: Not(IsNull()) },
+      relations: { address: true, district: true },
+    });
+
+    if (school == null) return null;
+
+    const openJobsCount = await this.repository.manager.count(JobEntity, {
+      where: { schoolId: school.schoolId, status: JobStatusEnum.OPEN },
+    });
+
+    return { ...school, openJobsCount };
+  }
+
   // Totals for the public school listing header.
   async getPublicSummary(): Promise<SchoolPublicSummary> {
     const totalSchools = await this.repository
@@ -207,19 +231,24 @@ export class SchoolRepository {
   }
 
   async exists(dto: SchoolFindOne, ignoreId?: string) {
-    if (!dto.name && !dto.slug) return null;
+    if (
+      (dto.name == null || dto.name === '') &&
+      (dto.slug == null || dto.slug === '')
+    ) {
+      return null;
+    }
 
     const queryBuilder = this.repository.createQueryBuilder('school');
 
-    if (dto.name) {
+    if (dto.name != null && dto.name !== '') {
       queryBuilder.andWhere('school.name = :name', { name: dto.name });
     }
 
-    if (dto.slug) {
+    if (dto.slug != null && dto.slug !== '') {
       queryBuilder.andWhere('school.slug = :slug', { slug: dto.slug });
     }
 
-    if (ignoreId) {
+    if (ignoreId != null && ignoreId !== '') {
       queryBuilder.andWhere('school.schoolId <> :schoolId', {
         schoolId: ignoreId,
       });
@@ -229,22 +258,27 @@ export class SchoolRepository {
   }
 
   async findOne(dto: SchoolFindOne, ignoreId?: string) {
-    if (!dto.name && !dto.slug) return null;
+    if (
+      (dto.name == null || dto.name === '') &&
+      (dto.slug == null || dto.slug === '')
+    ) {
+      return null;
+    }
 
     const queryBuilder = this.repository
       .createQueryBuilder('school')
       .leftJoinAndSelect('school.address', 'address')
       .leftJoinAndSelect('school.district', 'district');
 
-    if (dto.name) {
+    if (dto.name != null && dto.name !== '') {
       queryBuilder.andWhere('school.name = :name', { name: dto.name });
     }
 
-    if (dto.slug) {
+    if (dto.slug != null && dto.slug !== '') {
       queryBuilder.andWhere('school.slug = :slug', { slug: dto.slug });
     }
 
-    if (ignoreId) {
+    if (ignoreId != null && ignoreId !== '') {
       queryBuilder.andWhere('school.schoolId <> :schoolId', {
         schoolId: ignoreId,
       });
@@ -293,9 +327,9 @@ export class SchoolRepository {
       .where('school.schoolId = :schoolId', { schoolId })
       .getRawAndEntities();
 
-    const school = entities[0];
+    const school = entities.at(0);
 
-    if (!school) {
+    if (school == null) {
       return null;
     }
 

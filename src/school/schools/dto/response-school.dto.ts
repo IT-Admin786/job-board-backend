@@ -2,9 +2,19 @@ import { ApiProperty } from '@nestjs/swagger';
 
 import { AddressResponseDto } from '@/school/addresses/dto';
 import { DistrictResponseWithoutAddressDto } from '@/school/districts/dto';
-import { DateField, NumberField, StringField } from '@/shared/decorators';
+import {
+  DateField,
+  NumberField,
+  StringField,
+  UrlField,
+} from '@/shared/decorators';
 import { BaseResponseDto } from '@/shared/dto';
-import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
+import {
+  SchoolGradeEnum,
+  SchoolLevelEnum,
+  SchoolSectorEnum,
+  SchoolTypeEnum,
+} from '@/shared/types';
 
 export class SchoolResponseDto extends BaseResponseDto {
   @StringField({ description: 'school id' })
@@ -51,10 +61,18 @@ export class SchoolResponseDto extends BaseResponseDto {
   verifiedAt: Date | null;
 
   @StringField({
-    description: 'school type',
+    description: 'school sector: who runs and funds it',
+    nullable: true,
+    enum: SchoolSectorEnum,
+    example: SchoolSectorEnum.PUBLIC,
+  })
+  sector: SchoolSectorEnum | null;
+
+  @StringField({
+    description: 'kind of school',
     nullable: true,
     enum: SchoolTypeEnum,
-    example: SchoolTypeEnum.PUBLIC,
+    example: SchoolTypeEnum.TRADITIONAL,
   })
   type: SchoolTypeEnum | null;
 
@@ -71,6 +89,40 @@ export class SchoolResponseDto extends BaseResponseDto {
 
   @StringField({ description: 'cover image url', nullable: true })
   coverImageUrl: string | null;
+
+  @StringField({
+    description: 'lowest grade the school teaches',
+    nullable: true,
+    enum: SchoolGradeEnum,
+    example: SchoolGradeEnum.KINDERGARTEN,
+  })
+  lowestGrade: SchoolGradeEnum | null;
+
+  @StringField({
+    description: 'highest grade the school teaches',
+    nullable: true,
+    enum: SchoolGradeEnum,
+    example: SchoolGradeEnum.GRADE_8,
+  })
+  highestGrade: SchoolGradeEnum | null;
+
+  @StringField({ description: 'public contact email', nullable: true })
+  contactEmail: string | null;
+
+  @UrlField({ description: 'facebook page url', nullable: true })
+  facebookUrl: string | null;
+
+  @UrlField({ description: 'instagram profile url', nullable: true })
+  instagramUrl: string | null;
+
+  @UrlField({ description: 'linkedin page url', nullable: true })
+  linkedinUrl: string | null;
+
+  @UrlField({ description: 'x (twitter) profile url', nullable: true })
+  xUrl: string | null;
+
+  @UrlField({ description: 'youtube channel url', nullable: true })
+  youtubeUrl: string | null;
 
   @ApiProperty({ type: AddressResponseDto })
   address: AddressResponseDto;

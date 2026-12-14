@@ -47,6 +47,12 @@ export class CommonFindJobPublicDto extends BaseFilterRequestDto {
 }
 
 export class FindJobPublicDto extends CommonFindJobPublicDto {
+  @UuidField({
+    description: 'school id, for the open jobs of one school',
+    optional: true,
+  })
+  schoolId?: string;
+
   @BooleanQueryField({
     description: 'featured jobs',
     example: BooleanStatusEnum.ALL,

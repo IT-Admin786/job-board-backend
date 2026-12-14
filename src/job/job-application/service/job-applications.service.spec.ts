@@ -6,11 +6,13 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 import { UpdateResult } from 'typeorm';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
+import { ContactsService } from '@/auth/contacts/service';
 import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
@@ -85,6 +87,8 @@ describe('JobApplicationsService', () => {
   const fileUploadService = createMock<FileUploadService>();
   const jobAttachmentsService = createMock<JobAttachmentsService>();
   const contactDocumentsService = createMock<ContactDocumentsService>();
+  const contactsService = createMock<ContactsService>();
+  const jwtService = createMock<JwtService>();
   const jobScreeningQuestionsService =
     createMock<JobScreeningQuestionsService>();
   const jobApplicationActivitiesService =
@@ -223,6 +227,8 @@ describe('JobApplicationsService', () => {
           provide: JobApplicationNotificationsService,
           useValue: jobApplicationNotificationsService,
         },
+        { provide: ContactsService, useValue: contactsService },
+        { provide: JwtService, useValue: jwtService },
       ],
     }).compile();
 
@@ -230,6 +236,7 @@ describe('JobApplicationsService', () => {
     jobsService.findById.mockResolvedValue(mockJob);
     jobApplicationRepository.findConflicting.mockResolvedValue(null);
     jobScreeningQuestionsService.findByJobId.mockResolvedValue([]);
+    contactsService.existsVerifiedAccountByEmail.mockResolvedValue(false);
   });
 
   const expectedSubmission = {
@@ -586,6 +593,113 @@ describe('JobApplicationsService', () => {
 
       expect(jobAttachmentsService.create).not.toHaveBeenCalled();
       expect(result.resumeId).toBeNull();
+    });
+  });
+
+  describe('guest applications with a verified email', () => {
+    const TOKEN = 'application-token';
+
+    beforeEach(() => {
+      contactsService.existsVerifiedAccountByEmail.mockResolvedValue(true);
+      jwtService.verifyAsync.mockResolvedValue({ id: JOB_APPLICATION_ID });
+    });
+
+    it('rejects a guest save before saving or uploading anything', async () => {
+      await expect(
+        service.saveJobApplicationPublic(createDto, createFile('resume.pdf')),
+      ).rejects.toThrow(ConflictException);
+
+      expect(contactsService.existsVerifiedAccountByEmail).toHaveBeenCalledWith(
+        createDto.email,
+      );
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.createPublic).not.toHaveBeenCalled();
+    });
+
+    it('rejects a guest update that sets a verified email', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({ contactId: null, email: 'guest@test.com' }),
+      );
+
+      await expect(
+        service.updatePublicJobApplication(JOB_APPLICATION_ID, {
+          token: TOKEN,
+          email: 'verified@test.com',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(contactsService.existsVerifiedAccountByEmail).toHaveBeenCalledWith(
+        'verified@test.com',
+      );
+      expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+    });
+
+    it('rejects a guest update of a draft that already has a verified email', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        createJobApplication({ contactId: null, email: 'verified@test.com' }),
+      );
+
+      await expect(
+        service.updatePublicJobApplication(JOB_APPLICATION_ID, {
+          token: TOKEN,
+          firstName: 'Irshad',
+        }),
+      ).rejects.toThrow(ConflictException);
+
+      expect(contactsService.existsVerifiedAccountByEmail).toHaveBeenCalledWith(
+        'verified@test.com',
+      );
+      expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+    });
+
+    it('skips the lookup when there is no email', async () => {
+      await expect(
+        service.checkNotVerifiedAccountEmail(null),
+      ).resolves.toBeUndefined();
+      await expect(
+        service.checkNotVerifiedAccountEmail(''),
+      ).resolves.toBeUndefined();
+
+      expect(
+        contactsService.existsVerifiedAccountByEmail,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('discard', () => {
+    it('deletes the files of the removed attachments', async () => {
+      jobApplicationRepository.removeWithAttachments.mockResolvedValue([
+        'https://cdn.test/resume.pdf',
+      ]);
+      fileUploadService.deleteMany.mockResolvedValue(undefined);
+
+      await service.discard(JOB_APPLICATION_ID);
+
+      expect(
+        jobApplicationRepository.removeWithAttachments,
+      ).toHaveBeenCalledWith(JOB_APPLICATION_ID);
+      expect(fileUploadService.deleteMany).toHaveBeenCalledWith([
+        'https://cdn.test/resume.pdf',
+      ]);
+    });
+
+    it('does not touch storage when no file is left to delete', async () => {
+      jobApplicationRepository.removeWithAttachments.mockResolvedValue([]);
+
+      await service.discard(JOB_APPLICATION_ID);
+
+      expect(fileUploadService.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('still succeeds when deleting the files fails', async () => {
+      jobApplicationRepository.removeWithAttachments.mockResolvedValue([
+        'https://cdn.test/resume.pdf',
+      ]);
+      fileUploadService.deleteMany.mockRejectedValue(new Error('storage down'));
+
+      await expect(
+        service.discard(JOB_APPLICATION_ID),
+      ).resolves.toBeUndefined();
     });
   });
 

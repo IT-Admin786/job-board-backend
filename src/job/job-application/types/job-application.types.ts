@@ -47,12 +47,6 @@ export interface JobApplicationSubmission {
   appliedAt: Date;
 }
 
-export enum PreferredContactMethod {
-  EMAIL = 'email',
-  MOBILE = 'mobile',
-  BOTH = 'both',
-}
-
 // A new upload, or a profile document's already-stored file (reused as is).
 export type ApplicationFile = Express.Multer.File | FileMetadata;
 

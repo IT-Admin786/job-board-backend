@@ -26,6 +26,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { SchoolEntity } from '@/school/schools/entity';
 import {
   DateColumn,
+  EnumColumn,
   GenderColumn,
   NameColumn,
   StringColumn,
@@ -33,7 +34,7 @@ import {
   UuidColumn,
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { GenderEnum } from '@/shared/types';
+import { GenderEnum, PreferredContactMethod } from '@/shared/types';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_LINKEDIN_URL', ['linkedinUrl'], {
@@ -101,6 +102,14 @@ export class ContactEntity extends BaseEntity {
   // EmailService.send().
   @DateColumn({ name: 'dnd_at', nullable: true })
   dndAt: Date | null;
+
+  // How the candidate prefers to be contacted; set from their profile.
+  @EnumColumn({
+    name: 'preferred_contact_method',
+    enum: PreferredContactMethod,
+    nullable: true,
+  })
+  preferredContactMethod: PreferredContactMethod | null;
 
   // Relations
 

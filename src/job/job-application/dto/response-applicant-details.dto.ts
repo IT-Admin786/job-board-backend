@@ -2,7 +2,6 @@ import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
 
 import { ContactEducationResponseDto } from '@/auth/contact-educations/dto';
 import { ContactEmploymentHistoryResponseDto } from '@/auth/contact-employment-histories/dto';
-import { PreferredContactMethod } from '@/job/job-application/types';
 import {
   BooleanField,
   EmailField,
@@ -12,6 +11,7 @@ import {
   UrlField,
   UuidField,
 } from '@/shared/decorators';
+import { PreferredContactMethod } from '@/shared/types';
 import { JobApplicationResponseDto } from './response-job-application.dto';
 
 export class ApplicantAttachmentResponseDto {

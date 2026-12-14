@@ -48,6 +48,43 @@ export class FileUploadService {
     return this.provider.deleteMany(keys);
   }
 
+  // Whether the url is of a file this storage holds in the folder. Any other
+  // url, such as an external one, is not.
+  isInFolder(fileUrl: string, folder: string): boolean {
+    try {
+      return this.provider.isInFolder(
+        this.provider.keyFromUrl(fileUrl),
+        folder,
+      );
+    } catch {
+      return false;
+    }
+  }
+
+  // Whether both urls name the same stored file, e.g. one with a query
+  // suffix. Urls this storage can't read are compared as they are.
+  isSameFile(firstUrl: string, secondUrl: string): boolean {
+    if (firstUrl === secondUrl) {
+      return true;
+    }
+
+    const firstKey = this.fileKey(firstUrl);
+
+    return firstKey !== null && firstKey === this.fileKey(secondUrl);
+  }
+
+  // The storage's own identity of the file the url names: the key delete()
+  // resolves it to, so every spelling of one file gives the same key (see
+  // the provider's keyFromUrl()). Null for a url this storage doesn't hold,
+  // or can't read safely.
+  fileKey(fileUrl: string): string | null {
+    try {
+      return this.provider.keyFromUrl(fileUrl);
+    } catch {
+      return null;
+    }
+  }
+
   getUrl(key: string): Promise<string> {
     return this.provider.getUrl(key);
   }

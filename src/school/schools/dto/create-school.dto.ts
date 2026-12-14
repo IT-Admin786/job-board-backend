@@ -2,13 +2,19 @@ import { IsEnum, IsInt } from 'class-validator';
 
 import { POSTGRES_MAX_INT } from '@/shared/constants';
 import {
+  EmailField,
   NumberField,
   StringArrayField,
   StringField,
   UrlField,
   UuidField,
 } from '@/shared/decorators';
-import { SchoolLevelEnum, SchoolTypeEnum } from '@/shared/types';
+import {
+  SchoolGradeEnum,
+  SchoolLevelEnum,
+  SchoolSectorEnum,
+  SchoolTypeEnum,
+} from '@/shared/types';
 
 export class CreateSchoolDto {
   @UuidField({ description: 'district id' })
@@ -52,9 +58,18 @@ export class CreateSchoolDto {
   addressId?: string;
 
   @StringField({
-    description: 'school type',
+    description: 'school sector: who runs and funds it',
     optional: true,
-    example: SchoolTypeEnum.PUBLIC,
+    example: SchoolSectorEnum.PUBLIC,
+    enum: SchoolSectorEnum,
+  })
+  @IsEnum(SchoolSectorEnum)
+  sector?: SchoolSectorEnum;
+
+  @StringField({
+    description: 'kind of school',
+    optional: true,
+    example: SchoolTypeEnum.TRADITIONAL,
     enum: SchoolTypeEnum,
   })
   @IsEnum(SchoolTypeEnum)
@@ -84,4 +99,64 @@ export class CreateSchoolDto {
     optional: true,
   })
   coverImageUrl?: string;
+
+  @StringField({
+    description: 'lowest grade the school teaches',
+    optional: true,
+    example: SchoolGradeEnum.KINDERGARTEN,
+    enum: SchoolGradeEnum,
+  })
+  @IsEnum(SchoolGradeEnum)
+  lowestGrade?: SchoolGradeEnum;
+
+  @StringField({
+    description: 'highest grade the school teaches',
+    optional: true,
+    example: SchoolGradeEnum.GRADE_8,
+    enum: SchoolGradeEnum,
+  })
+  @IsEnum(SchoolGradeEnum)
+  highestGrade?: SchoolGradeEnum;
+
+  @EmailField({
+    description: 'public contact email',
+    example: 'office@meridian.example.com',
+    optional: true,
+  })
+  contactEmail?: string;
+
+  @UrlField({
+    description: 'facebook page url',
+    example: 'https://facebook.com/meridian',
+    optional: true,
+  })
+  facebookUrl?: string;
+
+  @UrlField({
+    description: 'instagram profile url',
+    example: 'https://instagram.com/meridian',
+    optional: true,
+  })
+  instagramUrl?: string;
+
+  @UrlField({
+    description: 'linkedin page url',
+    example: 'https://linkedin.com/school/meridian',
+    optional: true,
+  })
+  linkedinUrl?: string;
+
+  @UrlField({
+    description: 'x (twitter) profile url',
+    example: 'https://x.com/meridian',
+    optional: true,
+  })
+  xUrl?: string;
+
+  @UrlField({
+    description: 'youtube channel url',
+    example: 'https://youtube.com/@meridian',
+    optional: true,
+  })
+  youtubeUrl?: string;
 }

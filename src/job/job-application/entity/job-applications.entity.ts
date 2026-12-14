@@ -15,7 +15,6 @@ import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobReferenceEntity } from '@/job/entity/job-references.entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
-import { PreferredContactMethod } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobEducationEntity } from '@/job/job-educations/entity';
 import { JobEmploymentHistoryEntity } from '@/job/job-employment-histories/entity';
@@ -29,7 +28,7 @@ import {
   UuidColumn,
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
-import { GenderEnum } from '@/shared/types';
+import { GenderEnum, PreferredContactMethod } from '@/shared/types';
 
 @Entity({ schema: 'job', name: 'job_applications' })
 @Index('UQ_JOB_APPLICATION_EMAIL_JOB_ID', ['email', 'jobId'], {
