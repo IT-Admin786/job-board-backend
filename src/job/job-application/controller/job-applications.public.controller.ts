@@ -15,6 +15,7 @@ import {
 } from '@/job/job-application/service';
 import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
+  ApiCreatedSuccessResponse,
   ApiSuccessResponse,
   UploadedFile,
   UploadedFileField,
@@ -39,7 +40,7 @@ export class JobApplicationsPublicController {
     description:
       'Another application for the job has the same email or mobile, or the email belongs to an account with a verified email, whose owner has to log in to apply',
   })
-  @ApiSuccessResponse(
+  @ApiCreatedSuccessResponse(
     JobApplicationPublicSaveResponse,
     'Job application saved successfully',
   )
@@ -121,7 +122,7 @@ export class JobApplicationsPublicController {
     description:
       'The email parsed from the resume belongs to an account with a verified email, whose owner has to log in to apply. Nothing is saved.',
   })
-  @ApiSuccessResponse(
+  @ApiCreatedSuccessResponse(
     ResumeUploadPublicResponseDto,
     'Resume uploaded successfully',
   )

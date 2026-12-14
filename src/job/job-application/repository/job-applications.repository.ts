@@ -637,6 +637,10 @@ export class JobApplicationRepository {
     });
   }
 
+  async setResume(jobApplicationId: string, resumeId: string) {
+    return this.repository.update({ jobApplicationId }, { resumeId });
+  }
+
   async submit(jobApplicationId: string, submission: JobApplicationSubmission) {
     return this.repository.update({ jobApplicationId }, submission);
   }

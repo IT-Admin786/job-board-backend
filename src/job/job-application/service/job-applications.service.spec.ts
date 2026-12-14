@@ -76,6 +76,11 @@ const createJobApplication = (
   coverLetterId: null,
   status: JobApplicationStatusEnum.DRAFT,
   contactId: OWNER_ID,
+  // Complete, so it can be submitted.
+  firstName: 'Irshad',
+  lastName: 'Kurawale',
+  email: 'irshad.kurawale@gmail.com',
+  primaryMobile: '5432987654',
   ...overrides,
 });
 
@@ -704,12 +709,15 @@ describe('JobApplicationsService', () => {
   });
 
   describe('updateJobApplication', () => {
+    // Its resume from the resume upload, kept when an update sends no file.
+    const createDraft = (overrides: Partial<JobApplicationEntity> = {}) =>
+      createJobApplication({ resumeId: 'current-resume', ...overrides });
     const updateDto: UpdateJobApplicationDto = {
       firstName: 'Irshad',
     };
 
     const existingApplication = () =>
-      createJobApplication({
+      createDraft({
         email: 'irshad.kurawale@gmail.com',
         primaryMobile: '5432987654',
       });
@@ -734,13 +742,13 @@ describe('JobApplicationsService', () => {
       };
 
       it('lets the logged-in owner update', async () => {
-        await update(createJobApplication(), OWNER);
+        await update(createDraft(), OWNER);
 
         expect(jobApplicationRepository.updatePublic).toHaveBeenCalled();
       });
 
       it("refuses another candidate's application", async () => {
-        await expect(update(createJobApplication(), other)).rejects.toThrow(
+        await expect(update(createDraft(), other)).rejects.toThrow(
           ForbiddenException,
         );
         expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
@@ -748,13 +756,13 @@ describe('JobApplicationsService', () => {
 
       it('refuses a guest application (not linked to any candidate)', async () => {
         await expect(
-          update(createJobApplication({ contactId: null }), OWNER),
+          update(createDraft({ contactId: null }), OWNER),
         ).rejects.toThrow(ForbiddenException);
         expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
       });
 
       it('never changes the owner', async () => {
-        await update(createJobApplication(), OWNER);
+        await update(createDraft(), OWNER);
 
         expect(
           jobApplicationRepository.updatePublic.mock.calls[0][1],
@@ -780,7 +788,7 @@ describe('JobApplicationsService', () => {
 
     it('throws ConflictException when the application is already submitted', async () => {
       jobApplicationRepository.findById.mockResolvedValue(
-        createJobApplication({ status: JobApplicationStatusEnum.APPLIED }),
+        createDraft({ status: JobApplicationStatusEnum.APPLIED }),
       );
 
       await expect(
@@ -799,7 +807,7 @@ describe('JobApplicationsService', () => {
     });
 
     it('keeps the application a draft when the job has screening questions', async () => {
-      const jobApplication = createJobApplication();
+      const jobApplication = createDraft();
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
       mockUpdatePublic(jobApplication);
       mockJobHasScreeningQuestions();
@@ -817,6 +825,178 @@ describe('JobApplicationsService', () => {
       );
       expectNotSubmitted();
       expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
+    });
+
+    describe('incomplete drafts', () => {
+      // A draft from a resume upload whose parsing failed.
+      const incompleteApplication = () =>
+        createDraft({
+          firstName: null,
+          lastName: null,
+          email: null,
+          primaryMobile: null,
+        });
+
+      it('rejects submitting it before saving or uploading anything', async () => {
+        jobApplicationRepository.findById.mockResolvedValue(
+          incompleteApplication(),
+        );
+
+        await expect(
+          service.updateJobApplication(
+            JOB_APPLICATION_ID,
+            {},
+            createFile('resume.pdf'),
+            undefined,
+            OWNER,
+          ),
+        ).rejects.toThrow(BadRequestException);
+
+        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+        expect(fileUploadService.upload).not.toHaveBeenCalled();
+        expectNotSubmitted();
+      });
+
+      it('lists every missing field', async () => {
+        jobApplicationRepository.findById.mockResolvedValue(
+          incompleteApplication(),
+        );
+
+        const error = await service
+          .updateJobApplication(
+            JOB_APPLICATION_ID,
+            { firstName: 'Irshad' },
+            undefined,
+            undefined,
+            OWNER,
+          )
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        const { message } = (error as BadRequestException).getResponse() as {
+          message: string[];
+        };
+        expect(message.some((text) => text.includes('lastName'))).toBe(true);
+        expect(message.some((text) => text.includes('email'))).toBe(true);
+        expect(message.some((text) => text.includes('primaryMobile'))).toBe(
+          true,
+        );
+        expect(message.some((text) => text.includes('firstName'))).toBe(false);
+      });
+
+      it('submits once the update supplies the missing fields', async () => {
+        const jobApplication = incompleteApplication();
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+
+        await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          {
+            firstName: 'Irshad',
+            lastName: 'Kurawale',
+            email: 'irshad.kurawale@gmail.com',
+            primaryMobile: '5432987654',
+          },
+          undefined,
+          undefined,
+          OWNER,
+        );
+
+        expectSubmitted();
+      });
+
+      it('rejects a stored value the apply form would not accept', async () => {
+        jobApplicationRepository.findById.mockResolvedValue(
+          createDraft({ email: 'not-an-email' }),
+        );
+
+        await expect(
+          service.updateJobApplication(
+            JOB_APPLICATION_ID,
+            updateDto,
+            undefined,
+            undefined,
+            OWNER,
+          ),
+        ).rejects.toThrow(BadRequestException);
+        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+      });
+
+      it('rejects submitting it without a resume', async () => {
+        jobApplicationRepository.findById.mockResolvedValue(
+          createDraft({ resumeId: null }),
+        );
+
+        const error = await service
+          .updateJobApplication(
+            JOB_APPLICATION_ID,
+            updateDto,
+            undefined,
+            undefined,
+            OWNER,
+          )
+          .catch((caught: unknown) => caught);
+
+        expect(error).toBeInstanceOf(BadRequestException);
+        expect((error as BadRequestException).getResponse()).toMatchObject({
+          message: ['Resume is required'],
+        });
+        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+      });
+
+      it('submits it without a stored resume when the update uploads one', async () => {
+        const jobApplication = createDraft({ resumeId: null });
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+        mockSuccessfulUploads();
+
+        await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          createFile('resume.pdf'),
+          undefined,
+          OWNER,
+        );
+
+        expectSubmitted();
+      });
+
+      it('saves it as a draft when the job has screening questions', async () => {
+        const jobApplication = incompleteApplication();
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+        mockJobHasScreeningQuestions();
+
+        const result = await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          undefined,
+          undefined,
+          OWNER,
+        );
+
+        expect(jobApplicationRepository.updatePublic).toHaveBeenCalled();
+        expectNotSubmitted();
+        expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
+      });
+
+      it('rejects a guest update that submits it', async () => {
+        jobApplicationRepository.findById.mockResolvedValue(
+          createDraft({
+            contactId: null,
+            firstName: null,
+            email: null,
+          }),
+        );
+        jwtService.verifyAsync.mockResolvedValue({ id: JOB_APPLICATION_ID });
+
+        await expect(
+          service.updatePublicJobApplication(JOB_APPLICATION_ID, {
+            token: 'application-token',
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+      });
     });
 
     it('checks conflicts against the stored values for fields not being updated', async () => {
@@ -868,7 +1048,7 @@ describe('JobApplicationsService', () => {
         existingApplication(),
       );
       jobApplicationRepository.findConflicting.mockResolvedValue(
-        createJobApplication({ jobApplicationId: 'other-application' }),
+        createDraft({ jobApplicationId: 'other-application' }),
       );
 
       await expect(
@@ -902,7 +1082,7 @@ describe('JobApplicationsService', () => {
     });
 
     it('updates without uploading when no files are given', async () => {
-      const jobApplication = createJobApplication({
+      const jobApplication = createDraft({
         resumeId: 'existing-resume',
       });
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
@@ -930,7 +1110,7 @@ describe('JobApplicationsService', () => {
     });
 
     it('notifies with the submitted application loaded after the update', async () => {
-      const submittedApplication = createJobApplication({
+      const submittedApplication = createDraft({
         firstName: 'Irshad',
       });
       jobApplicationRepository.findById
@@ -972,7 +1152,7 @@ describe('JobApplicationsService', () => {
     });
 
     it('soft deletes the previous resume and cover letter when replaced', async () => {
-      const jobApplication = createJobApplication({
+      const jobApplication = createDraft({
         resumeId: 'old-resume',
         coverLetterId: 'old-cover-letter',
       });
@@ -999,7 +1179,7 @@ describe('JobApplicationsService', () => {
     });
 
     it('keeps the existing cover letter when only the resume is replaced', async () => {
-      const jobApplication = createJobApplication({
+      const jobApplication = createDraft({
         resumeId: 'old-resume',
         coverLetterId: 'old-cover-letter',
       });
@@ -1024,7 +1204,7 @@ describe('JobApplicationsService', () => {
     });
 
     it('keeps the existing resume when the replacement upload fails', async () => {
-      const jobApplication = createJobApplication({ resumeId: 'old-resume' });
+      const jobApplication = createDraft({ resumeId: 'old-resume' });
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
       mockUpdatePublic(jobApplication);
       fileUploadService.upload.mockResolvedValue(mockFailedUpload);

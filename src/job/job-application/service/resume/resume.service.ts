@@ -116,6 +116,10 @@ export class ResumeService {
         ...toJobAttachmentFile(file),
         status: ResumeParseStatusEnum.UPLOADED,
       });
+      await this.jobApplicationsService.setResume(
+        jobApplicationId,
+        attachment.jobAttachmentId,
+      );
 
       return this.buildResult(
         jobApplicationId,
@@ -138,6 +142,11 @@ export class ResumeService {
       ...toJobAttachmentFile(metadata),
       status: ResumeParseStatusEnum.PARSE_PENDING,
     });
+    // The draft's current resume, kept when a later update sends no file.
+    await this.jobApplicationsService.setResume(
+      jobApplicationId,
+      attachment.jobAttachmentId,
+    );
 
     return this.parseAndPersist(
       jobApplicationId,
@@ -281,7 +290,14 @@ export class ResumeService {
     try {
       await this.jobApplicationsService.checkNotVerifiedAccountEmail(email);
     } catch (error) {
-      await this.jobApplicationsService.discard(jobApplicationId);
+      await this.jobApplicationsService
+        .discard(jobApplicationId)
+        .catch((discardError) => {
+          this.logger.warn(
+            `Failed to discard rejected application ${jobApplicationId}: ...`,
+            discardError,
+          );
+        });
       throw error;
     }
   }

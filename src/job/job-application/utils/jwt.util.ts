@@ -10,6 +10,6 @@ export async function getApplicationToken(
 ) {
   return jwtService.signAsync<JobApplicationTokenPayload>(
     { id: jobApplication.jobApplicationId },
-    { secret: env.JWT_ACCESS_SECRET, expiresIn: 2 * 20 * 60 },
+    { secret: env.JWT_ACCESS_SECRET, expiresIn: 2 * 60 * 60 },
   );
 }

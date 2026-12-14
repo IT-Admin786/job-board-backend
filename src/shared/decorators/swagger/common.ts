@@ -28,7 +28,7 @@ import {
   FieldOptions,
   GenderEnum,
 } from '@/shared/types';
-import { getOptionalDecorators } from '@/shared/utils';
+import { getOptionalDecorators, hasValue } from '@/shared/utils';
 import { IsOptionalNonNullable } from './validation';
 
 export function NameField(options: FieldOptions<string>) {
@@ -62,7 +62,10 @@ export function EmailField(options: FieldOptions) {
 
   decorators.push(IsEmail());
   decorators.push(
-    Transform(({ value }: { value: string }) => value.toLowerCase()),
+    Transform(
+      ({ value }: { value?: string | null }) =>
+        !hasValue(value) || value.toLowerCase(),
+    ),
   );
 
   return applyDecorators(...decorators);

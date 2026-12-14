@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -29,6 +30,7 @@ import {
   FindRecentApplicantsDto,
   JobApplicationPublicResponse,
   JobApplicationPublicSaveResponse,
+  SubmitJobApplicationDto,
   UpdateJobApplicationDto,
   UpdateJobApplicationStatusDto,
   UpdatePublicJobApplicationDto,
@@ -39,6 +41,7 @@ import {
   ApplicationFile,
   CandidateApplicationDetails,
   CandidateApplicationStatusCounts,
+  JobApplicationCompletenessInput,
   JobApplicationConflictInput,
   JobApplicationSubmission,
   JobApplicationTokenPayload,
@@ -189,8 +192,9 @@ export class JobApplicationsService {
   }
 
   // Shared by the candidate and public updates, after the caller has checked
-  // the application is a draft it may change. Files are resolved only after
-  // the job and conflict checks, so nothing is uploaded for a rejected update.
+  // the application is a draft it may change. Resolving files only looks up
+  // profile documents; uploads happen when saving, after every check, so
+  // nothing is uploaded for a rejected update.
   private async applyUpdate(
     existing: JobApplicationEntity,
     dto: UpdateJobApplicationDto,
@@ -212,7 +216,22 @@ export class JobApplicationsService {
       ignoreId: jobApplicationId,
     });
 
+    // Saving submits the application when the job has no screening
+    // questions, so it has to be complete before anything is saved.
+    const isSubmitting = !(await this.hasScreeningQuestions(existing.jobId));
+
     const files = await resolveFiles();
+
+    if (isSubmitting) {
+      await this.checkIsComplete({
+        firstName: dto.firstName ?? existing.firstName,
+        lastName: dto.lastName ?? existing.lastName,
+        email: dto.email ?? existing.email,
+        primaryMobile: dto.primaryMobile ?? existing.primaryMobile,
+        // A new resume replaces the current one, e.g. the resume upload's.
+        hasResume: files.resume != null || existing.resumeId != null,
+      });
+    }
 
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
@@ -228,7 +247,11 @@ export class JobApplicationsService {
 
     // submit() sends the submitted notification once the application is
     // actually submitted (no screening questions left to answer).
-    return this.submitIfReady(jobApplication);
+    if (isSubmitting) {
+      await this.submit(jobApplicationId);
+    }
+
+    return this.findWithAttachmentsOrFail(jobApplicationId);
   }
 
   async countApplicants(jobId: string) {
@@ -646,16 +669,55 @@ export class JobApplicationsService {
   // A job with screening questions keeps the application a draft until the
   // answers are saved; one without is submitted right away.
   private async submitIfReady(jobApplication: JobApplicationEntity) {
-    const screeningQuestions =
-      await this.jobScreeningQuestionsService.findByJobId(jobApplication.jobId);
-
-    if (screeningQuestions.length === 0) {
+    if (!(await this.hasScreeningQuestions(jobApplication.jobId))) {
       await this.submit(jobApplication.jobApplicationId);
     }
 
     // Reloaded so the resume and cover letter come back even when the update
     // didn't replace them.
     return this.findWithAttachmentsOrFail(jobApplication.jobApplicationId);
+  }
+
+  private async hasScreeningQuestions(jobId: string) {
+    const screeningQuestions =
+      await this.jobScreeningQuestionsService.findByJobId(jobId);
+
+    return screeningQuestions.length > 0;
+  }
+
+  // A draft can lack fields the apply form requires, e.g. one created by a
+  // resume upload whose parsing failed. Checked with the create request's
+  // own rules before the draft is submitted; it stays a draft otherwise.
+  async checkIsComplete(values: JobApplicationCompletenessInput) {
+    // The shared field decorators skip validation for null even on required
+    // fields, and a draft stores missing fields as null: undefined makes
+    // them required.
+    const errors = await validate(
+      plainToInstance(SubmitJobApplicationDto, {
+        firstName: values.firstName ?? undefined,
+        lastName: values.lastName ?? undefined,
+        email: values.email ?? undefined,
+        primaryMobile: values.primaryMobile ?? undefined,
+      }),
+    );
+
+    const messages = errors.flatMap((error) =>
+      Object.values(error.constraints ?? {}),
+    );
+
+    if (!values.hasResume) {
+      messages.push('Resume is required');
+    }
+
+    if (messages.length > 0) {
+      throw new BadRequestException(messages);
+    }
+  }
+
+  // Makes an uploaded attachment the application's current resume, e.g. the
+  // one a resume upload creates its draft from.
+  async setResume(jobApplicationId: string, resumeId: string) {
+    await this.jobApplicationRepository.setResume(jobApplicationId, resumeId);
   }
 
   private async findOneOrFail(jobApplicationId: string) {

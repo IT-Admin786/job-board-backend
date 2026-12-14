@@ -1,4 +1,5 @@
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
+import type { SubmitJobApplicationDto } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { BaseAddressRequestWithoutLabelDto } from '@/shared/dto';
@@ -7,6 +8,13 @@ import { FileMetadata } from '@/shared/types';
 // Candidate fields normalized from a parsed resume that may be persisted
 // onto a job application — see ResumeService.applyCandidateFields and
 // JobApplicationRepository.replaceDuplicatesAndUpdateCandidateFields.
+// What checkIsComplete needs to tell whether an application can be
+// submitted: its applicant fields and whether it has a resume.
+export type JobApplicationCompletenessInput = Record<
+  keyof SubmitJobApplicationDto,
+  string | null | undefined
+> & { hasResume: boolean };
+
 export type UpdateCandidateFieldsInput = Partial<
   Pick<
     JobApplicationEntity,
