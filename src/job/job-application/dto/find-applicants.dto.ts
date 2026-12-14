@@ -5,7 +5,13 @@ import {
   SortOrderEnum,
 } from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { DateField, StringField, UuidField } from '@/shared/decorators';
+import {
+  BooleanField,
+  DateField,
+  NumberField,
+  StringField,
+  UuidField,
+} from '@/shared/decorators';
 import { BaseFilterRequestDto } from '@/shared/dto';
 
 // search (inherited) matches the candidate's name or email.
@@ -32,6 +38,44 @@ export class FindApplicantsDto extends BaseFilterRequestDto {
     example: 'Austin',
   })
   location?: string;
+
+  @BooleanField({
+    description: 'whether the candidate is authorized to work',
+    optional: true,
+    example: true,
+  })
+  isAuthorizedToWork?: boolean;
+
+  @BooleanField({
+    description: 'whether the candidate is willing to relocate',
+    optional: true,
+    example: true,
+  })
+  willingToRelocate?: boolean;
+
+  @NumberField({
+    description: 'minimum years of relevant experience (inclusive)',
+    optional: true,
+    minimum: 0,
+    example: 0,
+  })
+  minYearsOfExperience?: number;
+
+  @NumberField({
+    description: 'maximum years of relevant experience (inclusive)',
+    optional: true,
+    minimum: 0,
+    example: 20,
+  })
+  maxYearsOfExperience?: number;
+
+  @StringField({
+    description:
+      "matches the title of the candidate's current job in their profile work history",
+    optional: true,
+    example: 'Teacher',
+  })
+  currentRole?: string;
 
   @DateField({
     description: 'applied on or after this day; only the date part is used',

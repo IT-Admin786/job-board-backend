@@ -13,6 +13,7 @@ import {
   ApplicantScreeningAnswersResponseDto,
   ApplicantWithDocumentsResponseDto,
   FindApplicantDocumentsDto,
+  FindApplicantNavigationDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
   JobApplicationResponseDto,
@@ -123,6 +124,8 @@ export class JobApplicationsEmployerController {
   @Get(':jobApplicationId')
   @ApiOperation({
     summary: "Get an applicant's profile details for the logged in employer",
+    description:
+      'Accepts the applicants list filters and sort; navigation holds the previous and next applicant in that filtered list.',
   })
   @ApiSuccessResponse(
     ApplicantDetailsResponseDto,
@@ -131,10 +134,12 @@ export class JobApplicationsEmployerController {
   async findApplicantDetails(
     @CurrentContact() currentEmployer: ContactEntity,
     @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Query() dto: FindApplicantNavigationDto,
   ): Promise<ApiResponseDto<ApplicantDetailsResponseDto>> {
     const data = await this.jobApplicationsService.findApplicantDetails(
       currentEmployer,
       jobApplicationId,
+      dto,
     );
 
     return {

@@ -1297,6 +1297,7 @@ describe('JobApplicationsService', () => {
       const result = await service.findApplicantDetails(
         employer,
         JOB_APPLICATION_ID,
+        {},
       );
 
       expect(
@@ -1312,7 +1313,7 @@ describe('JobApplicationsService', () => {
       jobApplicationRepository.findApplicantDetails.mockResolvedValue(null);
 
       await expect(
-        service.findApplicantDetails(employer, JOB_APPLICATION_ID),
+        service.findApplicantDetails(employer, JOB_APPLICATION_ID, {}),
       ).rejects.toThrow(NotFoundException);
     });
 
@@ -1323,6 +1324,7 @@ describe('JobApplicationsService', () => {
         service.findApplicantDetails(
           { schoolId: null, contactId: 'contact-1' } as ContactEntity,
           JOB_APPLICATION_ID,
+          {},
         ),
       ).rejects.toThrow(NotFoundException);
       expect(

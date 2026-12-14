@@ -233,13 +233,13 @@ describe('JobApplicationsEmployerController', () => {
       .mockResolvedValue(data);
 
     await expect(
-      controller.findApplicantDetails(employer, jobApplicationId),
+      controller.findApplicantDetails(employer, jobApplicationId, {}),
     ).resolves.toEqual({
       success: true,
       message: 'Applicant details fetched successfully',
       data,
     });
-    expect(findSpy).toHaveBeenCalledWith(employer, jobApplicationId);
+    expect(findSpy).toHaveBeenCalledWith(employer, jobApplicationId, {});
   });
 
   it('returns the applicant screening answers in the standard response', async () => {

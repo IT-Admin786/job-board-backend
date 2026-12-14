@@ -287,6 +287,7 @@ describe('JobApplicationRepository', () => {
       for (const method of [
         'select',
         'addSelect',
+        'innerJoin',
         'innerJoinAndSelect',
         'leftJoinAndSelect',
         'where',
@@ -339,10 +340,11 @@ describe('JobApplicationRepository', () => {
 
       await repository.findApplicants(owner, {});
 
-      expect(queryBuilder.innerJoinAndSelect).toHaveBeenCalledWith(
+      expect(queryBuilder.innerJoin).toHaveBeenCalledWith(
         'jobApplication.job',
         'job',
       );
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith('job');
       expect(queryBuilder.leftJoinAndSelect).not.toHaveBeenCalled();
     });
 

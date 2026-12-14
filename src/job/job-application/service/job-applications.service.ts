@@ -20,6 +20,7 @@ import {
   ApplicantWithDocumentsResponseDto,
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantNavigationDto,
   FindApplicantsDto,
   FindCandidateApplicationsDto,
   FindJobApplicationDto,
@@ -103,7 +104,7 @@ export class JobApplicationsService {
       coverLetterDocumentId,
     });
 
-    if (!files.resume) {
+    if (files.resume == null) {
       throw new BadRequestException('Resume is required');
     }
 
@@ -127,7 +128,6 @@ export class JobApplicationsService {
     contact: ContactEntity,
   ) {
     const { useProfileResume, coverLetterDocumentId, ...applicationDto } = dto;
-    dto = applicationDto;
 
     const existing = await this.findOneOrFail(jobApplicationId);
 
@@ -140,8 +140,8 @@ export class JobApplicationsService {
     // have after the update rather than only the fields being sent.
     await this.checkForConflict({
       jobId: existing.jobId,
-      email: dto.email ?? existing.email,
-      primaryMobile: dto.primaryMobile ?? existing.primaryMobile,
+      email: applicationDto.email ?? existing.email,
+      primaryMobile: applicationDto.primaryMobile ?? existing.primaryMobile,
       ignoreId: jobApplicationId,
     });
 
@@ -154,13 +154,13 @@ export class JobApplicationsService {
 
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
-      dto,
+      applicationDto,
       this.attachFiles.bind(this),
       files.resume,
       files.coverLetter,
     );
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -212,7 +212,7 @@ export class JobApplicationsService {
       ),
     ]);
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -235,7 +235,7 @@ export class JobApplicationsService {
       jobApplicationId,
     );
 
-    if (!job) {
+    if (job == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -284,9 +284,7 @@ export class JobApplicationsService {
 
   // Same job scoping as findRecentApplicants.
   async findApplicants(employer: ContactEntity, dto: FindApplicantsDto) {
-    if (dto.dateFrom && dto.dateTo && dto.dateFrom > dto.dateTo) {
-      throw new BadRequestException('dateFrom must not be after dateTo');
-    }
+    this.validateApplicantFilters(dto);
 
     const [data, total] = await this.jobApplicationRepository.findApplicants(
       await this.jobsService.getEmployerJobOwner(employer),
@@ -296,24 +294,58 @@ export class JobApplicationsService {
     return { data, total };
   }
 
+  private validateApplicantFilters(dto: FindApplicantNavigationDto) {
+    if (
+      dto.dateFrom != null &&
+      dto.dateTo != null &&
+      dto.dateFrom > dto.dateTo
+    ) {
+      throw new BadRequestException('dateFrom must not be after dateTo');
+    }
+
+    if (
+      dto.minYearsOfExperience !== undefined &&
+      dto.maxYearsOfExperience !== undefined &&
+      dto.minYearsOfExperience > dto.maxYearsOfExperience
+    ) {
+      throw new BadRequestException(
+        'minYearsOfExperience must not be greater than maxYearsOfExperience',
+      );
+    }
+  }
+
   // Same job scoping as findApplicants: an application to another employer's
   // job (or a draft) is reported as not found rather than forbidden, so its
   // existence isn't revealed.
+  // navigation is the previous/next applicant in the list findApplicants
+  // returns for the same filters and sort; its neighbours are null when the
+  // applicant doesn't match the filters.
   async findApplicantDetails(
     employer: ContactEntity,
     jobApplicationId: string,
+    dto: FindApplicantNavigationDto,
   ): Promise<ApplicantDetailsResponseDto> {
+    this.validateApplicantFilters(dto);
+
+    const owner = await this.jobsService.getEmployerJobOwner(employer);
     const jobApplication =
       await this.jobApplicationRepository.findApplicantDetails(
-        await this.jobsService.getEmployerJobOwner(employer),
+        owner,
         jobApplicationId,
       );
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
-    return jobApplication;
+    const navigation =
+      await this.jobApplicationRepository.findApplicantNavigation(
+        owner,
+        jobApplicationId,
+        dto,
+      );
+
+    return Object.assign(jobApplication, { navigation });
   }
 
   // Same school scoping as findApplicantDetails. Only questions the
@@ -329,12 +361,17 @@ export class JobApplicationsService {
     const answers =
       await this.jobApplicationRepository.findQuestionAnswers(jobApplicationId);
 
-    const questions = answers.length
-      ? await this.jobScreeningQuestionsService.findByIds(
-          [...new Set(answers.map((answer) => answer.jobScreeningQuestionId))],
-          jobApplicationId,
-        )
-      : [];
+    const questions =
+      answers.length > 0
+        ? await this.jobScreeningQuestionsService.findByIds(
+            [
+              ...new Set(
+                answers.map((answer) => answer.jobScreeningQuestionId),
+              ),
+            ],
+            jobApplicationId,
+          )
+        : [];
 
     // Questions without an ideal answer or numeric range are not evaluated.
     const evaluatedQuestions = questions.filter(
@@ -352,9 +389,10 @@ export class JobApplicationsService {
     return {
       jobApplicationId,
       matchScore: {
-        percentage: totalApplicableQuestions
-          ? Math.round((matchedQuestions / totalApplicableQuestions) * 100)
-          : null,
+        percentage:
+          totalApplicableQuestions !== 0
+            ? Math.round((matchedQuestions / totalApplicableQuestions) * 100)
+            : null,
         matchedQuestions,
         unmatchedQuestions,
         notEvaluatedQuestions: questions.length - totalApplicableQuestions,
@@ -410,10 +448,10 @@ export class JobApplicationsService {
     const jobApplication =
       await this.jobApplicationRepository.findById(jobApplicationId);
     const isEmployerJob =
-      !!jobApplication && isEmployerJobOwner(owner, jobApplication.job);
+      jobApplication != null && isEmployerJobOwner(owner, jobApplication.job);
 
     if (
-      !jobApplication ||
+      jobApplication == null ||
       !isEmployerJob ||
       jobApplication.status === JobApplicationStatusEnum.DRAFT
     ) {
@@ -517,7 +555,7 @@ export class JobApplicationsService {
   ) {
     const { jobApplicationId } = jobApplication;
 
-    if (!jobApplication.reviewedAt) {
+    if (jobApplication.reviewedAt == null) {
       await this.jobApplicationActivitiesService.record({
         jobApplicationId,
         activityType: JobApplicationActivityTypeEnum.REVIEWED,
@@ -589,7 +627,7 @@ export class JobApplicationsService {
     const jobApplication =
       await this.jobApplicationRepository.findById(jobApplicationId);
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -602,7 +640,7 @@ export class JobApplicationsService {
   async findJobOpenToApply(jobId: string) {
     const job = await this.jobsService.findById(jobId);
 
-    if (job.schoolId && !job.school?.verifiedAt) {
+    if (job.schoolId != null && job.school?.verifiedAt == null) {
       throw new BadRequestException(
         "This job isn't accepting applications yet. Please check back later.",
       );
@@ -619,7 +657,7 @@ export class JobApplicationsService {
     resume: Express.Multer.File | undefined,
     useProfileResume: boolean | undefined,
   ): Promise<ApplicationFile | undefined> {
-    if (resume || !useProfileResume) {
+    if (resume != null || useProfileResume !== true) {
       return resume;
     }
 
@@ -645,7 +683,11 @@ export class JobApplicationsService {
 
     let coverLetter: ApplicationFile | undefined = input.coverLetter;
 
-    if (!coverLetter && input.coverLetterDocumentId) {
+    if (
+      coverLetter == null &&
+      input.coverLetterDocumentId != null &&
+      input.coverLetterDocumentId !== ''
+    ) {
       coverLetter = await this.contactDocumentsService.getCoverLetter(
         this.requireContact(contact).contactId,
         input.coverLetterDocumentId,
@@ -672,7 +714,7 @@ export class JobApplicationsService {
         jobApplicationId,
       );
 
-    if (!jobApplication) {
+    if (jobApplication == null) {
       throw new NotFoundException('Job-application not found');
     }
 
@@ -680,7 +722,7 @@ export class JobApplicationsService {
   }
 
   private requireContact(contact: ContactEntity | null | undefined) {
-    if (!contact) {
+    if (contact == null) {
       throw new UnauthorizedException(
         'Log in to use documents from your profile',
       );
@@ -696,7 +738,7 @@ export class JobApplicationsService {
     resume?: ApplicationFile,
     coverLetter?: ApplicationFile,
   ) {
-    if (resume) {
+    if (resume != null) {
       jobApplication.resumeId = await this.replaceAttachment(
         jobApplication.jobApplicationId,
         jobApplication.resumeId,
@@ -705,7 +747,7 @@ export class JobApplicationsService {
       );
     }
 
-    if (coverLetter) {
+    if (coverLetter != null) {
       jobApplication.coverLetterId = await this.replaceAttachment(
         jobApplication.jobApplicationId,
         jobApplication.coverLetterId,
@@ -729,11 +771,11 @@ export class JobApplicationsService {
       folder,
     );
 
-    if (!newAttachmentId) {
+    if (newAttachmentId == null || newAttachmentId === '') {
       return currentAttachmentId;
     }
 
-    if (currentAttachmentId) {
+    if (currentAttachmentId != null && currentAttachmentId !== '') {
       await this.jobAttachmentsService.softDelete(currentAttachmentId);
     }
 
@@ -750,7 +792,7 @@ export class JobApplicationsService {
         ? await this.fileUploadService.upload(file, folder)
         : file;
 
-    if (!metadata.fileUrl) {
+    if (metadata.fileUrl === '') {
       return null;
     }
 
@@ -767,7 +809,7 @@ export class JobApplicationsService {
     const jobApplication =
       await this.jobApplicationRepository.findConflicting(input);
 
-    if (jobApplication) {
+    if (jobApplication != null) {
       throw new ConflictException('Job application already exists');
     }
   }
