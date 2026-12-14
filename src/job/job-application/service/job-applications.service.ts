@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
+import { parseISO } from 'date-fns';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -295,10 +296,13 @@ export class JobApplicationsService {
   }
 
   private validateApplicantFilters(dto: FindApplicantNavigationDto) {
+    // Discard the time and offset, just as the repository's date casts do.
+    const calendarDay = (value: string) =>
+      parseISO(`${value.split(/[T\s]/, 1)[0]}T00:00:00Z`);
     if (
       dto.dateFrom != null &&
       dto.dateTo != null &&
-      dto.dateFrom > dto.dateTo
+      calendarDay(dto.dateFrom) > calendarDay(dto.dateTo)
     ) {
       throw new BadRequestException('dateFrom must not be after dateTo');
     }
