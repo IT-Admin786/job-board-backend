@@ -8,6 +8,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { plainToInstance } from 'class-transformer';
+import { isValid, parseISO } from 'date-fns';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -296,12 +297,23 @@ export class JobApplicationsService {
 
   private validateApplicantFilters(dto: FindApplicantNavigationDto) {
     // Discard the time and offset, just as the repository's date casts do.
-    const calendarDay = (value: string) => value.slice(0, 10);
-    if (
-      dto.dateFrom != null &&
-      dto.dateTo != null &&
-      calendarDay(dto.dateFrom) > calendarDay(dto.dateTo)
-    ) {
+    // IsDateString lets impossible days like 2026-02-30 through, which the
+    // database cast would reject with a 500.
+    const calendarDay = (value: string, field: string) => {
+      const day = value.slice(0, 10);
+
+      if (!isValid(parseISO(day))) {
+        throw new BadRequestException(`${field} must be a valid date`);
+      }
+
+      return day;
+    };
+    const dateFrom =
+      dto.dateFrom != null ? calendarDay(dto.dateFrom, 'dateFrom') : null;
+    const dateTo =
+      dto.dateTo != null ? calendarDay(dto.dateTo, 'dateTo') : null;
+
+    if (dateFrom != null && dateTo != null && dateFrom > dateTo) {
       throw new BadRequestException('dateFrom must not be after dateTo');
     }
 

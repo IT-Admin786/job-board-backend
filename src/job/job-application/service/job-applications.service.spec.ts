@@ -1366,6 +1366,18 @@ describe('JobApplicationsService', () => {
       ).rejects.toThrow(NotFoundException);
     });
 
+    it.each([
+      [{ dateFrom: '2026-02-30' }],
+      [{ dateTo: '2026-13-01T10:00:00Z' }],
+    ])('rejects an impossible date %o', async (filters) => {
+      await expect(
+        service.findApplicantDetails(employer, JOB_APPLICATION_ID, filters),
+      ).rejects.toThrow(BadRequestException);
+      expect(
+        jobApplicationRepository.findApplicantDetails,
+      ).not.toHaveBeenCalled();
+    });
+
     it('compares date bounds by calendar day', async () => {
       jobApplicationRepository.findApplicantDetails.mockResolvedValue(null);
 
