@@ -1,5 +1,11 @@
 import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiExtraModels,
+  ApiOkResponse,
+  ApiOperation,
+  ApiTags,
+  getSchemaPath,
+} from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -13,6 +19,7 @@ import {
   ApplicantScreeningAnswersResponseDto,
   ApplicantWithDocumentsResponseDto,
   FindApplicantDocumentsDto,
+  FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
   FindRecentApplicantsDto,
@@ -120,12 +127,53 @@ export class JobApplicationsEmployerController {
     };
   }
 
+  // Declared before ':jobApplicationId' so 'locations' isn't captured as an id.
+  @Get('locations')
+  @ApiOperation({
+    summary: "Location filter options for the logged in employer's applicants",
+    description:
+      "Distinct locations of the applicants to the employer's jobs (or to jobId), drafts excluded: each applicant's city, else state, else country. De-duplicated ignoring case and sorted alphabetically; applicants without a location are left out. Pass a value as the location filter of the applicants list and applicant details.",
+  })
+  @ApiExtraModels(ApiResponseDto)
+  @ApiOkResponse({
+    description: 'Applicant locations fetched successfully',
+    schema: {
+      allOf: [
+        { $ref: getSchemaPath(ApiResponseDto) },
+        {
+          properties: {
+            data: {
+              type: 'array',
+              items: { type: 'string' },
+              example: ['Austin', 'Dallas', 'London'],
+            },
+          },
+        },
+      ],
+    },
+  })
+  async findApplicantLocations(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Query() dto: FindApplicantLocationsDto,
+  ): Promise<ApiResponseDto<string[]>> {
+    const data = await this.jobApplicationsService.findApplicantLocations(
+      currentEmployer,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Applicant locations fetched successfully',
+      data,
+    };
+  }
+
   // Declared after 'recent' so that path isn't captured as an id.
   @Get(':jobApplicationId')
   @ApiOperation({
     summary: "Get an applicant's profile details for the logged in employer",
     description:
-      'Accepts the applicants list filters and sort; navigation holds the previous and next applicant in that filtered list.',
+      'Accepts the applicants list filters and sort; navigation holds the previous and next applicant in that filtered list. location matches city, state or country exactly, ignoring case; options come from GET employer/jobs/applicants/locations.',
   })
   @ApiSuccessResponse(
     ApplicantDetailsResponseDto,

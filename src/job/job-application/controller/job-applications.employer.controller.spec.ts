@@ -169,6 +169,23 @@ describe('JobApplicationsEmployerController', () => {
     expect(findSpy).toHaveBeenCalledWith(employer, dto);
   });
 
+  it('returns applicant locations for the logged in employer', async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const dto = { jobId: '2c115733-0117-4a56-a9ad-79854f41e8b5' };
+    const findSpy = jest
+      .spyOn(jobApplicationsService, 'findApplicantLocations')
+      .mockResolvedValue(['Austin', 'Dallas', 'London']);
+
+    await expect(
+      controller.findApplicantLocations(employer, dto),
+    ).resolves.toEqual({
+      success: true,
+      message: 'Applicant locations fetched successfully',
+      data: ['Austin', 'Dallas', 'London'],
+    });
+    expect(findSpy).toHaveBeenCalledWith(employer, dto);
+  });
+
   describe('applicants query validation', () => {
     const validateQuery = (query: Record<string, unknown>) =>
       validate(

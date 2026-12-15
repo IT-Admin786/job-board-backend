@@ -275,6 +275,78 @@ describe('JobApplicationRepository', () => {
     });
   });
 
+  describe('findApplicantLocations', () => {
+    const owner: EmployerJobOwner = {
+      schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+      managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
+    };
+
+    const mockQueryBuilder = (rows: { location: string }[] = []) => {
+      const queryBuilder: Record<string, jest.Mock> = {};
+      for (const method of [
+        'select',
+        'innerJoin',
+        'where',
+        'andWhere',
+        'groupBy',
+        'orderBy',
+      ]) {
+        queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+      }
+      queryBuilder.getRawMany = jest.fn().mockResolvedValue(rows);
+      jest
+        .spyOn(ormRepository, 'createQueryBuilder')
+        .mockReturnValue(queryBuilder as never);
+      return queryBuilder;
+    };
+
+    it('returns the distinct locations as strings', async () => {
+      mockQueryBuilder([{ location: 'Austin' }, { location: 'London' }]);
+
+      await expect(
+        repository.findApplicantLocations(owner, { jobId: 'job-1' }),
+      ).resolves.toEqual(['Austin', 'London']);
+    });
+
+    it("scopes to the employer's job and excludes drafts", async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicantLocations(owner, { jobId: 'job-1' });
+
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        EMPLOYER_JOB_SCOPE,
+        owner,
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.status != :draftStatus',
+        { draftStatus: JobApplicationStatusEnum.DRAFT },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'jobApplication.jobId = :jobId',
+        { jobId: 'job-1' },
+      );
+    });
+
+    it('drops empty locations and de-duplicates ignoring case in SQL', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicantLocations(owner, {});
+
+      const [[selectSql]] = queryBuilder.select.mock.calls as [string][];
+      expect(selectSql).toMatch(/^MIN\(COALESCE\(NULLIF\(TRIM/);
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        expect.stringMatching(/IS NOT NULL$/),
+      );
+      expect(queryBuilder.groupBy).toHaveBeenCalledWith(
+        expect.stringMatching(/^LOWER\(/),
+      );
+      expect(queryBuilder.andWhere).not.toHaveBeenCalledWith(
+        'jobApplication.jobId = :jobId',
+        expect.anything(),
+      );
+    });
+  });
+
   describe('findApplicants', () => {
     const owner: EmployerJobOwner = {
       schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',

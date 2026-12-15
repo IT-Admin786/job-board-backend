@@ -16,6 +16,7 @@ import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-questi
 import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
   FindCandidateApplicationsDto,
@@ -300,6 +301,26 @@ export class JobApplicationRepository {
     };
   }
 
+  // Location filter options: each applicant's most specific location (city,
+  // else state, else country), de-duplicated ignoring case, alphabetical.
+  // Same scope as the applicants list, so other employers' jobs and drafts
+  // are excluded.
+  async findApplicantLocations(
+    owner: EmployerJobOwner,
+    dto: FindApplicantLocationsDto,
+  ): Promise<string[]> {
+    const location = `COALESCE(NULLIF(TRIM(jobApplication.city), ''), NULLIF(TRIM(jobApplication.state), ''), NULLIF(TRIM(jobApplication.country), ''))`;
+
+    const rows = await this.createApplicantsQuery(owner, { jobId: dto.jobId })
+      .select(`MIN(${location})`, 'location')
+      .andWhere(`${location} IS NOT NULL`)
+      .groupBy(`LOWER(${location})`)
+      .orderBy(`LOWER(${location})`, 'ASC')
+      .getRawMany<{ location: string }>();
+
+    return rows.map((row) => row.location);
+  }
+
   // Allowlisted sort columns (property names); client input never reaches
   // the SQL. See findRecentApplicants for why names sort by their parts.
   private getApplicantSortColumns(sortBy?: ApplicantSortByEnum): string[] {
@@ -356,14 +377,21 @@ export class JobApplicationRepository {
       });
     }
 
-    if (dto.location != null && dto.location !== '') {
-      const location = `%${dto.location}%`;
+    // Whole-value match, so "Austin" doesn't also match "Austintown".
+    const location = dto.location?.trim().toLowerCase();
 
+    if (location != null && location !== '') {
       queryBuilder.andWhere(
         new Brackets((qb) => {
-          qb.orWhere('jobApplication.city ILIKE :location', { location })
-            .orWhere('jobApplication.state ILIKE :location', { location })
-            .orWhere('jobApplication.country ILIKE :location', { location });
+          qb.orWhere('LOWER(TRIM(jobApplication.city)) = :location', {
+            location,
+          })
+            .orWhere('LOWER(TRIM(jobApplication.state)) = :location', {
+              location,
+            })
+            .orWhere('LOWER(TRIM(jobApplication.country)) = :location', {
+              location,
+            });
         }),
       );
     }
