@@ -31,7 +31,10 @@ import {
   ApplicationFile,
   AttachFilesFunction,
   CandidateApplicationStatusCountRow,
+  CheckIsDraftFunction,
   CreateJobApplicationInput,
+  DraftUpdateAttachments,
+  DraftUpdateResult,
   FindOneJobApplication,
   JobApplicationConflictInput,
   JobApplicationStatusUpdate,
@@ -693,60 +696,90 @@ export class JobApplicationRepository {
     return this.repository.save(jobApplication);
   }
 
+  // The row is locked from the draft check until the save commits, so a
+  // concurrent submit() (an UPDATE) waits for it, and an update that starts
+  // after a submission sees the submitted row and is rejected. Without the
+  // lock, a copy read before a submission would save status = draft back.
+  // for_no_key_update, the lock an UPDATE takes, still lets other requests
+  // insert rows that reference the application.
   async updatePublic(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
-    attachFiles: AttachFilesFunction,
-    resume?: ApplicationFile,
-    coverLetter?: ApplicationFile,
-  ): Promise<JobApplicationEntity | undefined> {
+    attachments: DraftUpdateAttachments,
+    checkIsDraft: CheckIsDraftFunction,
+  ): Promise<DraftUpdateResult | undefined> {
     const { address, ...restOfDto } = dto;
 
-    const foundJobApplication = await this.repository.findOne({
-      where: {
-        jobApplicationId,
-      },
-      relations: {
-        address: true,
-      },
-    });
+    return this.repository.manager.transaction(async (manager) => {
+      // No relations: Postgres can't lock the nullable side of a join.
+      const locked = await manager.findOne(JobApplicationEntity, {
+        where: { jobApplicationId },
+        lock: { mode: 'for_no_key_update' },
+      });
 
-    if (foundJobApplication == null) {
-      return undefined;
-    }
-
-    const jobApplication = this.repository.merge(
-      foundJobApplication,
-      restOfDto,
-    );
-
-    const addressRepository = this.repository.manager.getRepository(
-      JobApplicationAddressEntity,
-    );
-    if (address != null) {
-      if (jobApplication.address != null) {
-        const { latitude, longitude, ...restOfAddress } = address;
-
-        const location = createLocation(latitude, longitude);
-
-        await addressRepository.update(
-          { jobApplicationId },
-          {
-            ...restOfAddress,
-            location,
-          },
-        );
-      } else {
-        await addressRepository.insert({
-          ...address,
-          jobApplicationId,
-        });
+      if (locked == null) {
+        return undefined;
       }
-    }
 
-    await attachFiles(jobApplication, resume, coverLetter);
+      checkIsDraft(locked);
 
-    return await this.repository.save(jobApplication, { reload: true });
+      const foundJobApplication = await manager.findOneOrFail(
+        JobApplicationEntity,
+        {
+          where: { jobApplicationId },
+          relations: { address: true },
+        },
+      );
+
+      const jobApplication = manager.merge(
+        JobApplicationEntity,
+        foundJobApplication,
+        restOfDto,
+      );
+
+      const addressRepository = manager.getRepository(
+        JobApplicationAddressEntity,
+      );
+      if (address != null) {
+        if (jobApplication.address != null) {
+          const { latitude, longitude, ...restOfAddress } = address;
+
+          const location = createLocation(latitude, longitude);
+
+          await addressRepository.update(
+            { jobApplicationId },
+            {
+              ...restOfAddress,
+              location,
+            },
+          );
+        } else {
+          await addressRepository.insert({
+            ...address,
+            jobApplicationId,
+          });
+        }
+      }
+
+      const replacedAttachmentIds: string[] = [];
+      if (attachments.resumeId !== undefined) {
+        if (jobApplication.resumeId != null) {
+          replacedAttachmentIds.push(jobApplication.resumeId);
+        }
+        jobApplication.resumeId = attachments.resumeId;
+      }
+      if (attachments.coverLetterId !== undefined) {
+        if (jobApplication.coverLetterId != null) {
+          replacedAttachmentIds.push(jobApplication.coverLetterId);
+        }
+        jobApplication.coverLetterId = attachments.coverLetterId;
+      }
+
+      return {
+        jobApplication: await manager.save(jobApplication, { reload: true }),
+        replacedAttachmentIds,
+      };
+    });
   }
 
   async findApplicantDetails(

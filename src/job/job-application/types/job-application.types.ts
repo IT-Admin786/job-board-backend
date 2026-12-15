@@ -64,6 +64,25 @@ export type AttachFilesFunction = (
   coverLetter?: ApplicationFile,
 ) => Promise<void>;
 
+// Attachments already uploaded for a draft update, to become its current
+// resume / cover letter.
+export type DraftUpdateAttachments = {
+  resumeId?: string;
+  coverLetterId?: string;
+};
+
+// Throws when the application can no longer be changed.
+export type CheckIsDraftFunction = (
+  jobApplication: JobApplicationEntity,
+) => void;
+
+export type DraftUpdateResult = {
+  jobApplication: JobApplicationEntity;
+  // The previous resume / cover letter the update replaced, for the caller
+  // to delete once the update is saved.
+  replacedAttachmentIds: string[];
+};
+
 export type CreateJobApplicationAddressFunction = (
   jobApplicationId: string,
   address: BaseAddressRequestWithoutLabelDto,

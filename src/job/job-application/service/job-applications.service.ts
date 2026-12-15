@@ -43,6 +43,8 @@ import {
   ApplicationFile,
   CandidateApplicationDetails,
   CandidateApplicationStatusCounts,
+  DraftUpdateAttachments,
+  DraftUpdateResult,
   JobApplicationCompletenessInput,
   JobApplicationConflictInput,
   JobApplicationSubmission,
@@ -196,8 +198,9 @@ export class JobApplicationsService {
 
   // Shared by the candidate and public updates, after the caller has checked
   // the application is a draft it may change. Resolving files only looks up
-  // profile documents; uploads happen when saving, after every check, so
-  // nothing is uploaded for a rejected update.
+  // profile documents; uploads happen after every check, so nothing is
+  // uploaded for a rejected update. If it's submitted by another request
+  // meanwhile, the save rejects it and the uploads are discarded.
   private async applyUpdate(
     existing: JobApplicationEntity,
     dto: UpdateJobApplicationDto,
@@ -219,19 +222,36 @@ export class JobApplicationsService {
       ignoreId: jobApplicationId,
     });
 
-    const files = await resolveFiles();
-
-    const jobApplication = await this.jobApplicationRepository.updatePublic(
+    // Uploaded before the save, which holds a lock on the application: the
+    // lock covers only the quick queries, never a file upload.
+    const attachments = await this.uploadDraftAttachments(
       jobApplicationId,
-      dto,
-      this.attachFiles.bind(this),
-      files.resume,
-      files.coverLetter,
+      await resolveFiles(),
     );
+    const uploadedIds = Object.values(attachments);
 
-    if (jobApplication == null) {
+    let result: DraftUpdateResult | undefined;
+    try {
+      // Checks again that it's still a draft, on the locked row: another
+      // request may have submitted it since it was read above.
+      result = await this.jobApplicationRepository.updatePublic(
+        jobApplicationId,
+        dto,
+        attachments,
+        this.checkIsDraft.bind(this),
+      );
+    } catch (error) {
+      await this.discardAttachments(uploadedIds);
+      throw error;
+    }
+
+    if (result == null) {
+      await this.discardAttachments(uploadedIds);
       throw new NotFoundException('Job-application not found');
     }
+
+    const { jobApplication, replacedAttachmentIds } = result;
+    await this.discardAttachments(replacedAttachmentIds);
 
     // Saving submits the application once it's complete and the job has no
     // screening questions; otherwise it stays a draft. Both are checked
@@ -938,6 +958,54 @@ export class JobApplicationsService {
     }
 
     return newAttachmentId;
+  }
+
+  // Uploads the update's resume / cover letter as new attachments. One whose
+  // upload stored no file is left out, so the current one is kept.
+  private async uploadDraftAttachments(
+    jobApplicationId: string,
+    files: { resume?: ApplicationFile; coverLetter?: ApplicationFile },
+  ): Promise<DraftUpdateAttachments> {
+    const attachments: DraftUpdateAttachments = {};
+
+    if (files.resume != null) {
+      const resumeId = await this.uploadAttachment(
+        jobApplicationId,
+        files.resume,
+        FileUploadFolderEnum.RESUMES,
+      );
+      if (resumeId != null) {
+        attachments.resumeId = resumeId;
+      }
+    }
+
+    if (files.coverLetter != null) {
+      const coverLetterId = await this.uploadAttachment(
+        jobApplicationId,
+        files.coverLetter,
+        FileUploadFolderEnum.COVER_LETTERS,
+      );
+      if (coverLetterId != null) {
+        attachments.coverLetterId = coverLetterId;
+      }
+    }
+
+    return attachments;
+  }
+
+  // Soft deletes attachments an update no longer uses: the ones it replaced,
+  // or the ones it uploaded when it was rejected. Best effort, so a failure
+  // here never fails a request whose outcome is already decided.
+  private async discardAttachments(attachmentIds: string[]) {
+    for (const attachmentId of attachmentIds) {
+      await this.jobAttachmentsService
+        .softDelete(attachmentId)
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `Failed to discard attachment ${attachmentId}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
+    }
   }
 
   private async uploadAttachment(

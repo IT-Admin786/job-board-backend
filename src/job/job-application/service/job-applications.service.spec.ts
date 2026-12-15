@@ -31,6 +31,8 @@ import {
 import {
   ApplicationFile,
   AttachFilesFunction,
+  CheckIsDraftFunction,
+  DraftUpdateAttachments,
   JobApplicationSubmission,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
@@ -153,25 +155,43 @@ describe('JobApplicationsService', () => {
       },
     );
 
-  // Applies the update's fields to the entity, as the repository's merge
-  // does: a null sent for a field clears it, an omitted one is kept.
+  // Acts like the repository on the given entity, standing in for the
+  // locked row: runs the draft check on it, then applies the update's fields
+  // as the merge does (a null sent for a field clears it, an omitted one is
+  // kept) and the uploaded attachments, reporting the ones replaced.
   const mockUpdatePublic = (jobApplication: JobApplicationEntity) =>
     jobApplicationRepository.updatePublic.mockImplementation(
       (
         _jobApplicationId: string,
         dto: UpdateJobApplicationDto,
-        attachFiles: AttachFilesFunction,
-        resume?: ApplicationFile,
-        coverLetter?: ApplicationFile,
+        attachments: DraftUpdateAttachments,
+        checkIsDraft: CheckIsDraftFunction,
       ) => {
+        checkIsDraft(jobApplication);
+
         const { address: _address, ...fields } = dto;
         Object.assign(jobApplication, fields);
+
+        const replacedAttachmentIds: string[] = [];
+        if (attachments.resumeId !== undefined) {
+          if (jobApplication.resumeId != null) {
+            replacedAttachmentIds.push(jobApplication.resumeId);
+          }
+          jobApplication.resumeId = attachments.resumeId;
+        }
+        if (attachments.coverLetterId !== undefined) {
+          if (jobApplication.coverLetterId != null) {
+            replacedAttachmentIds.push(jobApplication.coverLetterId);
+          }
+          jobApplication.coverLetterId = attachments.coverLetterId;
+        }
+
         jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
           jobApplication,
         );
         mockSubmitOn(jobApplication);
 
-        return runAttachFiles(jobApplication)(attachFiles, resume, coverLetter);
+        return Promise.resolve({ jobApplication, replacedAttachmentIds });
       },
     );
 
@@ -1173,9 +1193,8 @@ describe('JobApplicationsService', () => {
       expect(jobApplicationRepository.updatePublic).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
         updateDto,
+        {},
         expect.any(Function),
-        undefined,
-        undefined,
       );
       expectSubmitted();
       expect(fileUploadService.upload).not.toHaveBeenCalled();
@@ -1275,6 +1294,58 @@ describe('JobApplicationsService', () => {
       );
       expect(result.resumeId).toBe('attachment-resume.pdf');
       expect(result.coverLetterId).toBe('old-cover-letter');
+    });
+
+    it('rejects it, keeping the current resume, when another request submitted it before the save', async () => {
+      // Read as a draft at first; submitted by the time the row is locked.
+      jobApplicationRepository.findById.mockResolvedValue(
+        createDraft({ resumeId: 'old-resume' }),
+      );
+      mockUpdatePublic(
+        createDraft({
+          resumeId: 'old-resume',
+          status: JobApplicationStatusEnum.APPLIED,
+        }),
+      );
+      mockSuccessfulUploads();
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          createFile('resume.pdf'),
+          undefined,
+          OWNER,
+        ),
+      ).rejects.toThrow(ConflictException);
+
+      // The upload it made is discarded; the current resume is untouched.
+      expect(jobAttachmentsService.softDelete).toHaveBeenCalledTimes(1);
+      expect(jobAttachmentsService.softDelete).toHaveBeenCalledWith(
+        'attachment-resume.pdf',
+      );
+      expectNotSubmitted();
+    });
+
+    it('discards the uploaded attachments when the application is removed before saving', async () => {
+      jobApplicationRepository.findById.mockResolvedValue(
+        existingApplication(),
+      );
+      jobApplicationRepository.updatePublic.mockResolvedValue(undefined);
+      mockSuccessfulUploads();
+
+      await expect(
+        service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          createFile('resume.pdf'),
+          undefined,
+          OWNER,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      expect(jobAttachmentsService.softDelete).toHaveBeenCalledWith(
+        'attachment-resume.pdf',
+      );
     });
 
     it('keeps the existing resume when the replacement upload fails', async () => {
