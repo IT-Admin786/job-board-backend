@@ -43,7 +43,9 @@ import { hasValue, safeDateFormat, safeDateParse } from '@/shared/utils';
 // ContactLanguageEntity directly in this service, which must depend only on
 // services — types are read off the owning service's own method signatures
 // instead.
-type UploadedAttachment = Awaited<ReturnType<JobAttachmentsService['create']>>;
+type UploadedAttachment = Awaited<
+  ReturnType<JobApplicationsService['createResume']>
+>;
 type NewEmploymentHistoryRecord = Parameters<
   ContactEmploymentHistoriesService['bulkCreateRecords']
 >[0][number];
@@ -111,15 +113,11 @@ export class ResumeService {
     // A profile resume reuses its stored file's fields as-is and isn't
     // parsed - the logged-in candidate's profile already holds their data.
     if (!('buffer' in file)) {
-      const attachment = await this.jobAttachmentsService.create({
+      const attachment = await this.jobApplicationsService.createResume({
         jobApplicationId,
         ...toJobAttachmentFile(file),
         status: ResumeParseStatusEnum.UPLOADED,
       });
-      await this.jobApplicationsService.setResume(
-        jobApplicationId,
-        attachment.jobAttachmentId,
-      );
 
       return this.buildResult(
         jobApplicationId,
@@ -137,16 +135,12 @@ export class ResumeService {
       FileUploadFolderEnum.RESUMES,
     );
 
-    const attachment = await this.jobAttachmentsService.create({
+    // The draft's current resume, kept when a later update sends no file.
+    const attachment = await this.jobApplicationsService.createResume({
       jobApplicationId,
       ...toJobAttachmentFile(metadata),
       status: ResumeParseStatusEnum.PARSE_PENDING,
     });
-    // The draft's current resume, kept when a later update sends no file.
-    await this.jobApplicationsService.setResume(
-      jobApplicationId,
-      attachment.jobAttachmentId,
-    );
 
     return this.parseAndPersist(
       jobApplicationId,
@@ -290,14 +284,16 @@ export class ResumeService {
     try {
       await this.jobApplicationsService.checkNotVerifiedAccountEmail(email);
     } catch (error) {
-      await this.jobApplicationsService
-        .discard(jobApplicationId)
-        .catch((discardError) => {
-          this.logger.warn(
-            `Failed to discard rejected application ${jobApplicationId}: ...`,
-            discardError,
-          );
-        });
+      if (error instanceof ConflictException) {
+        await this.jobApplicationsService
+          .discard(jobApplicationId)
+          .catch((discardError) => {
+            this.logger.warn(
+              `Failed to discard rejected application ${jobApplicationId}: ...`,
+              discardError,
+            );
+          });
+      }
       throw error;
     }
   }

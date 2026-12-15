@@ -1,14 +1,16 @@
-import { ApiPropertyOptional, PartialType, PickType } from '@nestjs/swagger';
+import { PartialType, PickType } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, Matches, MaxLength } from 'class-validator';
 
 import { MobileField, StringField } from '@/shared/decorators';
 import { PreferredContactMethod } from '@/shared/types';
 import { CreateContactDto } from './create-contact.dto';
 
-// Every field is optional; only the fields sent are changed. Optional
-// fields still accept null in validation (IsOptional), except mobile;
-// ContactsService rejects null for the others whose columns can't hold it. The profile
-// image is sent as the profileImage file, not as a URL.
+// Every field is optional; only the fields sent are changed. The fields
+// picked from CreateContactDto accept null in validation (PartialType's
+// IsOptional); ContactsService rejects null for those whose columns can't
+// hold it. preferredContactMethod takes null to clear it; mobile, city,
+// state and zipCode reject it. The profile image is sent as the
+// profileImage file, not as a URL.
 export class UpdateCandidateProfileDto extends PartialType(
   PickType(CreateContactDto, [
     'firstName',
@@ -45,14 +47,12 @@ export class UpdateCandidateProfileDto extends PartialType(
   })
   zipCode?: string;
 
-  // null clears it. Marked nullable in the schema only: nullable on the
-  // field decorator would make validation reject null.
-  @ApiPropertyOptional({ nullable: true })
   @StringField({
     description: 'How the candidate prefers to be contacted; null clears it',
     enum: PreferredContactMethod,
     example: PreferredContactMethod.EMAIL,
     optional: true,
+    nullable: true,
   })
   @IsEnum(PreferredContactMethod)
   preferredContactMethod?: PreferredContactMethod;

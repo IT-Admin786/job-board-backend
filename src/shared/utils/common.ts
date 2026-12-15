@@ -24,7 +24,7 @@ export function getOptionalDecorators(
 ) {
   const decorators: PropertyDecorator[] = [];
   const isOptional = optional === true;
-  const isNullable = propertyOptions?.nullable !== true;
+  const isNullable = propertyOptions?.nullable === true;
   const isNullish = isOptional && isNullable;
 
   if (isOptional) {
@@ -274,6 +274,10 @@ export function getDistanceSelect<Entity extends ObjectLiteral>(
 // False for null, undefined and ''.
 export function hasValue(value: string | null | undefined): value is string {
   return value != null && value !== '';
+}
+
+export function isString(value: unknown): value is string {
+  return typeof value === 'string';
 }
 
 export function capitalizeWords(str: string, separator = ' ') {

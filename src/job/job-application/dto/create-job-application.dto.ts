@@ -1,11 +1,12 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { IsArray, IsEnum, IsOptional, ValidateNested } from 'class-validator';
+import { IsArray, IsEnum, ValidateNested } from 'class-validator';
 
 import { CreatePublicJobEducationDto } from '@/job/job-educations/dto';
 import { CreatePublicJobEmploymentHistoryDto } from '@/job/job-employment-histories/dto';
 import {
   BooleanField,
   GenderField,
+  IsOptionalNonNullable,
   JsonNested,
   StringField,
   UrlField,
@@ -41,7 +42,7 @@ export class CreateJobApplicationDto extends SubmitJobApplicationDto {
   @ApiPropertyOptional({
     type: BaseAddressRequestWithoutLabelDto,
   })
-  @IsOptional()
+  @IsOptionalNonNullable()
   @ValidateNested()
   @JsonNested(() => BaseAddressRequestWithoutLabelDto)
   address?: BaseAddressRequestWithoutLabelDto;
@@ -67,7 +68,7 @@ export class CreateJobApplicationDto extends SubmitJobApplicationDto {
       },
     ],
   })
-  @IsOptional()
+  @IsOptionalNonNullable()
   @IsArray()
   @ValidateNested({ each: true })
   @JsonNested(() => CreatePublicJobEducationDto)
@@ -86,7 +87,7 @@ export class CreateJobApplicationDto extends SubmitJobApplicationDto {
       },
     ],
   })
-  @IsOptional()
+  @IsOptionalNonNullable()
   @IsArray()
   @ValidateNested({ each: true })
   @JsonNested(() => CreatePublicJobEmploymentHistoryDto)
@@ -105,7 +106,7 @@ export class CreateJobApplicationDto extends SubmitJobApplicationDto {
       },
     ],
   })
-  @IsOptional()
+  @IsOptionalNonNullable()
   @IsArray()
   @ValidateNested({ each: true })
   @JsonNested(() => CreatePublicJobCertificationDto)

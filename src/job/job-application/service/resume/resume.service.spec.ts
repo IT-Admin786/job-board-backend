@@ -98,7 +98,7 @@ describe('ResumeService', () => {
       jobApplicationId: JOB_APPLICATION_ID,
     });
     fileUploadService.upload.mockResolvedValue(metadata);
-    jobAttachmentsService.create.mockResolvedValue({
+    jobApplicationsService.createResume.mockResolvedValue({
       ...createMock<JobAttachmentEntity>(),
       jobAttachmentId: ATTACHMENT_ID,
       parseAttempts: 0,
@@ -111,9 +111,8 @@ describe('ResumeService', () => {
 
       await service.uploadAndParse(JOB_ID, createFile());
 
-      expect(jobApplicationsService.setResume).toHaveBeenCalledWith(
-        JOB_APPLICATION_ID,
-        ATTACHMENT_ID,
+      expect(jobApplicationsService.createResume).toHaveBeenCalledWith(
+        expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
       );
     });
 
@@ -123,9 +122,8 @@ describe('ResumeService', () => {
       const result = await service.uploadAndParse(JOB_ID, createFile());
 
       expect(result.status).toBe(ResumeParseStatusEnum.PARSE_FAILED);
-      expect(jobApplicationsService.setResume).toHaveBeenCalledWith(
-        JOB_APPLICATION_ID,
-        ATTACHMENT_ID,
+      expect(jobApplicationsService.createResume).toHaveBeenCalledWith(
+        expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
       );
       expect(jobApplicationsService.discard).not.toHaveBeenCalled();
     });
@@ -134,9 +132,8 @@ describe('ResumeService', () => {
       await service.uploadAndParse(JOB_ID, metadata, 'contact-1');
 
       expect(fileUploadService.upload).not.toHaveBeenCalled();
-      expect(jobApplicationsService.setResume).toHaveBeenCalledWith(
-        JOB_APPLICATION_ID,
-        ATTACHMENT_ID,
+      expect(jobApplicationsService.createResume).toHaveBeenCalledWith(
+        expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
       );
     });
 

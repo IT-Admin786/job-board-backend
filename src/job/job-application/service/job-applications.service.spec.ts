@@ -150,15 +150,19 @@ describe('JobApplicationsService', () => {
       },
     );
 
+  // Applies the update's fields to the entity, as the repository's merge
+  // does: a null sent for a field clears it, an omitted one is kept.
   const mockUpdatePublic = (jobApplication: JobApplicationEntity) =>
     jobApplicationRepository.updatePublic.mockImplementation(
       (
         _jobApplicationId: string,
-        _dto: UpdateJobApplicationDto,
+        dto: UpdateJobApplicationDto,
         attachFiles: AttachFilesFunction,
         resume?: ApplicationFile,
         coverLetter?: ApplicationFile,
       ) => {
+        const { address: _address, ...fields } = dto;
+        Object.assign(jobApplication, fields);
         jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
           jobApplication,
         );
@@ -837,39 +841,34 @@ describe('JobApplicationsService', () => {
           primaryMobile: null,
         });
 
-      it('rejects submitting it before saving or uploading anything', async () => {
-        jobApplicationRepository.findById.mockResolvedValue(
-          incompleteApplication(),
+      it('saves it as a draft without submitting it', async () => {
+        const jobApplication = incompleteApplication();
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+        mockSuccessfulUploads();
+
+        const result = await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          {},
+          createFile('resume.pdf'),
+          undefined,
+          OWNER,
         );
 
-        await expect(
-          service.updateJobApplication(
-            JOB_APPLICATION_ID,
-            {},
-            createFile('resume.pdf'),
-            undefined,
-            OWNER,
-          ),
-        ).rejects.toThrow(BadRequestException);
-
-        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
-        expect(fileUploadService.upload).not.toHaveBeenCalled();
+        expect(jobApplicationRepository.updatePublic).toHaveBeenCalled();
         expectNotSubmitted();
+        expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
       });
 
-      it('lists every missing field', async () => {
-        jobApplicationRepository.findById.mockResolvedValue(
-          incompleteApplication(),
-        );
-
+      it('lists every missing field when asked to check it', async () => {
         const error = await service
-          .updateJobApplication(
-            JOB_APPLICATION_ID,
-            { firstName: 'Irshad' },
-            undefined,
-            undefined,
-            OWNER,
-          )
+          .checkIsComplete({
+            firstName: 'Irshad',
+            lastName: null,
+            email: null,
+            primaryMobile: null,
+            hasResume: true,
+          })
           .catch((caught: unknown) => caught);
 
         expect(error).toBeInstanceOf(BadRequestException);
@@ -905,43 +904,52 @@ describe('JobApplicationsService', () => {
         expectSubmitted();
       });
 
-      it('rejects a stored value the apply form would not accept', async () => {
-        jobApplicationRepository.findById.mockResolvedValue(
-          createDraft({ email: 'not-an-email' }),
+      it('keeps a stored value the apply form would not accept as a draft', async () => {
+        const jobApplication = createDraft({ email: 'not-an-email' });
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+
+        await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          undefined,
+          undefined,
+          OWNER,
         );
 
-        await expect(
-          service.updateJobApplication(
-            JOB_APPLICATION_ID,
-            updateDto,
-            undefined,
-            undefined,
-            OWNER,
-          ),
-        ).rejects.toThrow(BadRequestException);
-        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+        expect(jobApplicationRepository.updatePublic).toHaveBeenCalled();
+        expectNotSubmitted();
       });
 
-      it('rejects submitting it without a resume', async () => {
-        jobApplicationRepository.findById.mockResolvedValue(
-          createDraft({ resumeId: null }),
+      it('keeps it a draft without a resume', async () => {
+        const jobApplication = createDraft({ resumeId: null });
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+
+        await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          undefined,
+          undefined,
+          OWNER,
         );
 
-        const error = await service
-          .updateJobApplication(
-            JOB_APPLICATION_ID,
-            updateDto,
-            undefined,
-            undefined,
-            OWNER,
-          )
-          .catch((caught: unknown) => caught);
+        expect(jobApplicationRepository.updatePublic).toHaveBeenCalled();
+        expectNotSubmitted();
+      });
 
-        expect(error).toBeInstanceOf(BadRequestException);
-        expect((error as BadRequestException).getResponse()).toMatchObject({
-          message: ['Resume is required'],
+      it('requires a resume when asked to check it', async () => {
+        await expect(
+          service.checkIsComplete({
+            firstName: 'Irshad',
+            lastName: 'Kurawale',
+            email: 'irshad.kurawale@gmail.com',
+            primaryMobile: '5432987654',
+            hasResume: false,
+          }),
+        ).rejects.toMatchObject({
+          response: { message: ['Resume is required'] },
         });
-        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
       });
 
       it('submits it without a stored resume when the update uploads one', async () => {
@@ -980,22 +988,48 @@ describe('JobApplicationsService', () => {
         expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
       });
 
-      it('rejects a guest update that submits it', async () => {
-        jobApplicationRepository.findById.mockResolvedValue(
-          createDraft({
-            contactId: null,
-            firstName: null,
-            email: null,
-          }),
-        );
+      it("keeps a guest's incomplete update as a draft", async () => {
+        const jobApplication = createDraft({
+          contactId: null,
+          firstName: null,
+          email: null,
+        });
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
         jwtService.verifyAsync.mockResolvedValue({ id: JOB_APPLICATION_ID });
 
-        await expect(
-          service.updatePublicJobApplication(JOB_APPLICATION_ID, {
-            token: 'application-token',
-          }),
-        ).rejects.toThrow(BadRequestException);
-        expect(jobApplicationRepository.updatePublic).not.toHaveBeenCalled();
+        await service.updatePublicJobApplication(JOB_APPLICATION_ID, {
+          token: 'application-token',
+        });
+
+        expect(jobApplicationRepository.updatePublic).toHaveBeenCalled();
+        expectNotSubmitted();
+      });
+
+      it('keeps it a draft when a screening question is added while it saves', async () => {
+        const jobApplication = createDraft({});
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+        // The employer adds a question while the update is being saved.
+        const save =
+          jobApplicationRepository.updatePublic.getMockImplementation();
+        jobApplicationRepository.updatePublic.mockImplementation((...args) => {
+          mockJobHasScreeningQuestions();
+          if (save == null) {
+            throw new Error('updatePublic is not mocked');
+          }
+          return save(...args);
+        });
+
+        await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          undefined,
+          undefined,
+          OWNER,
+        );
+
+        expectNotSubmitted();
       });
     });
 

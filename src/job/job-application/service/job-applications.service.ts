@@ -52,6 +52,7 @@ import {
   toJobApplicationPublicResponse,
 } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
+import { CreateJobAttachmentInput } from '@/job/job-attachments/types';
 import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { FindSimilarJobsDto } from '@/job/jobs/dto';
@@ -216,22 +217,7 @@ export class JobApplicationsService {
       ignoreId: jobApplicationId,
     });
 
-    // Saving submits the application when the job has no screening
-    // questions, so it has to be complete before anything is saved.
-    const isSubmitting = !(await this.hasScreeningQuestions(existing.jobId));
-
     const files = await resolveFiles();
-
-    if (isSubmitting) {
-      await this.checkIsComplete({
-        firstName: dto.firstName ?? existing.firstName,
-        lastName: dto.lastName ?? existing.lastName,
-        email: dto.email ?? existing.email,
-        primaryMobile: dto.primaryMobile ?? existing.primaryMobile,
-        // A new resume replaces the current one, e.g. the resume upload's.
-        hasResume: files.resume != null || existing.resumeId != null,
-      });
-    }
 
     const jobApplication = await this.jobApplicationRepository.updatePublic(
       jobApplicationId,
@@ -245,9 +231,25 @@ export class JobApplicationsService {
       throw new NotFoundException('Job-application not found');
     }
 
+    // Saving submits the application once it's complete and the job has no
+    // screening questions; otherwise it stays a draft. Both are checked
+    // after the save: the saved row holds what the update actually wrote
+    // (a null sent for a field clears it), and a question an employer added
+    // during the upload still leaves a draft the applicant can answer.
+    const missingFields = await this.findMissingFields({
+      firstName: jobApplication.firstName,
+      lastName: jobApplication.lastName,
+      email: jobApplication.email,
+      primaryMobile: jobApplication.primaryMobile,
+      hasResume: jobApplication.resumeId != null,
+    });
+
     // submit() sends the submitted notification once the application is
-    // actually submitted (no screening questions left to answer).
-    if (isSubmitting) {
+    // actually submitted.
+    if (
+      missingFields.length === 0 &&
+      !(await this.hasScreeningQuestions(existing.jobId))
+    ) {
       await this.submit(jobApplicationId);
     }
 
@@ -689,15 +691,26 @@ export class JobApplicationsService {
   // resume upload whose parsing failed. Checked with the create request's
   // own rules before the draft is submitted; it stays a draft otherwise.
   async checkIsComplete(values: JobApplicationCompletenessInput) {
-    // The shared field decorators skip validation for null even on required
-    // fields, and a draft stores missing fields as null: undefined makes
-    // them required.
+    const messages = await this.findMissingFields(values);
+
+    if (messages.length > 0) {
+      throw new BadRequestException(messages);
+    }
+  }
+
+  // One message per field the application still needs before it can be
+  // submitted; empty when it's complete.
+  private async findMissingFields(
+    values: JobApplicationCompletenessInput,
+  ): Promise<string[]> {
+    // A draft stores missing fields as null, which the required fields
+    // reject.
     const errors = await validate(
       plainToInstance(SubmitJobApplicationDto, {
-        firstName: values.firstName ?? undefined,
-        lastName: values.lastName ?? undefined,
-        email: values.email ?? undefined,
-        primaryMobile: values.primaryMobile ?? undefined,
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email,
+        primaryMobile: values.primaryMobile,
       }),
     );
 
@@ -709,15 +722,13 @@ export class JobApplicationsService {
       messages.push('Resume is required');
     }
 
-    if (messages.length > 0) {
-      throw new BadRequestException(messages);
-    }
+    return messages;
   }
 
-  // Makes an uploaded attachment the application's current resume, e.g. the
-  // one a resume upload creates its draft from.
-  async setResume(jobApplicationId: string, resumeId: string) {
-    await this.jobApplicationRepository.setResume(jobApplicationId, resumeId);
+  // Creates the attachment and makes it the application's current resume in
+  // one transaction, e.g. the one a resume upload creates its draft from.
+  createResume(input: CreateJobAttachmentInput) {
+    return this.jobApplicationRepository.createResume(input);
   }
 
   private async findOneOrFail(jobApplicationId: string) {

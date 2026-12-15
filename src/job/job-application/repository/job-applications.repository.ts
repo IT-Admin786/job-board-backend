@@ -30,6 +30,7 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { CreateJobAttachmentInput } from '@/job/job-attachments/types';
 import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { createLocation, hasValue, paginate } from '@/shared/utils';
@@ -637,8 +638,24 @@ export class JobApplicationRepository {
     });
   }
 
-  async setResume(jobApplicationId: string, resumeId: string) {
-    return this.repository.update({ jobApplicationId }, { resumeId });
+  // Creates the attachment and makes it the application's current resume in
+  // one transaction, so a failed link never leaves an orphaned attachment.
+  async createResume(
+    input: CreateJobAttachmentInput,
+  ): Promise<JobAttachmentEntity> {
+    return this.repository.manager.transaction(async (manager) => {
+      const attachment = await manager.save(
+        manager.create(JobAttachmentEntity, input),
+      );
+
+      await manager.update(
+        JobApplicationEntity,
+        { jobApplicationId: input.jobApplicationId },
+        { resumeId: attachment.jobAttachmentId },
+      );
+
+      return attachment;
+    });
   }
 
   async submit(jobApplicationId: string, submission: JobApplicationSubmission) {

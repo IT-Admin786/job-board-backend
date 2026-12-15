@@ -18,6 +18,8 @@ export class UpdatePublicJobApplicationDto extends PartialType(
     'employmentHistories',
     'certifications',
   ] as const),
+  // An omitted field is kept; an explicit null is validated, so rejected.
+  { skipNullProperties: false },
 ) {
   @StringField({
     description: 'Token required to update the application',
