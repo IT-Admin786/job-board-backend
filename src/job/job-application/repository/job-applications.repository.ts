@@ -807,8 +807,19 @@ export class JobApplicationRepository {
     });
   }
 
-  async submit(jobApplicationId: string, submission: JobApplicationSubmission) {
-    return this.repository.update({ jobApplicationId }, submission);
+  // Only a draft is submitted, checked in the same statement as the update,
+  // so of two overlapping submissions only one changes the row. Returns
+  // whether this call submitted it.
+  async submit(
+    jobApplicationId: string,
+    submission: JobApplicationSubmission,
+  ): Promise<boolean> {
+    const result = await this.repository.update(
+      { jobApplicationId, status: JobApplicationStatusEnum.DRAFT },
+      submission,
+    );
+
+    return (result.affected ?? 0) > 0;
   }
 
   async updateStatus(

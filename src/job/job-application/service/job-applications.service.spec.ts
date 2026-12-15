@@ -8,7 +8,6 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
-import { UpdateResult } from 'typeorm';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -123,12 +122,16 @@ describe('JobApplicationsService', () => {
     };
 
   // The reload after submitting sees the submitted status, as the DB would.
+  // Like the conditional update, only a draft is submitted.
   const mockSubmitOn = (jobApplication: JobApplicationEntity) =>
     jobApplicationRepository.submit.mockImplementation(
       (_jobApplicationId: string, submission: JobApplicationSubmission) => {
+        if (jobApplication.status !== JobApplicationStatusEnum.DRAFT) {
+          return Promise.resolve(false);
+        }
         Object.assign(jobApplication, submission);
 
-        return Promise.resolve(createMock<UpdateResult>());
+        return Promise.resolve(true);
       },
     );
 
@@ -902,6 +905,43 @@ describe('JobApplicationsService', () => {
         );
 
         expectSubmitted();
+      });
+
+      it('does not record or notify again when an overlapping request submitted it first', async () => {
+        const jobApplication = createDraft({
+          email: 'irshad.kurawale@gmail.com',
+          primaryMobile: '5432987654',
+        });
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+        // The other request submits it while this one is saving.
+        const save =
+          jobApplicationRepository.updatePublic.getMockImplementation();
+        jobApplicationRepository.updatePublic.mockImplementation(
+          async (...args) => {
+            if (save == null) {
+              throw new Error('updatePublic is not mocked');
+            }
+            const saved = await save(...args);
+            jobApplication.status = JobApplicationStatusEnum.APPLIED;
+
+            return saved;
+          },
+        );
+
+        await service.updateJobApplication(
+          JOB_APPLICATION_ID,
+          updateDto,
+          undefined,
+          undefined,
+          OWNER,
+        );
+
+        expect(jobApplicationRepository.submit).toHaveBeenCalled();
+        expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
+        expect(
+          jobApplicationNotificationsService.notifySubmitted,
+        ).not.toHaveBeenCalled();
       });
 
       it('keeps a stored value the apply form would not accept as a draft', async () => {

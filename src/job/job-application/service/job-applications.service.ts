@@ -689,13 +689,24 @@ export class JobApplicationsService {
 
   // Marks a draft as applied. Also called by
   // JobApplicationQuestionAnswersService once the screening answers are saved.
-  async submit(jobApplicationId: string) {
+  // An overlapping request (e.g. a double-clicked submit) may already have
+  // submitted it, after both passed the draft check: only the request whose
+  // update changed the row records the activity and sends the notification.
+  // Returns whether this call submitted it.
+  async submit(jobApplicationId: string): Promise<boolean> {
     const submission: JobApplicationSubmission = {
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date(),
     };
 
-    await this.jobApplicationRepository.submit(jobApplicationId, submission);
+    const isSubmitted = await this.jobApplicationRepository.submit(
+      jobApplicationId,
+      submission,
+    );
+
+    if (!isSubmitted) {
+      return false;
+    }
 
     await this.jobApplicationActivitiesService.record({
       jobApplicationId,
@@ -708,7 +719,7 @@ export class JobApplicationsService {
       await this.findOneOrFail(jobApplicationId),
     );
 
-    return submission;
+    return true;
   }
 
   // A job with screening questions keeps the application a draft until the

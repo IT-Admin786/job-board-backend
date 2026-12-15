@@ -1002,4 +1002,38 @@ describe('JobApplicationRepository', () => {
       }
     });
   });
+
+  describe('submit', () => {
+    const submission = {
+      status: JobApplicationStatusEnum.APPLIED,
+      appliedAt: new Date('2026-12-15T10:00:00Z'),
+    };
+
+    it('updates the application only while it is a draft', async () => {
+      const update = jest
+        .spyOn(ormRepository, 'update')
+        .mockResolvedValue({ affected: 1, raw: [], generatedMaps: [] });
+
+      await expect(
+        repository.submit('application-1', submission),
+      ).resolves.toBe(true);
+      expect(update).toHaveBeenCalledWith(
+        {
+          jobApplicationId: 'application-1',
+          status: JobApplicationStatusEnum.DRAFT,
+        },
+        submission,
+      );
+    });
+
+    it('reports nothing submitted when the application is no longer a draft', async () => {
+      jest
+        .spyOn(ormRepository, 'update')
+        .mockResolvedValue({ affected: 0, raw: [], generatedMaps: [] });
+
+      await expect(
+        repository.submit('application-1', submission),
+      ).resolves.toBe(false);
+    });
+  });
 });
