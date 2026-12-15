@@ -54,7 +54,11 @@ describe('buildWorkbook', () => {
       const excel = new ExcelJS.Workbook();
       await excel.xlsx.load(file as unknown as ArrayBuffer);
 
-      const linkCell = excel.getWorksheet('Contacts')!.getCell('A2');
+      const contactsSheet = excel.getWorksheet('Contacts');
+      if (contactsSheet == null) {
+        throw new Error('Contacts sheet is missing');
+      }
+      const linkCell = contactsSheet.getCell('A2');
       expect(linkCell.value).toEqual({
         text: 'contact-1',
         hyperlink: 'https://admin.example.com/contacts/contact-1',

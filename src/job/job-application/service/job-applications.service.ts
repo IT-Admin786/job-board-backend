@@ -10,6 +10,7 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { isValid, parseISO } from 'date-fns';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -24,6 +25,7 @@ import {
   ApplicantWithDocumentsResponseDto,
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantNavigationDto,
   FindApplicantsDto,
   FindCandidateApplicationsDto,
   FindJobApplicationDto,
@@ -371,13 +373,7 @@ export class JobApplicationsService {
 
   // Same job scoping as findRecentApplicants.
   async findApplicants(employer: ContactEntity, dto: FindApplicantsDto) {
-    if (
-      hasValue(dto.dateFrom) &&
-      hasValue(dto.dateTo) &&
-      dto.dateFrom > dto.dateTo
-    ) {
-      throw new BadRequestException('dateFrom must not be after dateTo');
-    }
+    this.validateApplicantFilters(dto);
 
     const [data, total] = await this.jobApplicationRepository.findApplicants(
       await this.jobsService.getEmployerJobOwner(employer),
@@ -387,16 +383,56 @@ export class JobApplicationsService {
     return { data, total };
   }
 
+  private validateApplicantFilters(dto: FindApplicantNavigationDto) {
+    // Discard the time and offset, just as the repository's date casts do.
+    // IsDateString lets impossible days like 2026-02-30 through, which the
+    // database cast would reject with a 500.
+    const calendarDay = (value: string, field: string) => {
+      const day = value.slice(0, 10);
+
+      if (!isValid(parseISO(day))) {
+        throw new BadRequestException(`${field} must be a valid date`);
+      }
+
+      return day;
+    };
+    const dateFrom =
+      dto.dateFrom != null ? calendarDay(dto.dateFrom, 'dateFrom') : null;
+    const dateTo =
+      dto.dateTo != null ? calendarDay(dto.dateTo, 'dateTo') : null;
+
+    if (dateFrom != null && dateTo != null && dateFrom > dateTo) {
+      throw new BadRequestException('dateFrom must not be after dateTo');
+    }
+
+    if (
+      dto.minYearsOfExperience !== undefined &&
+      dto.maxYearsOfExperience !== undefined &&
+      dto.minYearsOfExperience > dto.maxYearsOfExperience
+    ) {
+      throw new BadRequestException(
+        'minYearsOfExperience must not be greater than maxYearsOfExperience',
+      );
+    }
+  }
+
   // Same job scoping as findApplicants: an application to another employer's
   // job (or a draft) is reported as not found rather than forbidden, so its
   // existence isn't revealed.
+  // navigation is the previous/next applicant in the list findApplicants
+  // returns for the same filters and sort; its neighbours are null when the
+  // applicant doesn't match the filters.
   async findApplicantDetails(
     employer: ContactEntity,
     jobApplicationId: string,
+    dto: FindApplicantNavigationDto,
   ): Promise<ApplicantDetailsResponseDto> {
+    this.validateApplicantFilters(dto);
+
+    const owner = await this.jobsService.getEmployerJobOwner(employer);
     const jobApplication =
       await this.jobApplicationRepository.findApplicantDetails(
-        await this.jobsService.getEmployerJobOwner(employer),
+        owner,
         jobApplicationId,
       );
 
@@ -404,7 +440,14 @@ export class JobApplicationsService {
       throw new NotFoundException('Job-application not found');
     }
 
-    return jobApplication;
+    const navigation =
+      await this.jobApplicationRepository.findApplicantNavigation(
+        owner,
+        jobApplicationId,
+        dto,
+      );
+
+    return Object.assign(jobApplication, { navigation });
   }
 
   // Same school scoping as findApplicantDetails. Only questions the

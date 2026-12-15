@@ -1,13 +1,22 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, EntityManager, In, Not, Repository } from 'typeorm';
+import {
+  Brackets,
+  EntityManager,
+  In,
+  Not,
+  Repository,
+  SelectQueryBuilder,
+} from 'typeorm';
 
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
+import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantNavigationDto,
   FindApplicantsDto,
   FindCandidateApplicationsDto,
   FindJobApplicationDto,
@@ -16,6 +25,8 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
+  ApplicantNavigation,
+  ApplicantNavigationRow,
   ApplicantSortByEnum,
   ApplicationFile,
   AttachFilesFunction,
@@ -200,9 +211,119 @@ export class JobApplicationRepository {
     owner: EmployerJobOwner,
     dto: FindApplicantsDto,
   ): Promise<[JobApplicationEntity[], number]> {
+    // The scope's inner job join is selected so each applicant has its job.
+    const queryBuilder = this.createApplicantsQuery(owner, dto).addSelect(
+      'job',
+    );
+    const sortOrder = dto.sortOrder ?? SortOrderEnum.DESC;
+
+    for (const column of this.getApplicantSortColumns(dto.sortBy)) {
+      queryBuilder.addOrderBy(
+        `jobApplication.${column}`,
+        sortOrder,
+        'NULLS LAST',
+      );
+    }
+    // Unique tie-breaker so pages stay stable.
+    queryBuilder.addOrderBy('jobApplication.jobApplicationId', 'ASC');
+
+    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+
+    return queryBuilder.getManyAndCount();
+  }
+
+  // Previous/next applicant around jobApplicationId in the list findApplicants
+  // returns for the same filters and sort. Neighbours are null when the
+  // applicant doesn't match the filters.
+  async findApplicantNavigation(
+    owner: EmployerJobOwner,
+    jobApplicationId: string,
+    dto: FindApplicantNavigationDto,
+  ): Promise<ApplicantNavigation> {
+    const filtered = this.createApplicantsQuery(owner, dto);
+    const sortOrder = dto.sortOrder ?? SortOrderEnum.DESC;
+    const column = (propertyName: string) => {
+      const metadata =
+        this.repository.metadata.findColumnWithPropertyName(propertyName);
+
+      if (metadata === undefined) {
+        throw new Error(`Unknown job-application column: ${propertyName}`);
+      }
+
+      return `${filtered.escape('jobApplication')}.${filtered.escape(metadata.databaseName)}`;
+    };
+    // Mirrors findApplicants' ORDER BY, including the tie-breaker. Only
+    // allowlisted columns and the enum sort order reach the SQL.
+    const orderBy = [
+      ...this.getApplicantSortColumns(dto.sortBy).map(
+        (name) => `${column(name)} ${sortOrder} NULLS LAST`,
+      ),
+      `${column('jobApplicationId')} ASC`,
+    ].join(', ');
+    const id = column('jobApplicationId');
+
+    filtered
+      .select(id, 'id')
+      .addSelect(`LAG(${id}) OVER (ORDER BY ${orderBy})`, 'previous_id')
+      .addSelect(`LEAD(${id}) OVER (ORDER BY ${orderBy})`, 'next_id')
+      .addSelect(`ROW_NUMBER() OVER (ORDER BY ${orderBy})`, 'position')
+      .addSelect('COUNT(*) OVER ()', 'total');
+
+    const row = await this.repository.manager
+      .createQueryBuilder()
+      .select('ranked.previous_id', 'previousId')
+      .addSelect('ranked.next_id', 'nextId')
+      .addSelect('ranked.position', 'position')
+      .addSelect('ranked.total', 'total')
+      .from(`(${filtered.getQuery()})`, 'ranked')
+      .where('ranked.id = :jobApplicationId', { jobApplicationId })
+      .setParameters(filtered.getParameters())
+      .getRawOne<ApplicantNavigationRow>();
+
+    if (row != null) {
+      return {
+        previousJobApplicationId: row.previousId,
+        nextJobApplicationId: row.nextId,
+        position: Number(row.position),
+        total: Number(row.total),
+      };
+    }
+
+    // Not in the filtered list: still report how many match.
+    return {
+      previousJobApplicationId: null,
+      nextJobApplicationId: null,
+      position: null,
+      total: await this.createApplicantsQuery(owner, dto).getCount(),
+    };
+  }
+
+  // Allowlisted sort columns (property names); client input never reaches
+  // the SQL. See findRecentApplicants for why names sort by their parts.
+  private getApplicantSortColumns(sortBy?: ApplicantSortByEnum): string[] {
+    const sortColumns: Record<ApplicantSortByEnum, string[]> = {
+      [ApplicantSortByEnum.APPLICATION_DATE]: ['appliedAt'],
+      [ApplicantSortByEnum.CANDIDATE_NAME]: [
+        'firstName',
+        'middleName',
+        'lastName',
+      ],
+      [ApplicantSortByEnum.EXPERIENCE]: ['yearsOfExperience'],
+      [ApplicantSortByEnum.CURRENT_STAGE]: ['status'],
+    };
+
+    return sortColumns[sortBy ?? ApplicantSortByEnum.APPLICATION_DATE];
+  }
+
+  // Submitted applications for the employer's jobs matching the applicant
+  // filters; shared by the list and the candidate navigation.
+  private createApplicantsQuery(
+    owner: EmployerJobOwner,
+    dto: FindApplicantNavigationDto,
+  ) {
     const queryBuilder = this.repository
       .createQueryBuilder('jobApplication')
-      .innerJoinAndSelect('jobApplication.job', 'job')
+      .innerJoin('jobApplication.job', 'job')
       .where(EMPLOYER_JOB_SCOPE, owner)
       .andWhere('jobApplication.status != :draftStatus', {
         draftStatus: JobApplicationStatusEnum.DRAFT,
@@ -260,31 +381,59 @@ export class JobApplicationRepository {
       );
     }
 
-    // Allowlisted sort columns; client input never reaches the SQL. See
-    // findRecentApplicants for why names sort by their parts.
-    const sortColumns: Record<ApplicantSortByEnum, string[]> = {
-      [ApplicantSortByEnum.APPLICATION_DATE]: ['jobApplication.appliedAt'],
-      [ApplicantSortByEnum.CANDIDATE_NAME]: [
-        'jobApplication.firstName',
-        'jobApplication.middleName',
-        'jobApplication.lastName',
-      ],
-      [ApplicantSortByEnum.EXPERIENCE]: ['jobApplication.yearsOfExperience'],
-      [ApplicantSortByEnum.CURRENT_STAGE]: ['jobApplication.status'],
-    };
-    const sortOrder = dto.sortOrder ?? SortOrderEnum.DESC;
+    this.applyProfileFilters(queryBuilder, dto);
 
-    for (const column of sortColumns[
-      dto.sortBy ?? ApplicantSortByEnum.APPLICATION_DATE
-    ]) {
-      queryBuilder.addOrderBy(column, sortOrder, 'NULLS LAST');
+    return queryBuilder;
+  }
+
+  // Filters on the candidate profile fields of the applicant filter panel.
+  private applyProfileFilters(
+    queryBuilder: SelectQueryBuilder<JobApplicationEntity>,
+    dto: FindApplicantNavigationDto,
+  ) {
+    if (dto.isAuthorizedToWork !== undefined) {
+      queryBuilder.andWhere(
+        'jobApplication.isAuthorizedToWork = :isAuthorizedToWork',
+        { isAuthorizedToWork: dto.isAuthorizedToWork },
+      );
     }
-    // Unique tie-breaker so pages stay stable.
-    queryBuilder.addOrderBy('jobApplication.jobApplicationId', 'ASC');
 
-    paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
+    if (dto.willingToRelocate !== undefined) {
+      queryBuilder.andWhere(
+        'jobApplication.willingToRelocate = :willingToRelocate',
+        { willingToRelocate: dto.willingToRelocate },
+      );
+    }
 
-    return queryBuilder.getManyAndCount();
+    if (dto.minYearsOfExperience !== undefined) {
+      queryBuilder.andWhere(
+        'jobApplication.yearsOfExperience >= :minYearsOfExperience',
+        { minYearsOfExperience: dto.minYearsOfExperience },
+      );
+    }
+
+    if (dto.maxYearsOfExperience !== undefined) {
+      queryBuilder.andWhere(
+        'jobApplication.yearsOfExperience <= :maxYearsOfExperience',
+        { maxYearsOfExperience: dto.maxYearsOfExperience },
+      );
+    }
+
+    // EXISTS keeps one row per application however many jobs match.
+    if (dto.currentRole != null && dto.currentRole !== '') {
+      queryBuilder.andWhere(
+        (qb) =>
+          `EXISTS ${qb
+            .subQuery()
+            .select('1')
+            .from(ContactEmploymentHistoryEntity, 'currentJob')
+            .where('currentJob.contactId = jobApplication.contactId')
+            .andWhere('currentJob.currentlyWorking = true')
+            .andWhere('currentJob.title ILIKE :currentRole')
+            .getQuery()}`,
+        { currentRole: `%${dto.currentRole}%` },
+      );
+    }
   }
 
   // Same job scope as findApplicants, with the current resume, cover letter

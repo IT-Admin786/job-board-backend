@@ -39,7 +39,7 @@ describe('HttpMetricsMiddleware', () => {
         metric.startsWith(`http_request_duration_seconds_count{${labels}}`),
       );
 
-    return line ? Number(line.split(' ').pop()) : 0;
+    return line != null ? Number(line.split(' ').pop()) : 0;
   };
 
   const inFlight = async () => {

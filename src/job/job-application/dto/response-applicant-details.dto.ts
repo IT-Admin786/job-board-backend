@@ -12,6 +12,7 @@ import {
   UuidField,
 } from '@/shared/decorators';
 import { PreferredContactMethod } from '@/shared/types';
+import { ApplicantNavigationResponseDto } from './response-applicant-navigation.dto';
 import { JobApplicationResponseDto } from './response-job-application.dto';
 
 export class ApplicantAttachmentResponseDto {
@@ -152,4 +153,7 @@ export class ApplicantDetailsResponseDto extends ApplicantProfileResponseDto {
   // The applicant's contact profile; null for guest applicants.
   @ApiProperty({ type: ApplicantContactResponseDto, nullable: true })
   contact: ApplicantContactResponseDto | null;
+
+  @ApiProperty({ type: ApplicantNavigationResponseDto })
+  navigation: ApplicantNavigationResponseDto;
 }

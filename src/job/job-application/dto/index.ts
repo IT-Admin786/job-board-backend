@@ -20,3 +20,5 @@ export * from './find-candidate-applications.dto';
 export * from './response-candidate-application.dto';
 export * from './response-candidate-application-details.dto';
 export * from './response-public-application.dto';
+export * from './find-applicant-navigation.dto';
+export * from './response-applicant-navigation.dto';
