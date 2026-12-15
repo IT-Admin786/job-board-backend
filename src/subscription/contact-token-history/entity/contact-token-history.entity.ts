@@ -1,5 +1,4 @@
 import {
-  Column,
   Entity,
   Index,
   JoinColumn,
@@ -23,8 +22,8 @@ export class ContactTokenHistoryEntity extends BaseEntity {
   @UuidColumn({ name: 'contact_id' })
   contactId: string;
 
-  @Column({ name: 'feature_id', type: 'smallint' })
-  featureId: number;
+  @UuidColumn({ name: 'feature_id' })
+  featureId: string;
 
   @DateColumn({ name: 'credited_at' })
   creditedAt: Date;

@@ -23,8 +23,8 @@ export class PlanFeatureEntity extends BaseEntity {
   @UuidColumn({ name: 'plan_id' })
   planId: string;
 
-  @Column({ name: 'feature_id', type: 'smallint' })
-  featureId: number;
+  @UuidColumn({ name: 'feature_id' })
+  featureId: string;
 
   @Column({ name: 'limit', type: 'integer', nullable: true })
   limit: number | null;

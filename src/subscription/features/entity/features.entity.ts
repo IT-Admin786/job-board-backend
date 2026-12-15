@@ -10,8 +10,8 @@ import { PlanFeatureEntity } from '@/subscription/plan-features/entity';
 @Entity({ schema: 'subscription', name: 'features' })
 @Index('IDX_SUBSCRIPTION_FEATURES_DELETED_AT', ['deletedAt'])
 export class FeatureEntity extends BaseEntity {
-  @PrimaryGeneratedColumn('increment', { name: 'feature_id', type: 'smallint' })
-  featureId: number;
+  @PrimaryGeneratedColumn('uuid', { name: 'feature_id' })
+  featureId: string;
 
   @NameColumn({ name: 'feature_name', length: 255 })
   featureName: string;
