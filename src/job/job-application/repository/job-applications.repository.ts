@@ -378,18 +378,18 @@ export class JobApplicationRepository {
     }
 
     // Whole-value match, so "Austin" doesn't also match "Austintown".
-    const location = dto.location?.trim().toLowerCase();
+    const location = dto.location?.trim();
 
     if (location != null && location !== '') {
       queryBuilder.andWhere(
         new Brackets((qb) => {
-          qb.orWhere('LOWER(TRIM(jobApplication.city)) = :location', {
+          qb.orWhere('LOWER(TRIM(jobApplication.city)) = LOWER(:location)', {
             location,
           })
-            .orWhere('LOWER(TRIM(jobApplication.state)) = :location', {
+            .orWhere('LOWER(TRIM(jobApplication.state)) = LOWER(:location)', {
               location,
             })
-            .orWhere('LOWER(TRIM(jobApplication.country)) = :location', {
+            .orWhere('LOWER(TRIM(jobApplication.country)) = LOWER(:location)', {
               location,
             });
         }),

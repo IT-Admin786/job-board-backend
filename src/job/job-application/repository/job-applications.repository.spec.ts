@@ -1,7 +1,7 @@
 import { createMock } from '@golevelup/ts-jest';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Brackets, Repository } from 'typeorm';
 
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
@@ -454,6 +454,59 @@ describe('JobApplicationRepository', () => {
       expect(
         andWhereSql(queryBuilder).filter((sql) => sql === 'brackets'),
       ).toHaveLength(2);
+    });
+
+    // Runs the location Brackets group against a recording builder.
+    const locationPredicates = async (location: string) => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicants(owner, { location });
+
+      const brackets = queryBuilder.andWhere.mock.calls
+        .map(([condition]: unknown[]) => condition)
+        .find(
+          (condition): condition is Brackets => condition instanceof Brackets,
+        );
+      const orWhere = jest.fn();
+      const qb = { orWhere: orWhere.mockReturnValue({ orWhere }) };
+      orWhere.mockReturnValue(qb);
+      brackets?.whereFactory(qb as never);
+
+      return orWhere.mock.calls as [string, Record<string, string>][];
+    };
+
+    it('matches city, state and country as whole values, not substrings', async () => {
+      const predicates = await locationPredicates('Austin');
+
+      // Equality, so "Austin" can't match "Austintown".
+      expect(predicates.map(([sql]) => sql)).toEqual([
+        'LOWER(TRIM(jobApplication.city)) = LOWER(:location)',
+        'LOWER(TRIM(jobApplication.state)) = LOWER(:location)',
+        'LOWER(TRIM(jobApplication.country)) = LOWER(:location)',
+      ]);
+      for (const [sql, parameters] of predicates) {
+        expect(sql).not.toMatch(/LIKE/i);
+        expect(parameters).toEqual({ location: 'Austin' });
+      }
+    });
+
+    it.each([['AUSTIN'], ['  austin  '], ['Austin ']])(
+      'trims %j and leaves case folding to the database',
+      async (location) => {
+        const predicates = await locationPredicates(location);
+
+        expect(predicates[0][1]).toEqual({ location: location.trim() });
+      },
+    );
+
+    it('adds no location filter for a blank value', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicants(owner, { location: '   ' });
+
+      expect(andWhereSql(queryBuilder)).toEqual([
+        'jobApplication.status != :draftStatus',
+      ]);
     });
 
     it('defaults to newest applications first on the first page', async () => {

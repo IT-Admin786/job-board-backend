@@ -8,27 +8,28 @@ import {
 } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { BooleanColumn, DateColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { FeatureEntity } from '@/subscription/features/entity';
 
 @Entity({ schema: 'subscription', name: 'contact_tokens' })
-@Index('IDX_CONTACT_TOKENS_DELETED_AT', ['deletedAt'])
+@Index('IDX_SUBSCRIPTION_CONTACT_TOKENS_DELETED_AT', ['deletedAt'])
 @Index('IDX_CONTACT_TOKENS_CONTACT_ID', ['contactId'])
 @Index('IDX_CONTACT_TOKENS_FEATURE_ID', ['featureId'])
 export class ContactTokenEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'contact_token_id' })
   contactTokenId: string;
 
-  @Column({ name: 'contact_id', type: 'uuid' })
+  @UuidColumn({ name: 'contact_id' })
   contactId: string;
 
   @Column({ name: 'feature_id', type: 'smallint' })
   featureId: number;
 
-  @Column({ name: 'is_available', type: 'boolean', default: true })
+  @BooleanColumn({ name: 'is_available', default: true })
   isAvailable: boolean;
 
-  @Column({ name: 'credited_at', type: 'timestamp', default: () => 'now()' })
+  @DateColumn({ name: 'credited_at', default: () => 'now()' })
   creditedAt: Date;
 
   // Relations

@@ -8,30 +8,31 @@ import {
 } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import { DateColumn, UuidColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { FeatureEntity } from '@/subscription/features/entity';
 
 @Entity({ schema: 'subscription', name: 'contact_token_history' })
-@Index('IDX_CONTACT_TOKEN_HISTORY_DELETED_AT', ['deletedAt'])
+@Index('IDX_SUBSCRIPTION_CONTACT_TOKEN_HISTORY_DELETED_AT', ['deletedAt'])
 @Index('IDX_CONTACT_TOKEN_HISTORY_CONTACT_ID', ['contactId'])
 @Index('IDX_CONTACT_TOKEN_HISTORY_FEATURE_ID', ['featureId'])
 export class ContactTokenHistoryEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'contact_token_history_id' })
   contactTokenHistoryId: string;
 
-  @Column({ name: 'contact_id', type: 'uuid' })
+  @UuidColumn({ name: 'contact_id' })
   contactId: string;
 
   @Column({ name: 'feature_id', type: 'smallint' })
   featureId: number;
 
-  @Column({ name: 'credited_at', type: 'timestamp' })
+  @DateColumn({ name: 'credited_at' })
   creditedAt: Date;
 
-  @Column({ name: 'used_at', type: 'timestamp', nullable: true })
+  @DateColumn({ name: 'used_at', nullable: true })
   usedAt: Date | null;
 
-  @Column({ name: 'expired_at', type: 'timestamp', nullable: true })
+  @DateColumn({ name: 'expired_at', nullable: true })
   expiredAt: Date | null;
 
   // Relations

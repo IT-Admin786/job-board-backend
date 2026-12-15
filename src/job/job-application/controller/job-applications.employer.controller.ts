@@ -1,11 +1,5 @@
 import { Body, Controller, Get, Patch, Query } from '@nestjs/common';
-import {
-  ApiExtraModels,
-  ApiOkResponse,
-  ApiOperation,
-  ApiTags,
-  getSchemaPath,
-} from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -31,6 +25,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
 import {
   ApiPaginationResponse,
+  ApiSuccessPrimitiveArrayResponse,
   ApiSuccessResponse,
   UuidParam,
 } from '@/shared/decorators';
@@ -134,24 +129,11 @@ export class JobApplicationsEmployerController {
     description:
       "Distinct locations of the applicants to the employer's jobs (or to jobId), drafts excluded: each applicant's city, else state, else country. De-duplicated ignoring case and sorted alphabetically; applicants without a location are left out. Pass a value as the location filter of the applicants list and applicant details.",
   })
-  @ApiExtraModels(ApiResponseDto)
-  @ApiOkResponse({
-    description: 'Applicant locations fetched successfully',
-    schema: {
-      allOf: [
-        { $ref: getSchemaPath(ApiResponseDto) },
-        {
-          properties: {
-            data: {
-              type: 'array',
-              items: { type: 'string' },
-              example: ['Austin', 'Dallas', 'London'],
-            },
-          },
-        },
-      ],
-    },
-  })
+  @ApiSuccessPrimitiveArrayResponse(
+    'string',
+    'Applicant locations fetched successfully',
+    ['Austin', 'Dallas', 'London'],
+  )
   async findApplicantLocations(
     @CurrentContact() currentEmployer: ContactEntity,
     @Query() dto: FindApplicantLocationsDto,

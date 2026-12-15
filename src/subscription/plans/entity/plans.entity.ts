@@ -7,12 +7,12 @@ import {
 } from 'typeorm';
 
 import { ContactMembershipHistoryEntity } from '@/auth/contact-membership-history/entity';
-import { NameColumn, TextColumn } from '@/shared/decorators';
+import { DateColumn, NameColumn, TextColumn } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { PlanFeatureEntity } from '@/subscription/plan-features/entity';
 
 @Entity({ schema: 'subscription', name: 'plans' })
-@Index('IDX_PLANS_DELETED_AT', ['deletedAt'])
+@Index('IDX_SUBSCRIPTION_PLANS_DELETED_AT', ['deletedAt'])
 export class PlanEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'plan_id' })
   planId: string;
@@ -29,7 +29,7 @@ export class PlanEntity extends BaseEntity {
   @Column({ name: 'yearly_discount_percentage', type: 'integer', default: 0 })
   yearlyDiscountPercentage: number;
 
-  @Column({ name: 'deactivated_at', type: 'timestamp', nullable: true })
+  @DateColumn({ name: 'deactivated_at', nullable: true })
   deactivatedAt: Date | null;
 
   @Column({ name: 'sort_order', type: 'integer', default: 0 })
