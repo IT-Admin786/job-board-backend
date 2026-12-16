@@ -54,7 +54,7 @@ export class ApplicantFilterCountsResponseDto {
   @ApiProperty({
     type: [ApplicantLocationCountResponseDto],
     description:
-      'same values as GET employer/jobs/applicants/locations, alphabetical; only locations with applicants',
+      'locations of the applicants matching the other filters, alphabetical. A location from GET employer/jobs/applicants/locations that is missing here may still match applicants (e.g. a state that only applicants with a city in it pass the other filters), so do not treat a missing option as 0',
   })
   location: ApplicantLocationCountResponseDto[];
 }
