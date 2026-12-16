@@ -333,7 +333,7 @@ describe('JobApplicationRepository', () => {
       await repository.findApplicantLocations(owner, {});
 
       const [[selectSql]] = queryBuilder.select.mock.calls as [string][];
-      expect(selectSql).toMatch(/^MIN\(COALESCE\(NULLIF\(TRIM/);
+      expect(selectSql).toMatch(/^MIN\(COALESCE\(NULLIF\(REGEXP_REPLACE/);
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
         expect.stringMatching(/IS NOT NULL$/),
       );
@@ -479,11 +479,14 @@ describe('JobApplicationRepository', () => {
       const predicates = await locationPredicates('Austin');
 
       // Equality, so "Austin" can't match "Austintown".
-      expect(predicates.map(([sql]) => sql)).toEqual([
-        'LOWER(TRIM(jobApplication.city)) = LOWER(:location)',
-        'LOWER(TRIM(jobApplication.state)) = LOWER(:location)',
-        'LOWER(TRIM(jobApplication.country)) = LOWER(:location)',
-      ]);
+      expect(predicates).toHaveLength(3);
+      ['city', 'state', 'country'].forEach((column, index) => {
+        expect(predicates[index][0]).toMatch(
+          new RegExp(
+            `^LOWER\\(REGEXP_REPLACE\\(jobApplication\\.${column}, .*\\) = LOWER\\(:location\\)$`,
+          ),
+        );
+      });
       for (const [sql, parameters] of predicates) {
         expect(sql).not.toMatch(/LIKE/i);
         expect(parameters).toEqual({ location: 'Austin' });

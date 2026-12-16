@@ -46,6 +46,14 @@ import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { createLocation, paginate } from '@/shared/utils';
 
+// Strips the whitespace JavaScript's trim() does (the request DTO trims the
+// location that way); Postgres TRIM() only strips spaces. Shared by the
+// location filter and its options so both normalize stored values alike.
+const JS_WHITESPACE =
+  '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
+const trimmedLocation = (column: string) =>
+  `REGEXP_REPLACE(${column}, '^${JS_WHITESPACE}+|${JS_WHITESPACE}+$', '', 'g')`;
+
 @Injectable()
 export class JobApplicationRepository {
   constructor(
@@ -309,7 +317,12 @@ export class JobApplicationRepository {
     owner: EmployerJobOwner,
     dto: FindApplicantLocationsDto,
   ): Promise<string[]> {
-    const location = `COALESCE(NULLIF(TRIM(jobApplication.city), ''), NULLIF(TRIM(jobApplication.state), ''), NULLIF(TRIM(jobApplication.country), ''))`;
+    const location = `COALESCE(${['city', 'state', 'country']
+      .map(
+        (column) =>
+          `NULLIF(${trimmedLocation(`jobApplication.${column}`)}, '')`,
+      )
+      .join(', ')})`;
 
     const rows = await this.createApplicantsQuery(owner, { jobId: dto.jobId })
       .select(`MIN(${location})`, 'location')
@@ -383,15 +396,12 @@ export class JobApplicationRepository {
     if (location != null && location !== '') {
       queryBuilder.andWhere(
         new Brackets((qb) => {
-          qb.orWhere('LOWER(TRIM(jobApplication.city)) = LOWER(:location)', {
-            location,
-          })
-            .orWhere('LOWER(TRIM(jobApplication.state)) = LOWER(:location)', {
-              location,
-            })
-            .orWhere('LOWER(TRIM(jobApplication.country)) = LOWER(:location)', {
-              location,
-            });
+          for (const column of ['city', 'state', 'country']) {
+            qb.orWhere(
+              `LOWER(${trimmedLocation(`jobApplication.${column}`)}) = LOWER(:location)`,
+              { location },
+            );
+          }
         }),
       );
     }
