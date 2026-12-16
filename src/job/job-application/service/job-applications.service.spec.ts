@@ -1456,6 +1456,69 @@ describe('JobApplicationsService', () => {
     });
   });
 
+  describe('countApplicantFilterOptions', () => {
+    const employer = {
+      schoolId: 'school-1',
+      contactId: 'contact-1',
+    } as ContactEntity;
+
+    beforeEach(useEmployerJobOwner);
+
+    it('lists every option with zeros filled in and numeric counts', async () => {
+      const dto = { jobId: JOB_ID, willingToRelocate: true };
+      jobApplicationRepository.countApplicantFilterOptions.mockResolvedValue({
+        stage: [
+          { value: JobApplicationStatusEnum.APPLIED, count: '10' },
+          { value: JobApplicationStatusEnum.HIRED, count: '2' },
+        ],
+        isAuthorizedToWork: [{ value: false, count: '5' }],
+        willingToRelocate: [
+          { value: true, count: '10' },
+          { value: false, count: '5' },
+        ],
+        location: [{ value: 'Austin', count: '3' }],
+      });
+
+      await expect(
+        service.countApplicantFilterOptions(employer, dto),
+      ).resolves.toEqual({
+        stage: [
+          { value: JobApplicationStatusEnum.APPLIED, count: 10 },
+          { value: JobApplicationStatusEnum.SHORTLISTED, count: 0 },
+          { value: JobApplicationStatusEnum.HIRED, count: 2 },
+          { value: JobApplicationStatusEnum.REJECTED, count: 0 },
+        ],
+        isAuthorizedToWork: [
+          { value: true, count: 0 },
+          { value: false, count: 5 },
+        ],
+        willingToRelocate: [
+          { value: true, count: 10 },
+          { value: false, count: 5 },
+        ],
+        location: [{ value: 'Austin', count: 3 }],
+      });
+      expect(
+        jobApplicationRepository.countApplicantFilterOptions,
+      ).toHaveBeenCalledWith(
+        { schoolId: 'school-1', managerId: 'contact-1' },
+        dto,
+      );
+    });
+
+    it('rejects a date range that ends before it starts', async () => {
+      await expect(
+        service.countApplicantFilterOptions(employer, {
+          dateFrom: '2026-10-31',
+          dateTo: '2026-10-01',
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(
+        jobApplicationRepository.countApplicantFilterOptions,
+      ).not.toHaveBeenCalled();
+    });
+  });
+
   describe('findApplicants', () => {
     const employer = {
       schoolId: 'school-1',

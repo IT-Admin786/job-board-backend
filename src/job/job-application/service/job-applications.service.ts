@@ -21,10 +21,12 @@ import { JobApplicationActivitiesService } from '@/job/job-application-activitie
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
 import {
   ApplicantDetailsResponseDto,
+  ApplicantFilterCountsResponseDto,
   ApplicantScreeningAnswersResponseDto,
   ApplicantWithDocumentsResponseDto,
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantFilterCountsDto,
   FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
@@ -41,6 +43,7 @@ import {
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
+  ApplicantFilterCountRow,
   ApplicationFile,
   CandidateApplicationDetails,
   CandidateApplicationStatusCounts,
@@ -447,6 +450,43 @@ export class JobApplicationsService {
       await this.jobsService.getEmployerJobOwner(employer),
       dto,
     );
+  }
+
+  // Option counts for the applicant filters. Every stage (except draft) and
+  // both yes/no answers are listed, zeros included, so each option can show
+  // its count.
+  async countApplicantFilterOptions(
+    employer: ContactEntity,
+    dto: FindApplicantFilterCountsDto,
+  ): Promise<ApplicantFilterCountsResponseDto> {
+    this.validateApplicantFilters(dto);
+
+    const rows =
+      await this.jobApplicationRepository.countApplicantFilterOptions(
+        await this.jobsService.getEmployerJobOwner(employer),
+        dto,
+      );
+    const countOf = <T>(counted: ApplicantFilterCountRow<T>[], value: T) =>
+      Number(counted.find((row) => row.value === value)?.count ?? 0);
+    const withCounts = <T>(
+      counted: ApplicantFilterCountRow<T>[],
+      values: T[],
+    ) => values.map((value) => ({ value, count: countOf(counted, value) }));
+
+    return {
+      stage: withCounts(
+        rows.stage,
+        Object.values(JobApplicationStatusEnum).filter(
+          (status) => status !== JobApplicationStatusEnum.DRAFT,
+        ),
+      ),
+      isAuthorizedToWork: withCounts(rows.isAuthorizedToWork, [true, false]),
+      willingToRelocate: withCounts(rows.willingToRelocate, [true, false]),
+      location: rows.location.map(({ value, count }) => ({
+        value,
+        count: Number(count),
+      })),
+    };
   }
 
   // Same job scoping as findApplicants: an application to another employer's

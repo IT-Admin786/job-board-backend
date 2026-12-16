@@ -344,6 +344,96 @@ describe('JobApplicationRepository', () => {
     });
   });
 
+  describe('countApplicantFilterOptions', () => {
+    const owner: EmployerJobOwner = {
+      schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+      managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
+    };
+
+    // One recording builder per facet query, in call order.
+    const mockQueryBuilders = () => {
+      const builders: Record<string, jest.Mock>[] = [];
+      jest.spyOn(ormRepository, 'createQueryBuilder').mockImplementation(() => {
+        const queryBuilder: Record<string, jest.Mock> = {};
+        for (const method of [
+          'select',
+          'addSelect',
+          'innerJoin',
+          'where',
+          'andWhere',
+          'groupBy',
+          'orderBy',
+        ]) {
+          queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+        }
+        queryBuilder.getRawMany = jest
+          .fn()
+          .mockResolvedValue([
+            { value: `facet-${builders.length}`, count: '1' },
+          ]);
+        builders.push(queryBuilder);
+        return queryBuilder as never;
+      });
+      return builders;
+    };
+
+    it('counts each facet with every filter except its own', async () => {
+      const builders = mockQueryBuilders();
+
+      await expect(
+        repository.countApplicantFilterOptions(owner, {
+          jobId: 'job-1',
+          stage: JobApplicationStatusEnum.HIRED,
+          isAuthorizedToWork: true,
+          willingToRelocate: false,
+          location: 'Austin',
+        }),
+      ).resolves.toEqual({
+        stage: [{ value: 'facet-0', count: '1' }],
+        isAuthorizedToWork: [{ value: 'facet-1', count: '1' }],
+        willingToRelocate: [{ value: 'facet-2', count: '1' }],
+        location: [{ value: 'facet-3', count: '1' }],
+      });
+
+      const conditions = builders.map((queryBuilder) =>
+        queryBuilder.andWhere.mock.calls.map(([condition]: unknown[]) =>
+          typeof condition === 'string' ? condition : 'location',
+        ),
+      );
+      const [stage, authorized, relocate, location] = conditions;
+      expect(stage).not.toContain('jobApplication.status = :stage');
+      expect(authorized).not.toContain(
+        'jobApplication.isAuthorizedToWork = :isAuthorizedToWork',
+      );
+      expect(relocate).not.toContain(
+        'jobApplication.willingToRelocate = :willingToRelocate',
+      );
+      expect(location).not.toContain('location');
+      // Every facet still applies the job and the other filters.
+      for (const facet of conditions) {
+        expect(facet).toContain('jobApplication.jobId = :jobId');
+      }
+      expect(stage).toContain('location');
+      expect(location).toContain('jobApplication.status = :stage');
+    });
+
+    it('groups by the column, and locations ignoring case', async () => {
+      const builders = mockQueryBuilders();
+
+      await repository.countApplicantFilterOptions(owner, {});
+
+      expect(builders[0].groupBy).toHaveBeenCalledWith('jobApplication.status');
+      expect(builders[0].addSelect).toHaveBeenCalledWith('COUNT(*)', 'count');
+      expect(builders[3].groupBy).toHaveBeenCalledWith(
+        expect.stringMatching(/^LOWER\(COALESCE\(/),
+      );
+      expect(builders[3].select).toHaveBeenCalledWith(
+        expect.stringMatching(/^MIN\(COALESCE\(/),
+        'value',
+      );
+    });
+  });
+
   describe('findApplicants', () => {
     const owner: EmployerJobOwner = {
       schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',

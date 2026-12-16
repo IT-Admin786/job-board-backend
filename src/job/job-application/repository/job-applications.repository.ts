@@ -16,6 +16,7 @@ import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-questi
 import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantFilterCountsDto,
   FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
@@ -26,6 +27,8 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
+  ApplicantFilterCountRow,
+  ApplicantFilterCountRows,
   ApplicantNavigation,
   ApplicantNavigationRow,
   ApplicantSortByEnum,
@@ -57,6 +60,11 @@ const JS_WHITESPACE =
   '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
 const trimmedLocation = (column: string) =>
   `REGEXP_REPLACE(${column}, '^${JS_WHITESPACE}+|${JS_WHITESPACE}+$', '', 'g')`;
+
+// An applicant's most specific location: city, else state, else country.
+const APPLICANT_LOCATION = `COALESCE(${['city', 'state', 'country']
+  .map((column) => `NULLIF(${trimmedLocation(`jobApplication.${column}`)}, '')`)
+  .join(', ')})`;
 
 @Injectable()
 export class JobApplicationRepository {
@@ -318,12 +326,7 @@ export class JobApplicationRepository {
     owner: EmployerJobOwner,
     dto: FindApplicantLocationsDto,
   ): Promise<string[]> {
-    const location = `COALESCE(${['city', 'state', 'country']
-      .map(
-        (column) =>
-          `NULLIF(${trimmedLocation(`jobApplication.${column}`)}, '')`,
-      )
-      .join(', ')})`;
+    const location = APPLICANT_LOCATION;
 
     const rows = await this.createApplicantsQuery(owner, { jobId: dto.jobId })
       .select(`MIN(${location})`, 'location')
@@ -333,6 +336,53 @@ export class JobApplicationRepository {
       .getRawMany<{ location: string }>();
 
     return rows.map((row) => row.location);
+  }
+
+  // Applicant counts per filter option. Each facet applies every other
+  // filter but its own, so an option's count is what the list shows once it
+  // is selected. Rows with no value are left out; count is a bigint string.
+  async countApplicantFilterOptions(
+    owner: EmployerJobOwner,
+    dto: FindApplicantFilterCountsDto,
+  ): Promise<ApplicantFilterCountRows> {
+    const countBy = <T>(
+      exclude: keyof FindApplicantFilterCountsDto,
+      value: string,
+      group: string,
+    ) =>
+      this.createApplicantsQuery(owner, { ...dto, [exclude]: undefined })
+        .select(value, 'value')
+        .addSelect('COUNT(*)', 'count')
+        .andWhere(`${group} IS NOT NULL`)
+        .groupBy(group)
+        .orderBy(group, 'ASC')
+        .getRawMany<ApplicantFilterCountRow<T>>();
+
+    const [stage, isAuthorizedToWork, willingToRelocate, location] =
+      await Promise.all([
+        countBy<JobApplicationStatusEnum>(
+          'stage',
+          'jobApplication.status',
+          'jobApplication.status',
+        ),
+        countBy<boolean>(
+          'isAuthorizedToWork',
+          'jobApplication.isAuthorizedToWork',
+          'jobApplication.isAuthorizedToWork',
+        ),
+        countBy<boolean>(
+          'willingToRelocate',
+          'jobApplication.willingToRelocate',
+          'jobApplication.willingToRelocate',
+        ),
+        countBy<string>(
+          'location',
+          `MIN(${APPLICANT_LOCATION})`,
+          `LOWER(${APPLICANT_LOCATION})`,
+        ),
+      ]);
+
+    return { stage, isAuthorizedToWork, willingToRelocate, location };
   }
 
   // Allowlisted sort columns (property names); client input never reaches

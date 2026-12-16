@@ -9,10 +9,12 @@ import {
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import {
   ApplicantDetailsResponseDto,
+  ApplicantFilterCountsResponseDto,
   ApplicantResponseDto,
   ApplicantScreeningAnswersResponseDto,
   ApplicantWithDocumentsResponseDto,
   FindApplicantDocumentsDto,
+  FindApplicantFilterCountsDto,
   FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
@@ -119,6 +121,33 @@ export class JobApplicationsEmployerController {
       message: 'Applicant documents fetched successfully',
       data,
       total,
+    };
+  }
+
+  // Declared before ':jobApplicationId' so 'filter-counts' isn't captured as an id.
+  @Get('filter-counts')
+  @ApiOperation({
+    summary: 'Applicant counts per filter option for the logged in employer',
+    description:
+      'Accepts the applicants list filters. Each list (stage, isAuthorizedToWork, willingToRelocate, location) counts with every filter applied except its own, so an option\'s count is the number of applicants the list shows once it is selected, e.g. "Yes (10) / No (5)". Drafts are excluded.',
+  })
+  @ApiSuccessResponse(
+    ApplicantFilterCountsResponseDto,
+    'Applicant filter counts fetched successfully',
+  )
+  async countApplicantFilterOptions(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Query() dto: FindApplicantFilterCountsDto,
+  ): Promise<ApiResponseDto<ApplicantFilterCountsResponseDto>> {
+    const data = await this.jobApplicationsService.countApplicantFilterOptions(
+      currentEmployer,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Applicant filter counts fetched successfully',
+      data,
     };
   }
 
