@@ -1439,14 +1439,20 @@ describe('JobApplicationsService', () => {
 
     it("scopes the locations to the employer's jobs", async () => {
       const dto = { jobId: JOB_ID };
-      jobApplicationRepository.findApplicantLocations.mockResolvedValue([
-        'Austin',
-        'London',
-      ]);
+      const locations = [
+        { country: 'USA', count: 2 },
+        { country: 'UK', count: 1 },
+      ];
+      jobApplicationRepository.findApplicantLocations.mockResolvedValue(
+        locations.map((location) => ({
+          ...location,
+          count: String(location.count),
+        })),
+      );
 
       await expect(
         service.findApplicantLocations(employer, dto),
-      ).resolves.toEqual(['Austin', 'London']);
+      ).resolves.toEqual(locations);
       expect(
         jobApplicationRepository.findApplicantLocations,
       ).toHaveBeenCalledWith(

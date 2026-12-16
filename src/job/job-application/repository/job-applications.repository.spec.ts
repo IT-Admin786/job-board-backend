@@ -281,16 +281,23 @@ describe('JobApplicationRepository', () => {
       schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
       managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
     };
+    const locations = [
+      { country: 'USA', count: '2' },
+      { country: 'UK', count: '1' },
+    ];
 
-    const mockQueryBuilder = (rows: { location: string }[] = []) => {
+    const mockQueryBuilder = (rows: typeof locations = []) => {
       const queryBuilder: Record<string, jest.Mock> = {};
       for (const method of [
         'select',
+        'addSelect',
         'innerJoin',
         'where',
         'andWhere',
         'groupBy',
+        'addGroupBy',
         'orderBy',
+        'addOrderBy',
       ]) {
         queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
       }
@@ -301,12 +308,12 @@ describe('JobApplicationRepository', () => {
       return queryBuilder;
     };
 
-    it('returns the distinct locations as strings', async () => {
-      mockQueryBuilder([{ location: 'Austin' }, { location: 'London' }]);
+    it('returns each country with its applicant count', async () => {
+      mockQueryBuilder(locations);
 
       await expect(
         repository.findApplicantLocations(owner, { jobId: 'job-1' }),
-      ).resolves.toEqual(['Austin', 'London']);
+      ).resolves.toEqual(locations);
     });
 
     it("scopes to the employer's job and excludes drafts", async () => {
@@ -328,18 +335,25 @@ describe('JobApplicationRepository', () => {
       );
     });
 
-    it('drops empty locations and de-duplicates ignoring case in SQL', async () => {
+    it('counts applicants per country, ignoring case and empty countries', async () => {
       const queryBuilder = mockQueryBuilder();
 
       await repository.findApplicantLocations(owner, { jobId: 'job-1' });
 
-      const [[selectSql]] = queryBuilder.select.mock.calls as [string][];
-      expect(selectSql).toMatch(/^MIN\(COALESCE\(NULLIF\(REGEXP_REPLACE/);
+      expect(queryBuilder.select).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^MIN\(NULLIF\(REGEXP_REPLACE\(jobApplication\.country,/,
+        ),
+        'country',
+      );
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith('COUNT(*)', 'count');
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-        expect.stringMatching(/IS NOT NULL$/),
+        expect.stringMatching(/jobApplication\.country.*IS NOT NULL$/),
       );
       expect(queryBuilder.groupBy).toHaveBeenCalledWith(
-        expect.stringMatching(/^LOWER\(/),
+        expect.stringMatching(
+          /^LOWER\(NULLIF\(REGEXP_REPLACE\(jobApplication\.country,/,
+        ),
       );
     });
   });

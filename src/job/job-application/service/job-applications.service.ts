@@ -44,6 +44,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   ApplicantFilterCountRow,
+  ApplicantLocation,
   ApplicationFile,
   CandidateApplicationDetails,
   CandidateApplicationStatusCounts,
@@ -445,11 +446,13 @@ export class JobApplicationsService {
   async findApplicantLocations(
     employer: ContactEntity,
     dto: FindApplicantLocationsDto,
-  ): Promise<string[]> {
-    return this.jobApplicationRepository.findApplicantLocations(
+  ): Promise<ApplicantLocation[]> {
+    const rows = await this.jobApplicationRepository.findApplicantLocations(
       await this.jobsService.getEmployerJobOwner(employer),
       dto,
     );
+
+    return rows.map((row) => ({ ...row, count: Number(row.count) }));
   }
 
   // Option counts for the applicant filters. Every stage (except draft) and

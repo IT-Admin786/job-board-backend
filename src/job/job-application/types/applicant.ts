@@ -34,3 +34,14 @@ export interface ApplicantFilterCountRows {
   willingToRelocate: ApplicantFilterCountRow<boolean>[];
   location: ApplicantFilterCountRow<string>[];
 }
+
+// A country of the job's applicants, with its number of applicants.
+export interface ApplicantLocation {
+  country: string;
+  count: number;
+}
+
+// count is a bigint string as the database returns it.
+export interface ApplicantLocationRow extends Omit<ApplicantLocation, 'count'> {
+  count: string;
+}

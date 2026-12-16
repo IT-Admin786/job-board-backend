@@ -10,6 +10,7 @@ import { JobApplicationActivityEntity } from '@/job/job-application-activities/e
 import {
   ApplicantDetailsResponseDto,
   ApplicantFilterCountsResponseDto,
+  ApplicantLocationResponseDto,
   ApplicantResponseDto,
   ApplicantScreeningAnswersResponseDto,
   ApplicantWithDocumentsResponseDto,
@@ -27,7 +28,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
 import {
   ApiPaginationResponse,
-  ApiSuccessPrimitiveArrayResponse,
+  ApiSuccessArrayResponse,
   ApiSuccessResponse,
   UuidParam,
 } from '@/shared/decorators';
@@ -156,17 +157,13 @@ export class JobApplicationsEmployerController {
   @ApiOperation({
     summary: "Location filter options for the logged in employer's applicants",
     description:
-      "Distinct locations of the applicants to the employer's job (jobId), drafts excluded: each applicant's city, else state, else country. De-duplicated ignoring case and sorted alphabetically; applicants without a location are left out. Pass a value as the location filter of the applicants list and applicant details.",
+      "Countries of the applicants to the employer's job (jobId), drafts excluded, with the number of applicants from each. De-duplicated ignoring case and sorted alphabetically; applicants without a country are left out. Pass a country as the location filter of the applicants list and applicant details.",
   })
-  @ApiSuccessPrimitiveArrayResponse(
-    'string',
-    'Applicant locations fetched successfully',
-    ['Austin', 'Dallas', 'London'],
-  )
+  @ApiSuccessArrayResponse(ApplicantLocationResponseDto)
   async findApplicantLocations(
     @CurrentContact() currentEmployer: ContactEntity,
     @Query() dto: FindApplicantLocationsDto,
-  ): Promise<ApiResponseDto<string[]>> {
+  ): Promise<ApiResponseDto<ApplicantLocationResponseDto[]>> {
     const data = await this.jobApplicationsService.findApplicantLocations(
       currentEmployer,
       dto,

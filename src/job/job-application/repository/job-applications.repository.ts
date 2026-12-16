@@ -29,6 +29,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   ApplicantFilterCountRow,
   ApplicantFilterCountRows,
+  ApplicantLocationRow,
   ApplicantNavigation,
   ApplicantNavigationRow,
   ApplicantSortByEnum,
@@ -325,17 +326,17 @@ export class JobApplicationRepository {
   async findApplicantLocations(
     owner: EmployerJobOwner,
     dto: FindApplicantLocationsDto,
-  ): Promise<string[]> {
-    const location = APPLICANT_LOCATION;
+  ): Promise<ApplicantLocationRow[]> {
+    const country = `NULLIF(${trimmedLocation('jobApplication.country')}, '')`;
 
-    const rows = await this.createApplicantsQuery(owner, { jobId: dto.jobId })
-      .select(`MIN(${location})`, 'location')
-      .andWhere(`${location} IS NOT NULL`)
-      .groupBy(`LOWER(${location})`)
-      .orderBy(`LOWER(${location})`, 'ASC')
-      .getRawMany<{ location: string }>();
-
-    return rows.map((row) => row.location);
+    // One row per country, ignoring case, with its number of applicants.
+    return this.createApplicantsQuery(owner, { jobId: dto.jobId })
+      .select(`MIN(${country})`, 'country')
+      .addSelect('COUNT(*)', 'count')
+      .andWhere(`${country} IS NOT NULL`)
+      .groupBy(`LOWER(${country})`)
+      .orderBy(`LOWER(${country})`, 'ASC')
+      .getRawMany<ApplicantLocationRow>();
   }
 
   // Applicant counts per filter option. Each facet applies every other
