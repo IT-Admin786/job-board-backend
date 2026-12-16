@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { ContactAddressesModule } from '@/auth/contact-addresses/contact-addresses.module';
@@ -35,6 +36,7 @@ import { JobApplicationsService } from './service';
     StaffsModule,
     ContactAddressesModule,
     ContactDocumentsModule,
+    JwtModule,
     ContactEmploymentHistoriesModule,
     ContactLanguagesModule,
     LanguagesModule,

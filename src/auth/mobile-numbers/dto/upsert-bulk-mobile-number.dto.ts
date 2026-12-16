@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty } from '@nestjs/swagger';
 import { ArrayMinSize, IsArray, IsEnum, ValidateNested } from 'class-validator';
 
 import { IsUniqueMobiles } from '@/auth/mobile-numbers/decorators';
@@ -12,13 +12,11 @@ import {
 import { MobileTypeEnum } from '@/shared/types';
 
 export class UpsertMobileNumberItemDto {
-  // Omitted and null both skip validation. Marked nullable in the schema
-  // only: nullable on the field decorator would make validation reject null.
-  @ApiPropertyOptional({ nullable: true, type: 'string', format: 'uuid' })
   @UuidField({
     description:
       'id of an existing mobile number to update; omit it or send null to create one',
     optional: true,
+    nullable: true,
   })
   mobileId?: string | null;
 

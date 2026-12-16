@@ -52,7 +52,7 @@ export class JobApplicationQuestionAnswersService {
         owner,
       );
 
-    if (!jobApplicationQuestionAnswer) {
+    if (jobApplicationQuestionAnswer == null) {
       throw new NotFoundException('Screening answer not found');
     }
 
@@ -105,6 +105,12 @@ export class JobApplicationQuestionAnswersService {
 
     this.jobApplicationsService.checkIsDraft(jobApplication);
     await this.jobApplicationsService.findJobOpenToApply(jobApplication.jobId);
+    // Saving the answers submits the application, so it has to be complete
+    // before any answer is saved.
+    await this.jobApplicationsService.checkIsComplete({
+      ...jobApplication,
+      hasResume: jobApplication.resumeId != null,
+    });
 
     // Loaded with their options and ideal answers.
     const questions = await this.jobScreeningQuestionsService.findByJobId(
@@ -119,7 +125,7 @@ export class JobApplicationQuestionAnswersService {
     const data = answers.map((answer) => {
       const question = questionsById.get(answer.jobScreeningQuestionId);
 
-      if (!question) {
+      if (question == null) {
         throw new BadRequestException(
           'Screening question does not belong to the job of this application',
         );
@@ -154,7 +160,8 @@ export class JobApplicationQuestionAnswersService {
       const question = questionsById.get(existingAnswer.jobScreeningQuestionId);
 
       return (
-        question && answerKeys.has(this.getAnswerKey(question, existingAnswer))
+        question != null &&
+        answerKeys.has(this.getAnswerKey(question, existingAnswer))
       );
     });
 
@@ -182,9 +189,10 @@ export class JobApplicationQuestionAnswersService {
 
     // This call completes the application, so it is submitted once the
     // answers are saved.
-    const savedAnswers = data.length
-      ? await this.jobApplicationQuestionAnswerRepository.createMany(data)
-      : [];
+    const savedAnswers =
+      data.length !== 0
+        ? await this.jobApplicationQuestionAnswerRepository.createMany(data)
+        : [];
 
     await this.jobApplicationsService.submit(jobApplicationId);
 

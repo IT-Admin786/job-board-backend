@@ -1,4 +1,4 @@
-import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional, OmitType } from '@nestjs/swagger';
 
 import { ResumeParseStatusEnum } from '@/job/types';
 import { NameField, StringField } from '@/shared/decorators';
@@ -189,4 +189,15 @@ export class ResumeUploadResponseDto {
       'Non-null only when the candidate could not be linked to a contact (e.g. no matching contact exists yet — automatic contact creation from a resume is not currently supported). Explains why contactId is null.',
   })
   contactSyncNote: string | null;
+}
+
+export class ResumeUploadPublicResponseDto extends OmitType(
+  ResumeUploadResponseDto,
+  ['contactId', 'contactSyncNote'],
+) {
+  @StringField({
+    example:
+      'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiYWRtaW4iOnRydWUsImlhdCI6MTUxNjIzOTAyMn0.KMUFsIDTnFmyG3nMiGM6H9FNFUROf3wh7SmqJp-QV30',
+  })
+  token: string;
 }

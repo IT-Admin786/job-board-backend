@@ -7,11 +7,15 @@ import {
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 import { isValid, parseISO } from 'date-fns';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
+import { ContactsService } from '@/auth/contacts/service';
+import { env } from '@/env';
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
 import { JobApplicationActivityTypeEnum } from '@/job/job-application-activities/types';
@@ -27,8 +31,12 @@ import {
   FindCandidateApplicationsDto,
   FindJobApplicationDto,
   FindRecentApplicantsDto,
+  JobApplicationPublicResponse,
+  JobApplicationPublicSaveResponse,
+  SubmitJobApplicationDto,
   UpdateJobApplicationDto,
   UpdateJobApplicationStatusDto,
+  UpdatePublicJobApplicationDto,
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
@@ -36,11 +44,20 @@ import {
   ApplicationFile,
   CandidateApplicationDetails,
   CandidateApplicationStatusCounts,
+  DraftUpdateAttachments,
+  DraftUpdateResult,
+  JobApplicationCompletenessInput,
   JobApplicationConflictInput,
   JobApplicationSubmission,
+  JobApplicationTokenPayload,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
+import {
+  getApplicationToken,
+  toJobApplicationPublicResponse,
+} from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
+import { CreateJobAttachmentInput } from '@/job/job-attachments/types';
 import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { FindSimilarJobsDto } from '@/job/jobs/dto';
@@ -49,7 +66,7 @@ import { isEmployerJobOwner } from '@/job/jobs/utils';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
-import { capitalize } from '@/shared/utils';
+import { capitalize, hasValue } from '@/shared/utils';
 import { JobApplicationNotificationsService } from './job-application-notifications.service';
 
 @Injectable()
@@ -65,6 +82,8 @@ export class JobApplicationsService {
     private readonly jobApplicationActivitiesService: JobApplicationActivitiesService,
     private readonly jobApplicationNotificationsService: JobApplicationNotificationsService,
     private readonly contactDocumentsService: ContactDocumentsService,
+    private readonly contactsService: ContactsService,
+    private readonly jwtService: JwtService,
   ) {}
 
   /**
@@ -83,13 +102,23 @@ export class JobApplicationsService {
     });
   }
 
-  // contact is the logged-in candidate, or null/undefined for a guest.
+  async saveJobApplicationPublic(
+    dto: CreateJobApplicationDto,
+    resume?: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
+  ): Promise<JobApplicationPublicSaveResponse> {
+    await this.checkNotVerifiedAccountEmail(dto.email);
+    const application = await this.saveJobApplication(dto, resume, coverLetter);
+    const token = await getApplicationToken(this.jwtService, application);
+    return { application: toJobApplicationPublicResponse(application), token };
+  }
+
   async saveJobApplication(
     dto: CreateJobApplicationDto,
     resume?: Express.Multer.File,
     coverLetter?: Express.Multer.File,
     contact?: ContactEntity | null,
-  ) {
+  ): Promise<JobApplicationEntity> {
     const { useProfileResume, coverLetterDocumentId, ...applicationDto } = dto;
 
     await this.findJobOpenToApply(applicationDto.jobId);
@@ -135,40 +164,119 @@ export class JobApplicationsService {
 
     this.checkIsDraft(existing);
     this.assertOwner(existing, contact);
-    // Checked before any file is uploaded.
+
+    return this.applyUpdate(existing, applicationDto, () =>
+      this.resolveApplicationFiles(contact, {
+        resume,
+        coverLetter,
+        useProfileResume,
+        coverLetterDocumentId,
+      }),
+    );
+  }
+
+  // Guest edit of a draft, e.g. one created by POST /job-applications/resume.
+  // Takes only uploaded files; profile documents need login.
+  async updatePublicJobApplication(
+    jobApplicationId: string,
+    dto: UpdatePublicJobApplicationDto,
+    resume?: Express.Multer.File,
+    coverLetter?: Express.Multer.File,
+  ): Promise<JobApplicationPublicResponse> {
+    const existing = await this.findOneOrFail(jobApplicationId);
+    const { token, ...restOfDto } = dto;
+    await this.verifyApplicationToken(existing, token);
+
+    this.checkIsDraft(existing);
+    await this.checkNotVerifiedAccountEmail(restOfDto.email ?? existing.email);
+
+    const application = await this.applyUpdate(existing, restOfDto, () =>
+      Promise.resolve({ resume, coverLetter }),
+    );
+
+    return toJobApplicationPublicResponse(application);
+  }
+
+  // Shared by the candidate and public updates, after the caller has checked
+  // the application is a draft it may change. Resolving files only looks up
+  // profile documents; uploads happen after every check, so nothing is
+  // uploaded for a rejected update. If it's submitted by another request
+  // meanwhile, the save rejects it and the uploads are discarded.
+  private async applyUpdate(
+    existing: JobApplicationEntity,
+    dto: UpdateJobApplicationDto,
+    resolveFiles: () => Promise<{
+      resume?: ApplicationFile;
+      coverLetter?: ApplicationFile;
+    }>,
+  ) {
+    const { jobApplicationId } = existing;
+
     await this.findJobOpenToApply(existing.jobId);
 
     // The dto is partial, so check against the values the application will
     // have after the update rather than only the fields being sent.
     await this.checkForConflict({
       jobId: existing.jobId,
-      email: applicationDto.email ?? existing.email,
-      primaryMobile: applicationDto.primaryMobile ?? existing.primaryMobile,
+      email: dto.email ?? existing.email,
+      primaryMobile: dto.primaryMobile ?? existing.primaryMobile,
       ignoreId: jobApplicationId,
     });
 
-    const files = await this.resolveApplicationFiles(contact, {
-      resume,
-      coverLetter,
-      useProfileResume,
-      coverLetterDocumentId,
-    });
-
-    const jobApplication = await this.jobApplicationRepository.updatePublic(
+    // Uploaded before the save, which holds a lock on the application: the
+    // lock covers only the quick queries, never a file upload.
+    const attachments = await this.uploadDraftAttachments(
       jobApplicationId,
-      applicationDto,
-      this.attachFiles.bind(this),
-      files.resume,
-      files.coverLetter,
+      await resolveFiles(),
     );
+    const uploadedIds = Object.values(attachments);
 
-    if (jobApplication == null) {
+    let result: DraftUpdateResult | undefined;
+    try {
+      // Checks again that it's still a draft, on the locked row: another
+      // request may have submitted it since it was read above.
+      result = await this.jobApplicationRepository.updatePublic(
+        jobApplicationId,
+        dto,
+        attachments,
+        this.checkIsDraft.bind(this),
+      );
+    } catch (error) {
+      await this.discardAttachments(uploadedIds);
+      throw error;
+    }
+
+    if (result == null) {
+      await this.discardAttachments(uploadedIds);
       throw new NotFoundException('Job-application not found');
     }
 
+    const { jobApplication, replacedAttachmentIds } = result;
+    await this.discardAttachments(replacedAttachmentIds);
+
+    // Saving submits the application once it's complete and the job has no
+    // screening questions; otherwise it stays a draft. Both are checked
+    // after the save: the saved row holds what the update actually wrote
+    // (a null sent for a field clears it), and a question an employer added
+    // during the upload still leaves a draft the applicant can answer.
+    const missingFields = await this.findMissingFields({
+      firstName: jobApplication.firstName,
+      lastName: jobApplication.lastName,
+      email: jobApplication.email,
+      primaryMobile: jobApplication.primaryMobile,
+      hasResume: jobApplication.resumeId != null,
+    });
+
     // submit() sends the submitted notification once the application is
-    // actually submitted (no screening questions left to answer).
-    return this.submitIfReady(jobApplication);
+    // actually submitted.
+    if (
+      missingFields.length === 0 &&
+      !(await this.hasScreeningQuestions(existing.jobId))
+    ) {
+      await this.submit(jobApplicationId);
+    }
+
+    return this.findWithAttachmentsOrFail(jobApplicationId);
   }
 
   async countApplicants(jobId: string) {
@@ -389,7 +497,7 @@ export class JobApplicationsService {
       await this.jobApplicationRepository.findQuestionAnswers(jobApplicationId);
 
     const questions =
-      answers.length > 0
+      answers.length !== 0
         ? await this.jobScreeningQuestionsService.findByIds(
             [
               ...new Set(
@@ -614,13 +722,24 @@ export class JobApplicationsService {
 
   // Marks a draft as applied. Also called by
   // JobApplicationQuestionAnswersService once the screening answers are saved.
-  async submit(jobApplicationId: string) {
+  // An overlapping request (e.g. a double-clicked submit) may already have
+  // submitted it, after both passed the draft check: only the request whose
+  // update changed the row records the activity and sends the notification.
+  // Returns whether this call submitted it.
+  async submit(jobApplicationId: string): Promise<boolean> {
     const submission: JobApplicationSubmission = {
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date(),
     };
 
-    await this.jobApplicationRepository.submit(jobApplicationId, submission);
+    const isSubmitted = await this.jobApplicationRepository.submit(
+      jobApplicationId,
+      submission,
+    );
+
+    if (!isSubmitted) {
+      return false;
+    }
 
     await this.jobApplicationActivitiesService.record({
       jobApplicationId,
@@ -633,21 +752,70 @@ export class JobApplicationsService {
       await this.findOneOrFail(jobApplicationId),
     );
 
-    return submission;
+    return true;
   }
 
   // A job with screening questions keeps the application a draft until the
   // answers are saved; one without is submitted right away.
   private async submitIfReady(jobApplication: JobApplicationEntity) {
-    const screeningQuestions =
-      await this.jobScreeningQuestionsService.findByJobId(jobApplication.jobId);
-
-    if (screeningQuestions.length > 0) {
-      return jobApplication;
+    if (!(await this.hasScreeningQuestions(jobApplication.jobId))) {
+      await this.submit(jobApplication.jobApplicationId);
     }
-    await this.submit(jobApplication.jobApplicationId);
 
+    // Reloaded so the resume and cover letter come back even when the update
+    // didn't replace them.
     return this.findWithAttachmentsOrFail(jobApplication.jobApplicationId);
+  }
+
+  private async hasScreeningQuestions(jobId: string) {
+    const screeningQuestions =
+      await this.jobScreeningQuestionsService.findByJobId(jobId);
+
+    return screeningQuestions.length > 0;
+  }
+
+  // A draft can lack fields the apply form requires, e.g. one created by a
+  // resume upload whose parsing failed. Checked with the create request's
+  // own rules before the draft is submitted; it stays a draft otherwise.
+  async checkIsComplete(values: JobApplicationCompletenessInput) {
+    const messages = await this.findMissingFields(values);
+
+    if (messages.length > 0) {
+      throw new BadRequestException(messages);
+    }
+  }
+
+  // One message per field the application still needs before it can be
+  // submitted; empty when it's complete.
+  private async findMissingFields(
+    values: JobApplicationCompletenessInput,
+  ): Promise<string[]> {
+    // A draft stores missing fields as null, which the required fields
+    // reject.
+    const errors = await validate(
+      plainToInstance(SubmitJobApplicationDto, {
+        firstName: values.firstName,
+        lastName: values.lastName,
+        email: values.email,
+        primaryMobile: values.primaryMobile,
+      }),
+    );
+
+    const messages = errors.flatMap((error) =>
+      Object.values(error.constraints ?? {}),
+    );
+
+    if (!values.hasResume) {
+      messages.push('Resume is required');
+    }
+
+    return messages;
+  }
+
+  // Creates the attachment and makes it the application's current resume in
+  // one transaction, e.g. the one a resume upload creates its draft from.
+  createResume(input: CreateJobAttachmentInput) {
+    return this.jobApplicationRepository.createResume(input);
   }
 
   private async findOneOrFail(jobApplicationId: string) {
@@ -667,7 +835,7 @@ export class JobApplicationsService {
   async findJobOpenToApply(jobId: string) {
     const job = await this.jobsService.findById(jobId);
 
-    if (job.schoolId != null && job.school?.verifiedAt == null) {
+    if (hasValue(job.schoolId) && job.school?.verifiedAt == null) {
       throw new BadRequestException(
         "This job isn't accepting applications yet. Please check back later.",
       );
@@ -710,11 +878,7 @@ export class JobApplicationsService {
 
     let coverLetter: ApplicationFile | undefined = input.coverLetter;
 
-    if (
-      coverLetter == null &&
-      input.coverLetterDocumentId != null &&
-      input.coverLetterDocumentId !== ''
-    ) {
+    if (coverLetter == null && hasValue(input.coverLetterDocumentId)) {
       coverLetter = await this.contactDocumentsService.getCoverLetter(
         this.requireContact(contact).contactId,
         input.coverLetterDocumentId,
@@ -798,15 +962,63 @@ export class JobApplicationsService {
       folder,
     );
 
-    if (newAttachmentId == null || newAttachmentId === '') {
+    if (!hasValue(newAttachmentId)) {
       return currentAttachmentId;
     }
 
-    if (currentAttachmentId != null && currentAttachmentId !== '') {
+    if (hasValue(currentAttachmentId)) {
       await this.jobAttachmentsService.softDelete(currentAttachmentId);
     }
 
     return newAttachmentId;
+  }
+
+  // Uploads the update's resume / cover letter as new attachments. One whose
+  // upload stored no file is left out, so the current one is kept.
+  private async uploadDraftAttachments(
+    jobApplicationId: string,
+    files: { resume?: ApplicationFile; coverLetter?: ApplicationFile },
+  ): Promise<DraftUpdateAttachments> {
+    const attachments: DraftUpdateAttachments = {};
+
+    if (files.resume != null) {
+      const resumeId = await this.uploadAttachment(
+        jobApplicationId,
+        files.resume,
+        FileUploadFolderEnum.RESUMES,
+      );
+      if (resumeId != null) {
+        attachments.resumeId = resumeId;
+      }
+    }
+
+    if (files.coverLetter != null) {
+      const coverLetterId = await this.uploadAttachment(
+        jobApplicationId,
+        files.coverLetter,
+        FileUploadFolderEnum.COVER_LETTERS,
+      );
+      if (coverLetterId != null) {
+        attachments.coverLetterId = coverLetterId;
+      }
+    }
+
+    return attachments;
+  }
+
+  // Soft deletes attachments an update no longer uses: the ones it replaced,
+  // or the ones it uploaded when it was rejected. Best effort, so a failure
+  // here never fails a request whose outcome is already decided.
+  private async discardAttachments(attachmentIds: string[]) {
+    for (const attachmentId of attachmentIds) {
+      await this.jobAttachmentsService
+        .softDelete(attachmentId)
+        .catch((error: unknown) => {
+          this.logger.warn(
+            `Failed to discard attachment ${attachmentId}: ${error instanceof Error ? error.message : String(error)}`,
+          );
+        });
+    }
   }
 
   private async uploadAttachment(
@@ -819,7 +1031,7 @@ export class JobApplicationsService {
         ? await this.fileUploadService.upload(file, folder)
         : file;
 
-    if (metadata.fileUrl === '') {
+    if (!hasValue(metadata.fileUrl)) {
       return null;
     }
 
@@ -832,12 +1044,66 @@ export class JobApplicationsService {
     return attachment.jobAttachmentId;
   }
 
+  // Guests can't apply under an email any account has verified: its owner
+  // has to log in to apply with it.
+  async checkNotVerifiedAccountEmail(email: string | null | undefined) {
+    if (email == null || email === '') {
+      return;
+    }
+
+    if (await this.contactsService.existsVerifiedAccountByEmail(email)) {
+      throw new ConflictException(
+        'An account with this email already exists. Please log in to apply.',
+      );
+    }
+  }
+
+  // Soft deletes a draft and its attachments, e.g. a public resume upload
+  // rejected after parsing. Storage cleanup is best effort, as in
+  // replaceDuplicatesAndUpdateCandidateFields.
+  async discard(jobApplicationId: string) {
+    const removedAttachmentUrls =
+      await this.jobApplicationRepository.removeWithAttachments(
+        jobApplicationId,
+      );
+
+    if (removedAttachmentUrls.length === 0) {
+      return;
+    }
+
+    await this.fileUploadService
+      .deleteMany(removedAttachmentUrls)
+      .catch((error) => {
+        this.logger.warn(
+          `Failed to delete discarded job application files: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      });
+  }
+
   private async checkForConflict(input: JobApplicationConflictInput) {
     const jobApplication =
       await this.jobApplicationRepository.findConflicting(input);
 
     if (jobApplication != null) {
       throw new ConflictException('Job application already exists');
+    }
+  }
+
+  private async verifyApplicationToken(
+    jobApplication: JobApplicationEntity,
+    token: string,
+  ) {
+    try {
+      const { id } =
+        await this.jwtService.verifyAsync<JobApplicationTokenPayload>(token, {
+          secret: env.JWT_ACCESS_SECRET,
+        });
+
+      if (jobApplication.jobApplicationId !== id) {
+        throw new Error();
+      }
+    } catch {
+      throw new UnauthorizedException('Not authorized');
     }
   }
 }

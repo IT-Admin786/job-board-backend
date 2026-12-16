@@ -1,30 +1,32 @@
-import { Body, Controller, Post } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Body, Controller, Post, Put } from '@nestjs/common';
+import { ApiConflictResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   CreateJobApplicationDto,
-  ResumeUploadResponseDto,
+  JobApplicationPublicResponse,
+  JobApplicationPublicSaveResponse,
+  ResumeUploadPublicResponseDto,
+  UpdatePublicJobApplicationDto,
   UploadResumeDto,
 } from '@/job/job-application/dto';
-import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   JobApplicationsService,
   ResumeService,
 } from '@/job/job-application/service';
-import { toResumeUploadResponseDto } from '@/job/job-application/utils';
 import { CANDIDATE_FILE_OPTIONS } from '@/shared/constants';
 import {
+  ApiCreatedSuccessResponse,
   ApiSuccessResponse,
-  ApiSuccessResponseNoData,
   UploadedFile,
   UploadedFileField,
   UploadFile,
   UploadFileFields,
+  UuidParam,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 
-// Guest applications: create and resume autofill only. Updating an
-// application requires login - see JobApplicationsCandidateController.
+// Guest applications: create, edit a draft and resume autofill. Logged-in
+// candidates use JobApplicationsCandidateController.
 @Controller('job-applications')
 @ApiTags('Job Applications Public')
 export class JobApplicationsPublicController {
@@ -34,7 +36,14 @@ export class JobApplicationsPublicController {
   ) {}
 
   @Post()
-  @ApiSuccessResponseNoData('Job Application Saved Successfully')
+  @ApiConflictResponse({
+    description:
+      'Another application for the job has the same email or mobile, or the email belongs to an account with a verified email, whose owner has to log in to apply',
+  })
+  @ApiCreatedSuccessResponse(
+    JobApplicationPublicSaveResponse,
+    'Job application saved successfully',
+  )
   @UploadFileFields(['resume', 'coverLetter'], {
     bodyDto: CreateJobApplicationDto,
   })
@@ -47,17 +56,59 @@ export class JobApplicationsPublicController {
       fileIsRequired: false,
     })
     coverLetter?: Express.Multer.File,
-  ): Promise<ApiResponseDto<JobApplicationEntity>> {
-    const application = await this.jobApplicationService.saveJobApplication(
+  ): Promise<ApiResponseDto<JobApplicationPublicSaveResponse>> {
+    const data = await this.jobApplicationService.saveJobApplicationPublic(
       dto,
       resume,
       coverLetter,
-      null,
     );
 
     return {
       success: true,
       message: 'Job application saved successfully',
+      data: data,
+    };
+  }
+
+  @Put(':jobApplicationId')
+  @ApiOperation({
+    summary: 'Edit a draft application as a guest',
+    description:
+      'Takes only the fields of the web portal apply form, plus optional resume and coverLetter files that replace the current ones. The application is submitted once saved, unless its job has screening questions left to answer.',
+  })
+  @ApiConflictResponse({
+    description:
+      'The application is already submitted, another one for the job has the same email or mobile, or the email belongs to an account with a verified email, whose owner has to log in to apply',
+  })
+  @ApiSuccessResponse(JobApplicationPublicResponse, 'Job application updated')
+  @UploadFileFields(['resume', 'coverLetter'], {
+    bodyDto: UpdatePublicJobApplicationDto,
+  })
+  async updateJobApplication(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Body() dto: UpdatePublicJobApplicationDto,
+    @UploadedFileField('resume', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
+    resume?: Express.Multer.File,
+    @UploadedFileField('coverLetter', {
+      ...CANDIDATE_FILE_OPTIONS,
+      fileIsRequired: false,
+    })
+    coverLetter?: Express.Multer.File,
+  ): Promise<ApiResponseDto<JobApplicationPublicResponse>> {
+    const application =
+      await this.jobApplicationService.updatePublicJobApplication(
+        jobApplicationId,
+        dto,
+        resume,
+        coverLetter,
+      );
+
+    return {
+      success: true,
+      message: 'Job application updated',
       data: application,
     };
   }
@@ -67,18 +118,28 @@ export class JobApplicationsPublicController {
     summary: 'Upload a resume and parse it via a self-hosted Affinda parser',
     description: `Accepts only a resume file (field name "resume") and a jobId. jobId must reference an existing job. The resume is stored, sent to the self-hosted Affinda Resume Parser, and normalized — all candidate fields (name, email, phone, LinkedIn, skills, experience, education, etc.) are persisted from that parsed result, never from the request. The uploaded file is always kept, even if parsing fails — check resume.status in the response ("parsed" vs "parse_failed").`,
   })
-  @ApiSuccessResponse(ResumeUploadResponseDto, 'Resume uploaded successfully')
+  @ApiConflictResponse({
+    description:
+      'The email parsed from the resume belongs to an account with a verified email, whose owner has to log in to apply. Nothing is saved.',
+  })
+  @ApiCreatedSuccessResponse(
+    ResumeUploadPublicResponseDto,
+    'Resume uploaded successfully',
+  )
   @UploadFile('resume', { bodyDto: UploadResumeDto })
   async uploadResume(
     @Body() dto: UploadResumeDto,
     @UploadedFile(CANDIDATE_FILE_OPTIONS) resume: Express.Multer.File,
-  ): Promise<ApiResponseDto<ResumeUploadResponseDto>> {
-    const result = await this.resumeService.uploadAndParse(dto.jobId, resume);
+  ): Promise<ApiResponseDto<ResumeUploadPublicResponseDto>> {
+    const data = await this.resumeService.uploadAndParsePublic(
+      dto.jobId,
+      resume,
+    );
 
     return {
       success: true,
       message: 'Resume uploaded successfully',
-      data: toResumeUploadResponseDto(result),
+      data: data,
     };
   }
 }

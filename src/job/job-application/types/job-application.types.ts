@@ -1,4 +1,5 @@
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
+import type { SubmitJobApplicationDto } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { BaseAddressRequestWithoutLabelDto } from '@/shared/dto';
@@ -7,6 +8,13 @@ import { FileMetadata } from '@/shared/types';
 // Candidate fields normalized from a parsed resume that may be persisted
 // onto a job application — see ResumeService.applyCandidateFields and
 // JobApplicationRepository.replaceDuplicatesAndUpdateCandidateFields.
+// What checkIsComplete needs to tell whether an application can be
+// submitted: its applicant fields and whether it has a resume.
+export type JobApplicationCompletenessInput = Record<
+  keyof SubmitJobApplicationDto,
+  string | null | undefined
+> & { hasResume: boolean };
+
 export type UpdateCandidateFieldsInput = Partial<
   Pick<
     JobApplicationEntity,
@@ -56,6 +64,25 @@ export type AttachFilesFunction = (
   coverLetter?: ApplicationFile,
 ) => Promise<void>;
 
+// Attachments already uploaded for a draft update, to become its current
+// resume / cover letter.
+export type DraftUpdateAttachments = {
+  resumeId?: string;
+  coverLetterId?: string;
+};
+
+// Throws when the application can no longer be changed.
+export type CheckIsDraftFunction = (
+  jobApplication: JobApplicationEntity,
+) => void;
+
+export type DraftUpdateResult = {
+  jobApplication: JobApplicationEntity;
+  // The previous resume / cover letter the update replaced, for the caller
+  // to delete once the update is saved.
+  replacedAttachmentIds: string[];
+};
+
 export type CreateJobApplicationAddressFunction = (
   jobApplicationId: string,
   address: BaseAddressRequestWithoutLabelDto,
@@ -75,3 +102,7 @@ export type JobApplicationConflictInput = Omit<
   FindOneJobApplication,
   'jobApplicationId'
 >;
+
+export type JobApplicationTokenPayload = {
+  id: string;
+};
