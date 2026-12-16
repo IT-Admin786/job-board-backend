@@ -2,7 +2,14 @@ import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Brackets, EntityManager, Repository } from 'typeorm';
+import {
+  Brackets,
+  Brackets,
+  EntityManager,
+  EntityManager,
+  Repository,
+  Repository,
+} from 'typeorm';
 
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
