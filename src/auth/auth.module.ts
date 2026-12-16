@@ -6,6 +6,7 @@ import { ContactDocumentsModule } from '@/auth/contact-documents/contact-documen
 import { ContactEducationsModule } from '@/auth/contact-educations/contact-educations.module';
 import { ContactEmploymentHistoriesModule } from '@/auth/contact-employment-histories/contact-employment-histories.module';
 import { ContactLanguagesModule } from '@/auth/contact-languages/contact-languages.module';
+import { ContactMembershipHistoryModule } from '@/auth/contact-membership-history/contact-membership-history.module';
 import { ContactPermissionsModule } from '@/auth/contact-permissions/contact-permissions.module';
 import { ContactReferencesModule } from '@/auth/contact-references/contact-references.module';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
@@ -26,6 +27,7 @@ import { VerificationTokensModule } from './verification-tokens/verification-tok
     ContactEducationsModule,
     ContactPermissionsModule,
     ContactLanguagesModule,
+    ContactMembershipHistoryModule,
     ContactCertificationsModule,
     ContactDocumentsModule,
     ContactReferencesModule,

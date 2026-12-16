@@ -14,6 +14,7 @@ import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { ContactLanguageEntity } from '@/auth/contact-languages/entity';
+import { ContactMembershipHistoryEntity } from '@/auth/contact-membership-history/entity';
 import { ContactPermissionEntity } from '@/auth/contact-permissions/entity';
 import { ContactReferenceEntity } from '@/auth/contact-references/entity';
 import { EmailEntity } from '@/auth/emails/entity';
@@ -35,6 +36,8 @@ import {
 } from '@/shared/decorators';
 import { BaseEntity } from '@/shared/entity';
 import { GenderEnum, PreferredContactMethod } from '@/shared/types';
+import { ContactTokenHistoryEntity } from '@/subscription/contact-token-history/entity';
+import { ContactTokenEntity } from '@/subscription/contact-tokens/entity';
 
 @Entity({ schema: 'auth', name: 'contacts' })
 @Index('UQ_ACTIVE_USER_LINKEDIN_URL', ['linkedinUrl'], {
@@ -222,4 +225,19 @@ export class ContactEntity extends BaseEntity {
     },
   )
   verificationTokens: VerificationTokenEntity[] | null;
+
+  @OneToMany(
+    () => ContactMembershipHistoryEntity,
+    (membershipHistory) => membershipHistory.contact,
+  )
+  membershipHistory: ContactMembershipHistoryEntity[];
+
+  @OneToMany(() => ContactTokenEntity, (contactToken) => contactToken.contact)
+  contactTokens: ContactTokenEntity[];
+
+  @OneToMany(
+    () => ContactTokenHistoryEntity,
+    (contactTokenHistory) => contactTokenHistory.contact,
+  )
+  contactTokenHistory: ContactTokenHistoryEntity[];
 }

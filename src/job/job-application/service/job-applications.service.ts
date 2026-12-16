@@ -25,6 +25,7 @@ import {
   ApplicantWithDocumentsResponseDto,
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
   FindCandidateApplicationsDto,
@@ -434,6 +435,18 @@ export class JobApplicationsService {
         'minYearsOfExperience must not be greater than maxYearsOfExperience',
       );
     }
+  }
+
+  // Location filter options for the applicants list; same job scoping as
+  // findApplicants, so another employer's job id returns no locations.
+  async findApplicantLocations(
+    employer: ContactEntity,
+    dto: FindApplicantLocationsDto,
+  ): Promise<string[]> {
+    return this.jobApplicationRepository.findApplicantLocations(
+      await this.jobsService.getEmployerJobOwner(employer),
+      dto,
+    );
   }
 
   // Same job scoping as findApplicants: an application to another employer's

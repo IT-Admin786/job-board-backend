@@ -133,6 +133,37 @@ export function ApiSuccessArrayResponse<TModel extends Type<object>>(
   );
 }
 
+// data is an array of primitive values, e.g. string[].
+export function ApiSuccessPrimitiveArrayResponse(
+  type: 'string' | 'number' | 'integer' | 'boolean',
+  description: string,
+  example?: unknown[],
+) {
+  return applyDecorators(
+    ApiExtraModels(ApiResponseDto),
+    HttpCode(200),
+    ApiOkResponse({
+      description,
+      schema: {
+        allOf: [
+          {
+            $ref: getSchemaPath(ApiResponseDto),
+          },
+          {
+            properties: {
+              data: {
+                type: 'array',
+                items: { type },
+                ...(example !== undefined && { example }),
+              },
+            },
+          },
+        ],
+      },
+    }),
+  );
+}
+
 export interface ApiPaginationResponseOptions {
   isArray?: boolean;
   // Extra top-level arrays sent next to data and total, keyed by field name.

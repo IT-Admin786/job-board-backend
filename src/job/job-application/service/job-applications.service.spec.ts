@@ -1429,6 +1429,33 @@ describe('JobApplicationsService', () => {
     });
   });
 
+  describe('findApplicantLocations', () => {
+    const employer = {
+      schoolId: 'school-1',
+      contactId: 'contact-1',
+    } as ContactEntity;
+
+    beforeEach(useEmployerJobOwner);
+
+    it("scopes the locations to the employer's jobs", async () => {
+      const dto = { jobId: JOB_ID };
+      jobApplicationRepository.findApplicantLocations.mockResolvedValue([
+        'Austin',
+        'London',
+      ]);
+
+      await expect(
+        service.findApplicantLocations(employer, dto),
+      ).resolves.toEqual(['Austin', 'London']);
+      expect(
+        jobApplicationRepository.findApplicantLocations,
+      ).toHaveBeenCalledWith(
+        { schoolId: 'school-1', managerId: 'contact-1' },
+        dto,
+      );
+    });
+  });
+
   describe('findApplicants', () => {
     const employer = {
       schoolId: 'school-1',

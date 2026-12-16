@@ -33,7 +33,8 @@ export class FindApplicantsDto extends BaseFilterRequestDto {
   stage?: JobApplicationStatusEnum;
 
   @StringField({
-    description: "matches the candidate's city, state or country",
+    description:
+      "matches the candidate's city, state or country exactly, ignoring case and surrounding spaces; use a value from GET employer/jobs/applicants/locations",
     optional: true,
     example: 'Austin',
   })

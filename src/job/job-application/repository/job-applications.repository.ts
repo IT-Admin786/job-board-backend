@@ -16,6 +16,7 @@ import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-questi
 import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
   FindCandidateApplicationsDto,
@@ -48,6 +49,14 @@ import { CreateJobAttachmentInput } from '@/job/job-attachments/types';
 import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { createLocation, hasValue, paginate } from '@/shared/utils';
+
+// Strips the whitespace JavaScript's trim() does (the request DTO trims the
+// location that way); Postgres TRIM() only strips spaces. Shared by the
+// location filter and its options so both normalize stored values alike.
+const JS_WHITESPACE =
+  '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
+const trimmedLocation = (column: string) =>
+  `REGEXP_REPLACE(${column}, '^${JS_WHITESPACE}+|${JS_WHITESPACE}+$', '', 'g')`;
 
 @Injectable()
 export class JobApplicationRepository {
@@ -301,6 +310,31 @@ export class JobApplicationRepository {
     };
   }
 
+  // Location filter options: each applicant's most specific location (city,
+  // else state, else country), de-duplicated ignoring case, alphabetical.
+  // Same scope as the applicants list, so other employers' jobs and drafts
+  // are excluded.
+  async findApplicantLocations(
+    owner: EmployerJobOwner,
+    dto: FindApplicantLocationsDto,
+  ): Promise<string[]> {
+    const location = `COALESCE(${['city', 'state', 'country']
+      .map(
+        (column) =>
+          `NULLIF(${trimmedLocation(`jobApplication.${column}`)}, '')`,
+      )
+      .join(', ')})`;
+
+    const rows = await this.createApplicantsQuery(owner, { jobId: dto.jobId })
+      .select(`MIN(${location})`, 'location')
+      .andWhere(`${location} IS NOT NULL`)
+      .groupBy(`LOWER(${location})`)
+      .orderBy(`LOWER(${location})`, 'ASC')
+      .getRawMany<{ location: string }>();
+
+    return rows.map((row) => row.location);
+  }
+
   // Allowlisted sort columns (property names); client input never reaches
   // the SQL. See findRecentApplicants for why names sort by their parts.
   private getApplicantSortColumns(sortBy?: ApplicantSortByEnum): string[] {
@@ -357,14 +391,18 @@ export class JobApplicationRepository {
       });
     }
 
-    if (hasValue(dto.location)) {
-      const location = `%${dto.location}%`;
+    // Whole-value match, so "Austin" doesn't also match "Austintown".
+    const location = dto.location?.trim();
 
+    if (hasValue(location)) {
       queryBuilder.andWhere(
         new Brackets((qb) => {
-          qb.orWhere('jobApplication.city ILIKE :location', { location })
-            .orWhere('jobApplication.state ILIKE :location', { location })
-            .orWhere('jobApplication.country ILIKE :location', { location });
+          for (const column of ['city', 'state', 'country']) {
+            qb.orWhere(
+              `LOWER(${trimmedLocation(`jobApplication.${column}`)}) = LOWER(:location)`,
+              { location },
+            );
+          }
         }),
       );
     }
