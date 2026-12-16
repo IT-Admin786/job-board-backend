@@ -7,15 +7,12 @@ import { DataSource, MigrationInterface, QueryRunner } from 'typeorm';
 
 // Integration test for SubscriptionFeatureUuidAndIndexNames1797358259045 on
 // a throwaway Postgres database that it creates and drops. Needs a server it
-// can create databases on (the DB_* settings in .env), so it only runs with
-// RUN_MIGRATION_TESTS=true:
-//   RUN_MIGRATION_TESTS=true npm test -- subscription-feature-uuid-migration
+// can create databases on (the DB_* settings in .env); run it with:
+//   npm run test:integration -- subscription-feature-uuid-migration
 config({ quiet: true });
 
 const TARGET = 'SubscriptionFeatureUuidAndIndexNames1797358259045';
 const MIGRATIONS_DIR = join(__dirname, '../../migrations');
-const describeDb =
-  process.env.RUN_MIGRATION_TESTS === 'true' ? describe : describe.skip;
 
 type Row = Record<string, unknown>;
 
@@ -168,7 +165,7 @@ const insertRequired = async (
   return String(row.id);
 };
 
-describeDb('SubscriptionFeatureUuidAndIndexNames migration', () => {
+describe('SubscriptionFeatureUuidAndIndexNames migration', () => {
   const database = `jb_test_subscription_${Date.now()}`;
   const admin = new Client({
     ...connection(),
@@ -257,6 +254,21 @@ describeDb('SubscriptionFeatureUuidAndIndexNames migration', () => {
 
     expect(await schema(qr)).toEqual(original);
     expect(await nextFeatureId()).toBe('1');
+  });
+
+  it('marks the first id used when one feature is created between up() and down() on a fresh sequence', async () => {
+    await migration.up(qr);
+    await qr.query(
+      `INSERT INTO subscription.features (feature_name, type) VALUES ('job_posts', 'token')`,
+    );
+    await migration.down(qr);
+
+    const [feature] = await rows(
+      qr,
+      `SELECT feature_id::text FROM subscription.features WHERE feature_name = 'job_posts'`,
+    );
+    expect(feature.feature_id).toBe('1');
+    expect(await nextFeatureId()).toBe('2');
   });
 
   it('keeps every feature link through up() and down(), with a uuid feature added in between', async () => {

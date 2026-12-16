@@ -237,12 +237,13 @@ export class SubscriptionFeatureUuidAndIndexNames1797358259045 implements Migrat
     );
 
     // Recreate the SMALLSERIAL sequence where up() left it, or after the
-    // highest id when rollback assigned higher ones.
+    // highest id when rollback assigned that id or higher ones (an unused
+    // saved value can be the id rollback just gave a new feature).
     await queryRunner.query(
       `CREATE SEQUENCE ${FEATURES_SEQUENCE} AS smallint OWNED BY "subscription"."features"."feature_id"`,
     );
     await queryRunner.query(
-      `SELECT CASE WHEN feature."max_id" > saved."last_value" THEN setval('${FEATURES_SEQUENCE}', feature."max_id", true) ELSE setval('${FEATURES_SEQUENCE}', saved."last_value", saved."is_called") END FROM ${LEGACY_SEQUENCE} AS saved, (SELECT MAX("feature_id") AS "max_id" FROM "subscription"."features") AS feature`,
+      `SELECT CASE WHEN feature."max_id" >= saved."last_value" THEN setval('${FEATURES_SEQUENCE}', feature."max_id", true) ELSE setval('${FEATURES_SEQUENCE}', saved."last_value", saved."is_called") END FROM ${LEGACY_SEQUENCE} AS saved, (SELECT MAX("feature_id") AS "max_id" FROM "subscription"."features") AS feature`,
     );
     await queryRunner.query(
       `ALTER TABLE "subscription"."features" ALTER COLUMN "feature_id" SET DEFAULT nextval('${FEATURES_SEQUENCE}')`,
