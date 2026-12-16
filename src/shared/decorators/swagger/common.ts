@@ -1,5 +1,4 @@
 import { applyDecorators, Type } from '@nestjs/common';
-import { ApiPropertyOptional, ApiPropertyOptions } from '@nestjs/swagger';
 import { plainToInstance, Transform } from 'class-transformer';
 import {
   IsArray,
@@ -28,8 +27,7 @@ import {
   FieldOptions,
   GenderEnum,
 } from '@/shared/types';
-import { getOptionalDecorators } from '@/shared/utils';
-import { IsOptionalNonNullable } from './validation';
+import { getOptionalDecorators, isString } from '@/shared/utils';
 
 export function NameField(options: FieldOptions<string>) {
   const decorators: PropertyDecorator[] = getOptionalDecorators(
@@ -37,6 +35,7 @@ export function NameField(options: FieldOptions<string>) {
     {
       example: options.example,
       description: options.description,
+      nullable: options.nullable,
     },
   );
 
@@ -57,12 +56,15 @@ export function EmailField(options: FieldOptions) {
     {
       example: options.example,
       description: options.description,
+      nullable: options.nullable,
     },
   );
 
   decorators.push(IsEmail());
   decorators.push(
-    Transform(({ value }: { value: string }) => value.toLowerCase()),
+    Transform(({ value }: { value?: unknown }) =>
+      isString(value) ? value.toLowerCase() : value,
+    ),
   );
 
   return applyDecorators(...decorators);
@@ -74,6 +76,7 @@ export function MobileCountryCodeField(options: FieldOptions) {
     {
       example: options.example,
       description: options.description,
+      nullable: options.nullable,
     },
   );
 
@@ -84,17 +87,15 @@ export function MobileCountryCodeField(options: FieldOptions) {
   return applyDecorators(...decorators);
 }
 
-// With optional: true and nullable: false the field may be omitted, but an
-// explicit null is validated, so it is rejected.
 export function MobileField(options: FieldOptions) {
-  const propertyOptions: ApiPropertyOptions = {
-    example: options.example,
-    description: options.description,
-  };
-  const decorators: PropertyDecorator[] =
-    options.optional === true && options.nullable === false
-      ? [ApiPropertyOptional(propertyOptions), IsOptionalNonNullable()]
-      : getOptionalDecorators(options.optional, propertyOptions);
+  const decorators: PropertyDecorator[] = getOptionalDecorators(
+    options.optional,
+    {
+      example: options.example,
+      description: options.description,
+      nullable: options.nullable,
+    },
+  );
   decorators.push(IsString());
   decorators.push(Length(6, 20));
   decorators.push(Matches(onlyNumeric));
@@ -106,6 +107,7 @@ export function DateWithTimeZoneField(options: FieldOptions) {
   const optionalDecorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
   });
   return applyDecorators(...optionalDecorators, IsDate());
 }
@@ -125,7 +127,6 @@ export function StringField(options: FieldOptions) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
-    nullable: options.nullable,
     ...options,
   });
 
@@ -148,6 +149,7 @@ export function StringArrayField<T extends string[]>(options: FieldOptions<T>) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
     type: [String],
     enum: options.enum,
   });
@@ -225,6 +227,7 @@ export function BooleanField(options: FieldOptions<boolean>) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
   });
 
   return applyDecorators(
@@ -251,6 +254,7 @@ export function BooleanQueryField(options: FieldOptions<BooleanStatusEnum>) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
     enum: BooleanStatusEnum,
   });
 
@@ -271,6 +275,7 @@ export function GenderField(options: FieldOptions) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
     enum: GenderEnum,
   });
 
@@ -281,6 +286,7 @@ export function StatusField(options: FieldOptions) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
     enum: ActiveStatusEnum,
   });
 
@@ -291,6 +297,7 @@ export function CoordinatesField(options: FieldOptions<string>) {
   const decorators = getOptionalDecorators(options.optional, {
     example: options.example,
     description: options.description,
+    nullable: options.nullable,
     type: 'string',
   });
 

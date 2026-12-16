@@ -29,6 +29,7 @@ export class CreateContactCertificationDto {
     description: 'id printed on the certificate',
     example: 'CERT-12345',
     optional: true,
+    nullable: true,
   })
   certificateId?: string | null;
 
@@ -36,6 +37,7 @@ export class CreateContactCertificationDto {
     description: 'issue date',
     example: '2020-05-30',
     optional: true,
+    nullable: true,
   })
   issueDate?: string | null;
 

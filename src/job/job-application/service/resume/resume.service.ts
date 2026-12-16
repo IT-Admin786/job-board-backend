@@ -1,4 +1,5 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { ConflictException, Injectable, Logger } from '@nestjs/common';
+import { JwtService } from '@nestjs/jwt';
 
 import { ContactAddressesService } from '@/auth/contact-addresses/service';
 import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
@@ -6,6 +7,7 @@ import { ContactLanguagesService } from '@/auth/contact-languages/service';
 import { ContactsService } from '@/auth/contacts/service';
 import { ContactUpdate } from '@/auth/contacts/type';
 import { LanguagesService } from '@/common/languages/service';
+import { ResumeUploadPublicResponseDto } from '@/job/job-application/dto';
 import {
   NormalizedResumeData,
   NormalizedWorkExperienceEntry,
@@ -20,13 +22,17 @@ import {
   ResumeUploadResult,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
-import { normalizeAffindaResumeData } from '@/job/job-application/utils';
+import {
+  getApplicationToken,
+  normalizeAffindaResumeData,
+  toResumeUploadResponseDto,
+} from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
-import { safeDateFormat, safeDateParse } from '@/shared/utils';
+import { hasValue, safeDateFormat, safeDateParse } from '@/shared/utils';
 
 // Folder resumes are stored under, for whichever FileStorageProvider is
 // currently configured (see FileUploadModule/env.FILE_UPLOAD_PROVIDER) —
@@ -37,7 +43,9 @@ import { safeDateFormat, safeDateParse } from '@/shared/utils';
 // ContactLanguageEntity directly in this service, which must depend only on
 // services — types are read off the owning service's own method signatures
 // instead.
-type UploadedAttachment = Awaited<ReturnType<JobAttachmentsService['create']>>;
+type UploadedAttachment = Awaited<
+  ReturnType<JobApplicationsService['createResume']>
+>;
 type NewEmploymentHistoryRecord = Parameters<
   ContactEmploymentHistoriesService['bulkCreateRecords']
 >[0][number];
@@ -59,7 +67,26 @@ export class ResumeService {
     private readonly languagesService: LanguagesService,
     private readonly fileUploadService: FileUploadService,
     private readonly affindaResumeParser: AffindaResumeParserService,
+    private readonly jwtService: JwtService,
   ) {}
+
+  async uploadAndParsePublic(
+    jobId: string,
+    file: ApplicationFile,
+  ): Promise<ResumeUploadPublicResponseDto> {
+    const {
+      contactId: _contactId,
+      contactSyncNote: _contactSyncNote,
+      ...result
+    } = toResumeUploadResponseDto(await this.uploadAndParse(jobId, file));
+    const application = await this.jobApplicationsService.findById(
+      result.applicationId,
+    );
+    return {
+      ...result,
+      token: await getApplicationToken(this.jwtService, application),
+    };
+  }
 
   /**
    * jobId must reference an existing job (404 otherwise); a new
@@ -86,7 +113,7 @@ export class ResumeService {
     // A profile resume reuses its stored file's fields as-is and isn't
     // parsed - the logged-in candidate's profile already holds their data.
     if (!('buffer' in file)) {
-      const attachment = await this.jobAttachmentsService.create({
+      const attachment = await this.jobApplicationsService.createResume({
         jobApplicationId,
         ...toJobAttachmentFile(file),
         status: ResumeParseStatusEnum.UPLOADED,
@@ -108,7 +135,8 @@ export class ResumeService {
       FileUploadFolderEnum.RESUMES,
     );
 
-    const attachment = await this.jobAttachmentsService.create({
+    // The draft's current resume, kept when a later update sends no file.
+    const attachment = await this.jobApplicationsService.createResume({
       jobApplicationId,
       ...toJobAttachmentFile(metadata),
       status: ResumeParseStatusEnum.PARSE_PENDING,
@@ -139,6 +167,13 @@ export class ResumeService {
     try {
       const raw = await this.affindaResumeParser.parse(buffer, fileName);
       const candidate: NormalizedResumeData = normalizeAffindaResumeData(raw);
+
+      // A guest can't apply with an email an account has verified.
+      // A logged-in candidate is linked by session, never by the resume's
+      // email.
+      if (sessionContactId === undefined) {
+        await this.rejectVerifiedAccount(jobApplicationId, candidate.email);
+      }
       const parsedAt = new Date();
 
       await this.jobAttachmentsService.updateParseResult(
@@ -172,7 +207,7 @@ export class ResumeService {
         // any job_applications row). An existing, previously-matched
         // Contact is never touched here, since it wasn't created by this
         // request.
-        if (isNewContact && contactId) {
+        if (isNewContact && hasValue(contactId)) {
           await this.contactsService.remove(contactId).catch((removeError) => {
             this.logger.warn(
               `Failed to roll back orphaned applicant contact ${contactId}: ${removeError instanceof Error ? removeError.message : String(removeError)}`,
@@ -182,7 +217,7 @@ export class ResumeService {
         throw error;
       }
 
-      if (contactId) {
+      if (hasValue(contactId)) {
         await this.syncContactChildRecords(contactId, candidate);
       }
 
@@ -196,6 +231,10 @@ export class ResumeService {
         contactSyncNote,
       );
     } catch (error) {
+      if (error instanceof ConflictException) {
+        throw error;
+      }
+
       const message =
         error instanceof Error ? error.message : 'Resume parsing failed.';
       // Keep the internal reason code (e.g. "network_error", "timeout")
@@ -236,6 +275,29 @@ export class ResumeService {
     }
   }
 
+  // The resume's email is verified on an account, whose owner has to log in
+  // to apply: the draft created for this upload and its file are discarded.
+  private async rejectVerifiedAccount(
+    jobApplicationId: string,
+    email: string | null,
+  ) {
+    try {
+      await this.jobApplicationsService.checkNotVerifiedAccountEmail(email);
+    } catch (error) {
+      if (error instanceof ConflictException) {
+        await this.jobApplicationsService
+          .discard(jobApplicationId)
+          .catch((discardError) => {
+            this.logger.warn(
+              `Failed to discard rejected application ${jobApplicationId}: ...`,
+              discardError,
+            );
+          });
+      }
+      throw error;
+    }
+  }
+
   /**
    * Finds the Contact matching the parsed email (the only reliable
    * candidate identifier this API has — there's no logged-in session) and
@@ -258,11 +320,11 @@ export class ResumeService {
   }> {
     // A logged-in candidate is enriched like an email-matched contact, but
     // the resume's email is never used to pick a (possibly different) one.
-    if (sessionContactId) {
+    if (hasValue(sessionContactId)) {
       return this.enrichContact(sessionContactId, data);
     }
 
-    if (!data.email) {
+    if (!hasValue(data.email)) {
       return {
         contactId: null,
         note: 'No email was extracted from the resume, so no contact could be matched or linked.',
@@ -271,7 +333,7 @@ export class ResumeService {
     }
 
     const contact = await this.contactsService.findByEmail(data.email);
-    if (!contact) {
+    if (contact == null) {
       if (!this.canCreateContact(data)) {
         return {
           contactId: null,
@@ -331,12 +393,20 @@ export class ResumeService {
   }> {
     const fields: ContactUpdate = {};
 
-    if (data.firstName) fields.firstName = data.firstName;
-    if (data.lastName) fields.lastName = data.lastName;
-    if (data.linkedinUrl) fields.linkedinUrl = data.linkedinUrl;
+    if (hasValue(data.firstName)) {
+      fields.firstName = data.firstName;
+    }
+    if (hasValue(data.lastName)) {
+      fields.lastName = data.lastName;
+    }
+    if (hasValue(data.linkedinUrl)) {
+      fields.linkedinUrl = data.linkedinUrl;
+    }
 
     const dob = safeDateFormat(safeDateParse(data.dob));
-    if (dob) fields.dob = dob;
+    if (hasValue(dob)) {
+      fields.dob = dob;
+    }
 
     try {
       await this.contactsService.updateCandidateFields(contactId, fields);
@@ -408,7 +478,9 @@ export class ResumeService {
     contactId: string,
     entries: NormalizedWorkExperienceEntry[],
   ): Promise<void> {
-    if (entries.length === 0) return;
+    if (entries.length === 0) {
+      return;
+    }
 
     const existing =
       await this.contactEmploymentHistoriesService.findAllForContact(contactId);
@@ -425,12 +497,18 @@ export class ResumeService {
       // school_name/title/from_date are NOT NULL on this table and Affinda
       // does not always return all three for a given entry — skip rather
       // than fabricate a value for a required column.
-      if (!entry.organization || !entry.jobTitle || !entry.startDate) {
+      if (
+        !hasValue(entry.organization) ||
+        !hasValue(entry.jobTitle) ||
+        !hasValue(entry.startDate)
+      ) {
         continue;
       }
 
       const fromDate = safeDateParse(entry.startDate);
-      if (!fromDate) continue;
+      if (fromDate == null) {
+        continue;
+      }
 
       const key = this.employmentHistoryKey(
         entry.organization,
@@ -440,7 +518,9 @@ export class ResumeService {
       // Also de-dupes against another entry earlier in this same resume
       // that resolves to the same key — the bulk insert below has no
       // unique constraint to fall back on for that.
-      if (existingKeys.has(key) || seenKeys.has(key)) continue;
+      if (existingKeys.has(key) || seenKeys.has(key)) {
+        continue;
+      }
       seenKeys.add(key);
 
       newRecords.push({
@@ -454,7 +534,9 @@ export class ResumeService {
       });
     }
 
-    if (newRecords.length === 0) return;
+    if (newRecords.length === 0) {
+      return;
+    }
 
     try {
       await this.contactEmploymentHistoriesService.bulkCreateRecords(
@@ -487,7 +569,9 @@ export class ResumeService {
     contactId: string,
     languageNames: string[],
   ): Promise<void> {
-    if (languageNames.length === 0) return;
+    if (languageNames.length === 0) {
+      return;
+    }
 
     const [existing, languages] = await Promise.all([
       this.contactLanguagesService.findAllForContact(contactId),
@@ -514,7 +598,9 @@ export class ResumeService {
       });
     }
 
-    if (newRecords.length === 0) return;
+    if (newRecords.length === 0) {
+      return;
+    }
 
     try {
       await this.contactLanguagesService.bulkCreateRecords(newRecords);
@@ -531,30 +617,38 @@ export class ResumeService {
     contactId: string | null,
     data: NormalizedResumeData,
   ): Promise<void> {
-    const fields: UpdateCandidateFieldsInput = {};
+    // Only the text fields the resume actually provides.
+    const fields: UpdateCandidateFieldsInput = Object.fromEntries(
+      Object.entries({
+        contactId,
+        firstName: data.firstName,
+        middleName: data.middleName,
+        lastName: data.lastName,
+        email: data.email,
+        primaryMobile: data.phone,
+        alternateMobile: data.alternatePhone,
+        linkedinUrl: data.linkedinUrl,
+        city: data.city,
+        state: data.state,
+        country: data.country,
+        postalCode: data.postalCode,
+      }).filter(([, value]) => hasValue(value)),
+    );
 
-    if (contactId) fields.contactId = contactId;
-    if (data.firstName) fields.firstName = data.firstName;
-    if (data.middleName) fields.middleName = data.middleName;
-    if (data.lastName) fields.lastName = data.lastName;
-    if (data.email) fields.email = data.email;
-    if (data.phone) fields.primaryMobile = data.phone;
-    if (data.alternatePhone) fields.alternateMobile = data.alternatePhone;
-    if (data.linkedinUrl) fields.linkedinUrl = data.linkedinUrl;
-    if (data.city) fields.city = data.city;
-    if (data.state) fields.state = data.state;
-    if (data.country) fields.country = data.country;
-    if (data.postalCode) fields.postalCode = data.postalCode;
     if (data.yearsOfExperience !== null) {
       fields.yearsOfExperience = String(data.yearsOfExperience);
     }
 
     const dob = safeDateParse(data.dob);
-    if (dob) fields.dob = dob;
+    if (dob != null) {
+      fields.dob = dob;
+    }
 
     this.logExtractionStatus(fields, data);
 
-    if (Object.keys(fields).length === 0) return;
+    if (Object.keys(fields).length === 0) {
+      return;
+    }
 
     await this.jobApplicationsService.replaceDuplicatesAndUpdateCandidateFields(
       jobApplicationId,

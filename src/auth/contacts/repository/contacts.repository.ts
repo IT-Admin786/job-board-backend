@@ -420,6 +420,21 @@ export class ContactRepository {
     });
   }
 
+  // A contact who has verified this email, whatever their role, i.e. one who
+  // can log in with it. Used to stop guests applying under that email.
+  async existsVerifiedAccountByEmail(email: string): Promise<boolean> {
+    return this.repository
+      .createQueryBuilder('contact')
+      .innerJoin(
+        'contact.emails',
+        'email',
+        'LOWER(email.email) = LOWER(:email) AND email.verifiedAt IS NOT NULL',
+        { email },
+      )
+      .where('contact.deletedAt IS NULL')
+      .getExists();
+  }
+
   findByEmailWithPassword(email: string) {
     return this.repository
       .createQueryBuilder('contact')
