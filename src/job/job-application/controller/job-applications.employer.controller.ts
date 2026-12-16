@@ -127,7 +127,7 @@ export class JobApplicationsEmployerController {
   @ApiOperation({
     summary: "Location filter options for the logged in employer's applicants",
     description:
-      "Distinct locations of the applicants to the employer's jobs (or to jobId), drafts excluded: each applicant's city, else state, else country. De-duplicated ignoring case and sorted alphabetically; applicants without a location are left out. Pass a value as the location filter of the applicants list and applicant details.",
+      "Distinct locations of the applicants to the employer's job (jobId), drafts excluded: each applicant's city, else state, else country. De-duplicated ignoring case and sorted alphabetically; applicants without a location are left out. Pass a value as the location filter of the applicants list and applicant details.",
   })
   @ApiSuccessPrimitiveArrayResponse(
     'string',

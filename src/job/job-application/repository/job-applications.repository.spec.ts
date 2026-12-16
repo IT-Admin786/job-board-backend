@@ -331,7 +331,7 @@ describe('JobApplicationRepository', () => {
     it('drops empty locations and de-duplicates ignoring case in SQL', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicantLocations(owner, {});
+      await repository.findApplicantLocations(owner, { jobId: 'job-1' });
 
       const [[selectSql]] = queryBuilder.select.mock.calls as [string][];
       expect(selectSql).toMatch(/^MIN\(COALESCE\(NULLIF\(REGEXP_REPLACE/);
@@ -340,10 +340,6 @@ describe('JobApplicationRepository', () => {
       );
       expect(queryBuilder.groupBy).toHaveBeenCalledWith(
         expect.stringMatching(/^LOWER\(/),
-      );
-      expect(queryBuilder.andWhere).not.toHaveBeenCalledWith(
-        'jobApplication.jobId = :jobId',
-        expect.anything(),
       );
     });
   });
