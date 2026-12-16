@@ -78,6 +78,7 @@ export class CreateSchoolDto {
   @StringArrayField({
     description: 'grade levels the school serves',
     optional: true,
+    nullable: true,
     example: [SchoolLevelEnum.ELEMENTARY, SchoolLevelEnum.MIDDLE],
   })
   @IsEnum(SchoolLevelEnum, { each: true })

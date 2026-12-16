@@ -64,6 +64,7 @@ export class CreateContactReferenceDto extends BaseAddressRequestDto {
     description: 'reference letter',
     example: 'https://example.com/reference-letter.pdf',
     optional: true,
+    nullable: true,
   })
   referenceLetter?: string | null;
 }

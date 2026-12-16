@@ -16,6 +16,7 @@ export class CreateContactEmploymentHistoryDto {
   @UuidField({
     description: 'school, its name is used when schoolName is not sent',
     optional: true,
+    nullable: true,
   })
   schoolId?: string | null;
 
@@ -33,6 +34,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer name',
     example: 'Campbell School District',
     optional: true,
+    nullable: true,
   })
   employerName?: string | null;
 
@@ -40,6 +42,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer address line 1',
     example: '221B Baker Street',
     optional: true,
+    nullable: true,
   })
   employerAddressLine1?: string | null;
 
@@ -47,6 +50,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer address line 2',
     example: 'Suite 4',
     optional: true,
+    nullable: true,
   })
   employerAddressLine2?: string | null;
 
@@ -54,6 +58,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer city',
     example: 'New York',
     optional: true,
+    nullable: true,
   })
   employerCity?: string | null;
 
@@ -61,6 +66,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer state',
     example: 'New York',
     optional: true,
+    nullable: true,
   })
   employerState?: string | null;
 
@@ -68,6 +74,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer zipcode',
     example: '10001',
     optional: true,
+    nullable: true,
   })
   employerZipcode?: string | null;
 
@@ -75,6 +82,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer mobile',
     example: '8767876789',
     optional: true,
+    nullable: true,
   })
   employerMobile?: string | null;
 
@@ -82,6 +90,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'employer email',
     example: 'hr@school.com',
     optional: true,
+    nullable: true,
   })
   @IsEmail()
   employerEmail?: string | null;
@@ -90,6 +99,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'supervisor name',
     example: 'Jane Doe',
     optional: true,
+    nullable: true,
   })
   supervisorName?: string | null;
 
@@ -97,6 +107,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'supervisor mobile',
     example: '8767876789',
     optional: true,
+    nullable: true,
   })
   supervisorMobile?: string | null;
 
@@ -104,6 +115,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'supervisor email',
     example: 'jane@school.com',
     optional: true,
+    nullable: true,
   })
   @IsEmail()
   supervisorEmail?: string | null;
@@ -115,6 +127,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'end date, ignored when currently working',
     example: '2022-12-31',
     optional: true,
+    nullable: true,
   })
   toDate?: string | null;
 
@@ -122,6 +135,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'whether the contact currently works here',
     example: false,
     optional: true,
+    nullable: true,
   })
   currentlyWorking?: boolean | null;
 
@@ -136,6 +150,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'reason for leaving',
     example: 'Relocation',
     optional: true,
+    nullable: true,
   })
   reasonForLeaving?: string | null;
 
@@ -143,6 +158,7 @@ export class CreateContactEmploymentHistoryDto {
     description: 'description of the role',
     example: 'Taught science to grades 6-8',
     optional: true,
+    nullable: true,
   })
   description?: string | null;
 }

@@ -1,7 +1,8 @@
-import { createMock } from '@golevelup/ts-jest';
+import { createMock, DeepMocked } from '@golevelup/ts-jest';
+import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
@@ -1000,6 +1001,122 @@ describe('JobApplicationRepository', () => {
       ]) {
         expect(selected).not.toContain(column);
       }
+    });
+  });
+
+  describe('submit', () => {
+    const submission = {
+      status: JobApplicationStatusEnum.APPLIED,
+      appliedAt: new Date('2026-12-15T10:00:00Z'),
+    };
+
+    it('updates the application only while it is a draft', async () => {
+      const update = jest
+        .spyOn(ormRepository, 'update')
+        .mockResolvedValue({ affected: 1, raw: [], generatedMaps: [] });
+
+      await expect(
+        repository.submit('application-1', submission),
+      ).resolves.toBe(true);
+      expect(update).toHaveBeenCalledWith(
+        {
+          jobApplicationId: 'application-1',
+          status: JobApplicationStatusEnum.DRAFT,
+        },
+        submission,
+      );
+    });
+
+    it('reports nothing submitted when the application is no longer a draft', async () => {
+      jest
+        .spyOn(ormRepository, 'update')
+        .mockResolvedValue({ affected: 0, raw: [], generatedMaps: [] });
+
+      await expect(
+        repository.submit('application-1', submission),
+      ).resolves.toBe(false);
+    });
+  });
+
+  describe('updatePublic', () => {
+    const jobApplicationId = 'application-1';
+    let manager: DeepMocked<EntityManager>;
+
+    const draft = (overrides: Partial<JobApplicationEntity> = {}) =>
+      ({
+        jobApplicationId,
+        status: JobApplicationStatusEnum.DRAFT,
+        resumeId: 'old-resume',
+        coverLetterId: null,
+        address: null,
+        ...overrides,
+      }) as JobApplicationEntity;
+
+    beforeEach(() => {
+      manager = createMock<EntityManager>();
+      jest
+        .mocked(ormRepository.manager.transaction)
+        .mockImplementation(((
+          work: (transactionManager: EntityManager) => Promise<unknown>,
+        ) => work(manager)) as never);
+      manager.merge.mockImplementation(
+        (_entity: unknown, target: object, source: object) =>
+          Object.assign(target, source),
+      );
+      manager.save.mockImplementation((entity: unknown) =>
+        Promise.resolve(entity),
+      );
+    });
+
+    it('locks the row and checks it is a draft before saving', async () => {
+      const locked = draft();
+      manager.findOne.mockResolvedValue(locked);
+      manager.findOneOrFail.mockResolvedValue(draft());
+      const checkIsDraft = jest.fn();
+
+      const result = await repository.updatePublic(
+        jobApplicationId,
+        { firstName: 'Irshad' },
+        { resumeId: 'new-resume' },
+        checkIsDraft,
+      );
+
+      expect(manager.findOne).toHaveBeenCalledWith(JobApplicationEntity, {
+        where: { jobApplicationId },
+        lock: { mode: 'for_no_key_update' },
+      });
+      expect(checkIsDraft).toHaveBeenCalledWith(locked);
+      expect(manager.save).toHaveBeenCalled();
+      expect(result?.jobApplication).toMatchObject({
+        firstName: 'Irshad',
+        resumeId: 'new-resume',
+      });
+      expect(result?.replacedAttachmentIds).toEqual(['old-resume']);
+    });
+
+    it('saves nothing when the locked row is no longer a draft', async () => {
+      manager.findOne.mockResolvedValue(
+        draft({ status: JobApplicationStatusEnum.APPLIED }),
+      );
+      const rejection = new ConflictException('already submitted');
+
+      await expect(
+        repository.updatePublic(jobApplicationId, {}, {}, () => {
+          throw rejection;
+        }),
+      ).rejects.toBe(rejection);
+      expect(manager.save).not.toHaveBeenCalled();
+    });
+
+    it('returns undefined when the application does not exist', async () => {
+      manager.findOne.mockResolvedValue(null);
+      const checkIsDraft = jest.fn();
+
+      await expect(
+        repository.updatePublic(jobApplicationId, {}, {}, checkIsDraft),
+      ).resolves.toBeUndefined();
+      expect(checkIsDraft).not.toHaveBeenCalled();
+      expect(manager.save).not.toHaveBeenCalled();
     });
   });
 });

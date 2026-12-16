@@ -55,8 +55,8 @@ describe('JobApplicationQuestionAnswersService', () => {
       status,
     };
     jobApplicationsService.findById.mockResolvedValue(jobApplication);
-    jobApplicationsService.checkIsDraft.mockImplementation(({ status }) => {
-      if (status !== JobApplicationStatusEnum.DRAFT) {
+    jobApplicationsService.checkIsDraft.mockImplementation((application) => {
+      if (application.status !== JobApplicationStatusEnum.DRAFT) {
         throw new ConflictException('submitted');
       }
     });
@@ -134,6 +134,45 @@ describe('JobApplicationQuestionAnswersService', () => {
         jobApplicationQuestionAnswerRepository.createMany,
       ).not.toHaveBeenCalled();
       expect(jobApplicationsService.submit).not.toHaveBeenCalled();
+    });
+
+    it('rejects answers to an incomplete application before saving any', async () => {
+      jobApplicationsService.checkIsComplete.mockRejectedValue(
+        new BadRequestException(['email must be an email']),
+      );
+
+      await expect(
+        service.createMany({
+          jobApplicationId: JOB_APPLICATION_ID,
+          answers: [createAnswer(REQUIRED_QUESTION_ID)],
+        }),
+      ).rejects.toThrow(BadRequestException);
+      expect(jobApplicationsService.checkIsComplete).toHaveBeenCalledWith(
+        expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
+      );
+      expect(
+        jobApplicationQuestionAnswerRepository.createMany,
+      ).not.toHaveBeenCalled();
+      expect(jobApplicationsService.submit).not.toHaveBeenCalled();
+    });
+
+    it('checks the application has a resume before saving answers', async () => {
+      jobApplicationsService.findById.mockResolvedValue({
+        ...createMock<JobApplicationEntity>(),
+        jobApplicationId: JOB_APPLICATION_ID,
+        jobId: JOB_ID,
+        status: JobApplicationStatusEnum.DRAFT,
+        resumeId: null,
+      });
+
+      await service.createMany({
+        jobApplicationId: JOB_APPLICATION_ID,
+        answers: [createAnswer(REQUIRED_QUESTION_ID)],
+      });
+
+      expect(jobApplicationsService.checkIsComplete).toHaveBeenCalledWith(
+        expect.objectContaining({ hasResume: false }),
+      );
     });
 
     it('rejects answers to a submitted application', async () => {

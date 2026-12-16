@@ -31,7 +31,10 @@ import {
   ApplicationFile,
   AttachFilesFunction,
   CandidateApplicationStatusCountRow,
+  CheckIsDraftFunction,
   CreateJobApplicationInput,
+  DraftUpdateAttachments,
+  DraftUpdateResult,
   FindOneJobApplication,
   JobApplicationConflictInput,
   JobApplicationStatusUpdate,
@@ -41,9 +44,10 @@ import {
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
+import { CreateJobAttachmentInput } from '@/job/job-attachments/types';
 import { EMPLOYER_JOB_SCOPE, EmployerJobOwner } from '@/job/jobs/types';
 import { JobApplicationStatusEnum } from '@/job/types';
-import { createLocation, paginate } from '@/shared/utils';
+import { createLocation, hasValue, paginate } from '@/shared/utils';
 
 @Injectable()
 export class JobApplicationRepository {
@@ -72,32 +76,32 @@ export class JobApplicationRepository {
   async findOne(input: FindOneJobApplication) {
     const queryBuilder = this.repository.createQueryBuilder('jobApplication');
 
-    if (input.ignoreId != null && input.ignoreId !== '') {
+    if (hasValue(input.ignoreId)) {
       queryBuilder.andWhere('jobApplication.jobApplicationId != :ignoreId', {
         ignoreId: input.ignoreId,
       });
     }
 
-    if (input.jobApplicationId != null && input.jobApplicationId !== '') {
+    if (hasValue(input.jobApplicationId)) {
       queryBuilder.andWhere(
         'jobApplication.jobApplicationId = :jobApplicationId',
         { jobApplicationId: input.jobApplicationId },
       );
     }
 
-    if (input.jobId != null && input.jobId !== '') {
+    if (hasValue(input.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: input.jobId,
       });
     }
 
-    if (input.email != null && input.email !== '') {
+    if (hasValue(input.email)) {
       queryBuilder.andWhere('jobApplication.email = :email', {
         email: input.email,
       });
     }
 
-    if (input.primaryMobile != null && input.primaryMobile !== '') {
+    if (hasValue(input.primaryMobile)) {
       queryBuilder.andWhere('jobApplication.primaryMobile = :primaryMobile', {
         primaryMobile: input.primaryMobile,
       });
@@ -107,10 +111,7 @@ export class JobApplicationRepository {
   }
 
   async findConflicting(input: JobApplicationConflictInput) {
-    if (
-      (input.email == null || input.email === '') &&
-      (input.primaryMobile == null || input.primaryMobile === '')
-    ) {
+    if (!hasValue(input.email) && !hasValue(input.primaryMobile)) {
       return null;
     }
 
@@ -118,7 +119,7 @@ export class JobApplicationRepository {
       .createQueryBuilder('jobApplication')
       .where('jobApplication.jobId = :jobId', { jobId: input.jobId });
 
-    if (input.ignoreId != null && input.ignoreId !== '') {
+    if (hasValue(input.ignoreId)) {
       queryBuilder.andWhere('jobApplication.jobApplicationId != :ignoreId', {
         ignoreId: input.ignoreId,
       });
@@ -126,11 +127,11 @@ export class JobApplicationRepository {
 
     queryBuilder.andWhere(
       new Brackets((qb) => {
-        if (input.email != null && input.email !== '') {
+        if (hasValue(input.email)) {
           qb.orWhere('jobApplication.email = :email', { email: input.email });
         }
 
-        if (input.primaryMobile != null && input.primaryMobile !== '') {
+        if (hasValue(input.primaryMobile)) {
           qb.orWhere('jobApplication.primaryMobile = :primaryMobile', {
             primaryMobile: input.primaryMobile,
           });
@@ -155,20 +156,20 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.search != null && dto.search !== '') {
+    if (hasValue(dto.search)) {
       queryBuilder.andWhere(
         `CONCAT_WS(' ', jobApplication.firstName, jobApplication.middleName, jobApplication.lastName) ILIKE :search`,
         { search: `%${dto.search}%` },
       );
     }
 
-    if (dto.jobId != null && dto.jobId !== '') {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
     }
 
-    if (dto.status != null) {
+    if (hasValue(dto.status)) {
       queryBuilder.andWhere('jobApplication.status = :status', {
         status: dto.status,
       });
@@ -331,7 +332,7 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.search != null && dto.search !== '') {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -344,19 +345,19 @@ export class JobApplicationRepository {
       );
     }
 
-    if (dto.jobId != null && dto.jobId !== '') {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
     }
 
-    if (dto.stage != null) {
+    if (hasValue(dto.stage)) {
       queryBuilder.andWhere('jobApplication.status = :stage', {
         stage: dto.stage,
       });
     }
 
-    if (dto.location != null && dto.location !== '') {
+    if (hasValue(dto.location)) {
       const location = `%${dto.location}%`;
 
       queryBuilder.andWhere(
@@ -369,14 +370,14 @@ export class JobApplicationRepository {
     }
 
     // Whole days: dateTo includes every application made on that day.
-    if (dto.dateFrom != null && dto.dateFrom !== '') {
+    if (hasValue(dto.dateFrom)) {
       queryBuilder.andWhere(
         'jobApplication.appliedAt >= CAST(:dateFrom AS date)',
         { dateFrom: dto.dateFrom },
       );
     }
 
-    if (dto.dateTo != null && dto.dateTo !== '') {
+    if (hasValue(dto.dateTo)) {
       queryBuilder.andWhere(
         'jobApplication.appliedAt < CAST(:dateTo AS date) + 1',
         { dateTo: dto.dateTo },
@@ -460,7 +461,7 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.search != null && dto.search !== '') {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -473,7 +474,7 @@ export class JobApplicationRepository {
       );
     }
 
-    if (dto.jobId != null && dto.jobId !== '') {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
@@ -509,13 +510,13 @@ export class JobApplicationRepository {
         draftStatus: JobApplicationStatusEnum.DRAFT,
       });
 
-    if (dto.status != null) {
+    if (hasValue(dto.status)) {
       queryBuilder.andWhere('jobApplication.status = :status', {
         status: dto.status,
       });
     }
 
-    if (dto.search != null && dto.search !== '') {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -625,7 +626,7 @@ export class JobApplicationRepository {
   async findAll(dto: FindJobApplicationDto) {
     const queryBuilder = this.repository.createQueryBuilder('jobApplication');
 
-    if (dto.search != null && dto.search !== '') {
+    if (hasValue(dto.search)) {
       const search = `%${dto.search}%`;
 
       queryBuilder.andWhere(
@@ -641,19 +642,19 @@ export class JobApplicationRepository {
       );
     }
 
-    if (dto.jobId != null && dto.jobId !== '') {
+    if (hasValue(dto.jobId)) {
       queryBuilder.andWhere('jobApplication.jobId = :jobId', {
         jobId: dto.jobId,
       });
     }
 
-    if (dto.contactId != null && dto.contactId !== '') {
+    if (hasValue(dto.contactId)) {
       queryBuilder.andWhere('jobApplication.contactId = :contactId', {
         contactId: dto.contactId,
       });
     }
 
-    if (dto.status != null) {
+    if (hasValue(dto.status)) {
       queryBuilder.andWhere('jobApplication.status = :status', {
         status: dto.status,
       });
@@ -695,60 +696,90 @@ export class JobApplicationRepository {
     return this.repository.save(jobApplication);
   }
 
+  // The row is locked from the draft check until the save commits, so a
+  // concurrent submit() (an UPDATE) waits for it, and an update that starts
+  // after a submission sees the submitted row and is rejected. Without the
+  // lock, a copy read before a submission would save status = draft back.
+  // for_no_key_update, the lock an UPDATE takes, still lets other requests
+  // insert rows that reference the application.
   async updatePublic(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
-    attachFiles: AttachFilesFunction,
-    resume?: ApplicationFile,
-    coverLetter?: ApplicationFile,
-  ): Promise<JobApplicationEntity | undefined> {
+    attachments: DraftUpdateAttachments,
+    checkIsDraft: CheckIsDraftFunction,
+  ): Promise<DraftUpdateResult | undefined> {
     const { address, ...restOfDto } = dto;
 
-    const foundJobApplication = await this.repository.findOne({
-      where: {
-        jobApplicationId,
-      },
-      relations: {
-        address: true,
-      },
-    });
+    return this.repository.manager.transaction(async (manager) => {
+      // No relations: Postgres can't lock the nullable side of a join.
+      const locked = await manager.findOne(JobApplicationEntity, {
+        where: { jobApplicationId },
+        lock: { mode: 'for_no_key_update' },
+      });
 
-    if (foundJobApplication == null) {
-      return undefined;
-    }
-
-    const jobApplication = this.repository.merge(
-      foundJobApplication,
-      restOfDto,
-    );
-
-    const addressRepository = this.repository.manager.getRepository(
-      JobApplicationAddressEntity,
-    );
-    if (address != null) {
-      if (jobApplication.address != null) {
-        const { latitude, longitude, ...restOfAddress } = address;
-
-        const location = createLocation(latitude, longitude);
-
-        await addressRepository.update(
-          { jobApplicationId },
-          {
-            ...restOfAddress,
-            location,
-          },
-        );
-      } else {
-        await addressRepository.insert({
-          ...address,
-          jobApplicationId,
-        });
+      if (locked == null) {
+        return undefined;
       }
-    }
 
-    await attachFiles(jobApplication, resume, coverLetter);
+      checkIsDraft(locked);
 
-    return await this.repository.save(jobApplication, { reload: true });
+      const foundJobApplication = await manager.findOneOrFail(
+        JobApplicationEntity,
+        {
+          where: { jobApplicationId },
+          relations: { address: true },
+        },
+      );
+
+      const jobApplication = manager.merge(
+        JobApplicationEntity,
+        foundJobApplication,
+        restOfDto,
+      );
+
+      const addressRepository = manager.getRepository(
+        JobApplicationAddressEntity,
+      );
+      if (address != null) {
+        if (jobApplication.address != null) {
+          const { latitude, longitude, ...restOfAddress } = address;
+
+          const location = createLocation(latitude, longitude);
+
+          await addressRepository.update(
+            { jobApplicationId },
+            {
+              ...restOfAddress,
+              location,
+            },
+          );
+        } else {
+          await addressRepository.insert({
+            ...address,
+            jobApplicationId,
+          });
+        }
+      }
+
+      const replacedAttachmentIds: string[] = [];
+      if (attachments.resumeId !== undefined) {
+        if (jobApplication.resumeId != null) {
+          replacedAttachmentIds.push(jobApplication.resumeId);
+        }
+        jobApplication.resumeId = attachments.resumeId;
+      }
+      if (attachments.coverLetterId !== undefined) {
+        if (jobApplication.coverLetterId != null) {
+          replacedAttachmentIds.push(jobApplication.coverLetterId);
+        }
+        jobApplication.coverLetterId = attachments.coverLetterId;
+      }
+
+      return {
+        jobApplication: await manager.save(jobApplication, { reload: true }),
+        replacedAttachmentIds,
+      };
+    });
   }
 
   async findApplicantDetails(
@@ -789,8 +820,39 @@ export class JobApplicationRepository {
     });
   }
 
-  async submit(jobApplicationId: string, submission: JobApplicationSubmission) {
-    return this.repository.update({ jobApplicationId }, submission);
+  // Creates the attachment and makes it the application's current resume in
+  // one transaction, so a failed link never leaves an orphaned attachment.
+  async createResume(
+    input: CreateJobAttachmentInput,
+  ): Promise<JobAttachmentEntity> {
+    return this.repository.manager.transaction(async (manager) => {
+      const attachment = await manager.save(
+        manager.create(JobAttachmentEntity, input),
+      );
+
+      await manager.update(
+        JobApplicationEntity,
+        { jobApplicationId: input.jobApplicationId },
+        { resumeId: attachment.jobAttachmentId },
+      );
+
+      return attachment;
+    });
+  }
+
+  // Only a draft is submitted, checked in the same statement as the update,
+  // so of two overlapping submissions only one changes the row. Returns
+  // whether this call submitted it.
+  async submit(
+    jobApplicationId: string,
+    submission: JobApplicationSubmission,
+  ): Promise<boolean> {
+    const result = await this.repository.update(
+      { jobApplicationId, status: JobApplicationStatusEnum.DRAFT },
+      submission,
+    );
+
+    return (result.affected ?? 0) > 0;
   }
 
   async updateStatus(
@@ -837,6 +899,25 @@ export class JobApplicationRepository {
     ]);
 
     return urls.filter((url) => !shared.has(url));
+  }
+
+  // Soft deletes the application and its attachments, and returns the
+  // attachment URLs no other record still uses, for the caller to delete
+  // from storage.
+  async removeWithAttachments(jobApplicationId: string): Promise<string[]> {
+    return this.repository.manager.transaction(async (manager) => {
+      const attachments = await manager.find(JobAttachmentEntity, {
+        where: { jobApplicationId },
+      });
+
+      await manager.softDelete(JobAttachmentEntity, { jobApplicationId });
+      await manager.softDelete(JobApplicationEntity, { jobApplicationId });
+
+      return this.withoutSharedFiles(
+        manager,
+        attachments.map((attachment) => attachment.attachmentUrl),
+      );
+    });
   }
 
   async runReplaceDuplicates(
@@ -888,10 +969,7 @@ export class JobApplicationRepository {
     manager: EntityManager,
     input: JobApplicationConflictInput,
   ): Promise<string[]> {
-    if (
-      (input.email == null || input.email === '') &&
-      (input.primaryMobile == null || input.primaryMobile === '')
-    ) {
+    if (!hasValue(input.email) && !hasValue(input.primaryMobile)) {
       return [];
     }
 
@@ -904,13 +982,13 @@ export class JobApplicationRepository {
       })
       .andWhere(
         new Brackets((qb) => {
-          if (input.email != null && input.email !== '') {
+          if (hasValue(input.email)) {
             qb.orWhere('jobApplication.email = :email', {
               email: input.email,
             });
           }
 
-          if (input.primaryMobile != null && input.primaryMobile !== '') {
+          if (hasValue(input.primaryMobile)) {
             qb.orWhere('jobApplication.primaryMobile = :primaryMobile', {
               primaryMobile: input.primaryMobile,
             });

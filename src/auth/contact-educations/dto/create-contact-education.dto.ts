@@ -30,6 +30,7 @@ export class CreateContactEducationDto {
   @UuidField({
     description: 'school type, its name is stored as the type of school',
     optional: true,
+    nullable: true,
   })
   typeOfSchoolId?: string | null;
 
@@ -37,6 +38,7 @@ export class CreateContactEducationDto {
     description: 'degree',
     example: 'Bachelor of Science',
     optional: true,
+    nullable: true,
   })
   degree?: string | null;
 
@@ -44,6 +46,7 @@ export class CreateContactEducationDto {
     description: 'grade point average',
     example: '3.75',
     optional: true,
+    nullable: true,
   })
   @Matches(/^\d{1,2}(\.\d{1,2})?$/, {
     message: 'gpa must be a number with up to 2 decimal places',
@@ -54,6 +57,7 @@ export class CreateContactEducationDto {
     description: 'address of the school',
     example: 'New York, USA',
     optional: true,
+    nullable: true,
   })
   address?: string | null;
 
@@ -61,6 +65,7 @@ export class CreateContactEducationDto {
     description: 'state of the school',
     example: 'New York',
     optional: true,
+    nullable: true,
   })
   state?: string | null;
 
@@ -68,6 +73,7 @@ export class CreateContactEducationDto {
     description: 'graduation date',
     example: '2020-05-30',
     optional: true,
+    nullable: true,
   })
   graduationDate?: string | null;
 
@@ -75,6 +81,7 @@ export class CreateContactEducationDto {
     description: 'whether the contact is currently pursuing this education',
     example: false,
     optional: true,
+    nullable: true,
   })
   isCurrentlyPersuing?: boolean | null;
 }
