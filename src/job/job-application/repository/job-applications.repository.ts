@@ -375,14 +375,41 @@ export class JobApplicationRepository {
           'jobApplication.willingToRelocate',
           'jobApplication.willingToRelocate',
         ),
-        countBy<string>(
-          'location',
-          `MIN(${APPLICANT_LOCATION})`,
-          `LOWER(${APPLICANT_LOCATION})`,
-        ),
+        this.countLocationOptions(owner, { ...dto, location: undefined }),
       ]);
 
     return { stage, isAuthorizedToWork, willingToRelocate, location };
+  }
+
+  // Location option counts. The options are the labels of
+  // findApplicantLocations (most specific location, ignoring case); each is
+  // counted with the list's own predicate (city, state or country equal), so
+  // an applicant in Austin, Texas counts for both Austin and Texas, once each.
+  private countLocationOptions(
+    owner: EmployerJobOwner,
+    dto: FindApplicantFilterCountsDto,
+  ): Promise<ApplicantFilterCountRow<string>[]> {
+    const options = this.createApplicantsQuery(owner, dto)
+      .select(`MIN(${APPLICANT_LOCATION})`, 'optionLabel')
+      .addSelect(`LOWER(${APPLICANT_LOCATION})`, 'optionKey')
+      .andWhere(`${APPLICANT_LOCATION} IS NOT NULL`)
+      .groupBy(`LOWER(${APPLICANT_LOCATION})`);
+    const matchesOption = `"locationOption"."optionKey" IN (${[
+      'city',
+      'state',
+      'country',
+    ]
+      .map((column) => `LOWER(${trimmedLocation(`jobApplication.${column}`)})`)
+      .join(', ')})`;
+
+    return this.createApplicantsQuery(owner, dto)
+      .innerJoin(() => options, 'locationOption', matchesOption)
+      .select('"locationOption"."optionLabel"', 'value')
+      .addSelect('COUNT(DISTINCT jobApplication.jobApplicationId)', 'count')
+      .groupBy('"locationOption"."optionKey"')
+      .addGroupBy('"locationOption"."optionLabel"')
+      .orderBy('"locationOption"."optionKey"', 'ASC')
+      .getRawMany<ApplicantFilterCountRow<string>>();
   }
 
   // Allowlisted sort columns (property names); client input never reaches
