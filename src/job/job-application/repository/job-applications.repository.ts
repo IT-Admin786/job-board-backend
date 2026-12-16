@@ -402,14 +402,19 @@ export class JobApplicationRepository {
       .map((column) => `LOWER(${trimmedLocation(`jobApplication.${column}`)})`)
       .join(', ')})`;
 
-    return this.createApplicantsQuery(owner, dto)
-      .innerJoin(() => options, 'locationOption', matchesOption)
-      .select('"locationOption"."optionLabel"', 'value')
-      .addSelect('COUNT(DISTINCT jobApplication.jobApplicationId)', 'count')
-      .groupBy('"locationOption"."optionKey"')
-      .addGroupBy('"locationOption"."optionLabel"')
-      .orderBy('"locationOption"."optionKey"', 'ASC')
-      .getRawMany<ApplicantFilterCountRow<string>>();
+    return (
+      this.createApplicantsQuery(owner, dto)
+        // A string in parentheses is joined as a subquery; its parameters are
+        // the outer query's own (same filters), set again to be explicit.
+        .innerJoin(`(${options.getQuery()})`, 'locationOption', matchesOption)
+        .setParameters(options.getParameters())
+        .select('"locationOption"."optionLabel"', 'value')
+        .addSelect('COUNT(DISTINCT jobApplication.jobApplicationId)', 'count')
+        .groupBy('"locationOption"."optionKey"')
+        .addGroupBy('"locationOption"."optionLabel"')
+        .orderBy('"locationOption"."optionKey"', 'ASC')
+        .getRawMany<ApplicantFilterCountRow<string>>()
+    );
   }
 
   // Allowlisted sort columns (property names); client input never reaches
