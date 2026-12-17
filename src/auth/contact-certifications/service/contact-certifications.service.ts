@@ -114,7 +114,11 @@ export class ContactCertificationsService {
     certification: ContactCertificationEntity,
     dto: UpdateContactCertificationDto,
   ) {
-    const doesNotExpire = dto.doesNotExpire ?? certification.doesNotExpire;
+    // An explicit null is kept, so validation and the saved row agree.
+    const doesNotExpire =
+      dto.doesNotExpire !== undefined
+        ? dto.doesNotExpire
+        : certification.doesNotExpire;
     const expirationDate =
       doesNotExpire === true
         ? null

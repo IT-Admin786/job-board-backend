@@ -6,4 +6,7 @@ import { CreateContactEducationDto } from './create-contact-education.dto';
 // updatable.
 export class UpdateContactEducationDto extends PartialType(
   OmitType(CreateContactEducationDto, ['contactId'] as const),
+  // An omitted field is kept; an explicit null is validated, so it is
+  // rejected unless the field itself allows null.
+  { skipNullProperties: false },
 ) {}
