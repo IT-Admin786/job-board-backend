@@ -404,8 +404,9 @@ describe('JobApplicationRepository', () => {
           ]);
         queryBuilder.getRawOne = jest.fn().mockResolvedValue({
           any: '9',
-          last_24_hours: '1',
+          last_3_days: '1',
           last_7_days: '3',
+          last_14_days: '0',
           last_30_days: '6',
         });
         builders.push(queryBuilder);
@@ -496,8 +497,9 @@ describe('JobApplicationRepository', () => {
         location: [{ value: 'facet-3', count: '1' }],
         applicationDate: [
           { value: ApplicationDateFilterEnum.ANY, count: '9' },
-          { value: ApplicationDateFilterEnum.LAST_24_HOURS, count: '1' },
+          { value: ApplicationDateFilterEnum.LAST_3_DAYS, count: '1' },
           { value: ApplicationDateFilterEnum.LAST_7_DAYS, count: '3' },
+          { value: ApplicationDateFilterEnum.LAST_14_DAYS, count: '0' },
           { value: ApplicationDateFilterEnum.LAST_30_DAYS, count: '6' },
         ],
       });
@@ -699,8 +701,9 @@ describe('JobApplicationRepository', () => {
     );
 
     it.each([
-      [ApplicationDateFilterEnum.LAST_24_HOURS, '24 hours'],
+      [ApplicationDateFilterEnum.LAST_3_DAYS, '3 days'],
       [ApplicationDateFilterEnum.LAST_7_DAYS, '7 days'],
+      [ApplicationDateFilterEnum.LAST_14_DAYS, '14 days'],
       [ApplicationDateFilterEnum.LAST_30_DAYS, '30 days'],
     ])(
       'filters applicationDate %s to the last %s',

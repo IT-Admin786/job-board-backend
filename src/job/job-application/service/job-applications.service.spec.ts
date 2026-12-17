@@ -1510,8 +1510,9 @@ describe('JobApplicationsService', () => {
         location: [{ value: 'Austin', count: 3 }],
         applicationDate: [
           { value: ApplicationDateFilterEnum.ANY, count: 12 },
-          { value: ApplicationDateFilterEnum.LAST_24_HOURS, count: 0 },
+          { value: ApplicationDateFilterEnum.LAST_3_DAYS, count: 0 },
           { value: ApplicationDateFilterEnum.LAST_7_DAYS, count: 4 },
+          { value: ApplicationDateFilterEnum.LAST_14_DAYS, count: 0 },
           { value: ApplicationDateFilterEnum.LAST_30_DAYS, count: 0 },
         ],
       });

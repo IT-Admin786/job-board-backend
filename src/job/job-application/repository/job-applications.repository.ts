@@ -68,8 +68,9 @@ const trimmedLocation = (column: string) =>
 const APPLICATION_DATE_SINCE: Record<ApplicationDateFilterEnum, string | null> =
   {
     [ApplicationDateFilterEnum.ANY]: null,
-    [ApplicationDateFilterEnum.LAST_24_HOURS]: "NOW() - INTERVAL '24 hours'",
+    [ApplicationDateFilterEnum.LAST_3_DAYS]: "NOW() - INTERVAL '3 days'",
     [ApplicationDateFilterEnum.LAST_7_DAYS]: "NOW() - INTERVAL '7 days'",
+    [ApplicationDateFilterEnum.LAST_14_DAYS]: "NOW() - INTERVAL '14 days'",
     [ApplicationDateFilterEnum.LAST_30_DAYS]: "NOW() - INTERVAL '30 days'",
   };
 

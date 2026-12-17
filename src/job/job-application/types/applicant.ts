@@ -11,8 +11,9 @@ export enum ApplicantSortByEnum {
 // filter.
 export enum ApplicationDateFilterEnum {
   ANY = 'any',
-  LAST_24_HOURS = 'last_24_hours',
+  LAST_3_DAYS = 'last_3_days',
   LAST_7_DAYS = 'last_7_days',
+  LAST_14_DAYS = 'last_14_days',
   LAST_30_DAYS = 'last_30_days',
 }
 

@@ -73,7 +73,7 @@ export class ApplicantFilterCountsResponseDto {
   @ApiProperty({
     type: [ApplicantApplicationDateCountResponseDto],
     description:
-      'any, last_24_hours, last_7_days, last_30_days in that order, zeros included; pass a value as applicationDate on the applicants list',
+      'any, last_3_days, last_7_days, last_14_days, last_30_days in that order; an option with no applicants has count 0; pass a value as applicationDate on the applicants list',
   })
   applicationDate: ApplicantApplicationDateCountResponseDto[];
 }
