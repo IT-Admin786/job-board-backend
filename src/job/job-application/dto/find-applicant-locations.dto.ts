@@ -1,7 +1,6 @@
-import { PickType } from '@nestjs/swagger';
+import { UuidField } from '@/shared/decorators';
 
-import { FindApplicantsDto } from './find-applicants.dto';
-
-export class FindApplicantLocationsDto extends PickType(FindApplicantsDto, [
-  'jobId',
-] as const) {}
+export class FindApplicantLocationsDto {
+  @UuidField({ description: 'job id' })
+  jobId: string;
+}

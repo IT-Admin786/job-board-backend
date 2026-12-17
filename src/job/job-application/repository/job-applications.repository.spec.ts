@@ -281,16 +281,23 @@ describe('JobApplicationRepository', () => {
       schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
       managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
     };
+    const locations = [
+      { country: 'USA', count: '2' },
+      { country: 'UK', count: '1' },
+    ];
 
-    const mockQueryBuilder = (rows: { location: string }[] = []) => {
+    const mockQueryBuilder = (rows: typeof locations = []) => {
       const queryBuilder: Record<string, jest.Mock> = {};
       for (const method of [
         'select',
+        'addSelect',
         'innerJoin',
         'where',
         'andWhere',
         'groupBy',
+        'addGroupBy',
         'orderBy',
+        'addOrderBy',
       ]) {
         queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
       }
@@ -301,12 +308,12 @@ describe('JobApplicationRepository', () => {
       return queryBuilder;
     };
 
-    it('returns the distinct locations as strings', async () => {
-      mockQueryBuilder([{ location: 'Austin' }, { location: 'London' }]);
+    it('returns each country with its applicant count', async () => {
+      mockQueryBuilder(locations);
 
       await expect(
         repository.findApplicantLocations(owner, { jobId: 'job-1' }),
-      ).resolves.toEqual(['Austin', 'London']);
+      ).resolves.toEqual(locations);
     });
 
     it("scopes to the employer's job and excludes drafts", async () => {
@@ -328,22 +335,183 @@ describe('JobApplicationRepository', () => {
       );
     });
 
-    it('drops empty locations and de-duplicates ignoring case in SQL', async () => {
+    it('counts applicants per country, ignoring case and empty countries', async () => {
       const queryBuilder = mockQueryBuilder();
 
-      await repository.findApplicantLocations(owner, {});
+      await repository.findApplicantLocations(owner, { jobId: 'job-1' });
 
-      const [[selectSql]] = queryBuilder.select.mock.calls as [string][];
-      expect(selectSql).toMatch(/^MIN\(COALESCE\(NULLIF\(REGEXP_REPLACE/);
+      expect(queryBuilder.select).toHaveBeenCalledWith(
+        expect.stringMatching(
+          /^MIN\(NULLIF\(REGEXP_REPLACE\(jobApplication\.country,/,
+        ),
+        'country',
+      );
+      expect(queryBuilder.addSelect).toHaveBeenCalledWith('COUNT(*)', 'count');
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-        expect.stringMatching(/IS NOT NULL$/),
+        expect.stringMatching(/jobApplication\.country.*IS NOT NULL$/),
       );
       expect(queryBuilder.groupBy).toHaveBeenCalledWith(
-        expect.stringMatching(/^LOWER\(/),
+        expect.stringMatching(
+          /^LOWER\(NULLIF\(REGEXP_REPLACE\(jobApplication\.country,/,
+        ),
       );
-      expect(queryBuilder.andWhere).not.toHaveBeenCalledWith(
-        'jobApplication.jobId = :jobId',
-        expect.anything(),
+    });
+  });
+
+  describe('countApplicantFilterOptions', () => {
+    const owner: EmployerJobOwner = {
+      schoolId: '40d625c5-3af1-46ee-8ab9-4414825fb7c6',
+      managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
+    };
+
+    // One recording builder per facet query, in call order.
+    const mockQueryBuilders = () => {
+      const builders: Record<string, jest.Mock>[] = [];
+      jest.spyOn(ormRepository, 'createQueryBuilder').mockImplementation(() => {
+        const queryBuilder: Record<string, jest.Mock> = {};
+        for (const method of [
+          'select',
+          'addSelect',
+          'innerJoin',
+          'where',
+          'andWhere',
+          'groupBy',
+          'addGroupBy',
+          'orderBy',
+          'setParameters',
+        ]) {
+          queryBuilder[method] = jest.fn().mockReturnValue(queryBuilder);
+        }
+        const index = builders.length;
+        queryBuilder.getQuery = jest.fn().mockReturnValue(`SELECT ${index}`);
+        queryBuilder.getParameters = jest
+          .fn()
+          .mockReturnValue({ query: index });
+        queryBuilder.getRawMany = jest
+          .fn()
+          .mockResolvedValue([
+            { value: `facet-${builders.length}`, count: '1' },
+          ]);
+        builders.push(queryBuilder);
+        return queryBuilder as never;
+      });
+      return builders;
+    };
+
+    const filters = {
+      jobId: 'job-1',
+      stage: JobApplicationStatusEnum.HIRED,
+      isAuthorizedToWork: true,
+      willingToRelocate: false,
+      location: 'Austin',
+    };
+    // Each filter's condition and bound value in createApplicantsQuery.
+    const conditions: [keyof typeof filters, string, unknown][] = [
+      ['jobId', 'jobApplication.jobId = :jobId', { jobId: 'job-1' }],
+      [
+        'stage',
+        'jobApplication.status = :stage',
+        { stage: JobApplicationStatusEnum.HIRED },
+      ],
+      [
+        'isAuthorizedToWork',
+        'jobApplication.isAuthorizedToWork = :isAuthorizedToWork',
+        { isAuthorizedToWork: true },
+      ],
+      [
+        'willingToRelocate',
+        'jobApplication.willingToRelocate = :willingToRelocate',
+        { willingToRelocate: false },
+      ],
+    ];
+    const hasLocationFilter = (queryBuilder: Record<string, jest.Mock>) =>
+      queryBuilder.andWhere.mock.calls.some(
+        ([condition]: unknown[]) => condition instanceof Brackets,
+      );
+
+    // Builders in call order: stage, isAuthorizedToWork, willingToRelocate,
+    // then the location options subquery and the location count.
+    it.each([
+      ['stage', 0],
+      ['isAuthorizedToWork', 1],
+      ['willingToRelocate', 2],
+      ['location', 3],
+      ['location', 4],
+    ] as const)(
+      'counts %s (query %i) with every filter except its own',
+      async (facet, index) => {
+        const queryBuilder = mockQueryBuilders();
+
+        await repository.countApplicantFilterOptions(owner, filters);
+
+        const builder = queryBuilder[index];
+        for (const [filter, sql, parameters] of conditions) {
+          if (filter === facet) {
+            expect(builder.andWhere).not.toHaveBeenCalledWith(
+              sql,
+              expect.anything(),
+            );
+          } else {
+            expect(builder.andWhere).toHaveBeenCalledWith(sql, parameters);
+          }
+        }
+        expect(hasLocationFilter(builder)).toBe(facet !== 'location');
+      },
+    );
+
+    it('returns the rows of each facet query', async () => {
+      mockQueryBuilders();
+
+      await expect(
+        repository.countApplicantFilterOptions(owner, filters),
+      ).resolves.toEqual({
+        stage: [{ value: 'facet-0', count: '1' }],
+        isAuthorizedToWork: [{ value: 'facet-1', count: '1' }],
+        willingToRelocate: [{ value: 'facet-2', count: '1' }],
+        location: [{ value: 'facet-4', count: '1' }],
+      });
+    });
+
+    it('groups stage, yes/no and location options by value', async () => {
+      const builders = mockQueryBuilders();
+
+      await repository.countApplicantFilterOptions(owner, {});
+
+      expect(builders[0].groupBy).toHaveBeenCalledWith('jobApplication.status');
+      expect(builders[0].addSelect).toHaveBeenCalledWith('COUNT(*)', 'count');
+      // Options are findApplicantLocations' labels, de-duplicated ignoring case.
+      expect(builders[3].select).toHaveBeenCalledWith(
+        expect.stringMatching(/^MIN\(COALESCE\(/),
+        'optionLabel',
+      );
+      expect(builders[3].groupBy).toHaveBeenCalledWith(
+        expect.stringMatching(/^LOWER\(COALESCE\(/),
+      );
+    });
+
+    it("counts a location with the list's city, state or country match, once per applicant", async () => {
+      const builders = mockQueryBuilders();
+
+      await repository.countApplicantFilterOptions(owner, {});
+
+      // Buffalo, New York counts for both Buffalo and New York: the option
+      // matches any of the three columns, as the list filter does.
+      const [subQuery, alias, on] = builders[4].innerJoin.mock.calls.find(
+        ([target]: unknown[]) => target === '(SELECT 3)',
+      ) as [string, string, string];
+      expect(subQuery).toBe('(SELECT 3)');
+      expect(builders[4].setParameters).toHaveBeenCalledWith({ query: 3 });
+      expect(alias).toBe('locationOption');
+      ['city', 'state', 'country'].forEach((column) =>
+        expect(on).toContain(`LOWER(REGEXP_REPLACE(jobApplication.${column},`),
+      );
+      expect(on).toMatch(/^"locationOption"\."optionKey" IN \(/);
+      expect(builders[4].addSelect).toHaveBeenCalledWith(
+        'COUNT(DISTINCT jobApplication.jobApplicationId)',
+        'count',
+      );
+      expect(builders[4].groupBy).toHaveBeenCalledWith(
+        '"locationOption"."optionKey"',
       );
     });
   });

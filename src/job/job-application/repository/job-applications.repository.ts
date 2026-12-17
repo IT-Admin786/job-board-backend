@@ -16,6 +16,7 @@ import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-questi
 import {
   CreateJobApplicationDto,
   FindApplicantDocumentsDto,
+  FindApplicantFilterCountsDto,
   FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
@@ -26,6 +27,9 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
+  ApplicantFilterCountRow,
+  ApplicantFilterCountRows,
+  ApplicantLocationRow,
   ApplicantNavigation,
   ApplicantNavigationRow,
   ApplicantSortByEnum,
@@ -57,6 +61,11 @@ const JS_WHITESPACE =
   '[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]';
 const trimmedLocation = (column: string) =>
   `REGEXP_REPLACE(${column}, '^${JS_WHITESPACE}+|${JS_WHITESPACE}+$', '', 'g')`;
+
+// An applicant's most specific location: city, else state, else country.
+const APPLICANT_LOCATION = `COALESCE(${['city', 'state', 'country']
+  .map((column) => `NULLIF(${trimmedLocation(`jobApplication.${column}`)}, '')`)
+  .join(', ')})`;
 
 @Injectable()
 export class JobApplicationRepository {
@@ -317,22 +326,96 @@ export class JobApplicationRepository {
   async findApplicantLocations(
     owner: EmployerJobOwner,
     dto: FindApplicantLocationsDto,
-  ): Promise<string[]> {
-    const location = `COALESCE(${['city', 'state', 'country']
-      .map(
-        (column) =>
-          `NULLIF(${trimmedLocation(`jobApplication.${column}`)}, '')`,
-      )
+  ): Promise<ApplicantLocationRow[]> {
+    const country = `NULLIF(${trimmedLocation('jobApplication.country')}, '')`;
+
+    // One row per country, ignoring case, with its number of applicants.
+    return this.createApplicantsQuery(owner, { jobId: dto.jobId })
+      .select(`MIN(${country})`, 'country')
+      .addSelect('COUNT(*)', 'count')
+      .andWhere(`${country} IS NOT NULL`)
+      .groupBy(`LOWER(${country})`)
+      .orderBy(`LOWER(${country})`, 'ASC')
+      .getRawMany<ApplicantLocationRow>();
+  }
+
+  // Applicant counts per filter option. Each facet applies every other
+  // filter but its own, so an option's count is what the list shows once it
+  // is selected. Rows with no value are left out; count is a bigint string.
+  async countApplicantFilterOptions(
+    owner: EmployerJobOwner,
+    dto: FindApplicantFilterCountsDto,
+  ): Promise<ApplicantFilterCountRows> {
+    const countBy = <T>(
+      exclude: keyof FindApplicantFilterCountsDto,
+      value: string,
+      group: string,
+    ) =>
+      this.createApplicantsQuery(owner, { ...dto, [exclude]: undefined })
+        .select(value, 'value')
+        .addSelect('COUNT(*)', 'count')
+        .andWhere(`${group} IS NOT NULL`)
+        .groupBy(group)
+        .orderBy(group, 'ASC')
+        .getRawMany<ApplicantFilterCountRow<T>>();
+
+    const [stage, isAuthorizedToWork, willingToRelocate, location] =
+      await Promise.all([
+        countBy<JobApplicationStatusEnum>(
+          'stage',
+          'jobApplication.status',
+          'jobApplication.status',
+        ),
+        countBy<boolean>(
+          'isAuthorizedToWork',
+          'jobApplication.isAuthorizedToWork',
+          'jobApplication.isAuthorizedToWork',
+        ),
+        countBy<boolean>(
+          'willingToRelocate',
+          'jobApplication.willingToRelocate',
+          'jobApplication.willingToRelocate',
+        ),
+        this.countLocationOptions(owner, { ...dto, location: undefined }),
+      ]);
+
+    return { stage, isAuthorizedToWork, willingToRelocate, location };
+  }
+
+  // Location option counts. The options are the labels of
+  // findApplicantLocations (most specific location, ignoring case); each is
+  // counted with the list's own predicate (city, state or country equal), so
+  // an applicant in Austin, Texas counts for both Austin and Texas, once each.
+  private countLocationOptions(
+    owner: EmployerJobOwner,
+    dto: FindApplicantFilterCountsDto,
+  ): Promise<ApplicantFilterCountRow<string>[]> {
+    const options = this.createApplicantsQuery(owner, dto)
+      .select(`MIN(${APPLICANT_LOCATION})`, 'optionLabel')
+      .addSelect(`LOWER(${APPLICANT_LOCATION})`, 'optionKey')
+      .andWhere(`${APPLICANT_LOCATION} IS NOT NULL`)
+      .groupBy(`LOWER(${APPLICANT_LOCATION})`);
+    const matchesOption = `"locationOption"."optionKey" IN (${[
+      'city',
+      'state',
+      'country',
+    ]
+      .map((column) => `LOWER(${trimmedLocation(`jobApplication.${column}`)})`)
       .join(', ')})`;
 
-    const rows = await this.createApplicantsQuery(owner, { jobId: dto.jobId })
-      .select(`MIN(${location})`, 'location')
-      .andWhere(`${location} IS NOT NULL`)
-      .groupBy(`LOWER(${location})`)
-      .orderBy(`LOWER(${location})`, 'ASC')
-      .getRawMany<{ location: string }>();
-
-    return rows.map((row) => row.location);
+    return (
+      this.createApplicantsQuery(owner, dto)
+        // A string in parentheses is joined as a subquery; its parameters are
+        // the outer query's own (same filters), set again to be explicit.
+        .innerJoin(`(${options.getQuery()})`, 'locationOption', matchesOption)
+        .setParameters(options.getParameters())
+        .select('"locationOption"."optionLabel"', 'value')
+        .addSelect('COUNT(DISTINCT jobApplication.jobApplicationId)', 'count')
+        .groupBy('"locationOption"."optionKey"')
+        .addGroupBy('"locationOption"."optionLabel"')
+        .orderBy('"locationOption"."optionKey"', 'ASC')
+        .getRawMany<ApplicantFilterCountRow<string>>()
+    );
   }
 
   // Allowlisted sort columns (property names); client input never reaches

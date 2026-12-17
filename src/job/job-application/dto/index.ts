@@ -23,3 +23,6 @@ export * from './response-public-application.dto';
 export * from './find-applicant-navigation.dto';
 export * from './response-applicant-navigation.dto';
 export * from './find-applicant-locations.dto';
+export * from './find-applicant-filter-counts.dto';
+export * from './response-applicant-filter-counts.dto';
+export * from './response-applicant-location.dto';

@@ -169,19 +169,49 @@ describe('JobApplicationsEmployerController', () => {
     expect(findSpy).toHaveBeenCalledWith(employer, dto);
   });
 
+  it('returns applicant filter counts for the logged in employer', async () => {
+    const employer = { schoolId: 'school-1' } as ContactEntity;
+    const dto = { willingToRelocate: true };
+    const data = {
+      stage: [],
+      isAuthorizedToWork: [],
+      willingToRelocate: [
+        { value: true, count: 10 },
+        { value: false, count: 5 },
+      ],
+      location: [],
+    };
+    const countSpy = jest
+      .spyOn(jobApplicationsService, 'countApplicantFilterOptions')
+      .mockResolvedValue(data);
+
+    await expect(
+      controller.countApplicantFilterOptions(employer, dto),
+    ).resolves.toEqual({
+      success: true,
+      message: 'Applicant filter counts fetched successfully',
+      data,
+    });
+    expect(countSpy).toHaveBeenCalledWith(employer, dto);
+  });
+
   it('returns applicant locations for the logged in employer', async () => {
     const employer = { schoolId: 'school-1' } as ContactEntity;
     const dto = { jobId: '2c115733-0117-4a56-a9ad-79854f41e8b5' };
+    const locations = [
+      { country: 'USA', count: 2 },
+      { country: 'UK', count: 1 },
+    ];
     const findSpy = jest
       .spyOn(jobApplicationsService, 'findApplicantLocations')
-      .mockResolvedValue(['Austin', 'Dallas', 'London']);
+      .mockResolvedValue(locations);
 
     await expect(
       controller.findApplicantLocations(employer, dto),
     ).resolves.toEqual({
       success: true,
       message: 'Applicant locations fetched successfully',
-      data: ['Austin', 'Dallas', 'London'],
+      data: locations,
     });
     expect(findSpy).toHaveBeenCalledWith(employer, dto);
   });

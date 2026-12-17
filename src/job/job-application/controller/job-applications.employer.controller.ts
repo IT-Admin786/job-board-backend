@@ -9,10 +9,13 @@ import {
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
 import {
   ApplicantDetailsResponseDto,
+  ApplicantFilterCountsResponseDto,
+  ApplicantLocationResponseDto,
   ApplicantResponseDto,
   ApplicantScreeningAnswersResponseDto,
   ApplicantWithDocumentsResponseDto,
   FindApplicantDocumentsDto,
+  FindApplicantFilterCountsDto,
   FindApplicantLocationsDto,
   FindApplicantNavigationDto,
   FindApplicantsDto,
@@ -25,7 +28,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationsService } from '@/job/job-application/service';
 import {
   ApiPaginationResponse,
-  ApiSuccessPrimitiveArrayResponse,
+  ApiSuccessArrayResponse,
   ApiSuccessResponse,
   UuidParam,
 } from '@/shared/decorators';
@@ -122,22 +125,45 @@ export class JobApplicationsEmployerController {
     };
   }
 
+  // Declared before ':jobApplicationId' so 'filter-counts' isn't captured as an id.
+  @Get('filter-counts')
+  @ApiOperation({
+    summary: 'Applicant counts per filter option for the logged in employer',
+    description:
+      'Accepts the applicants list filters. Each list (stage, isAuthorizedToWork, willingToRelocate, location) counts with every filter applied except its own, so an option\'s count is the number of applicants the list shows once it is selected, e.g. "Yes (10) / No (5)". Drafts are excluded.',
+  })
+  @ApiSuccessResponse(
+    ApplicantFilterCountsResponseDto,
+    'Applicant filter counts fetched successfully',
+  )
+  async countApplicantFilterOptions(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Query() dto: FindApplicantFilterCountsDto,
+  ): Promise<ApiResponseDto<ApplicantFilterCountsResponseDto>> {
+    const data = await this.jobApplicationsService.countApplicantFilterOptions(
+      currentEmployer,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Applicant filter counts fetched successfully',
+      data,
+    };
+  }
+
   // Declared before ':jobApplicationId' so 'locations' isn't captured as an id.
   @Get('locations')
   @ApiOperation({
     summary: "Location filter options for the logged in employer's applicants",
     description:
-      "Distinct locations of the applicants to the employer's jobs (or to jobId), drafts excluded: each applicant's city, else state, else country. De-duplicated ignoring case and sorted alphabetically; applicants without a location are left out. Pass a value as the location filter of the applicants list and applicant details.",
+      "Countries of the applicants to the employer's job (jobId), drafts excluded, with the number of applicants from each. De-duplicated ignoring case and sorted alphabetically; applicants without a country are left out. Pass a country as the location filter of the applicants list and applicant details.",
   })
-  @ApiSuccessPrimitiveArrayResponse(
-    'string',
-    'Applicant locations fetched successfully',
-    ['Austin', 'Dallas', 'London'],
-  )
+  @ApiSuccessArrayResponse(ApplicantLocationResponseDto)
   async findApplicantLocations(
     @CurrentContact() currentEmployer: ContactEntity,
     @Query() dto: FindApplicantLocationsDto,
-  ): Promise<ApiResponseDto<string[]>> {
+  ): Promise<ApiResponseDto<ApplicantLocationResponseDto[]>> {
     const data = await this.jobApplicationsService.findApplicantLocations(
       currentEmployer,
       dto,
