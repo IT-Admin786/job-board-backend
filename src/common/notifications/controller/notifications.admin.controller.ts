@@ -7,7 +7,7 @@ import {
   Sse,
   type MessageEvent,
 } from '@nestjs/common';
-import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Observable } from 'rxjs';
 
 import { StaffEntity } from '@/auth/staffs/entity';
@@ -20,6 +20,7 @@ import { NotificationsService } from '@/common/notifications/service';
 import { NotificationOwner } from '@/common/notifications/types';
 import {
   ApiPaginationResponse,
+  ApiSseResponse,
   ApiSuccessResponse,
   ApiSuccessResponseNoData,
   UuidParam,
@@ -59,7 +60,8 @@ export class NotificationsAdminController {
 
   // Server-Sent Events, for EventSource(url, { withCredentials: true }).
   // Events: notification.created (the notification), notification.unread_count
-  // ({ count }, also sent first) and ping. The server ends the stream every
+  // ({ count, version }, also sent first; keep the highest version) and
+  // ping. The server ends the stream every
   // few minutes and the browser reconnects on its own; a reconnect refused
   // with 401 means the access token must be refreshed and the stream opened
   // again.
@@ -68,7 +70,9 @@ export class NotificationsAdminController {
     summary:
       'Stream my new notifications and unread count live (Server-Sent Events)',
   })
-  @ApiProduces('text/event-stream')
+  @ApiSseResponse(
+    'Event stream: notification.created, notification.unread_count, ping',
+  )
   stream(@CurrentStaff() user: StaffEntity): Observable<MessageEvent> {
     return this.notificationsService.openStream(this.owner(user));
   }

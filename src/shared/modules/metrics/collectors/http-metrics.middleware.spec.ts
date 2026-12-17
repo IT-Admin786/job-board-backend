@@ -177,4 +177,23 @@ describe('HttpMetricsMiddleware', () => {
       ),
     ).toBe(0);
   });
+
+  it('leaves a notification stream requested with a trailing slash and other casing out of the metrics', async () => {
+    const req = {
+      method: 'GET',
+      originalUrl: '/api/v1/Notifications/Stream/',
+      baseUrl: '',
+      route: { path: '/api/v1/notifications/stream' },
+    } as unknown as Request;
+    const res = new FakeResponse();
+
+    middleware.use(req, res as unknown as Response, next);
+    res.finish(200);
+
+    expect(
+      await requestCount(
+        'method="GET",route="/api/v1/notifications/stream",status_code="200"',
+      ),
+    ).toBe(0);
+  });
 });

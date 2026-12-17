@@ -10,8 +10,17 @@ import type {
 import {
   NOTIFICATION_STREAM_CHANNEL_PREFIX,
   NOTIFICATION_STREAM_PUBLISHER,
+  NOTIFICATION_STREAM_QUIT_TIMEOUT_MS,
+  NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
   NOTIFICATION_STREAM_SUBSCRIBER,
 } from '@/shared/constants';
+
+// The open streams of one owner on this process, and the first SUBSCRIBE of
+// their channel.
+type ChannelEntry = {
+  subject: Subject<NotificationStreamMessage>;
+  ready: Promise<void>;
+};
 
 // Fans notification events out to the owner's open streams, on every app
 // process, through Redis pub/sub. Each process subscribes to an owner's
@@ -20,10 +29,8 @@ import {
 @Injectable()
 export class NotificationStreamService implements OnModuleDestroy {
   // Redis channel -> the open streams of that owner on this process.
-  private readonly channels = new Map<
-    string,
-    Subject<NotificationStreamMessage>
-  >();
+  private readonly channels = new Map<string, ChannelEntry>();
+  private closing = false;
 
   constructor(
     @Inject(NOTIFICATION_STREAM_PUBLISHER)
@@ -64,22 +71,26 @@ export class NotificationStreamService implements OnModuleDestroy {
     const channel = this.channel(owner);
 
     return new Observable<NotificationStreamMessage>((subscriber) => {
-      let subject = this.channels.get(channel);
+      let entry = this.channels.get(channel);
 
-      if (subject === undefined) {
-        subject = new Subject<NotificationStreamMessage>();
-        this.channels.set(channel, subject);
-        void this.redisCommand('subscribe', channel);
+      if (entry === undefined) {
+        const created: ChannelEntry = {
+          subject: new Subject<NotificationStreamMessage>(),
+          ready: Promise.resolve(),
+        };
+        this.channels.set(channel, created);
+        created.ready = this.subscribeChannel(channel, created);
+        entry = created;
       }
 
-      const subscription = subject.subscribe(subscriber);
-      const shared = subject;
+      const subscription = entry.subject.subscribe(subscriber);
+      const shared = entry;
 
       return () => {
         subscription.unsubscribe();
 
         // The owner's last stream on this process closed.
-        if (!shared.observed && this.channels.get(channel) === shared) {
+        if (!shared.subject.observed && this.channels.get(channel) === shared) {
           this.channels.delete(channel);
           void this.redisCommand('unsubscribe', channel);
         }
@@ -87,8 +98,20 @@ export class NotificationStreamService implements OnModuleDestroy {
     });
   }
 
+  // Settles once the first SUBSCRIBE of the owner's channel was answered
+  // (successfully or not - it is retried in the background), so a stream
+  // reads its initial state only once live events can reach it. Call after
+  // subscribing to stream(owner). Never rejects.
+  ready(owner: NotificationOwner): Promise<void> {
+    return this.channels.get(this.channel(owner))?.ready ?? Promise.resolve();
+  }
+
   async onModuleDestroy() {
-    await Promise.allSettled([this.publisher.quit(), this.subscriber.quit()]);
+    this.closing = true;
+    await Promise.all([
+      this.close(this.publisher),
+      this.close(this.subscriber),
+    ]);
   }
 
   // ====== Helper functions ======
@@ -100,14 +123,14 @@ export class NotificationStreamService implements OnModuleDestroy {
   }
 
   private dispatch(channel: string, raw: string) {
-    const subject = this.channels.get(channel);
+    const entry = this.channels.get(channel);
 
-    if (subject === undefined) {
+    if (entry === undefined) {
       return;
     }
 
     try {
-      subject.next(JSON.parse(raw) as NotificationStreamMessage);
+      entry.subject.next(JSON.parse(raw) as NotificationStreamMessage);
     } catch (error) {
       this.logger.warn({
         event: 'notification_stream_message_invalid',
@@ -116,19 +139,63 @@ export class NotificationStreamService implements OnModuleDestroy {
     }
   }
 
+  // A failed SUBSCRIBE is tried again while the entry still owns the
+  // channel, i.e. while the owner still has a stream open on this process.
+  // ioredis only re-subscribes channels whose SUBSCRIBE succeeded.
+  private async subscribeChannel(channel: string, entry: ChannelEntry) {
+    const subscribed = await this.redisCommand('subscribe', channel);
+
+    if (!subscribed) {
+      setTimeout(() => {
+        if (!this.closing && this.channels.get(channel) === entry) {
+          void this.subscribeChannel(channel, entry);
+        }
+      }, NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS).unref();
+    }
+  }
+
   // The subscriber queues commands while Redis is down and subscribes again
   // after a reconnect (ioredis autoResubscribe), so a failure here is rare.
   private async redisCommand(
     command: 'subscribe' | 'unsubscribe',
     channel: string,
-  ) {
+  ): Promise<boolean> {
     try {
       await this.subscriber[command](channel);
+      return true;
     } catch (error) {
       this.logger.warn({
         event: `notification_stream_${command}_failed`,
         reason: error instanceof Error ? error.message : String(error),
       });
+      return false;
+    }
+  }
+
+  // QUIT waits for Redis to answer; a Redis that doesn't is dropped after
+  // NOTIFICATION_STREAM_QUIT_TIMEOUT_MS so shutdown never hangs on it.
+  private async close(client: Redis) {
+    let timer: NodeJS.Timeout | undefined;
+    const timedOut = new Promise<false>((resolve) => {
+      timer = setTimeout(
+        () => resolve(false),
+        NOTIFICATION_STREAM_QUIT_TIMEOUT_MS,
+      );
+    });
+
+    try {
+      const quit = await Promise.race([
+        client.quit().then(() => true),
+        timedOut,
+      ]);
+
+      if (!quit) {
+        client.disconnect();
+      }
+    } catch {
+      client.disconnect();
+    } finally {
+      clearTimeout(timer);
     }
   }
 }

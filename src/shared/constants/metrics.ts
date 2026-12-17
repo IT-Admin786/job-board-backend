@@ -29,5 +29,6 @@ export const QUEUE_METRICS_READ_TIMEOUT_MS = 2000;
 
 // Long-lived requests (Server-Sent Events streams) left out of the HTTP
 // metrics: a stream open for minutes would read as a minutes-long request and
-// set off the latency alert. Matched against the end of the request path.
+// set off the latency alert. Matched against the end of the request path,
+// lowercase and without a trailing slash (Express routes ignore both).
 export const METRICS_EXCLUDED_PATH_SUFFIXES = ['/notifications/stream'];

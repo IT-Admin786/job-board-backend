@@ -39,3 +39,15 @@ export const NOTIFICATION_STREAM_MAX_LIFETIME_MS = 5 * 60_000;
 
 // How long the browser waits before reconnecting a closed stream.
 export const NOTIFICATION_STREAM_RETRY_MS = 2_000;
+
+// A publish that Redis doesn't answer within this fails (and is logged), so a
+// hung Redis never holds up marking a notification read.
+export const NOTIFICATION_STREAM_COMMAND_TIMEOUT_MS = 2_000;
+
+// A failed SUBSCRIBE is tried again this often while the owner still has a
+// stream open, so their tabs don't stay silent.
+export const NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS = 5_000;
+
+// Shutdown waits this long for a Redis connection to close cleanly before
+// dropping it.
+export const NOTIFICATION_STREAM_QUIT_TIMEOUT_MS = 2_000;

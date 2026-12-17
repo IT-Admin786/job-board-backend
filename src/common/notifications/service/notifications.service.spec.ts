@@ -6,7 +6,10 @@ import { Subject } from 'rxjs';
 
 import { NotificationEntity } from '@/common/notifications/entity';
 import { NotificationRepository } from '@/common/notifications/repository';
-import type { NotificationStreamMessage } from '@/common/notifications/types';
+import type {
+  NotificationStreamMessage,
+  NotificationUnreadCount,
+} from '@/common/notifications/types';
 import {
   NOTIFICATION_STREAM_HEARTBEAT_MS,
   NOTIFICATION_STREAM_MAX_LIFETIME_MS,
@@ -22,6 +25,8 @@ describe('NotificationsService', () => {
   let notificationStream: DeepMocked<NotificationStreamService>;
 
   const owner = { contactId: 'contact-1' };
+  // Database time of a count, in microseconds since the epoch.
+  const version = 1_781_000_000_000_001;
   const notificationId = '0f6b4d6e-2f4a-4c1e-9b7d-3a2c1e0f9d8b';
 
   const unreadNotification: NotificationEntity = {
@@ -71,7 +76,10 @@ describe('NotificationsService', () => {
 
     it("saves the notification and sends it with the new unread count to the owner's streams", async () => {
       notificationRepository.create.mockResolvedValue(unreadNotification);
-      notificationRepository.countUnread.mockResolvedValue(4);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 4,
+        version,
+      });
 
       const result = await service.create(input);
 
@@ -89,7 +97,7 @@ describe('NotificationsService', () => {
         { contactId: 'contact-1' },
         {
           event: NotificationStreamEventEnum.UNREAD_COUNT,
-          data: { count: 4 },
+          data: { count: 4, version },
         },
       );
     });
@@ -101,7 +109,10 @@ describe('NotificationsService', () => {
         staffId: 'staff-1',
       };
       notificationRepository.create.mockResolvedValue(staffNotification);
-      notificationRepository.countUnread.mockResolvedValue(1);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 1,
+        version,
+      });
 
       await service.create({ ...input, contactId: null, staffId: 'staff-1' });
 
@@ -117,7 +128,7 @@ describe('NotificationsService', () => {
 
     it('still returns the saved notification when the unread count cannot be read', async () => {
       notificationRepository.create.mockResolvedValue(unreadNotification);
-      notificationRepository.countUnread.mockRejectedValue(
+      notificationRepository.countUnreadVersioned.mockRejectedValue(
         new Error('database down'),
       );
 
@@ -179,13 +190,16 @@ describe('NotificationsService', () => {
         ...unreadNotification,
         readAt: new Date('2026-11-13T10:00:00.000Z'),
       });
-      notificationRepository.countUnread.mockResolvedValue(2);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 2,
+        version,
+      });
 
       await service.markAsRead(owner, notificationId);
 
       expect(notificationStream.publish).toHaveBeenCalledWith(owner, {
         event: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count: 2 },
+        data: { count: 2, version },
       });
     });
 
@@ -221,13 +235,16 @@ describe('NotificationsService', () => {
     });
 
     it("sends the new unread count to the owner's streams", async () => {
-      notificationRepository.countUnread.mockResolvedValue(0);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 0,
+        version,
+      });
 
       await service.markAllAsRead(owner);
 
       expect(notificationStream.publish).toHaveBeenCalledWith(owner, {
         event: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count: 0 },
+        data: { count: 0, version },
       });
     });
   });
@@ -245,13 +262,16 @@ describe('NotificationsService', () => {
 
     it('sends the new unread count after deleting an unread notification', async () => {
       notificationRepository.findById.mockResolvedValue(unreadNotification);
-      notificationRepository.countUnread.mockResolvedValue(3);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 3,
+        version,
+      });
 
       await service.delete(owner, notificationId);
 
       expect(notificationStream.publish).toHaveBeenCalledWith(owner, {
         event: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count: 3 },
+        data: { count: 3, version },
       });
     });
 
@@ -285,6 +305,7 @@ describe('NotificationsService', () => {
       jest.useFakeTimers();
       live = new Subject<NotificationStreamMessage>();
       notificationStream.stream.mockReturnValue(live);
+      notificationStream.ready.mockResolvedValue();
       events = [];
       completed = false;
     });
@@ -297,8 +318,11 @@ describe('NotificationsService', () => {
         },
       });
 
-    it('sends the unread count first, with the reconnect delay', async () => {
-      notificationRepository.countUnread.mockResolvedValue(5);
+    it('sends the unread count first, with its version and the reconnect delay', async () => {
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 5,
+        version,
+      });
 
       open();
       await jest.advanceTimersByTimeAsync(0);
@@ -307,51 +331,131 @@ describe('NotificationsService', () => {
       expect(events).toEqual([
         {
           type: NotificationStreamEventEnum.UNREAD_COUNT,
-          data: { count: 5 },
+          data: { count: 5, version },
           retry: NOTIFICATION_STREAM_RETRY_MS,
         },
       ]);
     });
 
+    it('reads the unread count only once Redis delivers live events', async () => {
+      let subscribed: () => void = () => undefined;
+      notificationStream.ready.mockReturnValue(
+        new Promise<void>((resolve) => {
+          subscribed = resolve;
+        }),
+      );
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 5,
+        version,
+      });
+
+      open();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(notificationStream.ready).toHaveBeenCalledWith(owner);
+      expect(
+        notificationRepository.countUnreadVersioned,
+      ).not.toHaveBeenCalled();
+
+      subscribed();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(notificationRepository.countUnreadVersioned).toHaveBeenCalledWith(
+        owner,
+      );
+    });
+
     it('forwards live events under their event name', async () => {
-      notificationRepository.countUnread.mockResolvedValue(0);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 0,
+        version,
+      });
 
       open();
       await jest.advanceTimersByTimeAsync(0);
       live.next({
         event: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count: 1 },
+        data: { count: 1, version: version + 1 },
       });
 
       expect(events[1]).toEqual({
         type: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count: 1 },
+        data: { count: 1, version: version + 1 },
       });
     });
 
-    it('still streams live events when the unread count cannot be read', async () => {
-      notificationRepository.countUnread.mockRejectedValue(
-        new Error('database down'),
+    it('holds a live count that arrives while the first count is read and sends it after', async () => {
+      let counted: (value: NotificationUnreadCount) => void = () => undefined;
+      notificationRepository.countUnreadVersioned.mockReturnValue(
+        new Promise<NotificationUnreadCount>((resolve) => {
+          counted = resolve;
+        }),
       );
 
       open();
       await jest.advanceTimersByTimeAsync(0);
       live.next({
         event: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count: 1 },
+        data: { count: 1, version: version + 1 },
+      });
+
+      expect(events).toEqual([]);
+
+      counted({ count: 0, version });
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(events).toEqual([
+        {
+          type: NotificationStreamEventEnum.UNREAD_COUNT,
+          data: { count: 0, version },
+          retry: NOTIFICATION_STREAM_RETRY_MS,
+        },
+        {
+          type: NotificationStreamEventEnum.UNREAD_COUNT,
+          data: { count: 1, version: version + 1 },
+        },
+      ]);
+    });
+
+    it('sends the held live events when the first count cannot be read', async () => {
+      let failCount: (error: Error) => void = () => undefined;
+      notificationRepository.countUnreadVersioned.mockReturnValue(
+        new Promise<NotificationUnreadCount>((_resolve, reject) => {
+          failCount = reject;
+        }),
+      );
+
+      open();
+      await jest.advanceTimersByTimeAsync(0);
+      live.next({
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 1, version },
+      });
+      failCount(new Error('database down'));
+      await jest.advanceTimersByTimeAsync(0);
+      live.next({
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 2, version: version + 1 },
       });
 
       expect(events).toEqual([
         {
           type: NotificationStreamEventEnum.UNREAD_COUNT,
-          data: { count: 1 },
+          data: { count: 1, version },
+        },
+        {
+          type: NotificationStreamEventEnum.UNREAD_COUNT,
+          data: { count: 2, version: version + 1 },
         },
       ]);
       expect(completed).toBe(false);
     });
 
     it('sends a ping on every heartbeat', async () => {
-      notificationRepository.countUnread.mockResolvedValue(0);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 0,
+        version,
+      });
 
       open();
       await jest.advanceTimersByTimeAsync(NOTIFICATION_STREAM_HEARTBEAT_MS);
@@ -363,7 +467,10 @@ describe('NotificationsService', () => {
     });
 
     it('ends after its maximum lifetime and stops listening', async () => {
-      notificationRepository.countUnread.mockResolvedValue(0);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 0,
+        version,
+      });
 
       open();
       await jest.advanceTimersByTimeAsync(NOTIFICATION_STREAM_MAX_LIFETIME_MS);

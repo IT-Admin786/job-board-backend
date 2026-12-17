@@ -20,5 +20,10 @@ export type NotificationStreamMessage =
     }
   | {
       event: NotificationStreamEventEnum.UNREAD_COUNT;
-      data: { count: number };
+      data: NotificationUnreadCount;
     };
+
+// version is the database time the count was read at (microseconds since the
+// epoch). Counts can arrive out of order when two changes happen at once, on
+// any app process, so the frontend keeps the count with the highest version.
+export type NotificationUnreadCount = { count: number; version: number };

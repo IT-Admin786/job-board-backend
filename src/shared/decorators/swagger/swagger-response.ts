@@ -212,3 +212,15 @@ export function ApiPaginationResponse<TModel extends Type<object>>(
     }),
   );
 }
+
+// A Server-Sent Events endpoint: the body is a text/event-stream, never the
+// JSON ApiResponseDto wrapper.
+export function ApiSseResponse(description: string) {
+  return applyDecorators(
+    ApiProduces('text/event-stream'),
+    ApiOkResponse({
+      description,
+      content: { 'text/event-stream': { schema: { type: 'string' } } },
+    }),
+  );
+}

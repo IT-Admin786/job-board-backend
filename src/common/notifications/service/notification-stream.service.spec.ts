@@ -6,6 +6,8 @@ import { PinoLogger } from 'nestjs-pino';
 import type { NotificationStreamMessage } from '@/common/notifications/types';
 import {
   NOTIFICATION_STREAM_PUBLISHER,
+  NOTIFICATION_STREAM_QUIT_TIMEOUT_MS,
+  NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
   NOTIFICATION_STREAM_SUBSCRIBER,
 } from '@/shared/constants';
 import { NotificationStreamEventEnum } from '@/shared/types';
@@ -21,7 +23,7 @@ describe('NotificationStreamService', () => {
 
   const countMessage: NotificationStreamMessage = {
     event: NotificationStreamEventEnum.UNREAD_COUNT,
-    data: { count: 2 },
+    data: { count: 2, version: 1_781_000_000_000_001 },
   };
 
   beforeEach(async () => {
@@ -57,7 +59,7 @@ describe('NotificationStreamService', () => {
 
       expect(publisher.publish).toHaveBeenCalledWith(
         'notifications:contact:contact-1',
-        '{"event":"notification.unread_count","data":{"count":2}}',
+        '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
     });
 
@@ -68,7 +70,7 @@ describe('NotificationStreamService', () => {
 
       expect(publisher.publish).toHaveBeenCalledWith(
         'notifications:staff:staff-1',
-        '{"event":"notification.unread_count","data":{"count":2}}',
+        '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
     });
 
@@ -105,7 +107,7 @@ describe('NotificationStreamService', () => {
 
       deliver(
         'notifications:contact:contact-1',
-        '{"event":"notification.unread_count","data":{"count":2}}',
+        '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
 
       expect(received).toEqual([countMessage]);
@@ -119,7 +121,7 @@ describe('NotificationStreamService', () => {
 
       deliver(
         'notifications:contact:contact-2',
-        '{"event":"notification.unread_count","data":{"count":2}}',
+        '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
 
       expect(received).toEqual([]);
@@ -137,7 +139,7 @@ describe('NotificationStreamService', () => {
 
       deliver(
         'notifications:staff:staff-1',
-        '{"event":"notification.unread_count","data":{"count":2}}',
+        '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
 
       expect(subscriber.subscribe).toHaveBeenCalledTimes(1);
@@ -190,13 +192,175 @@ describe('NotificationStreamService', () => {
     });
   });
 
-  it('closes both Redis connections on shutdown', async () => {
-    publisher.quit.mockResolvedValue('OK');
-    subscriber.quit.mockResolvedValue('OK');
+  describe('ready', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
 
-    await service.onModuleDestroy();
+    it("settles once Redis confirms the owner's subscription", async () => {
+      let confirm: (count: number) => void = () => undefined;
+      subscriber.subscribe.mockReturnValue(
+        new Promise<number>((resolve) => {
+          confirm = resolve;
+        }),
+      );
+      let ready = false;
 
-    expect(publisher.quit).toHaveBeenCalled();
-    expect(subscriber.quit).toHaveBeenCalled();
+      service.stream({ contactId: 'contact-1' }).subscribe();
+      void service.ready({ contactId: 'contact-1' }).then(() => {
+        ready = true;
+      });
+      await Promise.resolve();
+
+      expect(ready).toBe(false);
+
+      confirm(1);
+      await new Promise<void>((resolve) => {
+        process.nextTick(resolve);
+      });
+
+      expect(ready).toBe(true);
+    });
+
+    it('settles even when the subscription fails', async () => {
+      jest.useFakeTimers();
+      subscriber.subscribe.mockRejectedValue(new Error('Connection is closed'));
+
+      service.stream({ contactId: 'contact-1' }).subscribe();
+
+      await expect(
+        service.ready({ contactId: 'contact-1' }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('settles right away for an owner without an open stream', async () => {
+      await expect(
+        service.ready({ staffId: 'staff-1' }),
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('failed subscription', () => {
+    beforeEach(() => {
+      jest.useFakeTimers();
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('subscribes again while the owner still has a stream open', async () => {
+      subscriber.subscribe.mockRejectedValueOnce(
+        new Error('Connection is closed'),
+      );
+
+      service.stream({ contactId: 'contact-1' }).subscribe();
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
+      );
+
+      expect(subscriber.subscribe).toHaveBeenCalledTimes(2);
+      expect(subscriber.subscribe).toHaveBeenLastCalledWith(
+        'notifications:contact:contact-1',
+      );
+      expect(logger.warn).toHaveBeenCalledWith(
+        expect.objectContaining({
+          event: 'notification_stream_subscribe_failed',
+        }),
+      );
+    });
+
+    it('stops trying once the owner closes their last stream', async () => {
+      subscriber.subscribe.mockRejectedValueOnce(
+        new Error('Connection is closed'),
+      );
+
+      const subscription = service
+        .stream({ contactId: 'contact-1' })
+        .subscribe();
+      await jest.advanceTimersByTimeAsync(0);
+      subscription.unsubscribe();
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
+      );
+
+      expect(subscriber.subscribe).toHaveBeenCalledTimes(1);
+    });
+
+    it("doesn't retry for a stream the owner reopened, which subscribed itself", async () => {
+      subscriber.subscribe.mockRejectedValueOnce(
+        new Error('Connection is closed'),
+      );
+
+      const first = service.stream({ contactId: 'contact-1' }).subscribe();
+      await jest.advanceTimersByTimeAsync(0);
+      first.unsubscribe();
+      service.stream({ contactId: 'contact-1' }).subscribe();
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
+      );
+
+      expect(subscriber.subscribe).toHaveBeenCalledTimes(2);
+    });
+
+    it('stops trying once the app shuts down', async () => {
+      subscriber.subscribe.mockRejectedValueOnce(
+        new Error('Connection is closed'),
+      );
+      publisher.quit.mockResolvedValue('OK');
+      subscriber.quit.mockResolvedValue('OK');
+
+      service.stream({ contactId: 'contact-1' }).subscribe();
+      await jest.advanceTimersByTimeAsync(0);
+      await service.onModuleDestroy();
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
+      );
+
+      expect(subscriber.subscribe).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('onModuleDestroy', () => {
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('closes both Redis connections', async () => {
+      publisher.quit.mockResolvedValue('OK');
+      subscriber.quit.mockResolvedValue('OK');
+
+      await service.onModuleDestroy();
+
+      expect(publisher.quit).toHaveBeenCalled();
+      expect(subscriber.quit).toHaveBeenCalled();
+      expect(publisher.disconnect).not.toHaveBeenCalled();
+      expect(subscriber.disconnect).not.toHaveBeenCalled();
+    });
+
+    it("drops a connection whose Redis doesn't answer QUIT in time", async () => {
+      jest.useFakeTimers();
+      publisher.quit.mockResolvedValue('OK');
+      subscriber.quit.mockReturnValue(new Promise<'OK'>(() => undefined));
+      let closed = false;
+
+      void service.onModuleDestroy().then(() => {
+        closed = true;
+      });
+      await jest.advanceTimersByTimeAsync(NOTIFICATION_STREAM_QUIT_TIMEOUT_MS);
+
+      expect(closed).toBe(true);
+      expect(subscriber.disconnect).toHaveBeenCalled();
+      expect(publisher.disconnect).not.toHaveBeenCalled();
+    });
+
+    it('drops a connection whose QUIT fails', async () => {
+      publisher.quit.mockRejectedValue(new Error('Connection is closed'));
+      subscriber.quit.mockResolvedValue('OK');
+
+      await service.onModuleDestroy();
+
+      expect(publisher.disconnect).toHaveBeenCalled();
+    });
   });
 });

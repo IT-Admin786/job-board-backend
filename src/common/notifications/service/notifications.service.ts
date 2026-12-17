@@ -4,17 +4,7 @@ import {
   type MessageEvent,
 } from '@nestjs/common';
 import { PinoLogger } from 'nestjs-pino';
-import {
-  catchError,
-  defer,
-  EMPTY,
-  interval,
-  map,
-  merge,
-  takeUntil,
-  timer,
-  type Observable,
-} from 'rxjs';
+import { interval, map, merge, Observable, takeUntil, timer } from 'rxjs';
 
 import { FindNotificationDto } from '@/common/notifications/dto';
 import { NotificationEntity } from '@/common/notifications/entity';
@@ -114,25 +104,6 @@ export class NotificationsService {
   // browser reconnects, which checks the login again. Never errors - Nest
   // would send the error's message to the browser.
   openStream(owner: NotificationOwner): Observable<MessageEvent> {
-    const live = this.notificationStream.stream(owner).pipe(
-      map((message): MessageEvent => ({
-        type: message.event,
-        data: message.data,
-      })),
-    );
-
-    const unreadCount = defer(() => this.countUnread(owner)).pipe(
-      map((count): MessageEvent => ({
-        type: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count },
-        retry: NOTIFICATION_STREAM_RETRY_MS,
-      })),
-      catchError((error: unknown) => {
-        this.logFailure('notification_stream_unread_count_failed', error);
-        return EMPTY;
-      }),
-    );
-
     const heartbeat = interval(NOTIFICATION_STREAM_HEARTBEAT_MS).pipe(
       map((): MessageEvent => ({
         type: NotificationStreamEventEnum.PING,
@@ -140,8 +111,7 @@ export class NotificationsService {
       })),
     );
 
-    // live first, so it is subscribed before the count is read.
-    return merge(live, unreadCount, heartbeat).pipe(
+    return merge(this.liveAfterUnreadCount(owner), heartbeat).pipe(
       takeUntil(timer(NOTIFICATION_STREAM_MAX_LIFETIME_MS)),
     );
   }
@@ -161,14 +131,75 @@ export class NotificationsService {
     throw new Error('Notification has neither a contact nor a staff owner');
   }
 
+  // Listens to the owner's live events first, waits until Redis delivers
+  // them, then reads the unread count. Live events that arrive meanwhile are
+  // held back and sent after the count, so the count is always the first
+  // event. If the count can't be read, the held events are still sent.
+  private liveAfterUnreadCount(
+    owner: NotificationOwner,
+  ): Observable<MessageEvent> {
+    return new Observable<MessageEvent>((subscriber) => {
+      const held: MessageEvent[] = [];
+      let counted = false;
+
+      const live = this.notificationStream.stream(owner).subscribe({
+        next: (message) => {
+          const event: MessageEvent = {
+            type: message.event,
+            data: message.data,
+          };
+
+          if (counted) {
+            subscriber.next(event);
+          } else {
+            held.push(event);
+          }
+        },
+        complete: () => subscriber.complete(),
+      });
+
+      void this.initialUnreadCount(owner).then((unreadCount) => {
+        if (unreadCount !== null) {
+          subscriber.next(unreadCount);
+        }
+
+        counted = true;
+        held.splice(0).forEach((event) => subscriber.next(event));
+      });
+
+      return () => live.unsubscribe();
+    });
+  }
+
+  // Never rejects: a stream without its first count still gets live events.
+  private async initialUnreadCount(
+    owner: NotificationOwner,
+  ): Promise<MessageEvent | null> {
+    try {
+      await this.notificationStream.ready(owner);
+      const data =
+        await this.notificationRepository.countUnreadVersioned(owner);
+
+      return {
+        type: NotificationStreamEventEnum.UNREAD_COUNT,
+        data,
+        retry: NOTIFICATION_STREAM_RETRY_MS,
+      };
+    } catch (error) {
+      this.logFailure('notification_stream_unread_count_failed', error);
+      return null;
+    }
+  }
+
   // Never throws: the change it follows has already been saved.
   private async publishUnreadCount(owner: NotificationOwner) {
     try {
-      const count = await this.countUnread(owner);
+      const data =
+        await this.notificationRepository.countUnreadVersioned(owner);
 
       await this.notificationStream.publish(owner, {
         event: NotificationStreamEventEnum.UNREAD_COUNT,
-        data: { count },
+        data,
       });
     } catch (error) {
       this.logFailure('notification_stream_unread_count_failed', error);

@@ -67,9 +67,14 @@ export class HttpMetricsMiddleware implements NestMiddleware {
     next();
   }
 
-  // Long-lived streams, see METRICS_EXCLUDED_PATH_SUFFIXES.
+  // Long-lived streams, see METRICS_EXCLUDED_PATH_SUFFIXES. Express matches
+  // routes ignoring case and a trailing slash, so the path is compared the
+  // same way.
   private isExcluded(req: Request): boolean {
-    const path = req.originalUrl.split('?')[0];
+    const path = req.originalUrl
+      .split('?')[0]
+      .replace(/\/+$/, '')
+      .toLowerCase();
 
     return METRICS_EXCLUDED_PATH_SUFFIXES.some((suffix) =>
       path.endsWith(suffix),
