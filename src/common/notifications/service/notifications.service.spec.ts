@@ -12,6 +12,7 @@ import type {
 } from '@/common/notifications/types';
 import {
   NOTIFICATION_STREAM_HEARTBEAT_MS,
+  NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS,
   NOTIFICATION_STREAM_MAX_LIFETIME_MS,
   NOTIFICATION_STREAM_RETRY_MS,
 } from '@/shared/constants';
@@ -449,6 +450,115 @@ describe('NotificationsService', () => {
         },
       ]);
       expect(completed).toBe(false);
+    });
+
+    it('sends the held live events without a count when the first count takes too long', async () => {
+      notificationRepository.countUnreadVersioned.mockReturnValue(
+        new Promise<NotificationUnreadCount>(() => undefined),
+      );
+
+      open();
+      await jest.advanceTimersByTimeAsync(0);
+      live.next({
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 1, version: version + 1 },
+      });
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS,
+      );
+
+      expect(events).toEqual([
+        {
+          type: NotificationStreamEventEnum.UNREAD_COUNT,
+          data: { count: 1, version: version + 1 },
+        },
+      ]);
+
+      live.next({
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 2, version: version + 2 },
+      });
+
+      expect(events[1]).toEqual({
+        type: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 2, version: version + 2 },
+      });
+    });
+
+    it('drops a first count that arrives after the deadline', async () => {
+      let counted: (value: NotificationUnreadCount) => void = () => undefined;
+      notificationRepository.countUnreadVersioned.mockReturnValue(
+        new Promise<NotificationUnreadCount>((resolve) => {
+          counted = resolve;
+        }),
+      );
+
+      open();
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS,
+      );
+      counted({ count: 0, version });
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(events).toEqual([]);
+    });
+
+    it('waits for the first count when it arrives just before the deadline', async () => {
+      let counted: (value: NotificationUnreadCount) => void = () => undefined;
+      notificationRepository.countUnreadVersioned.mockReturnValue(
+        new Promise<NotificationUnreadCount>((resolve) => {
+          counted = resolve;
+        }),
+      );
+
+      open();
+      await jest.advanceTimersByTimeAsync(0);
+      live.next({
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 1, version: version + 1 },
+      });
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS - 1,
+      );
+      counted({ count: 0, version });
+      await jest.advanceTimersByTimeAsync(1);
+
+      expect(events).toEqual([
+        {
+          type: NotificationStreamEventEnum.UNREAD_COUNT,
+          data: { count: 0, version },
+          retry: NOTIFICATION_STREAM_RETRY_MS,
+        },
+        {
+          type: NotificationStreamEventEnum.UNREAD_COUNT,
+          data: { count: 1, version: version + 1 },
+        },
+      ]);
+    });
+
+    it('sends nothing and stops waiting once the tab closes before the first count', async () => {
+      let counted: (value: NotificationUnreadCount) => void = () => undefined;
+      notificationRepository.countUnreadVersioned.mockReturnValue(
+        new Promise<NotificationUnreadCount>((resolve) => {
+          counted = resolve;
+        }),
+      );
+
+      const subscription = open();
+      await jest.advanceTimersByTimeAsync(0);
+      live.next({
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 1, version: version + 1 },
+      });
+      subscription.unsubscribe();
+      counted({ count: 0, version });
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS,
+      );
+
+      expect(events).toEqual([]);
+      expect(live.observed).toBe(false);
+      expect(jest.getTimerCount()).toBe(0);
     });
 
     it('sends a ping on every heartbeat', async () => {

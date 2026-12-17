@@ -44,6 +44,11 @@ export const NOTIFICATION_STREAM_RETRY_MS = 2_000;
 // hung Redis never holds up marking a notification read.
 export const NOTIFICATION_STREAM_COMMAND_TIMEOUT_MS = 2_000;
 
+// A stream waits this long for its first unread count before it gives up on
+// it and starts sending live events, so a slow database or Redis never keeps
+// a tab silent.
+export const NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS = 5_000;
+
 // A failed SUBSCRIBE is tried again this often while the owner still has a
 // stream open, so their tabs don't stay silent.
 export const NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS = 5_000;

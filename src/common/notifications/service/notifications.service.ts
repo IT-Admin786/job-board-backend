@@ -15,6 +15,7 @@ import {
 } from '@/common/notifications/types';
 import {
   NOTIFICATION_STREAM_HEARTBEAT_MS,
+  NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS,
   NOTIFICATION_STREAM_MAX_LIFETIME_MS,
   NOTIFICATION_STREAM_RETRY_MS,
 } from '@/shared/constants';
@@ -134,13 +135,38 @@ export class NotificationsService {
   // Listens to the owner's live events first, waits until Redis delivers
   // them, then reads the unread count. Live events that arrive meanwhile are
   // held back and sent after the count, so the count is always the first
-  // event. If the count can't be read, the held events are still sent.
+  // event. If the count can't be read, or isn't read within
+  // NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS, the held events are sent
+  // without it and a count that arrives later is dropped.
   private liveAfterUnreadCount(
     owner: NotificationOwner,
   ): Observable<MessageEvent> {
     return new Observable<MessageEvent>((subscriber) => {
       const held: MessageEvent[] = [];
       let counted = false;
+
+      const release = (unreadCount: MessageEvent | null) => {
+        if (counted) {
+          return;
+        }
+
+        counted = true;
+        clearTimeout(deadline);
+
+        if (unreadCount !== null) {
+          subscriber.next(unreadCount);
+        }
+
+        held.splice(0).forEach((event) => subscriber.next(event));
+      };
+
+      const deadline = setTimeout(() => {
+        this.logFailure(
+          'notification_stream_unread_count_timed_out',
+          'The first unread count took too long',
+        );
+        release(null);
+      }, NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS);
 
       const live = this.notificationStream.stream(owner).subscribe({
         next: (message) => {
@@ -158,16 +184,14 @@ export class NotificationsService {
         complete: () => subscriber.complete(),
       });
 
-      void this.initialUnreadCount(owner).then((unreadCount) => {
-        if (unreadCount !== null) {
-          subscriber.next(unreadCount);
-        }
+      void this.initialUnreadCount(owner).then(release);
 
+      return () => {
         counted = true;
-        held.splice(0).forEach((event) => subscriber.next(event));
-      });
-
-      return () => live.unsubscribe();
+        clearTimeout(deadline);
+        held.length = 0;
+        live.unsubscribe();
+      };
     });
   }
 
