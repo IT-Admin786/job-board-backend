@@ -561,6 +561,45 @@ describe('NotificationsService', () => {
       expect(jest.getTimerCount()).toBe(0);
     });
 
+    it("doesn't read the count when the tab closes while Redis is subscribing", async () => {
+      let subscribed: () => void = () => undefined;
+      notificationStream.ready.mockReturnValue(
+        new Promise<void>((resolve) => {
+          subscribed = resolve;
+        }),
+      );
+
+      const subscription = open();
+      await jest.advanceTimersByTimeAsync(0);
+      subscription.unsubscribe();
+      subscribed();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(
+        notificationRepository.countUnreadVersioned,
+      ).not.toHaveBeenCalled();
+    });
+
+    it("doesn't read the count when Redis subscribes after the deadline", async () => {
+      let subscribed: () => void = () => undefined;
+      notificationStream.ready.mockReturnValue(
+        new Promise<void>((resolve) => {
+          subscribed = resolve;
+        }),
+      );
+
+      open();
+      await jest.advanceTimersByTimeAsync(
+        NOTIFICATION_STREAM_INITIAL_COUNT_TIMEOUT_MS,
+      );
+      subscribed();
+      await jest.advanceTimersByTimeAsync(0);
+
+      expect(
+        notificationRepository.countUnreadVersioned,
+      ).not.toHaveBeenCalled();
+    });
+
     it('sends a ping on every heartbeat', async () => {
       notificationRepository.countUnreadVersioned.mockResolvedValue({
         count: 0,

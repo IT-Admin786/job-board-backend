@@ -184,7 +184,7 @@ export class NotificationsService {
         complete: () => subscriber.complete(),
       });
 
-      void this.initialUnreadCount(owner).then(release);
+      void this.initialUnreadCount(owner, () => counted).then(release);
 
       return () => {
         counted = true;
@@ -196,11 +196,19 @@ export class NotificationsService {
   }
 
   // Never rejects: a stream without its first count still gets live events.
+  // abandoned() is true once the tab closed or the deadline passed; the
+  // count is then not read at all.
   private async initialUnreadCount(
     owner: NotificationOwner,
+    abandoned: () => boolean,
   ): Promise<MessageEvent | null> {
     try {
       await this.notificationStream.ready(owner);
+
+      if (abandoned()) {
+        return null;
+      }
+
       const data =
         await this.notificationRepository.countUnreadVersioned(owner);
 
