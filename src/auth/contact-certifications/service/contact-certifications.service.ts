@@ -374,7 +374,7 @@ export class ContactCertificationsService {
     );
   }
 
-  async getCertificationAreaName(certificationAreaId?: string) {
+  async getCertificationAreaName(certificationAreaId?: string | null) {
     if (!hasValue(certificationAreaId)) {
       return null;
     }

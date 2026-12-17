@@ -12,10 +12,11 @@ export class CreateContactCertificationDto {
 
   @UuidField({
     description:
-      'certification area, its name is stored as the certification area',
+      'certification area, its name is stored as the certification area. null unlinks the area and keeps the stored name',
     optional: true,
+    nullable: true,
   })
-  certificationAreaId?: string;
+  certificationAreaId?: string | null;
 
   @NameField({
     description:

@@ -13,7 +13,7 @@ export class BaseCertificationEntity extends BaseEntity {
   certificationArea: string;
 
   @UuidColumn({ name: 'certification_area_id', nullable: true })
-  certificationAreaId?: string;
+  certificationAreaId?: string | null;
 
   @StringColumn({ name: 'certificate_id', length: 255, nullable: true })
   certificateId?: string | null;
