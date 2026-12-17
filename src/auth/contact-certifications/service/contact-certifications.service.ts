@@ -6,18 +6,20 @@ import {
 import { EntityManager } from 'typeorm';
 
 import {
+  CreateCandidateCertificationDto,
   CreateContactCertificationDto,
   DeleteManyContactCertificationsDto,
   FindContactCertificationDto,
   UpdateContactCertificationDto,
   UpsertManyContactCertificationsDto,
 } from '@/auth/contact-certifications/dto';
+import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
 import { ContactCertificationRepository } from '@/auth/contact-certifications/repository';
 import { ContactCertificationImport } from '@/auth/contact-certifications/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { CertificationAreasService } from '@/common/certification-areas/service';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
-import { safeDateFormat } from '@/shared/utils';
+import { hasValue, safeDateFormat } from '@/shared/utils';
 
 type CertificationDate = Date | string | null | undefined;
 
@@ -41,7 +43,7 @@ export class ContactCertificationsService {
       contactCertificationId,
     );
 
-    if (!certification) {
+    if (certification === null) {
       throw new NotFoundException('Contact certification not found');
     }
 
@@ -55,13 +57,14 @@ export class ContactCertificationsService {
       (await this.getCertificationAreaName(dto.certificationAreaId)) ??
       dto.certificationArea;
 
-    if (!certificationArea) {
+    if (!hasValue(certificationArea)) {
       throw new BadRequestException(
         'Either certificationAreaId or certificationArea is required',
       );
     }
 
-    const expirationDate = dto.doesNotExpire ? null : dto.expirationDate;
+    const expirationDate =
+      dto.doesNotExpire === true ? null : dto.expirationDate;
     this.checkDates(dto.issueDate, expirationDate);
 
     return this.contactCertificationRepository.create({
@@ -77,25 +80,60 @@ export class ContactCertificationsService {
   ) {
     const certification = await this.findById(contactCertificationId);
 
+    return this.applyUpdate(certification, dto);
+  }
+
+  // Logged-in candidate's own certification. contactId comes from the
+  // session.
+  async createForContact(
+    contactId: string,
+    dto: CreateCandidateCertificationDto,
+  ) {
+    return this.create({ ...dto, contactId });
+  }
+
+  // Another candidate's certification is reported as not found, so its
+  // existence isn't revealed.
+  async updateForContact(
+    contactId: string,
+    contactCertificationId: string,
+    dto: UpdateContactCertificationDto,
+  ) {
+    const certification = await this.contactCertificationRepository.findById(
+      contactCertificationId,
+    );
+
+    if (certification === null || certification.contactId !== contactId) {
+      throw new NotFoundException('Certification not found for this candidate');
+    }
+
+    return this.applyUpdate(certification, dto);
+  }
+
+  async applyUpdate(
+    certification: ContactCertificationEntity,
+    dto: UpdateContactCertificationDto,
+  ) {
     const doesNotExpire = dto.doesNotExpire ?? certification.doesNotExpire;
-    const expirationDate = doesNotExpire
-      ? null
-      : dto.expirationDate !== undefined
-        ? dto.expirationDate
-        : certification.expirationDate;
+    const expirationDate =
+      doesNotExpire === true
+        ? null
+        : dto.expirationDate !== undefined
+          ? dto.expirationDate
+          : certification.expirationDate;
     const issueDate =
       dto.issueDate !== undefined ? dto.issueDate : certification.issueDate;
 
     this.checkDates(issueDate, expirationDate);
 
-    const certificationArea = dto.certificationAreaId
+    const certificationArea = hasValue(dto.certificationAreaId)
       ? await this.getCertificationAreaName(dto.certificationAreaId)
       : dto.certificationArea;
 
     return this.contactCertificationRepository.update(certification, {
       ...dto,
-      ...(certificationArea && { certificationArea }),
-      ...(doesNotExpire && { expirationDate: null }),
+      ...(hasValue(certificationArea) && { certificationArea }),
+      ...(doesNotExpire === true && { expirationDate: null }),
     });
   }
 
@@ -112,10 +150,12 @@ export class ContactCertificationsService {
     const certificationAreaIds: Set<string> = new Set();
 
     for (const certification of certifications) {
-      if (certification.contactCertificationId)
+      if (hasValue(certification.contactCertificationId)) {
         certificationIds.push(certification.contactCertificationId);
-      if (certification.certificationAreaId)
+      }
+      if (hasValue(certification.certificationAreaId)) {
         certificationAreaIds.add(certification.certificationAreaId);
+      }
     }
 
     const existingCertifications = await this.findCertificationsForContact(
@@ -135,20 +175,23 @@ export class ContactCertificationsService {
 
     const certificationsData = certifications.map(
       ({ contactCertificationId, ...certification }, index) => {
-        const certificationArea =
-          (certification.certificationAreaId &&
-            areaNames.get(certification.certificationAreaId)) ||
-          certification.certificationArea;
+        const areaName = hasValue(certification.certificationAreaId)
+          ? areaNames.get(certification.certificationAreaId)
+          : undefined;
+        const certificationArea = hasValue(areaName)
+          ? areaName
+          : certification.certificationArea;
 
-        if (!certificationArea) {
+        if (!hasValue(certificationArea)) {
           throw new BadRequestException(
             `Certification ${index + 1}: either certificationAreaId or certificationArea is required`,
           );
         }
 
-        const expirationDate = certification.doesNotExpire
-          ? null
-          : certification.expirationDate;
+        const expirationDate =
+          certification.doesNotExpire === true
+            ? null
+            : certification.expirationDate;
 
         this.checkDates(
           certification.issueDate,
@@ -165,11 +208,11 @@ export class ContactCertificationsService {
 
     const entities = certificationsData.map(
       ({ contactCertificationId, data }) => {
-        const existingCertification =
-          contactCertificationId &&
-          existingCertificationsById.get(contactCertificationId);
+        const existingCertification = hasValue(contactCertificationId)
+          ? existingCertificationsById.get(contactCertificationId)
+          : undefined;
 
-        return existingCertification
+        return existingCertification !== undefined
           ? this.contactCertificationRepository.assign(
               existingCertification,
               data,
@@ -208,7 +251,9 @@ export class ContactCertificationsService {
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
     const skipped: ImportSkippedRow[] = [];
-    if (rows.length === 0) return { created: 0, skipped };
+    if (rows.length === 0) {
+      return { created: 0, skipped };
+    }
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -276,7 +321,12 @@ export class ContactCertificationsService {
     expirationDate: CertificationDate,
     messagePrefix: string = '',
   ) {
-    if (!issueDate || !expirationDate) return;
+    const isMissing = (date: CertificationDate) =>
+      date === null || date === undefined || date === '';
+
+    if (isMissing(issueDate) || isMissing(expirationDate)) {
+      return;
+    }
 
     if (new Date(expirationDate) < new Date(issueDate)) {
       throw new BadRequestException(
@@ -289,7 +339,9 @@ export class ContactCertificationsService {
     contactId: string,
     certificationIds: string[],
   ) {
-    if (certificationIds.length === 0) return [];
+    if (certificationIds.length === 0) {
+      return [];
+    }
 
     const certifications =
       await this.contactCertificationRepository.findManyForContact(
@@ -319,7 +371,9 @@ export class ContactCertificationsService {
   }
 
   async getCertificationAreaName(certificationAreaId?: string) {
-    if (!certificationAreaId) return null;
+    if (!hasValue(certificationAreaId)) {
+      return null;
+    }
 
     const certificationArea =
       await this.certificationAreasService.findById(certificationAreaId);
