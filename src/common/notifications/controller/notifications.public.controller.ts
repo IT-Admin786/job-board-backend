@@ -1,5 +1,14 @@
-import { Controller, Delete, Get, Patch, Query } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  Controller,
+  Delete,
+  Get,
+  Patch,
+  Query,
+  Sse,
+  type MessageEvent,
+} from '@nestjs/common';
+import { ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
+import type { Observable } from 'rxjs';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -46,6 +55,22 @@ export class NotificationsPublicController {
       data,
       total,
     };
+  }
+
+  // Server-Sent Events, for EventSource(url, { withCredentials: true }).
+  // Events: notification.created (the notification), notification.unread_count
+  // ({ count }, also sent first) and ping. The server ends the stream every
+  // few minutes and the browser reconnects on its own; a reconnect refused
+  // with 401 means the access token must be refreshed and the stream opened
+  // again.
+  @Sse('stream')
+  @ApiOperation({
+    summary:
+      'Stream my new notifications and unread count live (Server-Sent Events)',
+  })
+  @ApiProduces('text/event-stream')
+  stream(@CurrentContact() user: ContactEntity): Observable<MessageEvent> {
+    return this.notificationsService.openStream(this.owner(user));
   }
 
   @Get('unread-count')

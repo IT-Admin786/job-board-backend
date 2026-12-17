@@ -27,7 +27,7 @@ export class StaffsService {
 
     const { password, deactivated, ...rest } = createStaffDto;
     const passwordHash = await argon2.hash(password);
-    const deactivatedAt = deactivated ? new Date() : null;
+    const deactivatedAt = deactivated === true ? new Date() : null;
 
     const staffRaw = await this.staffRepository.create({
       ...rest,
@@ -45,7 +45,7 @@ export class StaffsService {
   async findOneById(id: string, withDeleted?: boolean): Promise<StaffEntity> {
     const staff = await this.staffRepository.findOneById(id, withDeleted);
 
-    if (!staff) {
+    if (staff === null) {
       throw new NotFoundException('Staff member not found');
     }
 
@@ -55,7 +55,7 @@ export class StaffsService {
   async findOneByEmail(email: string): Promise<StaffEntity> {
     const staff = await this.staffRepository.findOneByEmail(email);
 
-    if (!staff) {
+    if (staff === null) {
       throw new NotFoundException('Staff member not found');
     }
 
@@ -83,13 +83,16 @@ export class StaffsService {
     const staff = await this.findOneById(id);
 
     if (
-      updateStaffDto.staffRoleId &&
+      updateStaffDto.staffRoleId !== undefined &&
       updateStaffDto.staffRoleId !== staff.staffRoleId
     ) {
       await this.staffRolesService.findOneById(updateStaffDto.staffRoleId);
     }
 
-    if (updateStaffDto.email && updateStaffDto.email !== staff.email) {
+    if (
+      updateStaffDto.email !== undefined &&
+      updateStaffDto.email !== staff.email
+    ) {
       await this.checkForConflicts(updateStaffDto.email, id);
     }
 
@@ -132,7 +135,7 @@ export class StaffsService {
   private async checkForConflicts(email: string, ignoreId?: string) {
     const conflictingStaff = await this.staffRepository.exists(email, ignoreId);
 
-    if (conflictingStaff) {
+    if (conflictingStaff !== null) {
       throw new ConflictException(
         'A staff member with this email already exists',
       );

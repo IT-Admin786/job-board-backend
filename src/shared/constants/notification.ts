@@ -14,3 +14,28 @@ export const NOTIFICATION_JOB_OPTIONS: DefaultJobOptions = {
   // Failed jobs are kept for a week so they can be inspected.
   removeOnFail: { age: 7 * 24 * 60 * 60 },
 };
+
+// Redis pub/sub channels of the live notification stream are
+// "<prefix>:contact:<contactId>" and "<prefix>:staff:<staffId>".
+export const NOTIFICATION_STREAM_CHANNEL_PREFIX = 'notifications';
+
+// DI tokens for the two Redis clients of the notification stream. A client
+// that subscribes can't run other commands, so publishing needs its own.
+export const NOTIFICATION_STREAM_PUBLISHER = Symbol(
+  'NOTIFICATION_STREAM_PUBLISHER',
+);
+export const NOTIFICATION_STREAM_SUBSCRIBER = Symbol(
+  'NOTIFICATION_STREAM_SUBSCRIBER',
+);
+
+// An idle stream sends a ping this often, so nginx and other proxies (60s
+// idle timeout by default) don't close it.
+export const NOTIFICATION_STREAM_HEARTBEAT_MS = 25_000;
+
+// The server ends a stream after this long and the browser reconnects, which
+// checks the login again - so a stream never outlives a logout, a
+// deactivation or an expired access token by more than this.
+export const NOTIFICATION_STREAM_MAX_LIFETIME_MS = 5 * 60_000;
+
+// How long the browser waits before reconnecting a closed stream.
+export const NOTIFICATION_STREAM_RETRY_MS = 2_000;

@@ -83,10 +83,15 @@ export class NotificationService {
   ) {
     switch (channel) {
       case NotificationChannelEnum.DATABASE:
-        return Boolean(recipient.contactId || recipient.staffId);
+        return this.hasAccount(recipient);
       case NotificationChannelEnum.MAIL:
         return Boolean(recipient.email);
     }
+  }
+
+  // An empty id counts as no account.
+  private hasAccount(recipient: NotificationRecipient) {
+    return Boolean(recipient.contactId) || Boolean(recipient.staffId);
   }
 
   private render(
@@ -107,7 +112,7 @@ export class NotificationService {
     };
     const renderer = renderers[channel];
 
-    if (!renderer) {
+    if (renderer === undefined) {
       throw new Error(
         `${notification.constructor.name} lists the "${channel}" channel but has no renderer for it`,
       );
