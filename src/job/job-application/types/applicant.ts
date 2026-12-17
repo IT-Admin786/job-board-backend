@@ -7,6 +7,15 @@ export enum ApplicantSortByEnum {
   CURRENT_STAGE = 'current_stage',
 }
 
+// Application date filter: a rolling window ending now. ANY applies no
+// filter.
+export enum ApplicationDateFilterEnum {
+  ANY = 'any',
+  LAST_24_HOURS = 'last_24_hours',
+  LAST_7_DAYS = 'last_7_days',
+  LAST_30_DAYS = 'last_30_days',
+}
+
 export interface ApplicantNavigation {
   previousJobApplicationId: string | null;
   nextJobApplicationId: string | null;
@@ -33,11 +42,12 @@ export interface ApplicantFilterCountRows {
   isAuthorizedToWork: ApplicantFilterCountRow<boolean>[];
   willingToRelocate: ApplicantFilterCountRow<boolean>[];
   location: ApplicantFilterCountRow<string>[];
+  applicationDate: ApplicantFilterCountRow<ApplicationDateFilterEnum>[];
 }
 
-// A country of the job's applicants, with its number of applicants.
+// A city of the job's applicants, with its number of applicants.
 export interface ApplicantLocation {
-  country: string;
+  city: string;
   count: number;
 }
 

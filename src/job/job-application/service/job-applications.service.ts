@@ -45,6 +45,7 @@ import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   ApplicantFilterCountRow,
   ApplicantLocation,
+  ApplicationDateFilterEnum,
   ApplicationFile,
   CandidateApplicationDetails,
   CandidateApplicationStatusCounts,
@@ -489,6 +490,10 @@ export class JobApplicationsService {
         value,
         count: Number(count),
       })),
+      applicationDate: withCounts(
+        rows.applicationDate,
+        Object.values(ApplicationDateFilterEnum),
+      ),
     };
   }
 

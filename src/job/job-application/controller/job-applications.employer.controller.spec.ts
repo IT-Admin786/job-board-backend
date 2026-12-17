@@ -180,6 +180,7 @@ describe('JobApplicationsEmployerController', () => {
         { value: false, count: 5 },
       ],
       location: [],
+      applicationDate: [],
     };
     const countSpy = jest
       .spyOn(jobApplicationsService, 'countApplicantFilterOptions')
@@ -199,8 +200,8 @@ describe('JobApplicationsEmployerController', () => {
     const employer = { schoolId: 'school-1' } as ContactEntity;
     const dto = { jobId: '2c115733-0117-4a56-a9ad-79854f41e8b5' };
     const locations = [
-      { country: 'USA', count: 2 },
-      { country: 'UK', count: 1 },
+      { city: 'Austin', count: 2 },
+      { city: 'Boston', count: 1 },
     ];
     const findSpy = jest
       .spyOn(jobApplicationsService, 'findApplicantLocations')

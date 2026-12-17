@@ -29,6 +29,7 @@ import {
   JobApplicationsService,
 } from '@/job/job-application/service';
 import {
+  ApplicationDateFilterEnum,
   ApplicationFile,
   AttachFilesFunction,
   CheckIsDraftFunction,
@@ -1440,8 +1441,8 @@ describe('JobApplicationsService', () => {
     it("scopes the locations to the employer's jobs", async () => {
       const dto = { jobId: JOB_ID };
       const locations = [
-        { country: 'USA', count: 2 },
-        { country: 'UK', count: 1 },
+        { city: 'Austin', count: 2 },
+        { city: 'Boston', count: 1 },
       ];
       jobApplicationRepository.findApplicantLocations.mockResolvedValue(
         locations.map((location) => ({
@@ -1483,6 +1484,10 @@ describe('JobApplicationsService', () => {
           { value: false, count: '5' },
         ],
         location: [{ value: 'Austin', count: '3' }],
+        applicationDate: [
+          { value: ApplicationDateFilterEnum.ANY, count: '12' },
+          { value: ApplicationDateFilterEnum.LAST_7_DAYS, count: '4' },
+        ],
       });
 
       await expect(
@@ -1503,6 +1508,12 @@ describe('JobApplicationsService', () => {
           { value: false, count: 5 },
         ],
         location: [{ value: 'Austin', count: 3 }],
+        applicationDate: [
+          { value: ApplicationDateFilterEnum.ANY, count: 12 },
+          { value: ApplicationDateFilterEnum.LAST_24_HOURS, count: 0 },
+          { value: ApplicationDateFilterEnum.LAST_7_DAYS, count: 4 },
+          { value: ApplicationDateFilterEnum.LAST_30_DAYS, count: 0 },
+        ],
       });
       expect(
         jobApplicationRepository.countApplicantFilterOptions,

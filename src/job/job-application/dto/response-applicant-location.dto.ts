@@ -2,13 +2,13 @@ import { NumberField, StringField } from '@/shared/decorators';
 
 export class ApplicantLocationResponseDto {
   @StringField({
-    description: 'country; usable as the location filter value',
-    example: 'USA',
+    description: 'city; usable as the location filter value',
+    example: 'Austin',
   })
-  country: string;
+  city: string;
 
   @NumberField({
-    description: 'number of applicants from this country',
+    description: 'number of applicants from this city',
     example: 3,
   })
   count: number;
