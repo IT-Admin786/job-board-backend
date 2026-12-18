@@ -99,6 +99,16 @@ export class NotificationsService {
     return result;
   }
 
+  async deleteAll(owner: NotificationOwner) {
+    await this.notificationRepository.deleteAll(owner);
+    await this.publishUnreadCount(owner);
+  }
+
+  // Read notifications aren't in the unread count, so it doesn't change.
+  async deleteRead(owner: NotificationOwner) {
+    await this.notificationRepository.deleteRead(owner);
+  }
+
   // The owner's live stream for GET /notifications/stream: the unread count
   // first, then every new notification and unread count change, with a ping
   // while idle. It ends after NOTIFICATION_STREAM_MAX_LIFETIME_MS and the

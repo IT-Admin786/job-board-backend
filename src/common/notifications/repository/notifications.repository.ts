@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository, type SelectQueryBuilder } from 'typeorm';
+import { IsNull, Not, Repository, type SelectQueryBuilder } from 'typeorm';
 
 import { FindNotificationDto } from '@/common/notifications/dto';
 import { NotificationEntity } from '@/common/notifications/entity';
@@ -103,6 +103,22 @@ export class NotificationRepository {
 
   async delete(notificationId: string) {
     return this.repository.softDelete({ notificationId });
+  }
+
+  // deletedAt: IsNull() keeps the first deletion time of already deleted rows.
+  async deleteAll(owner: NotificationOwner) {
+    return this.repository.softDelete({
+      ...this.ownerWhere(owner),
+      deletedAt: IsNull(),
+    });
+  }
+
+  async deleteRead(owner: NotificationOwner) {
+    return this.repository.softDelete({
+      ...this.ownerWhere(owner),
+      readAt: Not(IsNull()),
+      deletedAt: IsNull(),
+    });
   }
 
   // ====== Helper functions ======
