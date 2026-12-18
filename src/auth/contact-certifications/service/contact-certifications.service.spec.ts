@@ -413,6 +413,78 @@ describe('ContactCertificationsService', () => {
       expect(repository.saveMany).not.toHaveBeenCalled();
     });
 
+    describe('existing rows merged with omitted fields', () => {
+      beforeEach(() => {
+        repository.assign.mockImplementation(
+          (entity, dto) =>
+            ({ ...entity, ...dto }) as ContactCertificationEntity,
+        );
+      });
+
+      const upsertExisting = (
+        stored: Partial<ContactCertificationEntity>,
+        item: Record<string, unknown>,
+      ) => {
+        repository.findManyForContact.mockResolvedValue([
+          certification(stored),
+        ]);
+
+        return service.upsertMany({
+          contactId: CONTACT_ID,
+          certifications: [
+            { contactCertificationId: CERTIFICATION_ID, ...item },
+          ],
+        });
+      };
+
+      it('clears the expiration date when the stored row does not expire', async () => {
+        await upsertExisting(
+          { doesNotExpire: true },
+          { certificationArea: 'A', expirationDate: '2030-01-01' },
+        );
+
+        expect(repository.saveMany).toHaveBeenCalledWith([
+          expect.objectContaining({
+            doesNotExpire: true,
+            expirationDate: null,
+          }),
+        ]);
+      });
+
+      it('checks a new expiration date against the stored issue date', async () => {
+        await expect(
+          upsertExisting(
+            { doesNotExpire: false, issueDate: new Date('2020-01-01') },
+            { certificationArea: 'A', expirationDate: '2019-01-01' },
+          ),
+        ).rejects.toThrow('Certification 1: Expiration date');
+        expect(repository.saveMany).not.toHaveBeenCalled();
+      });
+
+      it('checks a new issue date against the stored expiration date', async () => {
+        await expect(
+          upsertExisting(
+            { doesNotExpire: false, expirationDate: new Date('2021-01-01') },
+            { certificationArea: 'A', issueDate: '2022-01-01' },
+          ),
+        ).rejects.toThrow('Certification 1: Expiration date');
+      });
+
+      it('unlinks the area with null and keeps the stored name', async () => {
+        await upsertExisting(
+          { certificationAreaId: AREA_ID },
+          { certificationAreaId: null },
+        );
+
+        expect(repository.saveMany).toHaveBeenCalledWith([
+          expect.objectContaining({
+            certificationAreaId: null,
+            certificationArea: 'Special Education',
+          }),
+        ]);
+      });
+    });
+
     it('validates every row before writing anything', async () => {
       await expect(
         service.upsertMany({

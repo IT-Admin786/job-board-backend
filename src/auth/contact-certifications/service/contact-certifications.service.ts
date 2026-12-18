@@ -183,14 +183,20 @@ export class ContactCertificationsService {
       ]),
     );
 
-    const certificationsData = certifications.map(
+    // A row with an id is merged with the stored one first, as applyUpdate
+    // does, so omitted fields keep their stored values in every check.
+    const entities = certifications.map(
       ({ contactCertificationId, ...certification }, index) => {
+        const existing = hasValue(contactCertificationId)
+          ? existingCertificationsById.get(contactCertificationId)
+          : undefined;
         const areaName = hasValue(certification.certificationAreaId)
           ? areaNames.get(certification.certificationAreaId)
           : undefined;
+        // An existing row unlinked with null keeps its stored name.
         const certificationArea = hasValue(areaName)
           ? areaName
-          : certification.certificationArea;
+          : (certification.certificationArea ?? existing?.certificationArea);
 
         if (!hasValue(certificationArea)) {
           throw new BadRequestException(
@@ -198,36 +204,33 @@ export class ContactCertificationsService {
           );
         }
 
+        const doesNotExpire =
+          certification.doesNotExpire !== undefined
+            ? certification.doesNotExpire
+            : existing?.doesNotExpire;
+        // undefined keeps the stored date of an existing row.
         const expirationDate =
-          certification.doesNotExpire === true
-            ? null
-            : certification.expirationDate;
+          doesNotExpire === true ? null : certification.expirationDate;
 
-        this.checkDates(
-          certification.issueDate,
+        this.checkMergedDates(
+          certification,
           expirationDate,
+          existing,
           `Certification ${index + 1}: `,
         );
 
-        return {
-          contactCertificationId,
-          data: { ...certification, certificationArea, expirationDate },
+        const data = {
+          ...certification,
+          certificationArea,
+          ...(expirationDate !== undefined && { expirationDate }),
         };
-      },
-    );
-
-    const entities = certificationsData.map(
-      ({ contactCertificationId, data }) => {
-        const existingCertification = hasValue(contactCertificationId)
-          ? existingCertificationsById.get(contactCertificationId)
-          : undefined;
 
         // Same rule as applyUpdate: a renamed row without an area id loses
         // its catalog link.
-        return existingCertification !== undefined
-          ? this.contactCertificationRepository.assign(existingCertification, {
+        return existing !== undefined
+          ? this.contactCertificationRepository.assign(existing, {
               ...data,
-              ...(this.isRenamedWithoutArea(existingCertification, data) && {
+              ...(this.isRenamedWithoutArea(existing, certification) && {
                 certificationAreaId: null,
               }),
             })
@@ -324,6 +327,21 @@ export class ContactCertificationsService {
       dto.certificationAreaId === undefined &&
       hasValue(dto.certificationArea) &&
       dto.certificationArea !== certification.certificationArea
+    );
+  }
+
+  // checkDates on an item merged with its stored row: an omitted date is
+  // checked with the stored one.
+  checkMergedDates(
+    item: { issueDate?: string | null },
+    expirationDate: string | null | undefined,
+    existing: ContactCertificationEntity | undefined,
+    messagePrefix: string,
+  ) {
+    this.checkDates(
+      item.issueDate !== undefined ? item.issueDate : existing?.issueDate,
+      expirationDate !== undefined ? expirationDate : existing?.expirationDate,
+      messagePrefix,
     );
   }
 
