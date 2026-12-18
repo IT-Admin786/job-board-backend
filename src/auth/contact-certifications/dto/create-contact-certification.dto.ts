@@ -20,7 +20,7 @@ export class CreateContactCertificationDto {
 
   @NameField({
     description:
-      'certification area name, required when certificationAreaId is not sent',
+      'certification area name, required when certificationAreaId is not sent. Ignored when certificationAreaId is sent: the area name is used. On update, a different name sent without certificationAreaId unlinks the area; resending the stored name keeps it',
     example: 'Special Education',
     optional: true,
   })

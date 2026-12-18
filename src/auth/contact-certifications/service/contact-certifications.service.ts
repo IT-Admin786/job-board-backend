@@ -137,10 +137,12 @@ export class ContactCertificationsService {
     return this.contactCertificationRepository.update(certification, {
       ...dto,
       ...(hasValue(certificationArea) && { certificationArea }),
-      // A name sent without an area id is free text, so the catalog link is
-      // dropped; otherwise the name and the linked area could disagree.
-      ...(dto.certificationAreaId === undefined &&
-        hasValue(dto.certificationArea) && { certificationAreaId: null }),
+      // A different name sent without an area id is free text, so the
+      // catalog link is dropped; otherwise the name and the linked area could
+      // disagree. Resending the stored name keeps the link.
+      ...(this.isRenamedWithoutArea(certification, dto) && {
+        certificationAreaId: null,
+      }),
       ...(doesNotExpire === true && { expirationDate: null }),
     });
   }
@@ -209,14 +211,7 @@ export class ContactCertificationsService {
 
         return {
           contactCertificationId,
-          // A replaced row without an area id loses its catalog link, so
-          // the stored name and the linked area can't disagree.
-          data: {
-            ...certification,
-            certificationAreaId: certification.certificationAreaId ?? null,
-            certificationArea,
-            expirationDate,
-          },
+          data: { ...certification, certificationArea, expirationDate },
         };
       },
     );
@@ -227,11 +222,15 @@ export class ContactCertificationsService {
           ? existingCertificationsById.get(contactCertificationId)
           : undefined;
 
+        // Same rule as applyUpdate: a renamed row without an area id loses
+        // its catalog link.
         return existingCertification !== undefined
-          ? this.contactCertificationRepository.assign(
-              existingCertification,
-              data,
-            )
+          ? this.contactCertificationRepository.assign(existingCertification, {
+              ...data,
+              ...(this.isRenamedWithoutArea(existingCertification, data) && {
+                certificationAreaId: null,
+              }),
+            })
           : this.contactCertificationRepository.build({ ...data, contactId });
       },
     );
@@ -316,6 +315,17 @@ export class ContactCertificationsService {
   }
 
   // ====== Helper functions ======
+
+  isRenamedWithoutArea(
+    certification: ContactCertificationEntity,
+    dto: { certificationAreaId?: string | null; certificationArea?: string },
+  ) {
+    return (
+      dto.certificationAreaId === undefined &&
+      hasValue(dto.certificationArea) &&
+      dto.certificationArea !== certification.certificationArea
+    );
+  }
 
   importKey(certification: {
     contactId: string;

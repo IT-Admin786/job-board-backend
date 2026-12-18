@@ -291,6 +291,15 @@ describe('ContactCertificationsService', () => {
       expect(saved.certificationAreaId).toBeNull();
     });
 
+    it('keeps the area link when the stored name is resent', async () => {
+      const saved = await service.applyUpdate(
+        certification({ certificationAreaId: AREA_ID, doesNotExpire: false }),
+        { certificationArea: 'Special Education' },
+      );
+
+      expect(saved.certificationAreaId).toBe(AREA_ID);
+    });
+
     it('keeps the area link when no name is sent', async () => {
       const saved = await service.applyUpdate(
         certification({ certificationAreaId: AREA_ID, doesNotExpire: false }),
@@ -350,6 +359,41 @@ describe('ContactCertificationsService', () => {
         }),
       ]);
       expect(repository.findAllForContact).toHaveBeenCalledWith(CONTACT_ID);
+    });
+
+    it('drops the area link only for a renamed row', async () => {
+      repository.findManyForContact.mockResolvedValue([
+        certification({ certificationAreaId: AREA_ID }),
+        certification({
+          contactCertificationId: 'certification-2',
+          certificationAreaId: AREA_ID,
+        }),
+      ]);
+      repository.assign.mockImplementation(
+        (entity, dto) => ({ ...entity, ...dto }) as ContactCertificationEntity,
+      );
+
+      await service.upsertMany({
+        contactId: CONTACT_ID,
+        certifications: [
+          {
+            contactCertificationId: CERTIFICATION_ID,
+            certificationArea: 'Special Education',
+          },
+          {
+            contactCertificationId: 'certification-2',
+            certificationArea: 'Reading',
+          },
+        ],
+      });
+
+      expect(repository.saveMany).toHaveBeenCalledWith([
+        expect.objectContaining({ certificationAreaId: AREA_ID }),
+        expect.objectContaining({
+          certificationAreaId: null,
+          certificationArea: 'Reading',
+        }),
+      ]);
     });
 
     it('rejects ids that are not the contact’s', async () => {
