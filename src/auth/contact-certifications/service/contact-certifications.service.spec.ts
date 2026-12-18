@@ -280,6 +280,42 @@ describe('ContactCertificationsService', () => {
     });
   });
 
+  describe('applyUpdate: certification area link', () => {
+    it('drops the area link when only a name is sent', async () => {
+      const saved = await service.applyUpdate(
+        certification({ certificationAreaId: AREA_ID, doesNotExpire: false }),
+        { certificationArea: 'Reading' },
+      );
+
+      expect(saved.certificationArea).toBe('Reading');
+      expect(saved.certificationAreaId).toBeNull();
+    });
+
+    it('keeps the area link when no name is sent', async () => {
+      const saved = await service.applyUpdate(
+        certification({ certificationAreaId: AREA_ID, doesNotExpire: false }),
+        { certificateId: 'CERT-2' },
+      );
+
+      expect(saved.certificationAreaId).toBe(AREA_ID);
+    });
+
+    it('takes the name from the catalog when an area id is sent', async () => {
+      certificationAreasService.findById.mockResolvedValue({
+        certificationAreaId: AREA_ID,
+        name: 'Autism',
+      } as CertificationAreaEntity);
+
+      const saved = await service.applyUpdate(
+        certification({ doesNotExpire: false }),
+        { certificationAreaId: AREA_ID, certificationArea: 'Ignored' },
+      );
+
+      expect(saved.certificationAreaId).toBe(AREA_ID);
+      expect(saved.certificationArea).toBe('Autism');
+    });
+  });
+
   describe('upsertMany', () => {
     it('replaces rows with an id and creates rows without one', async () => {
       const existing = certification();
@@ -305,6 +341,7 @@ describe('ContactCertificationsService', () => {
       expect(repository.saveMany).toHaveBeenCalledWith([
         expect.objectContaining({
           contactCertificationId: CERTIFICATION_ID,
+          certificationAreaId: null,
           certificationArea: 'A',
         }),
         expect.objectContaining({

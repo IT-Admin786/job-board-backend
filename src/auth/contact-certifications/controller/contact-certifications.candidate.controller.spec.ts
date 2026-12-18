@@ -1,6 +1,11 @@
 import { createMock } from '@golevelup/ts-jest';
-import { NotFoundException, ParseUUIDPipe } from '@nestjs/common';
-import { GUARDS_METADATA } from '@nestjs/common/constants';
+import {
+  BadRequestException,
+  NotFoundException,
+  ParseUUIDPipe,
+  PipeTransform,
+} from '@nestjs/common';
+import { GUARDS_METADATA, ROUTE_ARGS_METADATA } from '@nestjs/common/constants';
 import { Test, TestingModule } from '@nestjs/testing';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -90,13 +95,28 @@ describe('ContactCertificationsCandidateController', () => {
     ).rejects.toThrow(NotFoundException);
   });
 
-  it('rejects an invalid certification id', async () => {
+  it('binds a UUID pipe to the update route certificationId', async () => {
+    const args = Reflect.getMetadata(
+      ROUTE_ARGS_METADATA,
+      ContactCertificationsCandidateController,
+      'update',
+    ) as Record<string, { data?: string; pipes: PipeTransform[] }>;
+    const param = Object.values(args).find(
+      (arg) => arg.data === 'certificationId',
+    );
+    const metadata = { type: 'param', data: 'certificationId' } as const;
+
+    const [pipe] = param?.pipes ?? [];
+
+    expect(param?.pipes).toHaveLength(1);
+    expect(pipe).toBeInstanceOf(ParseUUIDPipe);
+
     await expect(
-      new ParseUUIDPipe().transform('not-a-uuid', {
-        type: 'param',
-        data: 'certificationId',
-      }),
-    ).rejects.toThrow();
+      (pipe as ParseUUIDPipe).transform('not-a-uuid', metadata),
+    ).rejects.toThrow(BadRequestException);
+    await expect(
+      (pipe as ParseUUIDPipe).transform(CERTIFICATION_ID, metadata),
+    ).resolves.toBe(CERTIFICATION_ID);
   });
 
   // Mirrors the global ValidationPipe (whitelist, forbidNonWhitelisted).

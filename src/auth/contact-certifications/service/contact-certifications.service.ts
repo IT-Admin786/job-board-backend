@@ -137,6 +137,10 @@ export class ContactCertificationsService {
     return this.contactCertificationRepository.update(certification, {
       ...dto,
       ...(hasValue(certificationArea) && { certificationArea }),
+      // A name sent without an area id is free text, so the catalog link is
+      // dropped; otherwise the name and the linked area could disagree.
+      ...(dto.certificationAreaId === undefined &&
+        hasValue(dto.certificationArea) && { certificationAreaId: null }),
       ...(doesNotExpire === true && { expirationDate: null }),
     });
   }
@@ -205,7 +209,14 @@ export class ContactCertificationsService {
 
         return {
           contactCertificationId,
-          data: { ...certification, certificationArea, expirationDate },
+          // A replaced row without an area id loses its catalog link, so
+          // the stored name and the linked area can't disagree.
+          data: {
+            ...certification,
+            certificationAreaId: certification.certificationAreaId ?? null,
+            certificationArea,
+            expirationDate,
+          },
         };
       },
     );
