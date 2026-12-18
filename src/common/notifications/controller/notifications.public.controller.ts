@@ -129,6 +129,35 @@ export class NotificationsPublicController {
     };
   }
 
+  @Delete()
+  @ApiOperation({ summary: 'Delete all my notifications' })
+  @ApiSuccessResponseNoData('All notifications deleted')
+  async removeAll(
+    @CurrentContact() user: ContactEntity,
+  ): Promise<ApiResponseDto> {
+    await this.notificationsService.deleteAll(this.owner(user));
+
+    return {
+      success: true,
+      message: 'All notifications deleted',
+    };
+  }
+
+  // Declared before ':notificationId' so "read" is not taken as an id.
+  @Delete('read')
+  @ApiOperation({ summary: 'Delete my read notifications' })
+  @ApiSuccessResponseNoData('Read notifications deleted')
+  async removeRead(
+    @CurrentContact() user: ContactEntity,
+  ): Promise<ApiResponseDto> {
+    await this.notificationsService.deleteRead(this.owner(user));
+
+    return {
+      success: true,
+      message: 'Read notifications deleted',
+    };
+  }
+
   @Delete(':notificationId')
   @ApiOperation({ summary: 'Delete one of my notifications' })
   @ApiSuccessResponseNoData('Notification deleted')

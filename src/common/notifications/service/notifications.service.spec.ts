@@ -297,6 +297,42 @@ describe('NotificationsService', () => {
     });
   });
 
+  describe('deleteAll', () => {
+    it("soft deletes all of the owner's notifications", async () => {
+      await service.deleteAll(owner);
+
+      expect(notificationRepository.deleteAll).toHaveBeenCalledWith(owner);
+    });
+
+    it("sends the new unread count to the owner's streams", async () => {
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 0,
+        version,
+      });
+
+      await service.deleteAll(owner);
+
+      expect(notificationStream.publish).toHaveBeenCalledWith(owner, {
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 0, version },
+      });
+    });
+  });
+
+  describe('deleteRead', () => {
+    it("soft deletes the owner's read notifications", async () => {
+      await service.deleteRead(owner);
+
+      expect(notificationRepository.deleteRead).toHaveBeenCalledWith(owner);
+    });
+
+    it('sends nothing, as the unread count is unchanged', async () => {
+      await service.deleteRead(owner);
+
+      expect(notificationStream.publish).not.toHaveBeenCalled();
+    });
+  });
+
   describe('openStream', () => {
     let live: Subject<NotificationStreamMessage>;
     let events: MessageEvent[];
