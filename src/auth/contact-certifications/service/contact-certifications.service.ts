@@ -6,18 +6,20 @@ import {
 import { EntityManager } from 'typeorm';
 
 import {
+  CreateCandidateCertificationDto,
   CreateContactCertificationDto,
   DeleteManyContactCertificationsDto,
   FindContactCertificationDto,
   UpdateContactCertificationDto,
   UpsertManyContactCertificationsDto,
 } from '@/auth/contact-certifications/dto';
+import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
 import { ContactCertificationRepository } from '@/auth/contact-certifications/repository';
 import { ContactCertificationImport } from '@/auth/contact-certifications/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { CertificationAreasService } from '@/common/certification-areas/service';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
-import { safeDateFormat } from '@/shared/utils';
+import { hasValue, safeDateFormat } from '@/shared/utils';
 
 type CertificationDate = Date | string | null | undefined;
 
@@ -41,7 +43,7 @@ export class ContactCertificationsService {
       contactCertificationId,
     );
 
-    if (!certification) {
+    if (certification === null) {
       throw new NotFoundException('Contact certification not found');
     }
 
@@ -55,13 +57,14 @@ export class ContactCertificationsService {
       (await this.getCertificationAreaName(dto.certificationAreaId)) ??
       dto.certificationArea;
 
-    if (!certificationArea) {
+    if (!hasValue(certificationArea)) {
       throw new BadRequestException(
         'Either certificationAreaId or certificationArea is required',
       );
     }
 
-    const expirationDate = dto.doesNotExpire ? null : dto.expirationDate;
+    const expirationDate =
+      dto.doesNotExpire === true ? null : dto.expirationDate;
     this.checkDates(dto.issueDate, expirationDate);
 
     return this.contactCertificationRepository.create({
@@ -77,25 +80,70 @@ export class ContactCertificationsService {
   ) {
     const certification = await this.findById(contactCertificationId);
 
-    const doesNotExpire = dto.doesNotExpire ?? certification.doesNotExpire;
-    const expirationDate = doesNotExpire
-      ? null
-      : dto.expirationDate !== undefined
-        ? dto.expirationDate
-        : certification.expirationDate;
+    return this.applyUpdate(certification, dto);
+  }
+
+  // Logged-in candidate's own certification. contactId comes from the
+  // session.
+  async createForContact(
+    contactId: string,
+    dto: CreateCandidateCertificationDto,
+  ) {
+    return this.create({ ...dto, contactId });
+  }
+
+  // Another candidate's certification is reported as not found, so its
+  // existence isn't revealed.
+  async updateForContact(
+    contactId: string,
+    contactCertificationId: string,
+    dto: UpdateContactCertificationDto,
+  ) {
+    const certification = await this.contactCertificationRepository.findById(
+      contactCertificationId,
+    );
+
+    if (certification === null || certification.contactId !== contactId) {
+      throw new NotFoundException('Certification not found for this candidate');
+    }
+
+    return this.applyUpdate(certification, dto);
+  }
+
+  async applyUpdate(
+    certification: ContactCertificationEntity,
+    dto: UpdateContactCertificationDto,
+  ) {
+    // An explicit null is kept, so validation and the saved row agree.
+    const doesNotExpire =
+      dto.doesNotExpire !== undefined
+        ? dto.doesNotExpire
+        : certification.doesNotExpire;
+    const expirationDate =
+      doesNotExpire === true
+        ? null
+        : dto.expirationDate !== undefined
+          ? dto.expirationDate
+          : certification.expirationDate;
     const issueDate =
       dto.issueDate !== undefined ? dto.issueDate : certification.issueDate;
 
     this.checkDates(issueDate, expirationDate);
 
-    const certificationArea = dto.certificationAreaId
+    const certificationArea = hasValue(dto.certificationAreaId)
       ? await this.getCertificationAreaName(dto.certificationAreaId)
       : dto.certificationArea;
 
     return this.contactCertificationRepository.update(certification, {
       ...dto,
-      ...(certificationArea && { certificationArea }),
-      ...(doesNotExpire && { expirationDate: null }),
+      ...(hasValue(certificationArea) && { certificationArea }),
+      // A different name sent without an area id is free text, so the
+      // catalog link is dropped; otherwise the name and the linked area could
+      // disagree. Resending the stored name keeps the link.
+      ...(this.isRenamedWithoutArea(certification, dto) && {
+        certificationAreaId: null,
+      }),
+      ...(doesNotExpire === true && { expirationDate: null }),
     });
   }
 
@@ -112,10 +160,12 @@ export class ContactCertificationsService {
     const certificationAreaIds: Set<string> = new Set();
 
     for (const certification of certifications) {
-      if (certification.contactCertificationId)
+      if (hasValue(certification.contactCertificationId)) {
         certificationIds.push(certification.contactCertificationId);
-      if (certification.certificationAreaId)
+      }
+      if (hasValue(certification.certificationAreaId)) {
         certificationAreaIds.add(certification.certificationAreaId);
+      }
     }
 
     const existingCertifications = await this.findCertificationsForContact(
@@ -133,47 +183,57 @@ export class ContactCertificationsService {
       ]),
     );
 
-    const certificationsData = certifications.map(
+    // A row with an id is merged with the stored one first, as applyUpdate
+    // does, so omitted fields keep their stored values in every check.
+    const entities = certifications.map(
       ({ contactCertificationId, ...certification }, index) => {
-        const certificationArea =
-          (certification.certificationAreaId &&
-            areaNames.get(certification.certificationAreaId)) ||
-          certification.certificationArea;
+        const existing = hasValue(contactCertificationId)
+          ? existingCertificationsById.get(contactCertificationId)
+          : undefined;
+        const areaName = hasValue(certification.certificationAreaId)
+          ? areaNames.get(certification.certificationAreaId)
+          : undefined;
+        // An existing row unlinked with null keeps its stored name.
+        const certificationArea = hasValue(areaName)
+          ? areaName
+          : (certification.certificationArea ?? existing?.certificationArea);
 
-        if (!certificationArea) {
+        if (!hasValue(certificationArea)) {
           throw new BadRequestException(
             `Certification ${index + 1}: either certificationAreaId or certificationArea is required`,
           );
         }
 
-        const expirationDate = certification.doesNotExpire
-          ? null
-          : certification.expirationDate;
+        const doesNotExpire =
+          certification.doesNotExpire !== undefined
+            ? certification.doesNotExpire
+            : existing?.doesNotExpire;
+        // undefined keeps the stored date of an existing row.
+        const expirationDate =
+          doesNotExpire === true ? null : certification.expirationDate;
 
-        this.checkDates(
-          certification.issueDate,
+        this.checkMergedDates(
+          certification,
           expirationDate,
+          existing,
           `Certification ${index + 1}: `,
         );
 
-        return {
-          contactCertificationId,
-          data: { ...certification, certificationArea, expirationDate },
+        const data = {
+          ...certification,
+          certificationArea,
+          ...(expirationDate !== undefined && { expirationDate }),
         };
-      },
-    );
 
-    const entities = certificationsData.map(
-      ({ contactCertificationId, data }) => {
-        const existingCertification =
-          contactCertificationId &&
-          existingCertificationsById.get(contactCertificationId);
-
-        return existingCertification
-          ? this.contactCertificationRepository.assign(
-              existingCertification,
-              data,
-            )
+        // Same rule as applyUpdate: a renamed row without an area id loses
+        // its catalog link.
+        return existing !== undefined
+          ? this.contactCertificationRepository.assign(existing, {
+              ...data,
+              ...(this.isRenamedWithoutArea(existing, certification) && {
+                certificationAreaId: null,
+              }),
+            })
           : this.contactCertificationRepository.build({ ...data, contactId });
       },
     );
@@ -208,7 +268,9 @@ export class ContactCertificationsService {
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
     const skipped: ImportSkippedRow[] = [];
-    if (rows.length === 0) return { created: 0, skipped };
+    if (rows.length === 0) {
+      return { created: 0, skipped };
+    }
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -257,6 +319,32 @@ export class ContactCertificationsService {
 
   // ====== Helper functions ======
 
+  isRenamedWithoutArea(
+    certification: ContactCertificationEntity,
+    dto: { certificationAreaId?: string | null; certificationArea?: string },
+  ) {
+    return (
+      dto.certificationAreaId === undefined &&
+      hasValue(dto.certificationArea) &&
+      dto.certificationArea !== certification.certificationArea
+    );
+  }
+
+  // checkDates on an item merged with its stored row: an omitted date is
+  // checked with the stored one.
+  checkMergedDates(
+    item: { issueDate?: string | null },
+    expirationDate: string | null | undefined,
+    existing: ContactCertificationEntity | undefined,
+    messagePrefix: string,
+  ) {
+    this.checkDates(
+      item.issueDate !== undefined ? item.issueDate : existing?.issueDate,
+      expirationDate !== undefined ? expirationDate : existing?.expirationDate,
+      messagePrefix,
+    );
+  }
+
   importKey(certification: {
     contactId: string;
     certificationArea: string;
@@ -276,7 +364,12 @@ export class ContactCertificationsService {
     expirationDate: CertificationDate,
     messagePrefix: string = '',
   ) {
-    if (!issueDate || !expirationDate) return;
+    const isMissing = (date: CertificationDate) =>
+      date === null || date === undefined || date === '';
+
+    if (isMissing(issueDate) || isMissing(expirationDate)) {
+      return;
+    }
 
     if (new Date(expirationDate) < new Date(issueDate)) {
       throw new BadRequestException(
@@ -289,7 +382,9 @@ export class ContactCertificationsService {
     contactId: string,
     certificationIds: string[],
   ) {
-    if (certificationIds.length === 0) return [];
+    if (certificationIds.length === 0) {
+      return [];
+    }
 
     const certifications =
       await this.contactCertificationRepository.findManyForContact(
@@ -318,8 +413,10 @@ export class ContactCertificationsService {
     );
   }
 
-  async getCertificationAreaName(certificationAreaId?: string) {
-    if (!certificationAreaId) return null;
+  async getCertificationAreaName(certificationAreaId?: string | null) {
+    if (!hasValue(certificationAreaId)) {
+      return null;
+    }
 
     const certificationArea =
       await this.certificationAreasService.findById(certificationAreaId);

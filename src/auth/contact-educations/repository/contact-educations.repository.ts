@@ -10,7 +10,7 @@ import {
   ContactEducationUpdate,
 } from '@/auth/contact-educations/types';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
-import { paginate } from '@/shared/utils';
+import { hasValue, paginate } from '@/shared/utils';
 
 @Injectable()
 export class ContactEducationRepository {
@@ -22,7 +22,7 @@ export class ContactEducationRepository {
   async findAll(dto: FindContactEducationDto) {
     const queryBuilder = this.repository.createQueryBuilder('contactEducation');
 
-    if (dto.contactId) {
+    if (hasValue(dto.contactId)) {
       queryBuilder.andWhere('contactEducation.contactId = :contactId', {
         contactId: dto.contactId,
       });
@@ -50,7 +50,7 @@ export class ContactEducationRepository {
       .where('contactEducation.contactId = :contactId', { contactId })
       .andWhere('contactEducation.isCurrentlyPersuing = true');
 
-    if (ignoreId) {
+    if (hasValue(ignoreId)) {
       queryBuilder.andWhere(
         'contactEducation.contactEducationId != :ignoreId',
         { ignoreId },

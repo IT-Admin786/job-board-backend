@@ -130,7 +130,7 @@ export class JobApplicationsEmployerController {
   @ApiOperation({
     summary: 'Applicant counts per filter option for the logged in employer',
     description:
-      'Accepts the applicants list filters. Each list (stage, isAuthorizedToWork, willingToRelocate, location) counts with every filter applied except its own, so an option\'s count is the number of applicants the list shows once it is selected, e.g. "Yes (10) / No (5)". Drafts are excluded.',
+      'Accepts the applicants list filters. Each list (stage, isAuthorizedToWork, willingToRelocate, location, applicationDate) counts with every filter applied except its own, so an option\'s count is the number of applicants the list shows once it is selected, e.g. "Yes (10) / No (5)". Drafts are excluded.',
   })
   @ApiSuccessResponse(
     ApplicantFilterCountsResponseDto,
@@ -157,7 +157,7 @@ export class JobApplicationsEmployerController {
   @ApiOperation({
     summary: "Location filter options for the logged in employer's applicants",
     description:
-      "Countries of the applicants to the employer's job (jobId), drafts excluded, with the number of applicants from each. De-duplicated ignoring case and sorted alphabetically; applicants without a country are left out. Pass a country as the location filter of the applicants list and applicant details.",
+      "Cities of the applicants to the employer's job (jobId), drafts excluded, with the number of applicants from each. De-duplicated ignoring case and sorted alphabetically; applicants without a city are left out. Pass a city as the location filter of the applicants list and applicant details.",
   })
   @ApiSuccessArrayResponse(ApplicantLocationResponseDto)
   async findApplicantLocations(
@@ -181,7 +181,7 @@ export class JobApplicationsEmployerController {
   @ApiOperation({
     summary: "Get an applicant's profile details for the logged in employer",
     description:
-      'Accepts the applicants list filters and sort; navigation holds the previous and next applicant in that filtered list. location matches city, state or country exactly, ignoring case; options come from GET employer/jobs/applicants/locations.',
+      'Accepts the applicants list filters and sort; navigation holds the previous and next applicant in that filtered list. location matches the city exactly, ignoring case; options come from GET employer/jobs/applicants/locations.',
   })
   @ApiSuccessResponse(
     ApplicantDetailsResponseDto,

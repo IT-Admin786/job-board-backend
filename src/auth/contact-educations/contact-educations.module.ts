@@ -5,7 +5,10 @@ import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEducationRepository } from '@/auth/contact-educations/repository';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { SchoolTypesModule } from '@/common/school-types/school-types.module';
-import { ContactEducationsController } from './controller';
+import {
+  ContactEducationsCandidateController,
+  ContactEducationsController,
+} from './controller';
 import { ContactEducationsService } from './service';
 
 @Module({
@@ -14,7 +17,10 @@ import { ContactEducationsService } from './service';
     ContactsModule,
     SchoolTypesModule,
   ],
-  controllers: [ContactEducationsController],
+  controllers: [
+    ContactEducationsController,
+    ContactEducationsCandidateController,
+  ],
   providers: [ContactEducationsService, ContactEducationRepository],
   exports: [ContactEducationsService],
 })

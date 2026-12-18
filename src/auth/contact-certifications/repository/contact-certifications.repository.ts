@@ -10,7 +10,7 @@ import {
   ContactCertificationUpdate,
 } from '@/auth/contact-certifications/types';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
-import { paginate } from '@/shared/utils';
+import { hasValue, paginate } from '@/shared/utils';
 
 @Injectable()
 export class ContactCertificationRepository {
@@ -24,7 +24,7 @@ export class ContactCertificationRepository {
       'contactCertification',
     );
 
-    if (dto.contactId) {
+    if (hasValue(dto.contactId)) {
       queryBuilder.andWhere('contactCertification.contactId = :contactId', {
         contactId: dto.contactId,
       });

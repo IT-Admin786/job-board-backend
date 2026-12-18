@@ -5,7 +5,10 @@ import { ContactCertificationEntity } from '@/auth/contact-certifications/entity
 import { ContactCertificationRepository } from '@/auth/contact-certifications/repository';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { CertificationAreasModule } from '@/common/certification-areas/certification-areas.module';
-import { ContactCertificationsController } from './controller';
+import {
+  ContactCertificationsCandidateController,
+  ContactCertificationsController,
+} from './controller';
 import { ContactCertificationsService } from './service';
 
 @Module({
@@ -14,7 +17,10 @@ import { ContactCertificationsService } from './service';
     ContactsModule,
     CertificationAreasModule,
   ],
-  controllers: [ContactCertificationsController],
+  controllers: [
+    ContactCertificationsController,
+    ContactCertificationsCandidateController,
+  ],
   providers: [ContactCertificationsService, ContactCertificationRepository],
   exports: [ContactCertificationsService],
 })

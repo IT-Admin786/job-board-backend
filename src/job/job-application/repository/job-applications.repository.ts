@@ -33,6 +33,7 @@ import {
   ApplicantNavigation,
   ApplicantNavigationRow,
   ApplicantSortByEnum,
+  ApplicationDateFilterEnum,
   ApplicationFile,
   AttachFilesFunction,
   CandidateApplicationStatusCountRow,
@@ -62,10 +63,19 @@ const JS_WHITESPACE =
 const trimmedLocation = (column: string) =>
   `REGEXP_REPLACE(${column}, '^${JS_WHITESPACE}+|${JS_WHITESPACE}+$', '', 'g')`;
 
-// An applicant's most specific location: city, else state, else country.
-const APPLICANT_LOCATION = `COALESCE(${['city', 'state', 'country']
-  .map((column) => `NULLIF(${trimmedLocation(`jobApplication.${column}`)}, '')`)
-  .join(', ')})`;
+// Start of each application date window; ANY has none. Allowlisted, so
+// client input never reaches the SQL.
+const APPLICATION_DATE_SINCE: Record<ApplicationDateFilterEnum, string | null> =
+  {
+    [ApplicationDateFilterEnum.ANY]: null,
+    [ApplicationDateFilterEnum.LAST_3_DAYS]: "NOW() - INTERVAL '3 days'",
+    [ApplicationDateFilterEnum.LAST_7_DAYS]: "NOW() - INTERVAL '7 days'",
+    [ApplicationDateFilterEnum.LAST_14_DAYS]: "NOW() - INTERVAL '14 days'",
+    [ApplicationDateFilterEnum.LAST_30_DAYS]: "NOW() - INTERVAL '30 days'",
+  };
+
+// The location filter and its options use the applicant's city only.
+const APPLICANT_CITY = `NULLIF(${trimmedLocation('jobApplication.city')}, '')`;
 
 @Injectable()
 export class JobApplicationRepository {
@@ -319,23 +329,20 @@ export class JobApplicationRepository {
     };
   }
 
-  // Location filter options: each applicant's most specific location (city,
-  // else state, else country), de-duplicated ignoring case, alphabetical.
-  // Same scope as the applicants list, so other employers' jobs and drafts
-  // are excluded.
+  // Location filter options: applicant cities, de-duplicated ignoring case,
+  // alphabetical. Same scope as the applicants list, so other employers'
+  // jobs and drafts are excluded; applicants without a city are left out.
   async findApplicantLocations(
     owner: EmployerJobOwner,
     dto: FindApplicantLocationsDto,
   ): Promise<ApplicantLocationRow[]> {
-    const country = `NULLIF(${trimmedLocation('jobApplication.country')}, '')`;
-
-    // One row per country, ignoring case, with its number of applicants.
+    // One row per city, ignoring case, with its number of applicants.
     return this.createApplicantsQuery(owner, { jobId: dto.jobId })
-      .select(`MIN(${country})`, 'country')
+      .select(`MIN(${APPLICANT_CITY})`, 'city')
       .addSelect('COUNT(*)', 'count')
-      .andWhere(`${country} IS NOT NULL`)
-      .groupBy(`LOWER(${country})`)
-      .orderBy(`LOWER(${country})`, 'ASC')
+      .andWhere(`${APPLICANT_CITY} IS NOT NULL`)
+      .groupBy(`LOWER(${APPLICANT_CITY})`)
+      .orderBy(`LOWER(${APPLICANT_CITY})`, 'ASC')
       .getRawMany<ApplicantLocationRow>();
   }
 
@@ -359,63 +366,83 @@ export class JobApplicationRepository {
         .orderBy(group, 'ASC')
         .getRawMany<ApplicantFilterCountRow<T>>();
 
-    const [stage, isAuthorizedToWork, willingToRelocate, location] =
-      await Promise.all([
-        countBy<JobApplicationStatusEnum>(
-          'stage',
-          'jobApplication.status',
-          'jobApplication.status',
-        ),
-        countBy<boolean>(
-          'isAuthorizedToWork',
-          'jobApplication.isAuthorizedToWork',
-          'jobApplication.isAuthorizedToWork',
-        ),
-        countBy<boolean>(
-          'willingToRelocate',
-          'jobApplication.willingToRelocate',
-          'jobApplication.willingToRelocate',
-        ),
-        this.countLocationOptions(owner, { ...dto, location: undefined }),
-      ]);
+    const [
+      stage,
+      isAuthorizedToWork,
+      willingToRelocate,
+      location,
+      applicationDate,
+    ] = await Promise.all([
+      countBy<JobApplicationStatusEnum>(
+        'stage',
+        'jobApplication.status',
+        'jobApplication.status',
+      ),
+      countBy<boolean>(
+        'isAuthorizedToWork',
+        'jobApplication.isAuthorizedToWork',
+        'jobApplication.isAuthorizedToWork',
+      ),
+      countBy<boolean>(
+        'willingToRelocate',
+        'jobApplication.willingToRelocate',
+        'jobApplication.willingToRelocate',
+      ),
+      this.countLocationOptions(owner, { ...dto, location: undefined }),
+      this.countApplicationDateOptions(owner, {
+        ...dto,
+        applicationDate: undefined,
+      }),
+    ]);
 
-    return { stage, isAuthorizedToWork, willingToRelocate, location };
+    return {
+      stage,
+      isAuthorizedToWork,
+      willingToRelocate,
+      location,
+      applicationDate,
+    };
   }
 
-  // Location option counts. The options are the labels of
-  // findApplicantLocations (most specific location, ignoring case); each is
-  // counted with the list's own predicate (city, state or country equal), so
-  // an applicant in Austin, Texas counts for both Austin and Texas, once each.
+  // Application date option counts, every option in one query: each counts
+  // the applicants applied within its window (ANY counts all of them).
+  private async countApplicationDateOptions(
+    owner: EmployerJobOwner,
+    dto: FindApplicantFilterCountsDto,
+  ): Promise<ApplicantFilterCountRow<ApplicationDateFilterEnum>[]> {
+    const options = Object.values(ApplicationDateFilterEnum);
+    const queryBuilder = this.createApplicantsQuery(owner, dto).select([]);
+
+    for (const option of options) {
+      const since = APPLICATION_DATE_SINCE[option];
+      queryBuilder.addSelect(
+        since === null
+          ? 'COUNT(*)'
+          : `COUNT(*) FILTER (WHERE jobApplication.appliedAt >= ${since})`,
+        option,
+      );
+    }
+
+    const row =
+      await queryBuilder.getRawOne<Record<ApplicationDateFilterEnum, string>>();
+
+    return options.map((value) => ({ value, count: row?.[value] ?? '0' }));
+  }
+
+  // Location option counts: one per city of the applicants matching the
+  // other filters, ignoring case, alphabetical - the same match as the
+  // list's location filter.
   private countLocationOptions(
     owner: EmployerJobOwner,
     dto: FindApplicantFilterCountsDto,
   ): Promise<ApplicantFilterCountRow<string>[]> {
-    const options = this.createApplicantsQuery(owner, dto)
-      .select(`MIN(${APPLICANT_LOCATION})`, 'optionLabel')
-      .addSelect(`LOWER(${APPLICANT_LOCATION})`, 'optionKey')
-      .andWhere(`${APPLICANT_LOCATION} IS NOT NULL`)
-      .groupBy(`LOWER(${APPLICANT_LOCATION})`);
-    const matchesOption = `"locationOption"."optionKey" IN (${[
-      'city',
-      'state',
-      'country',
-    ]
-      .map((column) => `LOWER(${trimmedLocation(`jobApplication.${column}`)})`)
-      .join(', ')})`;
-
-    return (
-      this.createApplicantsQuery(owner, dto)
-        // A string in parentheses is joined as a subquery; its parameters are
-        // the outer query's own (same filters), set again to be explicit.
-        .innerJoin(`(${options.getQuery()})`, 'locationOption', matchesOption)
-        .setParameters(options.getParameters())
-        .select('"locationOption"."optionLabel"', 'value')
-        .addSelect('COUNT(DISTINCT jobApplication.jobApplicationId)', 'count')
-        .groupBy('"locationOption"."optionKey"')
-        .addGroupBy('"locationOption"."optionLabel"')
-        .orderBy('"locationOption"."optionKey"', 'ASC')
-        .getRawMany<ApplicantFilterCountRow<string>>()
-    );
+    return this.createApplicantsQuery(owner, dto)
+      .select(`MIN(${APPLICANT_CITY})`, 'value')
+      .addSelect('COUNT(*)', 'count')
+      .andWhere(`${APPLICANT_CITY} IS NOT NULL`)
+      .groupBy(`LOWER(${APPLICANT_CITY})`)
+      .orderBy(`LOWER(${APPLICANT_CITY})`, 'ASC')
+      .getRawMany<ApplicantFilterCountRow<string>>();
   }
 
   // Allowlisted sort columns (property names); client input never reaches
@@ -474,19 +501,22 @@ export class JobApplicationRepository {
       });
     }
 
-    // Whole-value match, so "Austin" doesn't also match "Austintown".
+    // Whole-value city match, so "Austin" doesn't also match "Austintown".
     const location = dto.location?.trim();
 
     if (hasValue(location)) {
+      queryBuilder.andWhere(`LOWER(${APPLICANT_CITY}) = LOWER(:location)`, {
+        location,
+      });
+    }
+
+    const applicationDateSince = hasValue(dto.applicationDate)
+      ? APPLICATION_DATE_SINCE[dto.applicationDate]
+      : null;
+
+    if (applicationDateSince !== null) {
       queryBuilder.andWhere(
-        new Brackets((qb) => {
-          for (const column of ['city', 'state', 'country']) {
-            qb.orWhere(
-              `LOWER(${trimmedLocation(`jobApplication.${column}`)}) = LOWER(:location)`,
-              { location },
-            );
-          }
-        }),
+        `jobApplication.appliedAt >= ${applicationDateSince}`,
       );
     }
 

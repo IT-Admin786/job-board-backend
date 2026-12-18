@@ -12,14 +12,15 @@ export class CreateContactCertificationDto {
 
   @UuidField({
     description:
-      'certification area, its name is stored as the certification area',
+      'certification area, its name is stored as the certification area. null unlinks the area and keeps the stored name',
     optional: true,
+    nullable: true,
   })
-  certificationAreaId?: string;
+  certificationAreaId?: string | null;
 
   @NameField({
     description:
-      'certification area name, required when certificationAreaId is not sent',
+      'certification area name, required when certificationAreaId is not sent. Ignored when certificationAreaId is sent: the area name is used. On update, a different name sent without certificationAreaId unlinks the area; resending the stored name keeps it',
     example: 'Special Education',
     optional: true,
   })

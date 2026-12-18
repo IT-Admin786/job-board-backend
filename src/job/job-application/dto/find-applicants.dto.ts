@@ -2,6 +2,7 @@ import { IsEnum, NotEquals } from 'class-validator';
 
 import {
   ApplicantSortByEnum,
+  ApplicationDateFilterEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
 import { JobApplicationStatusEnum } from '@/job/types';
@@ -34,7 +35,7 @@ export class FindApplicantsDto extends BaseFilterRequestDto {
 
   @StringField({
     description:
-      "matches the candidate's city, state or country exactly, ignoring case and surrounding spaces; use a value from GET employer/jobs/applicants/locations",
+      "matches the candidate's city exactly, ignoring case and surrounding spaces; use a value from GET employer/jobs/applicants/locations",
     optional: true,
     example: 'Austin',
   })
@@ -77,6 +78,17 @@ export class FindApplicantsDto extends BaseFilterRequestDto {
     example: 'Teacher',
   })
   currentRole?: string;
+
+  @StringField({
+    description:
+      'applied within this rolling window ending now; any (the default) applies no filter',
+    optional: true,
+    example: ApplicationDateFilterEnum.LAST_7_DAYS,
+    enum: ApplicationDateFilterEnum,
+    default: ApplicationDateFilterEnum.ANY,
+  })
+  @IsEnum(ApplicationDateFilterEnum)
+  applicationDate?: ApplicationDateFilterEnum;
 
   @DateField({
     description: 'applied on or after this day; only the date part is used',

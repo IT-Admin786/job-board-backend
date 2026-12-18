@@ -2,13 +2,14 @@ import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken } from '@nestjs/typeorm';
-import { Brackets, EntityManager, Repository } from 'typeorm';
+import { EntityManager, Repository } from 'typeorm';
 
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
   ApplicantNavigationRow,
   ApplicantSortByEnum,
+  ApplicationDateFilterEnum,
   RecentApplicantSortByEnum,
   SortOrderEnum,
 } from '@/job/job-application/types';
@@ -282,8 +283,8 @@ describe('JobApplicationRepository', () => {
       managerId: 'b7c1f2aa-2d4e-4f7a-9a51-1c2d3e4f5a6b',
     };
     const locations = [
-      { country: 'USA', count: '2' },
-      { country: 'UK', count: '1' },
+      { city: 'Austin', count: '2' },
+      { city: 'Boston', count: '1' },
     ];
 
     const mockQueryBuilder = (rows: typeof locations = []) => {
@@ -308,7 +309,7 @@ describe('JobApplicationRepository', () => {
       return queryBuilder;
     };
 
-    it('returns each country with its applicant count', async () => {
+    it('returns each city with its applicant count', async () => {
       mockQueryBuilder(locations);
 
       await expect(
@@ -335,26 +336,35 @@ describe('JobApplicationRepository', () => {
       );
     });
 
-    it('counts applicants per country, ignoring case and empty countries', async () => {
+    it('counts applicants per city only, ignoring case and empty cities', async () => {
       const queryBuilder = mockQueryBuilder();
 
       await repository.findApplicantLocations(owner, { jobId: 'job-1' });
 
       expect(queryBuilder.select).toHaveBeenCalledWith(
         expect.stringMatching(
-          /^MIN\(NULLIF\(REGEXP_REPLACE\(jobApplication\.country,/,
+          /^MIN\(NULLIF\(REGEXP_REPLACE\(jobApplication\.city,/,
         ),
-        'country',
+        'city',
       );
       expect(queryBuilder.addSelect).toHaveBeenCalledWith('COUNT(*)', 'count');
       expect(queryBuilder.andWhere).toHaveBeenCalledWith(
-        expect.stringMatching(/jobApplication\.country.*IS NOT NULL$/),
+        expect.stringMatching(/jobApplication\.city.*IS NOT NULL$/),
       );
       expect(queryBuilder.groupBy).toHaveBeenCalledWith(
         expect.stringMatching(
-          /^LOWER\(NULLIF\(REGEXP_REPLACE\(jobApplication\.country,/,
+          /^LOWER\(NULLIF\(REGEXP_REPLACE\(jobApplication\.city,/,
         ),
       );
+      const sql = [
+        queryBuilder.select,
+        queryBuilder.andWhere,
+        queryBuilder.groupBy,
+      ]
+        .flatMap((mock) => mock.mock.calls as unknown[][])
+        .map(([condition]) => String(condition))
+        .join(' ');
+      expect(sql).not.toMatch(/jobApplication\.(state|country)/);
     });
   });
 
@@ -392,6 +402,13 @@ describe('JobApplicationRepository', () => {
           .mockResolvedValue([
             { value: `facet-${builders.length}`, count: '1' },
           ]);
+        queryBuilder.getRawOne = jest.fn().mockResolvedValue({
+          any: '9',
+          last_3_days: '1',
+          last_7_days: '3',
+          last_14_days: '0',
+          last_30_days: '6',
+        });
         builders.push(queryBuilder);
         return queryBuilder as never;
       });
@@ -404,6 +421,7 @@ describe('JobApplicationRepository', () => {
       isAuthorizedToWork: true,
       willingToRelocate: false,
       location: 'Austin',
+      applicationDate: ApplicationDateFilterEnum.LAST_7_DAYS,
     };
     // Each filter's condition and bound value in createApplicantsQuery.
     const conditions: [keyof typeof filters, string, unknown][] = [
@@ -423,20 +441,27 @@ describe('JobApplicationRepository', () => {
         'jobApplication.willingToRelocate = :willingToRelocate',
         { willingToRelocate: false },
       ],
+      [
+        'applicationDate',
+        "jobApplication.appliedAt >= NOW() - INTERVAL '7 days'",
+        undefined,
+      ],
     ];
     const hasLocationFilter = (queryBuilder: Record<string, jest.Mock>) =>
       queryBuilder.andWhere.mock.calls.some(
-        ([condition]: unknown[]) => condition instanceof Brackets,
+        ([condition]: unknown[]) =>
+          typeof condition === 'string' &&
+          condition.endsWith('= LOWER(:location)'),
       );
 
     // Builders in call order: stage, isAuthorizedToWork, willingToRelocate,
-    // then the location options subquery and the location count.
+    // location, then application date.
     it.each([
       ['stage', 0],
       ['isAuthorizedToWork', 1],
       ['willingToRelocate', 2],
       ['location', 3],
-      ['location', 4],
+      ['applicationDate', 4],
     ] as const)(
       'counts %s (query %i) with every filter except its own',
       async (facet, index) => {
@@ -445,14 +470,15 @@ describe('JobApplicationRepository', () => {
         await repository.countApplicantFilterOptions(owner, filters);
 
         const builder = queryBuilder[index];
+        const calls = builder.andWhere.mock.calls as unknown[][];
         for (const [filter, sql, parameters] of conditions) {
+          const call = calls.find(([condition]) => condition === sql);
           if (filter === facet) {
-            expect(builder.andWhere).not.toHaveBeenCalledWith(
-              sql,
-              expect.anything(),
-            );
+            expect(call).toBeUndefined();
           } else {
-            expect(builder.andWhere).toHaveBeenCalledWith(sql, parameters);
+            expect(call).toEqual(
+              parameters === undefined ? [sql] : [sql, parameters],
+            );
           }
         }
         expect(hasLocationFilter(builder)).toBe(facet !== 'location');
@@ -468,7 +494,14 @@ describe('JobApplicationRepository', () => {
         stage: [{ value: 'facet-0', count: '1' }],
         isAuthorizedToWork: [{ value: 'facet-1', count: '1' }],
         willingToRelocate: [{ value: 'facet-2', count: '1' }],
-        location: [{ value: 'facet-4', count: '1' }],
+        location: [{ value: 'facet-3', count: '1' }],
+        applicationDate: [
+          { value: ApplicationDateFilterEnum.ANY, count: '9' },
+          { value: ApplicationDateFilterEnum.LAST_3_DAYS, count: '1' },
+          { value: ApplicationDateFilterEnum.LAST_7_DAYS, count: '3' },
+          { value: ApplicationDateFilterEnum.LAST_14_DAYS, count: '0' },
+          { value: ApplicationDateFilterEnum.LAST_30_DAYS, count: '6' },
+        ],
       });
     });
 
@@ -479,40 +512,44 @@ describe('JobApplicationRepository', () => {
 
       expect(builders[0].groupBy).toHaveBeenCalledWith('jobApplication.status');
       expect(builders[0].addSelect).toHaveBeenCalledWith('COUNT(*)', 'count');
-      // Options are findApplicantLocations' labels, de-duplicated ignoring case.
+      // Options are cities, de-duplicated ignoring case.
       expect(builders[3].select).toHaveBeenCalledWith(
-        expect.stringMatching(/^MIN\(COALESCE\(/),
-        'optionLabel',
+        expect.stringMatching(
+          /^MIN\(NULLIF\(REGEXP_REPLACE\(jobApplication\.city,/,
+        ),
+        'value',
       );
       expect(builders[3].groupBy).toHaveBeenCalledWith(
-        expect.stringMatching(/^LOWER\(COALESCE\(/),
+        expect.stringMatching(
+          /^LOWER\(NULLIF\(REGEXP_REPLACE\(jobApplication\.city,/,
+        ),
       );
     });
 
-    it("counts a location with the list's city, state or country match, once per applicant", async () => {
+    it('counts location options by city only, in one query', async () => {
       const builders = mockQueryBuilders();
 
       await repository.countApplicantFilterOptions(owner, {});
 
-      // Buffalo, New York counts for both Buffalo and New York: the option
-      // matches any of the three columns, as the list filter does.
-      const [subQuery, alias, on] = builders[4].innerJoin.mock.calls.find(
-        ([target]: unknown[]) => target === '(SELECT 3)',
-      ) as [string, string, string];
-      expect(subQuery).toBe('(SELECT 3)');
-      expect(builders[4].setParameters).toHaveBeenCalledWith({ query: 3 });
-      expect(alias).toBe('locationOption');
-      ['city', 'state', 'country'].forEach((column) =>
-        expect(on).toContain(`LOWER(REGEXP_REPLACE(jobApplication.${column},`),
+      expect(builders).toHaveLength(5);
+      expect(builders[3].andWhere).toHaveBeenCalledWith(
+        expect.stringMatching(/jobApplication\.city.*IS NOT NULL$/),
       );
-      expect(on).toMatch(/^"locationOption"\."optionKey" IN \(/);
-      expect(builders[4].addSelect).toHaveBeenCalledWith(
-        'COUNT(DISTINCT jobApplication.jobApplicationId)',
-        'count',
+      expect(builders[3].addSelect).toHaveBeenCalledWith('COUNT(*)', 'count');
+      expect(builders[3].innerJoin).not.toHaveBeenCalledWith(
+        expect.stringMatching(/^\(SELECT/),
+        expect.anything(),
+        expect.anything(),
       );
-      expect(builders[4].groupBy).toHaveBeenCalledWith(
-        '"locationOption"."optionKey"',
-      );
+      const sql = [
+        builders[3].select,
+        builders[3].andWhere,
+        builders[3].groupBy,
+      ]
+        .flatMap((mock) => mock.mock.calls as unknown[][])
+        .map(([condition]) => String(condition))
+        .join(' ');
+      expect(sql).not.toMatch(/jobApplication\.(state|country)/);
     });
   });
 
@@ -619,47 +656,39 @@ describe('JobApplicationRepository', () => {
         'jobApplication.appliedAt < CAST(:dateTo AS date) + 1',
         { dateTo: '2026-10-31' },
       );
-      // search and location are each one bracketed OR group.
+      // search is one bracketed OR group; location is a single city match.
       expect(
         andWhereSql(queryBuilder).filter((sql) => sql === 'brackets'),
-      ).toHaveLength(2);
+      ).toHaveLength(1);
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        expect.stringMatching(/jobApplication\.city.* = LOWER\(:location\)$/),
+        { location: 'austin' },
+      );
     });
 
-    // Runs the location Brackets group against a recording builder.
+    // The location conditions the list query was given.
     const locationPredicates = async (location: string) => {
       const queryBuilder = mockQueryBuilder();
 
       await repository.findApplicants(owner, { location });
 
-      const brackets = queryBuilder.andWhere.mock.calls
-        .map(([condition]: unknown[]) => condition)
-        .find(
-          (condition): condition is Brackets => condition instanceof Brackets,
-        );
-      const orWhere = jest.fn();
-      const qb = { orWhere: orWhere.mockReturnValue({ orWhere }) };
-      orWhere.mockReturnValue(qb);
-      brackets?.whereFactory(qb as never);
-
-      return orWhere.mock.calls as [string, Record<string, string>][];
+      return queryBuilder.andWhere.mock.calls.filter(
+        ([condition]: unknown[]) =>
+          typeof condition === 'string' && condition.includes(':location'),
+      ) as [string, Record<string, string>][];
     };
 
-    it('matches city, state and country as whole values, not substrings', async () => {
+    it('matches the city only, as a whole value, not a substring', async () => {
       const predicates = await locationPredicates('Austin');
 
       // Equality, so "Austin" can't match "Austintown".
-      expect(predicates).toHaveLength(3);
-      ['city', 'state', 'country'].forEach((column, index) => {
-        expect(predicates[index][0]).toMatch(
-          new RegExp(
-            `^LOWER\\(REGEXP_REPLACE\\(jobApplication\\.${column}, .*\\) = LOWER\\(:location\\)$`,
-          ),
-        );
-      });
-      for (const [sql, parameters] of predicates) {
-        expect(sql).not.toMatch(/LIKE/i);
-        expect(parameters).toEqual({ location: 'Austin' });
-      }
+      expect(predicates).toHaveLength(1);
+      const [sql, parameters] = predicates[0];
+      expect(sql).toMatch(
+        /^LOWER\(NULLIF\(REGEXP_REPLACE\(jobApplication\.city, .*\) = LOWER\(:location\)$/,
+      );
+      expect(sql).not.toMatch(/LIKE|jobApplication\.(state|country)/i);
+      expect(parameters).toEqual({ location: 'Austin' });
     });
 
     it.each([['AUSTIN'], ['  austin  '], ['Austin ']])(
@@ -670,6 +699,36 @@ describe('JobApplicationRepository', () => {
         expect(predicates[0][1]).toEqual({ location: location.trim() });
       },
     );
+
+    it.each([
+      [ApplicationDateFilterEnum.LAST_3_DAYS, '3 days'],
+      [ApplicationDateFilterEnum.LAST_7_DAYS, '7 days'],
+      [ApplicationDateFilterEnum.LAST_14_DAYS, '14 days'],
+      [ApplicationDateFilterEnum.LAST_30_DAYS, '30 days'],
+    ])(
+      'filters applicationDate %s to the last %s',
+      async (applicationDate, interval) => {
+        const queryBuilder = mockQueryBuilder();
+
+        await repository.findApplicants(owner, { applicationDate });
+
+        expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+          `jobApplication.appliedAt >= NOW() - INTERVAL '${interval}'`,
+        );
+      },
+    );
+
+    it('adds no application date filter for any', async () => {
+      const queryBuilder = mockQueryBuilder();
+
+      await repository.findApplicants(owner, {
+        applicationDate: ApplicationDateFilterEnum.ANY,
+      });
+
+      expect(andWhereSql(queryBuilder)).toEqual([
+        'jobApplication.status != :draftStatus',
+      ]);
+    });
 
     it('adds no location filter for a blank value', async () => {
       const queryBuilder = mockQueryBuilder();

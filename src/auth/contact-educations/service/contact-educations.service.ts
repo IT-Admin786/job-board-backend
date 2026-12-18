@@ -6,18 +6,20 @@ import {
 import { EntityManager } from 'typeorm';
 
 import {
+  CreateCandidateEducationDto,
   CreateContactEducationDto,
   DeleteManyContactEducationsDto,
   FindContactEducationDto,
   UpdateContactEducationDto,
   UpsertManyContactEducationsDto,
 } from '@/auth/contact-educations/dto';
+import { ContactEducationEntity } from '@/auth/contact-educations/entity';
 import { ContactEducationRepository } from '@/auth/contact-educations/repository';
 import { ContactEducationImport } from '@/auth/contact-educations/types';
 import { ContactsService } from '@/auth/contacts/service';
 import { SchoolTypesService } from '@/common/school-types/service';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
-import { safeDateFormat } from '@/shared/utils';
+import { hasValue, safeDateFormat } from '@/shared/utils';
 
 @Injectable()
 export class ContactEducationsService {
@@ -38,7 +40,7 @@ export class ContactEducationsService {
     const education =
       await this.contactEducationRepository.findById(contactEducationId);
 
-    if (!education) {
+    if (education === null) {
       throw new NotFoundException('Contact education not found');
     }
 
@@ -48,7 +50,7 @@ export class ContactEducationsService {
   async create(dto: CreateContactEducationDto) {
     await this.contactsService.findOneById(dto.contactId);
 
-    if (dto.isCurrentlyPersuing) {
+    if (dto.isCurrentlyPersuing === true) {
       await this.checkCurrentlyPursuing(dto.contactId);
     }
 
@@ -61,7 +63,41 @@ export class ContactEducationsService {
   async update(contactEducationId: string, dto: UpdateContactEducationDto) {
     const education = await this.findById(contactEducationId);
 
-    if (dto.isCurrentlyPersuing && !education.isCurrentlyPersuing) {
+    return this.applyUpdate(education, dto);
+  }
+
+  // Logged-in candidate's own education. contactId comes from the session.
+  async createForContact(contactId: string, dto: CreateCandidateEducationDto) {
+    return this.create({ ...dto, contactId });
+  }
+
+  // Another candidate's education is reported as not found, so its
+  // existence isn't revealed.
+  async updateForContact(
+    contactId: string,
+    contactEducationId: string,
+    dto: UpdateContactEducationDto,
+  ) {
+    const education =
+      await this.contactEducationRepository.findById(contactEducationId);
+
+    if (education === null || education.contactId !== contactId) {
+      throw new NotFoundException('Education not found for this candidate');
+    }
+
+    return this.applyUpdate(education, dto);
+  }
+
+  async applyUpdate(
+    education: ContactEducationEntity,
+    dto: UpdateContactEducationDto,
+  ) {
+    const { contactEducationId } = education;
+
+    if (
+      dto.isCurrentlyPersuing === true &&
+      education.isCurrentlyPersuing !== true
+    ) {
       await this.checkCurrentlyPursuing(
         education.contactId,
         contactEducationId,
@@ -85,10 +121,12 @@ export class ContactEducationsService {
     const typeOfSchoolIds: Set<string> = new Set();
 
     for (const education of educations) {
-      if (education.contactEducationId)
+      if (hasValue(education.contactEducationId)) {
         educationIds.push(education.contactEducationId);
-      if (education.typeOfSchoolId)
+      }
+      if (hasValue(education.typeOfSchoolId)) {
         typeOfSchoolIds.add(education.typeOfSchoolId);
+      }
     }
 
     const existingEducations = await this.findEducationsForContact(
@@ -114,14 +152,15 @@ export class ContactEducationsService {
       .map(({ contactEducationId, ...education }) => {
         const data = {
           ...education,
-          typeOfSchool: education.typeOfSchoolId
+          typeOfSchool: hasValue(education.typeOfSchoolId)
             ? (schoolTypeNames.get(education.typeOfSchoolId) ?? null)
             : null,
         };
-        const existingEducation =
-          contactEducationId && existingEducationsById.get(contactEducationId);
+        const existingEducation = hasValue(contactEducationId)
+          ? existingEducationsById.get(contactEducationId)
+          : undefined;
 
-        return existingEducation
+        return existingEducation !== undefined
           ? this.contactEducationRepository.assign(existingEducation, data)
           : this.contactEducationRepository.build({ ...data, contactId });
       })
@@ -164,7 +203,9 @@ export class ContactEducationsService {
     manager: EntityManager,
   ): Promise<ImportWriteResult> {
     const skipped: ImportSkippedRow[] = [];
-    if (rows.length === 0) return { created: 0, skipped };
+    if (rows.length === 0) {
+      return { created: 0, skipped };
+    }
 
     const contactIds = new Set<string>();
     for (const row of rows) {
@@ -180,10 +221,12 @@ export class ContactEducationsService {
     const existingKeys = new Set<string>();
     const pursuingContactIds = new Set<string>();
     for (const education of existing) {
-      if (education.isCurrentlyPersuing) {
+      if (education.isCurrentlyPersuing === true) {
         pursuingContactIds.add(education.contactId);
       }
-      if (!education.deletedAt) existingKeys.add(this.importKey(education));
+      if (education.deletedAt === null) {
+        existingKeys.add(this.importKey(education));
+      }
     }
 
     const seen = new Set<string>();
@@ -244,7 +287,7 @@ export class ContactEducationsService {
         ignoreId,
       );
 
-    if (education) {
+    if (education !== null) {
       throw new ConflictException(
         'Only one education can be marked as currently pursuing',
       );
@@ -252,7 +295,9 @@ export class ContactEducationsService {
   }
 
   async findEducationsForContact(contactId: string, educationIds: string[]) {
-    if (educationIds.length === 0) return [];
+    if (educationIds.length === 0) {
+      return [];
+    }
 
     const educations = await this.contactEducationRepository.findManyForContact(
       contactId,
@@ -274,10 +319,12 @@ export class ContactEducationsService {
     ignoreIds: string[],
   ) {
     const pursuingCount = educations.filter(
-      ({ isCurrentlyPersuing }) => isCurrentlyPersuing,
+      ({ isCurrentlyPersuing }) => isCurrentlyPersuing === true,
     ).length;
 
-    if (pursuingCount === 0) return;
+    if (pursuingCount === 0) {
+      return;
+    }
 
     const otherPursuing =
       await this.contactEducationRepository.findCurrentlyPursuingExcept(
@@ -285,7 +332,7 @@ export class ContactEducationsService {
         ignoreIds,
       );
 
-    if (pursuingCount > 1 || otherPursuing) {
+    if (pursuingCount > 1 || otherPursuing !== null) {
       throw new ConflictException(
         'Only one education can be marked as currently pursuing',
       );
@@ -305,7 +352,9 @@ export class ContactEducationsService {
   }
 
   async getSchoolTypeName(schoolTypeId?: string | null) {
-    if (!schoolTypeId) return null;
+    if (!hasValue(schoolTypeId)) {
+      return null;
+    }
 
     const schoolType = await this.schoolTypesService.findById(schoolTypeId);
 
