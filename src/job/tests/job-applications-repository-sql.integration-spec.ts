@@ -22,7 +22,7 @@ describe('JobApplicationRepository.countApplicantFilterOptions SQL', () => {
 
   afterEach(() => jest.restoreAllMocks());
 
-  it('joins the location options as a parenthesized subquery', async () => {
+  it('counts the location options by city, ignoring case', async () => {
     const queries: [string, unknown[]][] = [];
     jest
       .spyOn(SelectQueryBuilder.prototype, 'getRawMany')
@@ -39,12 +39,11 @@ describe('JobApplicationRepository.countApplicantFilterOptions SQL', () => {
     );
 
     const [sql, parameters] = queries[3];
-    expect(sql).toMatch(/INNER JOIN \(SELECT MIN\(COALESCE\(/);
-    expect(sql).toContain(
-      ') "locationOption" ON "locationOption"."optionKey" IN (',
-    );
-    // Both the subquery and the outer query use the same bound filters.
-    expect(sql.match(/"job_id" = \$\d/g)).toHaveLength(2);
+    expect(sql).not.toContain('locationOption');
+    expect(sql).toMatch(/GROUP BY LOWER\(NULLIF\(/);
+    expect(sql).toMatch(/ORDER BY LOWER\(NULLIF\(/);
+    // Its own filter is left out, the others stay bound.
+    expect(sql.match(/"job_id" = \$\d/g)).toHaveLength(1);
     expect(sql).not.toContain(':jobId');
     expect(parameters).toContain('job-1');
     expect(parameters).not.toContain('Austin');
