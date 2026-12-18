@@ -327,7 +327,7 @@ describe('ContactCertificationsService', () => {
 
   describe('upsertMany', () => {
     it('replaces rows with an id and creates rows without one', async () => {
-      const existing = certification();
+      const existing = certification({ certificationAreaId: AREA_ID });
       repository.findManyForContact.mockResolvedValue([existing]);
       repository.assign.mockImplementation(
         (entity, dto) => ({ ...entity, ...dto }) as ContactCertificationEntity,

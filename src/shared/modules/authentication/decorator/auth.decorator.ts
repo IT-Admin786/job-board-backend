@@ -7,6 +7,7 @@ import {
   EmployerJwtAuthGuard,
   OptionalContactJwtAuthGuard,
   StaffJwtAuthGuard,
+  TrustedOriginGuard,
 } from '@/shared/modules/authentication/guard';
 
 // Protects a route with a staff access token — Authorization: Bearer header
@@ -25,10 +26,12 @@ export function StaffAuth() {
   );
 }
 
-// Same as StaffAuth(), for contacts (contact_access_token cookie).
+// Same as StaffAuth(), for contacts (contact_access_token cookie). A write
+// authenticated by the cookie must also come from a trusted origin (CSRF, see
+// TrustedOriginGuard); guards run in order, so a bad token is still a 401.
 export function ContactAuth() {
   return applyDecorators(
-    UseGuards(ContactJwtAuthGuard),
+    UseGuards(ContactJwtAuthGuard, TrustedOriginGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({
       description: 'Missing, invalid or expired contact token',

@@ -7,3 +7,4 @@ export * from './google-auth.guard';
 export * from './linkedin-auth.guard';
 export * from './optional-contact-jwt-auth.guard';
 export * from './staff-jwt-auth.guard';
+export * from './trusted-origin.guard';
