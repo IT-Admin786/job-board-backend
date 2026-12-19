@@ -74,7 +74,7 @@ export class JobApplicationsPublicController {
   @ApiOperation({
     summary: 'Edit a draft application as a guest',
     description:
-      'Takes only the fields of the web portal apply form, plus optional resume and coverLetter files that replace the current ones. The application is submitted once saved, unless its job has screening questions left to answer.',
+      'Takes only the fields of the web portal apply form, plus optional resume and coverLetter files that replace the current ones. The application stays a draft: the candidate submits it after logging in, through POST /candidate/job-applications/:jobApplicationId/submit.',
   })
   @ApiConflictResponse({
     description:

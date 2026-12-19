@@ -3,7 +3,7 @@ import { Injectable } from '@nestjs/common';
 import { Queue } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 
-import { NOTIFICATION_QUEUE } from '@/shared/constants';
+import { QueueNameEnum } from '@/shared/constants/queue';
 import {
   NotificationChannelEnum,
   type NotificationJobData,
@@ -15,7 +15,7 @@ import { Notification } from './notification';
 @Injectable()
 export class NotificationService {
   constructor(
-    @InjectQueue(NOTIFICATION_QUEUE)
+    @InjectQueue(QueueNameEnum.NOTIFICATION_QUEUE)
     private readonly queue: Queue<NotificationJobData>,
     private readonly logger: PinoLogger,
   ) {

@@ -7,7 +7,13 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiForbiddenResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
@@ -239,6 +245,41 @@ export class JobApplicationsCandidateController {
     };
   }
 
+  @Post(':jobApplicationId/submit')
+  @ApiOperation({
+    summary: 'Submit one of my draft applications',
+    description:
+      'Marks the draft as applied, e.g. one started as a guest. A job with screening questions is submitted by saving the answers instead.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'The application is missing required fields or a resume, its job has screening questions, or the job is not accepting applications',
+  })
+  @ApiForbiddenResponse({
+    description: 'The application does not belong to the logged-in candidate',
+  })
+  @ApiConflictResponse({ description: 'The application is already submitted' })
+  @ApiSuccessResponse(
+    CandidateApplicationDetailsResponseDto,
+    'Job application submitted',
+  )
+  async submitJobApplication(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @CurrentContact() candidate: ContactEntity,
+  ): Promise<ApiResponseDto<CandidateApplicationDetailsResponseDto>> {
+    const jobApplication =
+      await this.jobApplicationService.submitCandidateApplication(
+        candidate,
+        jobApplicationId,
+      );
+
+    return {
+      success: true,
+      message: 'Job application submitted',
+      data: jobApplication,
+    };
+  }
+
   @Post('resume')
   @ApiOperation({
     summary: 'Upload and parse a resume as the logged-in candidate',
@@ -259,7 +300,7 @@ export class JobApplicationsCandidateController {
       dto.useProfileResume,
     );
 
-    if (!resume) {
+    if (resume == null) {
       throw new BadRequestException('File is required');
     }
 
