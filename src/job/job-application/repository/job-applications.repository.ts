@@ -11,6 +11,7 @@ import {
 
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { ContactEntity } from '@/auth/contacts/entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import {
@@ -97,7 +98,14 @@ export class JobApplicationRepository {
   async findByIdWithAttachments(jobApplicationId: string) {
     return this.repository.findOne({
       where: { jobApplicationId },
-      relations: { resume: true, coverLetter: true },
+      relations: {
+        resume: true,
+        coverLetter: true,
+        educations: true,
+        address: true,
+        employmentHistories: true,
+        certifications: true,
+      },
     });
   }
 
@@ -847,6 +855,16 @@ export class JobApplicationRepository {
     return this.repository.save(jobApplication);
   }
 
+  async setContactId(
+    application: JobApplicationEntity,
+    contact: ContactEntity,
+  ) {
+    return this.repository.update(
+      { jobApplicationId: application.jobApplicationId },
+      { contactId: contact.contactId },
+    );
+  }
+
   // The row is locked from the draft check until the save commits, so a
   // concurrent submit() (an UPDATE) waits for it, and an update that starts
   // after a submission sees the submitted row and is rejected. Without the
@@ -966,6 +984,10 @@ export class JobApplicationRepository {
       where: { jobApplicationId },
       relations: {
         job: true,
+        educations: true,
+        employmentHistories: true,
+        certifications: true,
+        address: true,
       },
       withDeleted,
     });

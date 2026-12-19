@@ -52,6 +52,27 @@ export class ContactRepository {
     return query === null ? false : query.getExists();
   }
 
+  // Same match as findConflict(), returning the contacts. Their mobiles are
+  // loaded when mobiles are checked, so the caller can tell which field
+  // conflicts.
+  async findConflictingContacts(
+    fields: ContactUniqueFields,
+    ignoreId?: string,
+  ): Promise<ContactEntity[]> {
+    const query = this.conflictQuery(fields, ignoreId);
+
+    if (query === null) {
+      return [];
+    }
+
+    // conflictQuery joins the mobiles as `contact_mobiles` when given.
+    if ((fields.mobiles?.length ?? 0) > 0) {
+      query.addSelect('contact_mobiles');
+    }
+
+    return query.getMany();
+  }
+
   // Contacts other than ignoreId with one of the emails, mobiles or the
   // LinkedIn URL; null when none is given. alias names the contact table, so
   // the query can sit inside another one on contacts.
@@ -404,20 +425,24 @@ export class ContactRepository {
     );
   }
 
+  // Matches on a separate join, so the contact comes back with all of its
+  // emails, not only the one searched for.
   findByEmail(email: string) {
-    return this.repository.findOne({
-      where: {
-        emails: {
-          email: email,
+    return this.repository
+      .createQueryBuilder('contact')
+      .innerJoin(
+        'contact.emails',
+        'matched_email',
+        'matched_email.email = :email',
+        {
+          email,
         },
-      },
-      relations: {
-        emails: true,
-        mobiles: true,
-        role: true,
-        school: true,
-      },
-    });
+      )
+      .leftJoinAndSelect('contact.emails', 'emails')
+      .leftJoinAndSelect('contact.mobiles', 'mobiles')
+      .leftJoinAndSelect('contact.role', 'role')
+      .leftJoinAndSelect('contact.school', 'school')
+      .getOne();
   }
 
   // A contact who has verified this email, whatever their role, i.e. one who

@@ -6,6 +6,7 @@ export interface CreateApplicantContactInput {
   lastName: string | null;
   email: string;
   mobile?: string;
+  gender?: GenderEnum;
   alternateMobile?: string;
   linkedinUrl?: string;
   dob?: string;

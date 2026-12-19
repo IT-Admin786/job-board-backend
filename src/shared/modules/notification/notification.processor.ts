@@ -3,14 +3,15 @@ import { Inject } from '@nestjs/common';
 import { Job, UnrecoverableError } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 
-import { NOTIFICATION_CHANNELS, NOTIFICATION_QUEUE } from '@/shared/constants';
+import { NOTIFICATION_CHANNELS } from '@/shared/constants';
+import { QueueNameEnum } from '@/shared/constants/queue';
 import { redisConnection } from '@/shared/modules/queue/redis-connection';
 import type { NotificationChannels, NotificationJobData } from '@/shared/types';
 
 // Delivers one queued notification through its channel. A thrown error makes
 // BullMQ retry the job (see NOTIFICATION_JOB_OPTIONS), except
 // UnrecoverableError, which fails it right away.
-@Processor(NOTIFICATION_QUEUE, { connection: redisConnection })
+@Processor(QueueNameEnum.NOTIFICATION_QUEUE, { connection: redisConnection })
 export class NotificationProcessor extends WorkerHost {
   constructor(
     @Inject(NOTIFICATION_CHANNELS)

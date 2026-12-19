@@ -4,7 +4,7 @@ import { Test } from '@nestjs/testing';
 import { Queue } from 'bullmq';
 import { PinoLogger } from 'nestjs-pino';
 
-import { NOTIFICATION_QUEUE } from '@/shared/constants';
+import { QueueNameEnum } from '@/shared/constants/queue';
 import {
   MailCategoryEnum,
   NotificationChannelEnum,
@@ -65,7 +65,7 @@ describe('NotificationService', () => {
       providers: [
         NotificationService,
         {
-          provide: getQueueToken(NOTIFICATION_QUEUE),
+          provide: getQueueToken(QueueNameEnum.NOTIFICATION_QUEUE),
           useValue: createMock<Queue<NotificationJobData>>(),
         },
         { provide: PinoLogger, useValue: createMock<PinoLogger>() },
@@ -73,7 +73,7 @@ describe('NotificationService', () => {
     }).compile();
 
     service = module.get(NotificationService);
-    queue = module.get(getQueueToken(NOTIFICATION_QUEUE));
+    queue = module.get(getQueueToken(QueueNameEnum.NOTIFICATION_QUEUE));
     queue.addBulk.mockResolvedValue([]);
   });
 

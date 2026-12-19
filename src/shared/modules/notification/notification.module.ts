@@ -5,8 +5,8 @@ import { NotificationsModule } from '@/common/notifications/notifications.module
 import {
   NOTIFICATION_CHANNELS,
   NOTIFICATION_JOB_OPTIONS,
-  NOTIFICATION_QUEUE,
 } from '@/shared/constants';
+import { QueueNameEnum } from '@/shared/constants/queue';
 import {
   NotificationChannelEnum,
   type NotificationChannel,
@@ -35,7 +35,7 @@ const channelKeys = Object.keys(
 @Module({
   imports: [
     BullModule.registerQueue({
-      name: NOTIFICATION_QUEUE,
+      name: QueueNameEnum.NOTIFICATION_QUEUE,
       defaultJobOptions: NOTIFICATION_JOB_OPTIONS,
     }),
     NotificationsModule,

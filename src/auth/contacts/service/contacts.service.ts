@@ -639,6 +639,13 @@ export class ContactsService {
     }
   }
 
+  async findConflictingContacts(
+    fields: ContactUniqueFields,
+    ignoreId?: string,
+  ) {
+    return this.contactRepository.findConflictingContacts(fields, ignoreId);
+  }
+
   private async checkForConflicts(
     fields: ContactUniqueFields,
     ignoreId?: string,

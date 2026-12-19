@@ -1,7 +1,5 @@
 import type { DefaultJobOptions } from 'bullmq';
 
-export const NOTIFICATION_QUEUE = 'notifications';
-
 // DI token for the Record<NotificationChannelEnum, NotificationChannel> map
 // the processor dispatches jobs with.
 export const NOTIFICATION_CHANNELS = Symbol('NOTIFICATION_CHANNELS');
