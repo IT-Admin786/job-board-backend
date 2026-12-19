@@ -21,6 +21,7 @@ reviews:
         - Conventions in AGENTS.md: kebab-case file names, PascalCase classes, camelCase variables and functions,
           CONSTANT_CASE constants and enum keys, `@/` alias imports (relative only for the same or a child directory),
           installed packages imported before local imports.
+        - Make sure endpoints are created inside their own respective modules so contact create endpoint should not be present in school controllers.
         Don't comment on pure formatting that a linter would catch. Don't invent problems.
 
     - path: "src/**/controller/*.controller.ts"
