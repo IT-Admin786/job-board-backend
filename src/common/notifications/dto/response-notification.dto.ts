@@ -60,3 +60,11 @@ export class NotificationUnreadCountResponseDto {
   @NumberField({ example: 3 })
   count: number;
 }
+
+export class NotificationCountsResponseDto {
+  @NumberField({ example: 12 })
+  total: number;
+
+  @NumberField({ example: 3 })
+  unread: number;
+}
