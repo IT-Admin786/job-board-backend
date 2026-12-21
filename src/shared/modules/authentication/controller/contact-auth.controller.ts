@@ -23,7 +23,6 @@ import { ApiResponseDto } from '@/shared/dto';
 import {
   ClearAuthCookiesOnUnauthorized,
   ContactAuth,
-  ContactOrEmployerAuth,
   CurrentContact,
   GoogleOauthCallback,
   LinkedinOauthCallback,
@@ -256,7 +255,7 @@ export class ContactAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.contactRefresh(
-      refreshTokenDto.refreshToken ||
+      refreshTokenDto.refreshToken ??
         getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
     );
 
@@ -283,7 +282,7 @@ export class ContactAuthController {
     // is never left holding tokens after a logout.
     try {
       await this.authService.contactLogout(
-        refreshTokenDto.refreshToken ||
+        refreshTokenDto.refreshToken ??
           getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
       );
     } finally {
@@ -298,7 +297,7 @@ export class ContactAuthController {
 
   // Shared by contacts and employers; accepts either token.
   @Get('me')
-  @ContactOrEmployerAuth()
+  @ContactAuth()
   @ApiOperation({ summary: 'Get the authenticated contact or employer' })
   @ApiSuccessResponse(ContactResponseDto, 'Contact verified successfully')
   me(@CurrentContact() contact: ContactEntity): ApiResponseDto<ContactEntity> {
@@ -370,7 +369,9 @@ export class ContactAuthController {
     setAuthCookies(response, AuthSubjectEnum.CONTACT, data);
 
     // Tokens travel only in the httpOnly cookies, never in the URL.
-    if (redirectUrl) return response.redirect(redirectUrl);
+    if (redirectUrl !== undefined && redirectUrl !== '') {
+      return response.redirect(redirectUrl);
+    }
 
     return {
       success: true,
