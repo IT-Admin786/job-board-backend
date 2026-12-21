@@ -5,6 +5,7 @@ import { IsNull, Not, Repository, type SelectQueryBuilder } from 'typeorm';
 import { FindNotificationDto } from '@/common/notifications/dto';
 import { NotificationEntity } from '@/common/notifications/entity';
 import {
+  NotificationCounts,
   NotificationCreate,
   NotificationOwner,
   NotificationUnreadCount,
@@ -74,6 +75,23 @@ export class NotificationRepository {
     }
 
     return { count: Number(raw.count), version: Number(raw.version) };
+  }
+
+  // Both tab counts in one query; deleted notifications aren't counted.
+  async countAll(owner: NotificationOwner): Promise<NotificationCounts> {
+    const raw = await this.ownedBy(owner)
+      .select('COUNT(*)', 'total')
+      .addSelect(
+        'COUNT(*) FILTER (WHERE "notification"."read_at" IS NULL)',
+        'unread',
+      )
+      .getRawOne<{ total: string; unread: string }>();
+
+    if (raw === undefined) {
+      throw new Error('Notification count query returned no row');
+    }
+
+    return { total: Number(raw.total), unread: Number(raw.unread) };
   }
 
   async findById(owner: NotificationOwner, notificationId: string) {

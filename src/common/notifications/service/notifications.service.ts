@@ -44,6 +44,10 @@ export class NotificationsService {
     return this.notificationRepository.countUnread(owner);
   }
 
+  async countAll(owner: NotificationOwner) {
+    return this.notificationRepository.countAll(owner);
+  }
+
   // Scoped to the owner, so another account's notification is a 404.
   async findById(owner: NotificationOwner, notificationId: string) {
     const notification = await this.notificationRepository.findById(

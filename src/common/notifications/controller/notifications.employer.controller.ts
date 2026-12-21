@@ -13,6 +13,7 @@ import type { Observable } from 'rxjs';
 import { ContactEntity } from '@/auth/contacts/entity';
 import {
   FindNotificationDto,
+  NotificationCountsResponseDto,
   NotificationResponseDto,
   NotificationUnreadCountResponseDto,
 } from '@/common/notifications/dto';
@@ -95,6 +96,22 @@ export class NotificationsEmployerController {
       success: true,
       message: 'Unread notifications counted',
       data: { count },
+    };
+  }
+
+  // For the inbox tabs (All, Unread), without loading the list.
+  @Get('counts')
+  @ApiOperation({ summary: 'Count all my notifications and the unread ones' })
+  @ApiSuccessResponse(NotificationCountsResponseDto, 'Notifications counted')
+  async countAll(
+    @CurrentContact() user: ContactEntity,
+  ): Promise<ApiResponseDto<NotificationCountsResponseDto>> {
+    const counts = await this.notificationsService.countAll(this.owner(user));
+
+    return {
+      success: true,
+      message: 'Notifications counted',
+      data: counts,
     };
   }
 
