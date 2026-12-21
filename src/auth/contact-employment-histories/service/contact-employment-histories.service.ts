@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -66,8 +67,9 @@ export class ContactEmploymentHistoriesService {
   async create(dto: CreateContactEmploymentHistoryDto) {
     await this.contactsService.findOneById(dto.contactId);
 
-    const schoolName =
-      dto.schoolName ?? (await this.getSchoolName(dto.schoolId));
+    // A sent schoolId is always checked; a sent schoolName overrides its name.
+    const schoolIdName = await this.getSchoolName(dto.schoolId);
+    const schoolName = dto.schoolName ?? schoolIdName;
 
     if (!hasValue(schoolName)) {
       throw new BadRequestException(
@@ -91,9 +93,7 @@ export class ContactEmploymentHistoriesService {
     contactEmploymentHistoryId: string,
     dto: UpdateContactEmploymentHistoryDto,
   ) {
-    const employmentHistory = await this.findById(contactEmploymentHistoryId);
-
-    return this.applyUpdate(employmentHistory, dto);
+    return this.updateLocked(contactEmploymentHistoryId, dto);
   }
 
   // Logged-in candidate's own experience. contactId comes from the session.
@@ -111,30 +111,46 @@ export class ContactEmploymentHistoriesService {
     contactEmploymentHistoryId: string,
     dto: UpdateContactEmploymentHistoryDto,
   ) {
-    const employmentHistory =
-      await this.contactEmploymentHistoryRepository.findById(
-        contactEmploymentHistoryId,
-      );
+    return this.updateLocked(contactEmploymentHistoryId, dto, contactId);
+  }
 
-    if (
-      employmentHistory === null ||
-      employmentHistory.contactId !== contactId
-    ) {
-      throw new NotFoundException('Experience not found for this candidate');
-    }
+  // Checks and saves against the locked, committed row (see
+  // withLockedEmploymentHistory), so overlapping updates can't combine into
+  // an invalid date range or write stale values back. With contactId, only
+  // that contact's row is found.
+  async updateLocked(
+    contactEmploymentHistoryId: string,
+    { lastUpdatedAt, ...changes }: UpdateContactEmploymentHistoryDto,
+    contactId?: string,
+  ) {
+    return this.contactEmploymentHistoryRepository.withLockedEmploymentHistory(
+      contactEmploymentHistoryId,
+      async (employmentHistory, manager) => {
+        if (employmentHistory === null) {
+          throw this.notFound(contactId);
+        }
+        if (
+          contactId !== undefined &&
+          employmentHistory.contactId !== contactId
+        ) {
+          throw this.notFound(contactId);
+        }
 
-    return this.applyUpdate(employmentHistory, dto);
+        this.checkNotStale(employmentHistory, lastUpdatedAt);
+
+        return this.applyUpdate(employmentHistory, changes, manager);
+      },
+    );
   }
 
   async applyUpdate(
     employmentHistory: ContactEmploymentHistoryEntity,
-    dto: UpdateContactEmploymentHistoryDto,
+    dto: Omit<UpdateContactEmploymentHistoryDto, 'lastUpdatedAt'>,
+    manager: EntityManager,
   ) {
-    const schoolName =
-      dto.schoolName ??
-      (hasValue(dto.schoolId)
-        ? await this.getSchoolName(dto.schoolId)
-        : undefined);
+    // A sent schoolId is always checked; a sent schoolName overrides its name.
+    const schoolIdName = await this.getSchoolName(dto.schoolId);
+    const schoolName = dto.schoolName ?? schoolIdName;
 
     // Only an omitted flag falls back to the stored one: an explicit null is
     // what gets saved, so it is also what decides the to date.
@@ -151,11 +167,15 @@ export class ContactEmploymentHistoriesService {
 
     this.checkDateRange(dto.fromDate ?? employmentHistory.fromDate, toDate);
 
-    return this.contactEmploymentHistoryRepository.update(employmentHistory, {
-      ...dto,
-      ...(hasValue(schoolName) && { schoolName }),
-      ...(currentlyWorking === true && { toDate: null }),
-    });
+    return this.contactEmploymentHistoryRepository.update(
+      employmentHistory,
+      {
+        ...dto,
+        ...(hasValue(schoolName) && { schoolName }),
+        ...(currentlyWorking === true && { toDate: null }),
+      },
+      manager,
+    );
   }
 
   // Creates rows without an id and replaces rows with one, all in one
@@ -174,11 +194,8 @@ export class ContactEmploymentHistoriesService {
       if (hasValue(employmentHistory.contactEmploymentHistoryId)) {
         employmentHistoryIds.push(employmentHistory.contactEmploymentHistoryId);
       }
-      // A sent schoolName wins, so the school is only looked up without one.
-      if (
-        hasValue(employmentHistory.schoolId) &&
-        !hasValue(employmentHistory.schoolName)
-      ) {
+      // Every sent school is checked, even when schoolName overrides its name.
+      if (hasValue(employmentHistory.schoolId)) {
         schoolIds.add(employmentHistory.schoolId);
       }
     }
@@ -334,6 +351,34 @@ export class ContactEmploymentHistoriesService {
   }
 
   // ====== Helper functions ======
+
+  notFound(contactId?: string) {
+    return new NotFoundException(
+      contactId === undefined
+        ? 'Contact employment history not found'
+        : 'Experience not found for this candidate',
+    );
+  }
+
+  // lastUpdatedAt is the row's updatedAt as the caller last read it. Without
+  // it the update isn't version-checked, so existing callers keep working.
+  checkNotStale(
+    employmentHistory: ContactEmploymentHistoryEntity,
+    lastUpdatedAt?: string,
+  ) {
+    if (lastUpdatedAt === undefined) {
+      return;
+    }
+
+    if (
+      employmentHistory.updatedAt?.getTime() !==
+      new Date(lastUpdatedAt).getTime()
+    ) {
+      throw new ConflictException(
+        'This experience was changed since it was loaded. Reload it and try again.',
+      );
+    }
+  }
 
   importKey(history: {
     contactId: string;

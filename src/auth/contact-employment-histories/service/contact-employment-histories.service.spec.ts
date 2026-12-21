@@ -1,6 +1,11 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { EntityManager } from 'typeorm';
 
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
 import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
@@ -13,6 +18,7 @@ const CONTACT_ID = 'contact-1';
 const OTHER_CONTACT_ID = 'contact-2';
 const EXPERIENCE_ID = 'experience-1';
 const SCHOOL_ID = 'school-1';
+const UPDATED_AT = new Date('2025-02-02T10:00:00.123Z');
 
 function experience(
   overrides: Partial<ContactEmploymentHistoryEntity> = {},
@@ -27,6 +33,7 @@ function experience(
     toDate: null,
     currentlyWorking: true,
     canContactEmployer: true,
+    updatedAt: UPDATED_AT,
     ...overrides,
   } as ContactEmploymentHistoryEntity;
 }
@@ -36,6 +43,13 @@ describe('ContactEmploymentHistoriesService', () => {
   let repository: DeepMocked<ContactEmploymentHistoryRepository>;
   let contactsService: DeepMocked<ContactsService>;
   let schoolsService: DeepMocked<SchoolsService>;
+  const manager = {} as EntityManager;
+
+  // The row withLockedEmploymentHistory hands to the update, as locked.
+  const lockRow = (row: ContactEmploymentHistoryEntity | null) =>
+    repository.withLockedEmploymentHistory.mockImplementation((_id, work) =>
+      work(row, manager),
+    );
 
   beforeEach(async () => {
     const module: TestingModule = await Test.createTestingModule({
@@ -103,6 +117,38 @@ describe('ContactEmploymentHistoriesService', () => {
       );
     });
 
+    it('checks a sent schoolId even when schoolName is sent', async () => {
+      schoolsService.findById.mockRejectedValue(new NotFoundException());
+
+      await expect(
+        service.createForContact(CONTACT_ID, {
+          ...dto,
+          schoolId: SCHOOL_ID,
+          schoolName: 'My School',
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('keeps a sent schoolName over the school’s name', async () => {
+      schoolsService.findById.mockResolvedValue({
+        name: 'Lincoln High',
+      } as SchoolEntity);
+
+      await service.createForContact(CONTACT_ID, {
+        ...dto,
+        schoolId: SCHOOL_ID,
+        schoolName: 'My School',
+      });
+
+      expect(repository.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          schoolId: SCHOOL_ID,
+          schoolName: 'My School',
+        }),
+      );
+    });
+
     it('rejects an experience without a school', async () => {
       await expect(service.createForContact(CONTACT_ID, dto)).rejects.toThrow(
         BadRequestException,
@@ -137,7 +183,7 @@ describe('ContactEmploymentHistoriesService', () => {
   describe('updateForContact', () => {
     it('updates the contact’s own experience', async () => {
       const existing = experience();
-      repository.findById.mockResolvedValue(existing);
+      lockRow(existing);
 
       await service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
         title: 'Principal',
@@ -146,11 +192,25 @@ describe('ContactEmploymentHistoriesService', () => {
       expect(repository.update).toHaveBeenCalledWith(
         existing,
         expect.objectContaining({ title: 'Principal' }),
+        manager,
       );
     });
 
+    it('checks a sent schoolId even when schoolName is sent', async () => {
+      lockRow(experience());
+      schoolsService.findById.mockRejectedValue(new NotFoundException());
+
+      await expect(
+        service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+          schoolId: SCHOOL_ID,
+          schoolName: 'My School',
+        }),
+      ).rejects.toThrow(NotFoundException);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
     it('reports a missing experience as not found', async () => {
-      repository.findById.mockResolvedValue(null);
+      lockRow(null);
 
       await expect(
         service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {}),
@@ -158,9 +218,7 @@ describe('ContactEmploymentHistoriesService', () => {
     });
 
     it('reports another contact’s experience as not found', async () => {
-      repository.findById.mockResolvedValue(
-        experience({ contactId: OTHER_CONTACT_ID }),
-      );
+      lockRow(experience({ contactId: OTHER_CONTACT_ID }));
 
       await expect(
         service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {}),
@@ -168,11 +226,171 @@ describe('ContactEmploymentHistoriesService', () => {
       expect(repository.update).not.toHaveBeenCalled();
     });
 
+    it('reads, checks and saves inside the row lock', async () => {
+      lockRow(experience());
+
+      await service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+        title: 'Principal',
+      });
+
+      expect(repository.withLockedEmploymentHistory).toHaveBeenCalledWith(
+        EXPERIENCE_ID,
+        expect.any(Function),
+      );
+      expect(repository.findById).not.toHaveBeenCalled();
+    });
+
+    describe('stale update protection', () => {
+      beforeEach(() => {
+        lockRow(experience());
+      });
+
+      it('saves when lastUpdatedAt matches the stored version', async () => {
+        await service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+          title: 'Principal',
+          lastUpdatedAt: UPDATED_AT.toISOString(),
+        });
+
+        expect(repository.update).toHaveBeenCalledWith(
+          expect.anything(),
+          expect.objectContaining({ title: 'Principal' }),
+          manager,
+        );
+        // The version token is checked, never saved.
+        expect(repository.update.mock.calls[0][1]).not.toHaveProperty(
+          'lastUpdatedAt',
+        );
+      });
+
+      it('rejects a stale lastUpdatedAt with a conflict', async () => {
+        await expect(
+          service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+            title: 'Principal',
+            lastUpdatedAt: '2025-02-01T10:00:00.000Z',
+          }),
+        ).rejects.toThrow(ConflictException);
+        expect(repository.update).not.toHaveBeenCalled();
+      });
+
+      it('rejects a lastUpdatedAt for a never-updated row', async () => {
+        lockRow(experience({ updatedAt: null }));
+
+        await expect(
+          service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+            lastUpdatedAt: UPDATED_AT.toISOString(),
+          }),
+        ).rejects.toThrow(ConflictException);
+      });
+
+      it('saves without lastUpdatedAt, as existing clients do', async () => {
+        await service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+          title: 'Principal',
+        });
+
+        expect(repository.update).toHaveBeenCalled();
+      });
+
+      it('checks ownership before the version', async () => {
+        lockRow(experience({ contactId: OTHER_CONTACT_ID }));
+
+        await expect(
+          service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+            lastUpdatedAt: '2025-02-01T10:00:00.000Z',
+          }),
+        ).rejects.toThrow(NotFoundException);
+      });
+    });
+
+    // Two overlapping edits made from the same read: the lock serialises
+    // them, so the second is checked against the row the first committed.
+    describe('overlapping updates', () => {
+      let stored: ContactEmploymentHistoryEntity;
+
+      beforeEach(() => {
+        stored = experience({
+          currentlyWorking: false,
+          fromDate: new Date('2020-01-01'),
+          toDate: new Date('2022-12-31'),
+        });
+        let queue = Promise.resolve();
+        repository.withLockedEmploymentHistory.mockImplementation(
+          (_id, work) => {
+            const run = queue.then(() => work({ ...stored }, manager));
+            queue = run.then(
+              () => undefined,
+              () => undefined,
+            );
+            return run;
+          },
+        );
+        repository.update.mockImplementation((entity, dto) => {
+          stored = {
+            ...entity,
+            ...dto,
+            updatedAt: new Date(
+              (stored.updatedAt ?? UPDATED_AT).getTime() + 1000,
+            ),
+          } as ContactEmploymentHistoryEntity;
+          return Promise.resolve(stored);
+        });
+      });
+
+      it('rejects the second edit when it was made from a stale read', async () => {
+        const lastUpdatedAt = UPDATED_AT.toISOString();
+
+        const results = await Promise.allSettled([
+          service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+            toDate: '2021-06-30',
+            lastUpdatedAt,
+          }),
+          service.update(EXPERIENCE_ID, {
+            title: 'Principal',
+            lastUpdatedAt,
+          }),
+        ]);
+
+        expect(results[0].status).toBe('fulfilled');
+        expect(results[1].status).toBe('rejected');
+        expect((results[1] as PromiseRejectedResult).reason).toBeInstanceOf(
+          ConflictException,
+        );
+        expect(stored.title).toBe('Science Teacher');
+      });
+
+      it('validates the second edit against the committed date range', async () => {
+        const results = await Promise.allSettled([
+          service.update(EXPERIENCE_ID, { toDate: '2021-01-01' }),
+          service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+            fromDate: '2021-06-01',
+          }),
+        ]);
+
+        expect(results[0].status).toBe('fulfilled');
+        expect(results[1].status).toBe('rejected');
+        expect((results[1] as PromiseRejectedResult).reason).toBeInstanceOf(
+          BadRequestException,
+        );
+        expect(stored.fromDate).toEqual(new Date('2020-01-01'));
+      });
+
+      it('keeps the other writer’s fields when versions are not sent', async () => {
+        await Promise.all([
+          service.update(EXPERIENCE_ID, { title: 'Principal' }),
+          service.updateForContact(CONTACT_ID, EXPERIENCE_ID, {
+            description: 'Taught science',
+          }),
+        ]);
+
+        expect(stored).toMatchObject({
+          title: 'Principal',
+          description: 'Taught science',
+        });
+      });
+    });
+
     describe('currently working versus to date', () => {
       beforeEach(() => {
-        repository.findById.mockResolvedValue(
-          experience({ currentlyWorking: true }),
-        );
+        lockRow(experience({ currentlyWorking: true }));
       });
 
       it('keeps clearing the to date when the flag is omitted', async () => {
@@ -183,6 +401,7 @@ describe('ContactEmploymentHistoriesService', () => {
         expect(repository.update).toHaveBeenCalledWith(
           expect.anything(),
           expect.objectContaining({ toDate: null }),
+          manager,
         );
       });
 
@@ -197,6 +416,7 @@ describe('ContactEmploymentHistoriesService', () => {
           expect(repository.update).toHaveBeenCalledWith(
             expect.anything(),
             expect.objectContaining({ currentlyWorking, toDate: '2022-12-31' }),
+            manager,
           );
         },
       );

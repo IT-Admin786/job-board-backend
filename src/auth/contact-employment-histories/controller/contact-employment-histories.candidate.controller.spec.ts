@@ -180,11 +180,23 @@ describe('ContactEmploymentHistoriesCandidateController', () => {
       },
     );
 
+    it.each(['employerName', 'supervisorName'])(
+      'rejects a %s over 100 characters',
+      async (field) => {
+        await expect(
+          errorsFor(UpdateContactEmploymentHistoryDto, {
+            [field]: 'a'.repeat(101),
+          }),
+        ).resolves.toEqual([field]);
+      },
+    );
+
     it('accepts null for nullable fields', async () => {
       await expect(
         errorsFor(UpdateContactEmploymentHistoryDto, {
           schoolId: null,
           employerName: null,
+          supervisorName: null,
           employerEmail: null,
           supervisorMobile: null,
           toDate: null,
