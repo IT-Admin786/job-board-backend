@@ -101,6 +101,38 @@ describe('NotificationRepository', () => {
       );
     });
 
+    it('counts all and unread notifications of the candidate inbox', async () => {
+      queryBuilder.getRawOne.mockResolvedValue({ total: '12', unread: '3' });
+
+      await expect(repository.countAll(candidate)).resolves.toEqual({
+        total: 12,
+        unread: 3,
+      });
+
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'notification.contactId = :contactId',
+        { contactId: 'contact-1' },
+      );
+      expect(queryBuilder.andWhere).toHaveBeenCalledWith(
+        'notification.audience = :audience',
+        { audience: NotificationAudienceEnum.CANDIDATE },
+      );
+    });
+
+    it("counts a staff member's notifications by staff id", async () => {
+      queryBuilder.getRawOne.mockResolvedValue({ total: '0', unread: '0' });
+
+      await expect(repository.countAll(staff)).resolves.toEqual({
+        total: 0,
+        unread: 0,
+      });
+
+      expect(queryBuilder.where).toHaveBeenCalledWith(
+        'notification.staffId = :staffId',
+        { staffId: 'staff-1' },
+      );
+    });
+
     it("lists a staff member's notifications by staff id without an audience filter", async () => {
       await repository.findAll(staff, {});
 

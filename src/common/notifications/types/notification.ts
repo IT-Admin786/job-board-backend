@@ -35,3 +35,6 @@ export type NotificationStreamMessage =
 // epoch). Counts can arrive out of order when two changes happen at once, on
 // any app process, so the frontend keeps the count with the highest version.
 export type NotificationUnreadCount = { count: number; version: number };
+
+// The inbox tab counts: every notification and the unread ones.
+export type NotificationCounts = { total: number; unread: number };
