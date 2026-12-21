@@ -1,6 +1,7 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { Test } from '@nestjs/testing';
 import { UnrecoverableError } from 'bullmq';
+import { PinoLogger } from 'nestjs-pino';
 
 import { NotificationsService } from '@/common/notifications/service';
 import {
@@ -29,6 +30,7 @@ describe('DatabaseChannel', () => {
           provide: NotificationsService,
           useValue: createMock<NotificationsService>(),
         },
+        { provide: PinoLogger, useValue: createMock<PinoLogger>() },
       ],
     }).compile();
 
@@ -103,7 +105,28 @@ describe('DatabaseChannel', () => {
     );
   });
 
-  it('fails without retrying when a contact recipient has no audience', async () => {
+  it("keeps the sender's audience over the legacy inbox of the type", async () => {
+    const job: NotificationJobData<NotificationChannelEnum.DATABASE> = {
+      type: NotificationEnum.JOB_APPLICATION_RECEIVED,
+      channel: NotificationChannelEnum.DATABASE,
+      recipient: {
+        contactId: 'contact-1',
+        audience: NotificationAudienceEnum.CANDIDATE,
+      },
+      message,
+    };
+
+    await channel.send(job);
+
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contactId: 'contact-1',
+        audience: NotificationAudienceEnum.CANDIDATE,
+      }),
+    );
+  });
+
+  it('saves a pre-upgrade application received job without an audience to the employer inbox', async () => {
     const job: NotificationJobData<NotificationChannelEnum.DATABASE> = {
       type: NotificationEnum.JOB_APPLICATION_RECEIVED,
       channel: NotificationChannelEnum.DATABASE,
@@ -111,8 +134,32 @@ describe('DatabaseChannel', () => {
       message,
     };
 
-    await expect(channel.send(job)).rejects.toThrow(UnrecoverableError);
-    expect(notificationsService.create).not.toHaveBeenCalled();
+    await channel.send(job);
+
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contactId: 'contact-1',
+        audience: NotificationAudienceEnum.EMPLOYER,
+      }),
+    );
+  });
+
+  it('saves a pre-upgrade status changed job without an audience to the candidate inbox', async () => {
+    const job: NotificationJobData<NotificationChannelEnum.DATABASE> = {
+      type: NotificationEnum.JOB_APPLICATION_STATUS_CHANGED,
+      channel: NotificationChannelEnum.DATABASE,
+      recipient: { contactId: 'contact-1' },
+      message,
+    };
+
+    await channel.send(job);
+
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        contactId: 'contact-1',
+        audience: NotificationAudienceEnum.CANDIDATE,
+      }),
+    );
   });
 
   it('fails without retrying when the recipient has no account', async () => {
