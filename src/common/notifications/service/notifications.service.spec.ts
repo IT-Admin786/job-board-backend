@@ -7,6 +7,7 @@ import { Subject } from 'rxjs';
 import { NotificationEntity } from '@/common/notifications/entity';
 import { NotificationRepository } from '@/common/notifications/repository';
 import type {
+  NotificationOwner,
   NotificationStreamMessage,
   NotificationUnreadCount,
 } from '@/common/notifications/types';
@@ -16,7 +17,11 @@ import {
   NOTIFICATION_STREAM_MAX_LIFETIME_MS,
   NOTIFICATION_STREAM_RETRY_MS,
 } from '@/shared/constants';
-import { NotificationEnum, NotificationStreamEventEnum } from '@/shared/types';
+import {
+  NotificationAudienceEnum,
+  NotificationEnum,
+  NotificationStreamEventEnum,
+} from '@/shared/types';
 import { NotificationStreamService } from './notification-stream.service';
 import { NotificationsService } from './notifications.service';
 
@@ -25,7 +30,11 @@ describe('NotificationsService', () => {
   let notificationRepository: DeepMocked<NotificationRepository>;
   let notificationStream: DeepMocked<NotificationStreamService>;
 
-  const owner = { contactId: 'contact-1' };
+  // The employer inbox of contact-1, where "application received" goes.
+  const owner: NotificationOwner = {
+    contactId: 'contact-1',
+    audience: NotificationAudienceEnum.EMPLOYER,
+  };
   // Database time of a count, in microseconds since the epoch.
   const version = 1_781_000_000_000_001;
   const notificationId = '0f6b4d6e-2f4a-4c1e-9b7d-3a2c1e0f9d8b';
@@ -36,6 +45,7 @@ describe('NotificationsService', () => {
     type: NotificationEnum.JOB_APPLICATION_RECEIVED,
     contactId: 'contact-1',
     staffId: null,
+    audience: NotificationAudienceEnum.EMPLOYER,
     readAt: null,
   };
 
@@ -70,6 +80,7 @@ describe('NotificationsService', () => {
       type: NotificationEnum.JOB_APPLICATION_RECEIVED,
       contactId: 'contact-1',
       staffId: null,
+      audience: NotificationAudienceEnum.EMPLOYER,
       title: 'New application received',
       body: 'Ann applied for Math Teacher.',
       data: { jobId: 'job-1' },
@@ -85,22 +96,14 @@ describe('NotificationsService', () => {
       const result = await service.create(input);
 
       expect(result).toBe(unreadNotification);
-      expect(notificationStream.publish).toHaveBeenNthCalledWith(
-        1,
-        { contactId: 'contact-1' },
-        {
-          event: NotificationStreamEventEnum.CREATED,
-          data: unreadNotification,
-        },
-      );
-      expect(notificationStream.publish).toHaveBeenNthCalledWith(
-        2,
-        { contactId: 'contact-1' },
-        {
-          event: NotificationStreamEventEnum.UNREAD_COUNT,
-          data: { count: 4, version },
-        },
-      );
+      expect(notificationStream.publish).toHaveBeenNthCalledWith(1, owner, {
+        event: NotificationStreamEventEnum.CREATED,
+        data: unreadNotification,
+      });
+      expect(notificationStream.publish).toHaveBeenNthCalledWith(2, owner, {
+        event: NotificationStreamEventEnum.UNREAD_COUNT,
+        data: { count: 4, version },
+      });
     });
 
     it("sends a staff member's notification to the staff streams", async () => {
@@ -108,6 +111,7 @@ describe('NotificationsService', () => {
         ...unreadNotification,
         contactId: null,
         staffId: 'staff-1',
+        audience: NotificationAudienceEnum.STAFF,
       };
       notificationRepository.create.mockResolvedValue(staffNotification);
       notificationRepository.countUnreadVersioned.mockResolvedValue({
@@ -115,7 +119,12 @@ describe('NotificationsService', () => {
         version,
       });
 
-      await service.create({ ...input, contactId: null, staffId: 'staff-1' });
+      await service.create({
+        ...input,
+        contactId: null,
+        staffId: 'staff-1',
+        audience: NotificationAudienceEnum.STAFF,
+      });
 
       expect(notificationStream.publish).toHaveBeenNthCalledWith(
         1,
@@ -125,6 +134,53 @@ describe('NotificationsService', () => {
           data: staffNotification,
         },
       );
+    });
+
+    it("sends a candidate notification to the contact's candidate streams", async () => {
+      const candidateNotification = {
+        ...unreadNotification,
+        type: NotificationEnum.JOB_APPLICATION_CONFIRMATION,
+        audience: NotificationAudienceEnum.CANDIDATE,
+      };
+      notificationRepository.create.mockResolvedValue(candidateNotification);
+      notificationRepository.countUnreadVersioned.mockResolvedValue({
+        count: 1,
+        version,
+      });
+
+      await service.create({
+        ...input,
+        type: NotificationEnum.JOB_APPLICATION_CONFIRMATION,
+        audience: NotificationAudienceEnum.CANDIDATE,
+      });
+
+      expect(notificationStream.publish).toHaveBeenNthCalledWith(
+        1,
+        {
+          contactId: 'contact-1',
+          audience: NotificationAudienceEnum.CANDIDATE,
+        },
+        {
+          event: NotificationStreamEventEnum.CREATED,
+          data: candidateNotification,
+        },
+      );
+      expect(notificationRepository.countUnreadVersioned).toHaveBeenCalledWith({
+        contactId: 'contact-1',
+        audience: NotificationAudienceEnum.CANDIDATE,
+      });
+    });
+
+    it('refuses a contact notification marked for the staff inbox', async () => {
+      notificationRepository.create.mockResolvedValue({
+        ...unreadNotification,
+        audience: NotificationAudienceEnum.STAFF,
+      });
+
+      await expect(service.create(input)).rejects.toThrow(
+        'Notification has no valid contact or staff owner',
+      );
+      expect(notificationStream.publish).not.toHaveBeenCalled();
     });
 
     it('still returns the saved notification when the unread count cannot be read', async () => {

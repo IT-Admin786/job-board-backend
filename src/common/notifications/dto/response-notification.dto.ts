@@ -7,7 +7,11 @@ import {
   StringField,
   UuidField,
 } from '@/shared/decorators';
-import { NotificationEnum, type NotificationData } from '@/shared/types';
+import {
+  NotificationAudienceEnum,
+  NotificationEnum,
+  type NotificationData,
+} from '@/shared/types';
 
 export class NotificationResponseDto {
   @UuidField({})
@@ -19,6 +23,13 @@ export class NotificationResponseDto {
   })
   @IsEnum(NotificationEnum)
   type: NotificationEnum;
+
+  @StringField({
+    example: NotificationAudienceEnum.EMPLOYER,
+    enum: NotificationAudienceEnum,
+  })
+  @IsEnum(NotificationAudienceEnum)
+  audience: NotificationAudienceEnum;
 
   @StringField({ example: 'New application received' })
   title: string;
@@ -48,4 +59,12 @@ export class NotificationResponseDto {
 export class NotificationUnreadCountResponseDto {
   @NumberField({ example: 3 })
   count: number;
+}
+
+export class NotificationCountsResponseDto {
+  @NumberField({ example: 12 })
+  total: number;
+
+  @NumberField({ example: 3 })
+  unread: number;
 }

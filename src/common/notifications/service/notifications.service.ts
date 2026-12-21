@@ -19,7 +19,10 @@ import {
   NOTIFICATION_STREAM_MAX_LIFETIME_MS,
   NOTIFICATION_STREAM_RETRY_MS,
 } from '@/shared/constants';
-import { NotificationStreamEventEnum } from '@/shared/types';
+import {
+  NotificationAudienceEnum,
+  NotificationStreamEventEnum,
+} from '@/shared/types';
 import { NotificationStreamService } from './notification-stream.service';
 
 @Injectable()
@@ -39,6 +42,10 @@ export class NotificationsService {
 
   async countUnread(owner: NotificationOwner) {
     return this.notificationRepository.countUnread(owner);
+  }
+
+  async countAll(owner: NotificationOwner) {
+    return this.notificationRepository.countAll(owner);
   }
 
   // Scoped to the owner, so another account's notification is a 404.
@@ -129,17 +136,24 @@ export class NotificationsService {
 
   // ====== Helper functions ======
 
-  // CHK_NOTIFICATIONS_RECIPIENT: a notification has exactly one of the two.
+  // CHK_NOTIFICATIONS_RECIPIENT: a notification has exactly one of the two,
+  // and CHK_NOTIFICATIONS_AUDIENCE: only a staff one is in the staff inbox.
   private ownerOf(notification: NotificationEntity): NotificationOwner {
-    if (notification.contactId !== null) {
-      return { contactId: notification.contactId };
+    if (
+      notification.contactId !== null &&
+      notification.audience !== NotificationAudienceEnum.STAFF
+    ) {
+      return {
+        contactId: notification.contactId,
+        audience: notification.audience,
+      };
     }
 
     if (notification.staffId !== null) {
       return { staffId: notification.staffId };
     }
 
-    throw new Error('Notification has neither a contact nor a staff owner');
+    throw new Error('Notification has no valid contact or staff owner');
   }
 
   // Listens to the owner's live events first, waits until Redis delivers

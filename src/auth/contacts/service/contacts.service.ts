@@ -662,12 +662,10 @@ export class ContactsService {
     );
   }
 
+  // Any signed-in contact, candidate or employer, can view its own profile.
+  // Updating it stays candidate-only (see findCandidateToUpdate()).
   async findCandidateProfile(contactId: string) {
-    const profile = await this.loadCandidateProfile(contactId);
-
-    this.checkCandidate(profile);
-
-    return profile;
+    return this.loadCandidateProfile(contactId);
   }
 
   // Ids are selected only so TypeORM can build the rows; they are left out.

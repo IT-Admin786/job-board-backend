@@ -16,7 +16,7 @@ import {
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { NotificationService } from '@/shared/modules/notification/notification.service';
-import { MailCategoryEnum } from '@/shared/types';
+import { MailCategoryEnum, NotificationAudienceEnum } from '@/shared/types';
 import { JobApplicationNotificationsService } from './job-application-notifications.service';
 
 const JOB_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
@@ -111,12 +111,24 @@ describe('JobApplicationNotificationsService', () => {
       expect(staffsService.findOneActiveById).not.toHaveBeenCalled();
       expect(notificationService.send).toHaveBeenNthCalledWith(
         1,
-        [{ contactId: MANAGER_ID, email: 'bob@school.edu', name: 'Bob Ray' }],
+        [
+          {
+            contactId: MANAGER_ID,
+            audience: NotificationAudienceEnum.EMPLOYER,
+            email: 'bob@school.edu',
+            name: 'Bob Ray',
+          },
+        ],
         expect.any(JobApplicationReceivedNotification),
       );
       expect(notificationService.send).toHaveBeenNthCalledWith(
         2,
-        { contactId: 'candidate-1', email: 'ann@example.com', name: 'Ann Lee' },
+        {
+          contactId: 'candidate-1',
+          audience: NotificationAudienceEnum.CANDIDATE,
+          email: 'ann@example.com',
+          name: 'Ann Lee',
+        },
         expect.any(JobApplicationConfirmationNotification),
       );
     });
@@ -145,7 +157,14 @@ describe('JobApplicationNotificationsService', () => {
 
       expect(notificationService.send).toHaveBeenNthCalledWith(
         1,
-        [{ contactId: MANAGER_ID, email: undefined, name: 'Cara' }],
+        [
+          {
+            contactId: MANAGER_ID,
+            audience: NotificationAudienceEnum.EMPLOYER,
+            email: undefined,
+            name: 'Cara',
+          },
+        ],
         expect.any(JobApplicationReceivedNotification),
       );
     });
@@ -188,7 +207,12 @@ describe('JobApplicationNotificationsService', () => {
       expect(notificationService.send).toHaveBeenNthCalledWith(
         1,
         [
-          { contactId: MANAGER_ID, email: 'bob@school.edu', name: 'Bob Ray' },
+          {
+            contactId: MANAGER_ID,
+            audience: NotificationAudienceEnum.EMPLOYER,
+            email: 'bob@school.edu',
+            name: 'Bob Ray',
+          },
           {
             staffId: STAFF_MANAGER_ID,
             email: 'dan@jobboard.com',
@@ -211,7 +235,14 @@ describe('JobApplicationNotificationsService', () => {
 
       expect(notificationService.send).toHaveBeenNthCalledWith(
         1,
-        [{ contactId: MANAGER_ID, email: 'bob@school.edu', name: 'Bob Ray' }],
+        [
+          {
+            contactId: MANAGER_ID,
+            audience: NotificationAudienceEnum.EMPLOYER,
+            email: 'bob@school.edu',
+            name: 'Bob Ray',
+          },
+        ],
         expect.any(JobApplicationReceivedNotification),
       );
     });
@@ -223,7 +254,12 @@ describe('JobApplicationNotificationsService', () => {
 
       expect(notificationService.send).toHaveBeenNthCalledWith(
         2,
-        { contactId: undefined, email: 'ann@example.com', name: 'Ann Lee' },
+        {
+          contactId: undefined,
+          audience: NotificationAudienceEnum.CANDIDATE,
+          email: 'ann@example.com',
+          name: 'Ann Lee',
+        },
         expect.any(JobApplicationConfirmationNotification),
       );
     });
@@ -237,7 +273,12 @@ describe('JobApplicationNotificationsService', () => {
       expect(staffsService.findOneActiveById).not.toHaveBeenCalled();
       expect(notificationService.send).toHaveBeenCalledTimes(1);
       expect(notificationService.send).toHaveBeenCalledWith(
-        { contactId: 'candidate-1', email: 'ann@example.com', name: 'Ann Lee' },
+        {
+          contactId: 'candidate-1',
+          audience: NotificationAudienceEnum.CANDIDATE,
+          email: 'ann@example.com',
+          name: 'Ann Lee',
+        },
         expect.any(JobApplicationConfirmationNotification),
       );
     });
@@ -249,7 +290,12 @@ describe('JobApplicationNotificationsService', () => {
 
       expect(notificationService.send).toHaveBeenCalledTimes(1);
       expect(notificationService.send).toHaveBeenCalledWith(
-        { contactId: 'candidate-1', email: 'ann@example.com', name: 'Ann Lee' },
+        {
+          contactId: 'candidate-1',
+          audience: NotificationAudienceEnum.CANDIDATE,
+          email: 'ann@example.com',
+          name: 'Ann Lee',
+        },
         expect.any(JobApplicationConfirmationNotification),
       );
     });
@@ -273,7 +319,12 @@ describe('JobApplicationNotificationsService', () => {
       );
 
       expect(notificationService.send).toHaveBeenCalledWith(
-        { contactId: 'candidate-1', email: 'ann@example.com', name: 'Ann Lee' },
+        {
+          contactId: 'candidate-1',
+          audience: NotificationAudienceEnum.CANDIDATE,
+          email: 'ann@example.com',
+          name: 'Ann Lee',
+        },
         expect.any(JobApplicationStatusChangedNotification),
       );
 

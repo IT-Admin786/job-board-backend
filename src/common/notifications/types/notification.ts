@@ -1,14 +1,22 @@
 import type { NotificationEntity } from '@/common/notifications/entity';
-import type { NotificationStreamEventEnum } from '@/shared/types';
+import type {
+  ContactNotificationAudience,
+  NotificationStreamEventEnum,
+} from '@/shared/types';
 
-// The account an inbox belongs to - exactly one of the two.
+// The inbox being read: a contact's candidate or employer inbox, or a staff
+// member's.
 export type NotificationOwner =
-  | { contactId: string; staffId?: never }
-  | { staffId: string; contactId?: never };
+  | {
+      contactId: string;
+      audience: ContactNotificationAudience;
+      staffId?: never;
+    }
+  | { staffId: string; contactId?: never; audience?: never };
 
 export type NotificationCreate = Pick<
   NotificationEntity,
-  'type' | 'contactId' | 'staffId' | 'title' | 'body' | 'data'
+  'type' | 'contactId' | 'staffId' | 'audience' | 'title' | 'body' | 'data'
 >;
 
 // Published to the owner's Redis channel and sent to their open streams. It
@@ -27,3 +35,6 @@ export type NotificationStreamMessage =
 // epoch). Counts can arrive out of order when two changes happen at once, on
 // any app process, so the frontend keeps the count with the highest version.
 export type NotificationUnreadCount = { count: number; version: number };
+
+// The inbox tab counts: every notification and the unread ones.
+export type NotificationCounts = { total: number; unread: number };
