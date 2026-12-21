@@ -401,7 +401,7 @@ export class ContactRepository {
       `INSERT INTO "auth"."contact_addresses" AS address
         ("contact_id", "label", "city", "state", "zip_code", "country", "country_code")
       VALUES ($1, $2, $3, $4, $5, $6, $7)
-      ON CONFLICT ("contact_id", "label") DO UPDATE SET
+      ON CONFLICT ("contact_id", "label") WHERE "deleted_at" IS NULL DO UPDATE SET
         "city" = EXCLUDED.city,
         "state" = EXCLUDED.state,
         "zip_code" = EXCLUDED.zip_code,
