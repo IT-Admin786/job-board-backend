@@ -9,7 +9,10 @@ import {
 import argon2 from 'argon2';
 import { EntityManager } from 'typeorm';
 
+import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import {
+  CandidateApplicationAutofillAddressResponseDto,
+  CandidateApplicationAutofillResponseDto,
   CreateContactDto,
   FindContactDto,
   SaveEmployerAccountDto,
@@ -665,6 +668,61 @@ export class ContactsService {
     this.checkCandidate(profile);
 
     return profile;
+  }
+
+  // Ids are selected only so TypeORM can build the rows; they are left out.
+  async findApplicationAutofill(
+    contactId: string,
+  ): Promise<CandidateApplicationAutofillResponseDto> {
+    const autofill =
+      await this.contactRepository.findApplicationAutofill(contactId);
+
+    if (autofill === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    const {
+      contact,
+      primaryEmail,
+      primaryMobile,
+      homeAddress,
+      resume,
+      coverLetter,
+    } = autofill;
+
+    return {
+      firstName: contact.firstName,
+      lastName: contact.lastName,
+      email: primaryEmail?.email ?? null,
+      primaryMobile: primaryMobile?.mobile ?? null,
+      linkedinUrl: contact.linkedinUrl,
+      gender: contact.gender,
+      preferredContactMethod: contact.preferredContactMethod,
+      address: this.toAutofillAddress(homeAddress),
+      educations: autofill.educations.map(
+        ({ contactEducationId: _id, ...education }) => education,
+      ),
+      employmentHistories: autofill.employmentHistories.map(
+        ({ contactEmploymentHistoryId: _id, ...employment }) => employment,
+      ),
+      certifications: autofill.certifications.map(
+        ({ contactCertificationId: _id, ...certification }) => certification,
+      ),
+      resumeUrl: resume?.fileUrl ?? null,
+      coverLetterDocumentId: coverLetter?.contactDocumentId ?? null,
+      coverLetterUrl: coverLetter?.fileUrl ?? null,
+    };
+  }
+  private toAutofillAddress(
+    address: ContactAddressEntity | null,
+  ): CandidateApplicationAutofillAddressResponseDto | null {
+    if (address === null) {
+      return null;
+    }
+
+    const { contactAddressId: _id, label: _label, ...rest } = address;
+
+    return rest;
   }
 
   private async loadCandidateProfile(contactId: string) {

@@ -34,7 +34,7 @@ import {
 } from '@/auth/contacts/type';
 import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
-import { ActiveStatusEnum } from '@/shared/types';
+import { ActiveStatusEnum, ContactDocumentTypeEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 const CANDIDATE_HOME_ADDRESS_LABEL = 'Home';
@@ -357,6 +357,139 @@ export class ContactRepository {
       references,
       certifications,
     });
+  }
+
+  // Only the columns the job application form takes: the primary email and
+  // mobile, the "Home" address, the primary resume and the latest cover
+  // letter. role is loaded for the candidate check.
+  findApplicationAutofill(contactId: string) {
+    return this.repository.manager.transaction('REPEATABLE READ', (manager) =>
+      this.readApplicationAutofill(contactId, manager),
+    );
+  }
+
+  // One find: the relations are loaded by their own queries, not joins, so
+  // the lists don't multiply each other's rows. A relation's rows can't be
+  // filtered there, so the primary email and mobile, the "Home" address, the
+  // primary resume and the latest cover letter are picked from them. Each
+  // relation's id is selected: TypeORM matches the rows to the contact by it.
+  private async readApplicationAutofill(
+    contactId: string,
+    manager: EntityManager,
+  ) {
+    const contact = await manager
+      .getRepository(ContactEntity)
+      .createQueryBuilder('contact')
+      .setFindOptions({
+        select: {
+          contactId: true,
+          firstName: true,
+          lastName: true,
+          linkedinUrl: true,
+          gender: true,
+          preferredContactMethod: true,
+          role: { roleId: true, name: true },
+          emails: { emailId: true, email: true, isPrimary: true },
+          mobiles: { mobileId: true, mobile: true, isPrimary: true },
+          addresses: {
+            contactAddressId: true,
+            label: true,
+            addressLine1: true,
+            addressLine2: true,
+            country: true,
+            countryCode: true,
+            state: true,
+            stateCode: true,
+            city: true,
+            zipCode: true,
+            location: true,
+          },
+          educations: {
+            contactEducationId: true,
+            nameOfSchool: true,
+            educationLevel: true,
+            address: true,
+            degree: true,
+            gpa: true,
+            graduationDate: true,
+            isCurrentlyPersuing: true,
+          },
+          employmentHistories: {
+            contactEmploymentHistoryId: true,
+            schoolName: true,
+            title: true,
+            description: true,
+            fromDate: true,
+            toDate: true,
+            currentlyWorking: true,
+          },
+          certifications: {
+            contactCertificationId: true,
+            certificationAreaId: true,
+            certificationArea: true,
+            certificateId: true,
+            issueDate: true,
+            expirationDate: true,
+            doesNotExpire: true,
+            address: true,
+          },
+          documents: {
+            contactDocumentId: true,
+            type: true,
+            isPrimary: true,
+            fileUrl: true,
+          },
+        },
+        relations: {
+          role: true,
+          emails: true,
+          mobiles: true,
+          addresses: true,
+          educations: true,
+          employmentHistories: true,
+          certifications: true,
+          documents: true,
+        },
+        relationLoadStrategy: 'query',
+        where: { contactId },
+        order: {
+          educations: { graduationDate: { direction: 'DESC', nulls: 'FIRST' } },
+          employmentHistories: { fromDate: 'DESC' },
+          certifications: { createdAt: 'DESC' },
+          documents: { createdAt: 'DESC' },
+        },
+      })
+      .getOne();
+
+    if (contact === null) {
+      return null;
+    }
+
+    const documents = contact.documents ?? [];
+
+    return {
+      contact,
+      primaryEmail: contact.emails?.find(({ isPrimary }) => isPrimary) ?? null,
+      primaryMobile:
+        contact.mobiles?.find(({ isPrimary }) => isPrimary) ?? null,
+      homeAddress:
+        contact.addresses?.find(
+          ({ label }) => label === CANDIDATE_HOME_ADDRESS_LABEL,
+        ) ?? null,
+      educations: contact.educations ?? [],
+      employmentHistories: contact.employmentHistories ?? [],
+      certifications: contact.certifications ?? [],
+      // Newest first, so the first cover letter is the latest.
+      resume:
+        documents.find(
+          ({ type, isPrimary }) =>
+            type === ContactDocumentTypeEnum.RESUME && isPrimary,
+        ) ?? null,
+      coverLetter:
+        documents.find(
+          ({ type }) => type === ContactDocumentTypeEnum.COVER_LETTER,
+        ) ?? null,
+    };
   }
 
   // The candidate's location lives on their "Home" address; other addresses

@@ -8,6 +8,7 @@ import { RolesModule } from '@/auth/roles/roles.module';
 import { SchoolsModule } from '@/school/schools/schools.module';
 import {
   CandidateProfileCandidateController,
+  ContactsPublicController,
   EmployersPublicController,
 } from './controller';
 import { ContactsController } from './controller/contacts.controller';
@@ -28,6 +29,7 @@ import { ContactsService } from './service/contacts.service';
     ContactsController,
     EmployersPublicController,
     CandidateProfileCandidateController,
+    ContactsPublicController,
   ],
   providers: [ContactsService, ContactRepository],
   exports: [ContactsService],
