@@ -23,6 +23,7 @@ export class ContactJwtStrategy extends PassportStrategy(
       jwtFromRequest: ExtractJwt.fromExtractors([
         ExtractJwt.fromAuthHeaderAsBearerToken(),
         fromCookie(COOKIES.CONTACT_ACCESS_TOKEN_COOKIE),
+        fromCookie(COOKIES.EMPLOYER_ACCESS_TOKEN_COOKIE),
       ]),
       ignoreExpiration: false,
       secretOrKey: env.JWT_ACCESS_SECRET,
@@ -30,7 +31,8 @@ export class ContactJwtStrategy extends PassportStrategy(
   }
 
   async validate(payload: AccessTokenPayload): Promise<ContactEntity> {
-    if (payload.type !== AuthSubjectEnum.CONTACT) {
+    const allowedSubjects = [AuthSubjectEnum.EMPLOYER, AuthSubjectEnum.CONTACT];
+    if (!allowedSubjects.includes(payload.type)) {
       throw new UnauthorizedException(
         'Invalid or expired authentication token',
       );
@@ -38,7 +40,7 @@ export class ContactJwtStrategy extends PassportStrategy(
 
     const contact = await this.contactsService.findOneByIdForAuth(payload.sub);
 
-    if (!contact || contact.deactivatedAt !== null) {
+    if (contact === null || contact.deactivatedAt !== null) {
       throw new UnauthorizedException(
         'Invalid or expired authentication token',
       );

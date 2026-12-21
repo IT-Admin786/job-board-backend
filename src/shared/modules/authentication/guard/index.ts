@@ -1,5 +1,4 @@
 export * from './contact-jwt-auth.guard';
-export * from './contact-or-employer-jwt-auth.guard';
 export * from './employer-google-auth.guard';
 export * from './employer-jwt-auth.guard';
 export * from './employer-linkedin-auth.guard';
