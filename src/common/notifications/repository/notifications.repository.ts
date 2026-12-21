@@ -125,7 +125,7 @@ export class NotificationRepository {
 
   private ownerWhere(owner: NotificationOwner) {
     return owner.contactId !== undefined
-      ? { contactId: owner.contactId }
+      ? { contactId: owner.contactId, audience: owner.audience }
       : { staffId: owner.staffId };
   }
 
@@ -135,9 +135,13 @@ export class NotificationRepository {
     const queryBuilder = this.repository.createQueryBuilder('notification');
 
     return owner.contactId !== undefined
-      ? queryBuilder.where('notification.contactId = :contactId', {
-          contactId: owner.contactId,
-        })
+      ? queryBuilder
+          .where('notification.contactId = :contactId', {
+            contactId: owner.contactId,
+          })
+          .andWhere('notification.audience = :audience', {
+            audience: owner.audience,
+          })
       : queryBuilder.where('notification.staffId = :staffId', {
           staffId: owner.staffId,
         });

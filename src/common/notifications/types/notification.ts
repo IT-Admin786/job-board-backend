@@ -1,14 +1,22 @@
 import type { NotificationEntity } from '@/common/notifications/entity';
-import type { NotificationStreamEventEnum } from '@/shared/types';
+import type {
+  ContactNotificationAudience,
+  NotificationStreamEventEnum,
+} from '@/shared/types';
 
-// The account an inbox belongs to - exactly one of the two.
+// The inbox being read: a contact's candidate or employer inbox, or a staff
+// member's.
 export type NotificationOwner =
-  | { contactId: string; staffId?: never }
-  | { staffId: string; contactId?: never };
+  | {
+      contactId: string;
+      audience: ContactNotificationAudience;
+      staffId?: never;
+    }
+  | { staffId: string; contactId?: never; audience?: never };
 
 export type NotificationCreate = Pick<
   NotificationEntity,
-  'type' | 'contactId' | 'staffId' | 'title' | 'body' | 'data'
+  'type' | 'contactId' | 'staffId' | 'audience' | 'title' | 'body' | 'data'
 >;
 
 // Published to the owner's Redis channel and sent to their open streams. It
