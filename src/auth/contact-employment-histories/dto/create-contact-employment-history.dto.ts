@@ -30,11 +30,12 @@ export class CreateContactEmploymentHistoryDto {
   @NameField({ description: 'job title', example: 'Science Teacher' })
   title: string;
 
-  @StringField({
+  @NameField({
     description: 'employer name',
     example: 'Campbell School District',
     optional: true,
     nullable: true,
+    minLength: 1,
   })
   employerName?: string | null;
 
@@ -95,11 +96,12 @@ export class CreateContactEmploymentHistoryDto {
   @IsEmail()
   employerEmail?: string | null;
 
-  @StringField({
+  @NameField({
     description: 'supervisor name',
     example: 'Jane Doe',
     optional: true,
     nullable: true,
+    minLength: 1,
   })
   supervisorName?: string | null;
 

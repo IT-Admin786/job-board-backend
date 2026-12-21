@@ -10,7 +10,7 @@ import {
   ContactEmploymentHistoryUpdate,
 } from '@/auth/contact-employment-histories/types';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
-import { paginate } from '@/shared/utils';
+import { hasValue, paginate } from '@/shared/utils';
 
 @Injectable()
 export class ContactEmploymentHistoryRepository {
@@ -24,14 +24,17 @@ export class ContactEmploymentHistoryRepository {
       'contactEmploymentHistory',
     );
 
-    if (dto.contactId) {
+    if (hasValue(dto.contactId)) {
       queryBuilder.andWhere('contactEmploymentHistory.contactId = :contactId', {
         contactId: dto.contactId,
       });
     }
 
     queryBuilder
-      .addSelect('contactEmploymentHistory.createdAt')
+      .addSelect([
+        'contactEmploymentHistory.createdAt',
+        'contactEmploymentHistory.updatedAt',
+      ])
       .orderBy('contactEmploymentHistory.fromDate', 'DESC');
 
     paginate(queryBuilder, { reqPage: dto.page, reqLimit: dto.limit });
@@ -40,7 +43,17 @@ export class ContactEmploymentHistoryRepository {
   }
 
   findById(contactEmploymentHistoryId: string) {
-    return this.repository.findOne({ where: { contactEmploymentHistoryId } });
+    return this.repository
+      .createQueryBuilder('contactEmploymentHistory')
+      .addSelect([
+        'contactEmploymentHistory.createdAt',
+        'contactEmploymentHistory.updatedAt',
+      ])
+      .where(
+        'contactEmploymentHistory.contactEmploymentHistoryId = :contactEmploymentHistoryId',
+        { contactEmploymentHistoryId },
+      )
+      .getOne();
   }
 
   findAllForContact(contactId: string) {
@@ -92,12 +105,50 @@ export class ContactEmploymentHistoryRepository {
     return this.repository.save(newEmploymentHistory);
   }
 
-  async update(
+  // Runs work in one transaction holding a write lock on the row, so an
+  // overlapping update waits and then sees the committed row: each update is
+  // checked against, and merged into, the state it commits over. The row is
+  // null when it doesn't exist.
+  withLockedEmploymentHistory<T>(
+    contactEmploymentHistoryId: string,
+    work: (
+      employmentHistory: ContactEmploymentHistoryEntity | null,
+      manager: EntityManager,
+    ) => Promise<T>,
+  ) {
+    return this.repository.manager.transaction(async (manager) => {
+      const employmentHistory = await manager
+        .getRepository(ContactEmploymentHistoryEntity)
+        .createQueryBuilder('contactEmploymentHistory')
+        .addSelect('contactEmploymentHistory.updatedAt')
+        .where(
+          'contactEmploymentHistory.contactEmploymentHistoryId = :contactEmploymentHistoryId',
+          { contactEmploymentHistoryId },
+        )
+        .setLock('pessimistic_write')
+        .getOne();
+
+      return work(employmentHistory, manager);
+    });
+  }
+
+  // In the caller's transaction, which holds the row's lock (see
+  // withLockedEmploymentHistory()).
+  update(
     employmentHistory: ContactEmploymentHistoryEntity,
     dto: ContactEmploymentHistoryUpdate,
+    manager: EntityManager,
   ) {
-    this.repository.merge(employmentHistory, dto);
-    return this.repository.save(employmentHistory);
+    const repository = manager.getRepository(ContactEmploymentHistoryEntity);
+
+    repository.merge(employmentHistory, dto);
+    // updatedAt is loaded for the version check only. save() compares against
+    // a reload that skips select: false columns, so a loaded updatedAt would
+    // be written back as-is and the version would never move. Without it the
+    // column refreshes itself and save() returns the new value.
+    Reflect.deleteProperty(employmentHistory, 'updatedAt');
+
+    return repository.save(employmentHistory);
   }
 
   async delete(contactEmploymentHistoryId: string) {
@@ -112,7 +163,9 @@ export class ContactEmploymentHistoryRepository {
   async bulkCreate(
     data: Partial<ContactEmploymentHistoryEntity>[],
   ): Promise<void> {
-    if (data.length === 0) return;
+    if (data.length === 0) {
+      return;
+    }
 
     await this.repository.insert(data);
   }
