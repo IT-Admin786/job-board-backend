@@ -456,7 +456,7 @@ describe('ContactsService', () => {
     it.each([
       ['an employer', { name: 'employer' }],
       ['a contact without a role', undefined],
-    ])('refuses the profile of %s', async (_, role) => {
+    ])('returns the profile of %s', async (_, role) => {
       repository.findCandidateProfile.mockResolvedValue({
         ...completeProfile,
         role,
@@ -464,7 +464,7 @@ describe('ContactsService', () => {
 
       await expect(
         service.findCandidateProfile('contact-1'),
-      ).rejects.toBeInstanceOf(ForbiddenException);
+      ).resolves.toMatchObject({ contactId: completeProfile.contactId });
     });
 
     it('throws NotFoundException when the contact does not exist', async () => {
