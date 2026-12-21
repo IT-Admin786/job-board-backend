@@ -3,7 +3,6 @@ import { ApiBearerAuth, ApiUnauthorizedResponse } from '@nestjs/swagger';
 
 import {
   ContactJwtAuthGuard,
-  ContactOrEmployerJwtAuthGuard,
   EmployerJwtAuthGuard,
   OptionalContactJwtAuthGuard,
   StaffJwtAuthGuard,
@@ -56,18 +55,6 @@ export function EmployerAuth() {
     ApiBearerAuth(),
     ApiUnauthorizedResponse({
       description: 'Missing, invalid or expired employer token',
-    }),
-  );
-}
-
-// Accepts either a contact or an employer token (contact_access_token or
-// employer_access_token cookie), for routes shared by both.
-export function ContactOrEmployerAuth() {
-  return applyDecorators(
-    UseGuards(ContactOrEmployerJwtAuthGuard),
-    ApiBearerAuth(),
-    ApiUnauthorizedResponse({
-      description: 'Missing, invalid or expired contact or employer token',
     }),
   );
 }

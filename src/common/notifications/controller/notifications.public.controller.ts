@@ -27,14 +27,14 @@ import {
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
 import {
-  ContactOrEmployerAuth,
+  ContactAuth,
   CurrentContact,
 } from '@/shared/modules/authentication/decorator';
 
 // Inbox of the logged-in contact or employer. Every route only sees their own notifications.
 @Controller('notifications')
 @ApiTags('Notifications Public')
-@ContactOrEmployerAuth()
+@ContactAuth()
 export class NotificationsPublicController {
   constructor(private readonly notificationsService: NotificationsService) {}
 
