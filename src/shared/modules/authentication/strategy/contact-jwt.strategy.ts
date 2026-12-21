@@ -23,6 +23,7 @@ export class ContactJwtStrategy extends PassportStrategy(
       jwtFromRequest: ExtractJwt.fromExtractors([
         ExtractJwt.fromAuthHeaderAsBearerToken(),
         fromCookie(COOKIES.CONTACT_ACCESS_TOKEN_COOKIE),
+        fromCookie(COOKIES.EMPLOYER_ACCESS_TOKEN_COOKIE),
       ]),
       ignoreExpiration: false,
       secretOrKey: env.JWT_ACCESS_SECRET,
