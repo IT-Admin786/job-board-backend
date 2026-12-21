@@ -4,6 +4,7 @@ import { UnrecoverableError } from 'bullmq';
 
 import { NotificationsService } from '@/common/notifications/service';
 import {
+  NotificationAudienceEnum,
   NotificationChannelEnum,
   NotificationEnum,
   NotificationJobData,
@@ -39,7 +40,11 @@ describe('DatabaseChannel', () => {
     const job: NotificationJobData<NotificationChannelEnum.DATABASE> = {
       type: NotificationEnum.JOB_APPLICATION_RECEIVED,
       channel: NotificationChannelEnum.DATABASE,
-      recipient: { contactId: 'contact-1', email: 'ann@example.com' },
+      recipient: {
+        contactId: 'contact-1',
+        audience: NotificationAudienceEnum.EMPLOYER,
+        email: 'ann@example.com',
+      },
       message,
     };
 
@@ -49,6 +54,7 @@ describe('DatabaseChannel', () => {
       type: NotificationEnum.JOB_APPLICATION_RECEIVED,
       contactId: 'contact-1',
       staffId: null,
+      audience: NotificationAudienceEnum.EMPLOYER,
       title: 'New application received',
       body: 'Ann applied for Math Teacher.',
       data: { jobApplicationId: 'application-1' },
@@ -69,10 +75,44 @@ describe('DatabaseChannel', () => {
       type: NotificationEnum.JOB_APPLICATION_RECEIVED,
       contactId: null,
       staffId: 'staff-1',
+      audience: NotificationAudienceEnum.STAFF,
       title: 'New application received',
       body: null,
       data: null,
     });
+  });
+
+  it("saves a staff member's notification to the staff inbox whatever audience the recipient has", async () => {
+    const job: NotificationJobData<NotificationChannelEnum.DATABASE> = {
+      type: NotificationEnum.JOB_APPLICATION_RECEIVED,
+      channel: NotificationChannelEnum.DATABASE,
+      recipient: {
+        staffId: 'staff-1',
+        audience: NotificationAudienceEnum.EMPLOYER,
+      },
+      message: { title: 'New application received' },
+    };
+
+    await channel.send(job);
+
+    expect(notificationsService.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        staffId: 'staff-1',
+        audience: NotificationAudienceEnum.STAFF,
+      }),
+    );
+  });
+
+  it('fails without retrying when a contact recipient has no audience', async () => {
+    const job: NotificationJobData<NotificationChannelEnum.DATABASE> = {
+      type: NotificationEnum.JOB_APPLICATION_RECEIVED,
+      channel: NotificationChannelEnum.DATABASE,
+      recipient: { contactId: 'contact-1' },
+      message,
+    };
+
+    await expect(channel.send(job)).rejects.toThrow(UnrecoverableError);
+    expect(notificationsService.create).not.toHaveBeenCalled();
   });
 
   it('fails without retrying when the recipient has no account', async () => {

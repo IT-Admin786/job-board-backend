@@ -30,8 +30,11 @@ import {
   ContactAuth,
   CurrentContact,
 } from '@/shared/modules/authentication/decorator';
+import { NotificationAudienceEnum } from '@/shared/types';
 
-// Inbox of the logged-in contact or employer. Every route only sees their own notifications.
+// Candidate webportal inbox: the logged-in candidate's notifications with the
+// candidate audience. The employer webportal has its own, see
+// NotificationsEmployerController.
 @Controller('notifications')
 @ApiTags('Notifications Public')
 @ContactAuth()
@@ -176,6 +179,9 @@ export class NotificationsPublicController {
   // helper functions
 
   private owner(user: ContactEntity): NotificationOwner {
-    return { contactId: user.contactId };
+    return {
+      contactId: user.contactId,
+      audience: NotificationAudienceEnum.CANDIDATE,
+    };
   }
 }

@@ -2,10 +2,11 @@ import { Injectable } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 
 import { NotificationsService } from '@/common/notifications/service';
-import type {
-  NotificationChannel,
-  NotificationChannelEnum,
-  NotificationJobData,
+import {
+  NotificationAudienceEnum,
+  type NotificationChannel,
+  type NotificationChannelEnum,
+  type NotificationJobData,
 } from '@/shared/types';
 
 // Saves an in-app notification to common.notifications.
@@ -28,10 +29,23 @@ export class DatabaseChannel implements NotificationChannel<NotificationChannelE
       );
     }
 
+    // A contact's notification goes to their candidate or employer inbox,
+    // which only the sender knows; a staff member's always to the staff inbox
+    // (CHK_NOTIFICATIONS_AUDIENCE).
+    const audience =
+      staffId !== null ? NotificationAudienceEnum.STAFF : recipient.audience;
+
+    if (audience === undefined) {
+      throw new UnrecoverableError(
+        'A contact recipient needs an audience (candidate or employer)',
+      );
+    }
+
     await this.notificationsService.create({
       type,
       contactId,
       staffId,
+      audience,
       title: message.title,
       body: message.body ?? null,
       data: message.data ?? null,

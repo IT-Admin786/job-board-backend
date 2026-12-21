@@ -118,7 +118,7 @@ export class NotificationStreamService implements OnModuleDestroy {
 
   private channel(owner: NotificationOwner) {
     return owner.contactId !== undefined
-      ? `${NOTIFICATION_STREAM_CHANNEL_PREFIX}:contact:${owner.contactId}`
+      ? `${NOTIFICATION_STREAM_CHANNEL_PREFIX}:contact:${owner.contactId}:${owner.audience}`
       : `${NOTIFICATION_STREAM_CHANNEL_PREFIX}:staff:${owner.staffId}`;
   }
 
