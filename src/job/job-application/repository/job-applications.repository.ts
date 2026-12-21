@@ -4,6 +4,7 @@ import {
   Brackets,
   EntityManager,
   In,
+  IsNull,
   Not,
   Repository,
   SelectQueryBuilder,
@@ -859,14 +860,23 @@ export class JobApplicationRepository {
     return this.repository.save(jobApplication);
   }
 
+  // Only an unlinked draft is linked: a submission, or a link to another
+  // contact, that committed since the application was read is kept.
+  // Returns whether it was linked.
   async setContactId(
     application: JobApplicationEntity,
     contact: ContactEntity,
-  ) {
-    return this.repository.update(
-      { jobApplicationId: application.jobApplicationId },
+  ): Promise<boolean> {
+    const result = await this.repository.update(
+      {
+        jobApplicationId: application.jobApplicationId,
+        status: JobApplicationStatusEnum.DRAFT,
+        contactId: IsNull(),
+      },
       { contactId: contact.contactId },
     );
+
+    return (result.affected ?? 0) > 0;
   }
 
   // The row is locked from the draft check until the save commits, so a
@@ -875,11 +885,15 @@ export class JobApplicationRepository {
   // lock, a copy read before a submission would save status = draft back.
   // for_no_key_update, the lock an UPDATE takes, still lets other requests
   // insert rows that reference the application.
+  // With linkContact, an unlinked application is linked to the contact with
+  // its email in the same transaction, so a concurrent submit waits for the
+  // link and checks its owner against it.
   async updatePublic(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
     attachments: DraftUpdateAttachments,
     checkIsDraft: CheckIsDraftFunction,
+    linkContact = false,
   ): Promise<DraftUpdateResult | undefined> {
     const { address, ...restOfDto } = dto;
 
@@ -948,11 +962,53 @@ export class JobApplicationRepository {
         jobApplication.coverLetterId = attachments.coverLetterId;
       }
 
+      const savedJobApplication = await manager.save(jobApplication, {
+        reload: true,
+      });
+      const linkedContactId = linkContact
+        ? await this.linkContactByEmail(manager, savedJobApplication)
+        : null;
+
       return {
-        jobApplication: await manager.save(jobApplication, { reload: true }),
+        jobApplication: savedJobApplication,
         replacedAttachmentIds,
+        linkedContactId,
       };
     });
+  }
+
+  // Runs in updatePublic's transaction, on the locked draft, so it can't
+  // have been submitted or linked meanwhile. Returns the linked contact's id,
+  // or null when it was already linked or no contact has its email.
+  private async linkContactByEmail(
+    manager: EntityManager,
+    jobApplication: JobApplicationEntity,
+  ) {
+    if (jobApplication.contactId !== null || !hasValue(jobApplication.email)) {
+      return null;
+    }
+
+    const contact = await manager
+      .getRepository(ContactEntity)
+      .createQueryBuilder('contact')
+      .select('contact.contactId')
+      .innerJoin('contact.emails', 'email', 'email.email = :email', {
+        email: jobApplication.email,
+      })
+      .getOne();
+
+    if (contact === null) {
+      return null;
+    }
+
+    await manager.update(
+      JobApplicationEntity,
+      { jobApplicationId: jobApplication.jobApplicationId },
+      { contactId: contact.contactId },
+    );
+    jobApplication.contactId = contact.contactId;
+
+    return contact.contactId;
   }
 
   async findApplicantDetails(
@@ -1032,12 +1088,19 @@ export class JobApplicationRepository {
   // Only a draft is submitted, checked in the same statement as the update,
   // so of two overlapping submissions only one changes the row. Returns
   // whether this call submitted it.
+  // contactId, when given, is checked in the same update, so an application
+  // relinked to another contact since the owner check isn't submitted.
   async submit(
     jobApplicationId: string,
     submission: JobApplicationSubmission,
+    contactId?: string,
   ): Promise<boolean> {
     const result = await this.repository.update(
-      { jobApplicationId, status: JobApplicationStatusEnum.DRAFT },
+      {
+        jobApplicationId,
+        status: JobApplicationStatusEnum.DRAFT,
+        ...(contactId !== undefined && { contactId }),
+      },
       submission,
     );
 

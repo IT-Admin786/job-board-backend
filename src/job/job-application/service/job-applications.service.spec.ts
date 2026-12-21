@@ -202,7 +202,11 @@ describe('JobApplicationsService', () => {
         );
         mockSubmitOn(jobApplication);
 
-        return Promise.resolve({ jobApplication, replacedAttachmentIds });
+        return Promise.resolve({
+          jobApplication,
+          replacedAttachmentIds,
+          linkedContactId: null,
+        });
       },
     );
 
@@ -306,10 +310,12 @@ describe('JobApplicationsService', () => {
     appliedAt: expect.any(Date) as Date,
   };
 
+  // Every candidate path submits only while the candidate still owns it.
   const expectSubmitted = () => {
     expect(jobApplicationRepository.submit).toHaveBeenCalledWith(
       JOB_APPLICATION_ID,
       expectedSubmission,
+      OWNER_ID,
     );
     expect(jobApplicationActivitiesService.record).toHaveBeenCalledWith({
       jobApplicationId: JOB_APPLICATION_ID,
@@ -1241,6 +1247,7 @@ describe('JobApplicationsService', () => {
         updateDto,
         {},
         expect.any(Function),
+        false,
       );
       expectSubmitted();
       expect(fileUploadService.upload).not.toHaveBeenCalled();
@@ -1572,26 +1579,35 @@ describe('JobApplicationsService', () => {
       );
     });
 
-    it('creates or syncs the contact after a guest update', async () => {
+    // The update links the existing contact in its own transaction.
+    it('syncs the contact the guest update linked', async () => {
       const jobApplication = createGuestApplication();
       jobApplicationRepository.findById.mockResolvedValue(jobApplication);
       jobApplicationRepository.updatePublic.mockResolvedValue({
         jobApplication,
         replacedAttachmentIds: [],
+        linkedContactId: CONTACT_ID,
       });
-      jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
-        jobApplication,
-      );
+      jobApplicationRepository.findByIdWithAttachments.mockResolvedValue({
+        ...jobApplication,
+        contactId: CONTACT_ID,
+      });
       jwtService.verifyAsync.mockResolvedValue({ id: JOB_APPLICATION_ID });
-      contactsService.findByEmail.mockResolvedValue(createGuestContact());
 
       await service.updatePublicJobApplication(JOB_APPLICATION_ID, {
         token: 'application-token',
         linkedinUrl: LINKEDIN_URL,
       });
 
-      expect(contactsService.findByEmail).toHaveBeenCalledWith(createDto.email);
-      expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
+      expect(jobApplicationRepository.updatePublic).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+        expect.anything(),
+        {},
+        expect.any(Function),
+        true,
+      );
+      expect(contactsService.findByEmail).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.setContactId).not.toHaveBeenCalled();
       expect(jobApplicationQueue.add).toHaveBeenCalledWith(
         JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
         { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
@@ -1606,11 +1622,13 @@ describe('JobApplicationsService', () => {
           jobApplicationId: JOB_APPLICATION_ID,
         });
 
+      // createOrSyncContact links the application before queueing the job.
       const mockStored = (contact: ContactEntity) => {
         contactsService.findOneById.mockResolvedValue(contact);
-        jobApplicationRepository.findDetailsById.mockResolvedValue(
-          createGuestApplication(),
-        );
+        jobApplicationRepository.findDetailsById.mockResolvedValue({
+          ...createGuestApplication(),
+          contactId: CONTACT_ID,
+        });
       };
 
       it('fills in its blank mobile and LinkedIn URL', async () => {

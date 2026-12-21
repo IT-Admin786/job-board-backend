@@ -169,14 +169,19 @@ export class JobApplicationsService {
         return;
       }
 
-      await this.jobApplicationRepository.setContactId(application, contact);
+      const isLinked = await this.jobApplicationRepository.setContactId(
+        application,
+        contact,
+      );
 
-      await this.jobApplicationQueue.add(
-        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
-        {
-          contactId: contact.contactId,
-          jobApplicationId: application.jobApplicationId,
-        },
+      // Linked to another contact, or submitted, since it was read.
+      if (!isLinked) {
+        return;
+      }
+
+      await this.queueCandidateSync(
+        contact.contactId,
+        application.jobApplicationId,
       );
     } catch (error) {
       if (error instanceof Error) {
@@ -185,6 +190,26 @@ export class JobApplicationsService {
           error.stack,
         );
       }
+    }
+  }
+
+  // Fills in the linked contact from the application in the background (see
+  // syncGuestCandidateById). Best effort, like createOrSyncContact: a failure
+  // is logged, never thrown, so it can't fail the save.
+  private async queueCandidateSync(
+    contactId: string,
+    jobApplicationId: string,
+  ) {
+    try {
+      await this.jobApplicationQueue.add(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        { contactId, jobApplicationId },
+      );
+    } catch (error) {
+      this.logger.error(
+        `Failed to queue syncing contact ${contactId} from job application ${jobApplicationId}: ${error instanceof Error ? error.message : String(error)}`,
+        error instanceof Error ? error.stack : undefined,
+      );
     }
   }
 
@@ -322,12 +347,21 @@ export class JobApplicationsService {
   // Run by the application queue's SYNC_CANDIDATE_CHILDREN job (see
   // JobApplicationProcessor): reloads the contact and the application with
   // its lists, then syncs them. Throws NotFoundException when either is gone.
+  // Skipped when the application was linked to another contact since the job
+  // was queued: a retry wouldn't change that, so it isn't thrown.
   async syncGuestCandidateById({
     contactId,
     jobApplicationId,
   }: SyncCandidateChildrenJobData) {
     const contact = await this.contactsService.findOneById(contactId);
     const application = await this.findById(jobApplicationId);
+
+    if (application.contactId !== contactId) {
+      this.logger.warn(
+        `Skipped syncing contact ${contactId}: job application ${jobApplicationId} no longer belongs to it`,
+      );
+      return;
+    }
 
     await this.syncGuestCandidate({ contact, application });
   }
@@ -518,7 +552,7 @@ export class JobApplicationsService {
     this.checkIsDraft(existing);
     this.assertOwner(existing, contact);
 
-    const jobApplication = await this.applyUpdate(
+    const { jobApplication } = await this.applyUpdate(
       existing,
       applicationDto,
       () =>
@@ -546,7 +580,7 @@ export class JobApplicationsService {
       missingFields.length === 0 &&
       !(await this.hasScreeningQuestions(existing.jobId))
     ) {
-      await this.submit(jobApplicationId);
+      await this.submit(jobApplicationId, contact.contactId);
     }
 
     return this.findWithAttachmentsOrFail(jobApplicationId);
@@ -569,15 +603,26 @@ export class JobApplicationsService {
     this.checkIsDraft(existing);
     await this.checkNotVerifiedAccountEmail(restOfDto.email ?? existing.email);
 
-    await this.applyUpdate(existing, restOfDto, () =>
-      Promise.resolve({ resume, coverLetter }),
+    // Linked to an existing contact with its email in the update's
+    // transaction, see JobApplicationRepository.updatePublic.
+    const { linkedContactId } = await this.applyUpdate(
+      existing,
+      restOfDto,
+      () => Promise.resolve({ resume, coverLetter }),
+      true,
     );
 
     // Loaded with its lists and address, which a new contact is created
     // from.
     const application = await this.findWithAttachmentsOrFail(jobApplicationId);
 
-    await this.createOrSyncContact(application);
+    // An application already linked to a contact keeps it. Without a
+    // contact for its email, one is created from it.
+    if (linkedContactId !== null) {
+      await this.queueCandidateSync(linkedContactId, jobApplicationId);
+    } else if (application.contactId === null) {
+      await this.createOrSyncContact(application);
+    }
 
     return toJobApplicationPublicResponse(application);
   }
@@ -595,6 +640,7 @@ export class JobApplicationsService {
       resume?: ApplicationFile;
       coverLetter?: ApplicationFile;
     }>,
+    linkContact = false,
   ) {
     const { jobApplicationId } = existing;
 
@@ -626,6 +672,7 @@ export class JobApplicationsService {
         dto,
         attachments,
         this.checkIsDraft.bind(this),
+        linkContact,
       );
     } catch (error) {
       await this.discardAttachments(uploadedIds);
@@ -637,10 +684,10 @@ export class JobApplicationsService {
       throw new NotFoundException('Job-application not found');
     }
 
-    const { jobApplication, replacedAttachmentIds } = result;
+    const { jobApplication, replacedAttachmentIds, linkedContactId } = result;
     await this.discardAttachments(replacedAttachmentIds);
 
-    return jobApplication;
+    return { jobApplication, linkedContactId };
   }
 
   async countApplicants(jobId: string) {
@@ -1141,8 +1188,12 @@ export class JobApplicationsService {
   // An overlapping request (e.g. a double-clicked submit) may already have
   // submitted it, after both passed the draft check: only the request whose
   // update changed the row records the activity and sends the notification.
-  // Returns whether this call submitted it.
-  async submit(jobApplicationId: string): Promise<boolean> {
+  // Returns whether this call submitted it. ownerContactId, when given, must
+  // still own it at the moment of the update.
+  async submit(
+    jobApplicationId: string,
+    ownerContactId?: string,
+  ): Promise<boolean> {
     const submission: JobApplicationSubmission = {
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date(),
@@ -1151,6 +1202,7 @@ export class JobApplicationsService {
     const isSubmitted = await this.jobApplicationRepository.submit(
       jobApplicationId,
       submission,
+      ownerContactId,
     );
 
     if (!isSubmitted) {
@@ -1194,8 +1246,9 @@ export class JobApplicationsService {
       );
     }
 
-    // Another request submitted it after the draft check above.
-    if (!(await this.submit(jobApplicationId))) {
+    // Another request submitted it, or relinked it to another contact, after
+    // the checks above.
+    if (!(await this.submit(jobApplicationId, candidate.contactId))) {
       throw new ConflictException('This application is already submitted');
     }
 

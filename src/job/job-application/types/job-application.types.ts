@@ -87,6 +87,8 @@ export type DraftUpdateResult = {
   // The previous resume / cover letter the update replaced, for the caller
   // to delete once the update is saved.
   replacedAttachmentIds: string[];
+  // The contact the update linked the application to, when asked to link.
+  linkedContactId: string | null;
 };
 
 export type CreateJobApplicationAddressFunction = (
