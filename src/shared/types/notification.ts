@@ -27,6 +27,16 @@ export enum NotificationEnum {
   CONTACT_PASSWORD_RESET = 'contact_password_reset',
 }
 
+// Event names on the live notification stream (GET /notifications/stream).
+export enum NotificationStreamEventEnum {
+  // A new notification was saved to the inbox; data is the notification.
+  CREATED = 'notification.created',
+  // The unread count changed (or the stream just opened); data is { count }.
+  UNREAD_COUNT = 'notification.unread_count',
+  // Keeps an idle stream open; carries no data, so the browser ignores it.
+  PING = 'ping',
+}
+
 // Who a notification goes to. The database channel needs contactId or
 // staffId (an account to show it to), the mail channel needs email - a
 // recipient without them is skipped by that channel.

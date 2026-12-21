@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Repository, type SelectQueryBuilder } from 'typeorm';
+import { IsNull, Not, Repository, type SelectQueryBuilder } from 'typeorm';
 
 import { FindNotificationDto } from '@/common/notifications/dto';
 import { NotificationEntity } from '@/common/notifications/entity';
 import {
   NotificationCreate,
   NotificationOwner,
+  NotificationUnreadCount,
 } from '@/common/notifications/types';
 import { BooleanStatusEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
@@ -30,11 +31,11 @@ export class NotificationRepository {
       queryBuilder.andWhere('notification.readAt IS NULL');
     }
 
-    if (dto.type) {
+    if (dto.type !== undefined) {
       queryBuilder.andWhere('notification.type = :type', { type: dto.type });
     }
 
-    if (dto.search) {
+    if (dto.search !== undefined && dto.search !== '') {
       queryBuilder.andWhere(
         '(notification.title ILIKE :search OR notification.body ILIKE :search)',
         { search: `%${dto.search}%` },
@@ -50,6 +51,29 @@ export class NotificationRepository {
     return this.repository.count({
       where: { ...this.ownerWhere(owner), readAt: IsNull() },
     });
+  }
+
+  // The unread count with the database time of its snapshot as its version.
+  // Postgres takes a statement's snapshot as the statement starts, so a
+  // count with a higher version has seen every change one with a lower
+  // version saw, whichever app process read it.
+  async countUnreadVersioned(
+    owner: NotificationOwner,
+  ): Promise<NotificationUnreadCount> {
+    const raw = await this.ownedBy(owner)
+      .select('COUNT(*)', 'count')
+      .addSelect(
+        '(EXTRACT(EPOCH FROM statement_timestamp()) * 1000000)::bigint',
+        'version',
+      )
+      .andWhere('notification.readAt IS NULL')
+      .getRawOne<{ count: string; version: string }>();
+
+    if (raw === undefined) {
+      throw new Error('Unread count query returned no row');
+    }
+
+    return { count: Number(raw.count), version: Number(raw.version) };
   }
 
   async findById(owner: NotificationOwner, notificationId: string) {
@@ -81,10 +105,26 @@ export class NotificationRepository {
     return this.repository.softDelete({ notificationId });
   }
 
+  // deletedAt: IsNull() keeps the first deletion time of already deleted rows.
+  async deleteAll(owner: NotificationOwner) {
+    return this.repository.softDelete({
+      ...this.ownerWhere(owner),
+      deletedAt: IsNull(),
+    });
+  }
+
+  async deleteRead(owner: NotificationOwner) {
+    return this.repository.softDelete({
+      ...this.ownerWhere(owner),
+      readAt: Not(IsNull()),
+      deletedAt: IsNull(),
+    });
+  }
+
   // ====== Helper functions ======
 
   private ownerWhere(owner: NotificationOwner) {
-    return owner.contactId
+    return owner.contactId !== undefined
       ? { contactId: owner.contactId }
       : { staffId: owner.staffId };
   }
@@ -94,7 +134,7 @@ export class NotificationRepository {
   ): SelectQueryBuilder<NotificationEntity> {
     const queryBuilder = this.repository.createQueryBuilder('notification');
 
-    return owner.contactId
+    return owner.contactId !== undefined
       ? queryBuilder.where('notification.contactId = :contactId', {
           contactId: owner.contactId,
         })

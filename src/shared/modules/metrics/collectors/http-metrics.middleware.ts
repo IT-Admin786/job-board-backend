@@ -4,6 +4,7 @@ import { Gauge, Histogram, Registry } from 'prom-client';
 
 import {
   HTTP_DURATION_BUCKETS,
+  METRICS_EXCLUDED_PATH_SUFFIXES,
   METRICS_MIDDLEWARE_ROUTE,
   METRICS_REGISTRY,
   METRICS_UNMATCHED_ROUTE,
@@ -37,6 +38,11 @@ export class HttpMetricsMiddleware implements NestMiddleware {
   }
 
   use(req: Request, res: Response, next: NextFunction) {
+    if (this.isExcluded(req)) {
+      next();
+      return;
+    }
+
     const start = process.hrtime.bigint();
     this.inFlight.inc();
 
@@ -59,6 +65,20 @@ export class HttpMetricsMiddleware implements NestMiddleware {
     });
 
     next();
+  }
+
+  // Long-lived streams, see METRICS_EXCLUDED_PATH_SUFFIXES. Express matches
+  // routes ignoring case and a trailing slash, so the path is compared the
+  // same way.
+  private isExcluded(req: Request): boolean {
+    const path = req.originalUrl
+      .split('?')[0]
+      .replace(/\/+$/, '')
+      .toLowerCase();
+
+    return METRICS_EXCLUDED_PATH_SUFFIXES.some((suffix) =>
+      path.endsWith(suffix),
+    );
   }
 
   // The route pattern (/api/v1/jobs/:id), never the raw URL: one label value
