@@ -16,6 +16,7 @@ import { StaffsModule } from '@/auth/staffs/staffs.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
 import { JobApplicationActivitiesModule } from '@/job/job-application-activities/job-application-activities.module';
 import { JobApplicationEntity } from '@/job/job-application/entity';
+import { JobApplicationProcessor } from '@/job/job-application/processor';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
@@ -81,6 +82,7 @@ const APPLICATION_QUEUE_DEFAULT_OPTIONS: DefaultJobOptions = {
     AffindaResumeParserService,
     JobApplicationNotificationsService,
     JobApplicationQueue,
+    JobApplicationProcessor,
   ],
   exports: [JobApplicationsService],
 })

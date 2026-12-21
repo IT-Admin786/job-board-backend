@@ -95,9 +95,13 @@ export class JobApplicationRepository {
   }
 
   // For the public apply responses, which return the attachment URLs.
+  // 'query' loads each collection separately: joining educations,
+  // employment histories and certifications together would return the
+  // product of their sizes as rows.
   async findByIdWithAttachments(jobApplicationId: string) {
     return this.repository.findOne({
       where: { jobApplicationId },
+      relationLoadStrategy: 'query',
       relations: {
         resume: true,
         coverLetter: true,
@@ -979,9 +983,22 @@ export class JobApplicationRepository {
     );
   }
 
+  // For the checks before a change (status, ownership, draft, job scope),
+  // which only read the application's own columns and its job.
   async findById(jobApplicationId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: { jobApplicationId },
+      relations: { job: true },
+      withDeleted,
+    });
+  }
+
+  // For responses that return the application with its details. 'query'
+  // loads each collection separately, as in findByIdWithAttachments.
+  async findDetailsById(jobApplicationId: string) {
+    return this.repository.findOne({
+      where: { jobApplicationId },
+      relationLoadStrategy: 'query',
       relations: {
         job: true,
         educations: true,
@@ -989,7 +1006,6 @@ export class JobApplicationRepository {
         certifications: true,
         address: true,
       },
-      withDeleted,
     });
   }
 

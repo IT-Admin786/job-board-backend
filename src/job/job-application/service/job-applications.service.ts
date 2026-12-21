@@ -60,8 +60,10 @@ import {
   DraftUpdateResult,
   JobApplicationCompletenessInput,
   JobApplicationConflictInput,
+  JobApplicationQueueActionEnum,
   JobApplicationSubmission,
   JobApplicationTokenPayload,
+  SyncCandidateChildrenJobData,
   SyncGuestCandidateParams,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
@@ -85,6 +87,7 @@ import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 import { capitalize, hasValue } from '@/shared/utils';
 import { JobApplicationNotificationsService } from './job-application-notifications.service';
+import { JobApplicationQueue } from './job-application-queue';
 
 @Injectable()
 export class JobApplicationsService {
@@ -106,6 +109,7 @@ export class JobApplicationsService {
     private readonly contactAddressesService: ContactAddressesService,
     private readonly mobileNumbersService: MobileNumbersService,
     private readonly jwtService: JwtService,
+    private readonly jobApplicationQueue: JobApplicationQueue,
   ) {}
 
   /**
@@ -132,30 +136,48 @@ export class JobApplicationsService {
     await this.checkNotVerifiedAccountEmail(dto.email);
     const application = await this.saveJobApplication(dto, resume, coverLetter);
 
-    const contact = await this.createOrSyncContact(application);
-
-    if (contact != null) {
-      await this.jobApplicationRepository.setContactId(application, contact);
-    }
+    await this.createOrSyncContact(application);
 
     const token = await getApplicationToken(this.jwtService, application);
     return { application: toJobApplicationPublicResponse(application), token };
   }
 
-  async createOrSyncContact(application: JobApplicationEntity) {
-    let contact: ContactEntity | null = null;
+  // Links the application to the contact with its email. With no such
+  // contact, one is created from the application and linked, in the
+  // request. An existing contact is linked in the request too, but filled
+  // in from the application by the application queue (see
+  // syncGuestCandidateById), so the request doesn't wait for it. Best
+  // effort: a failure is logged, never thrown, so it can't fail the save.
+  async createOrSyncContact(application: JobApplicationEntity): Promise<void> {
     try {
       if (!hasValue(application.email)) {
         return;
       }
 
-      contact = await this.contactsService.findByEmail(application.email);
+      const contact = await this.contactsService.findByEmail(application.email);
 
       if (contact === null) {
-        return await this.createContactFromApplication(application);
+        const newContact = await this.createContactFromApplication(application);
+
+        if (newContact !== undefined) {
+          await this.jobApplicationRepository.setContactId(
+            application,
+            newContact,
+          );
+        }
+
+        return;
       }
 
-      await this.syncGuestCandidate({ contact, application });
+      await this.jobApplicationRepository.setContactId(application, contact);
+
+      await this.jobApplicationQueue.add(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        {
+          contactId: contact.contactId,
+          jobApplicationId: application.jobApplicationId,
+        },
+      );
     } catch (error) {
       if (error instanceof Error) {
         this.logger.error(
@@ -164,8 +186,6 @@ export class JobApplicationsService {
         );
       }
     }
-
-    return contact;
   }
 
   async createContactFromApplication(application: JobApplicationEntity) {
@@ -299,15 +319,20 @@ export class JobApplicationsService {
   // histories, certifications) is copied only when the contact has none of
   // that kind yet. A contact with a verified email is a real account, which
   // its owner keeps up to date, so it's left alone.
+  // Run by the application queue's SYNC_CANDIDATE_CHILDREN job (see
+  // JobApplicationProcessor): reloads the contact and the application with
+  // its lists, then syncs them. Throws NotFoundException when either is gone.
+  async syncGuestCandidateById({
+    contactId,
+    jobApplicationId,
+  }: SyncCandidateChildrenJobData) {
+    const contact = await this.contactsService.findOneById(contactId);
+    const application = await this.findById(jobApplicationId);
+
+    await this.syncGuestCandidate({ contact, application });
+  }
+
   async syncGuestCandidate({ contact, application }: SyncGuestCandidateParams) {
-    const isVerified = (contact.emails ?? []).some(
-      (email) => email.verifiedAt !== null,
-    );
-
-    if (isVerified) {
-      return;
-    }
-
     const { contactId } = contact;
 
     await this.fillBlankContactFields(contact, application);
@@ -321,7 +346,9 @@ export class JobApplicationsService {
     contact: ContactEntity,
     application: JobApplicationEntity,
   ) {
-    const { contactId } = contact;
+    const { contactId } = await this.contactsService.findOneById(
+      contact.contactId,
+    );
 
     // The mobile and LinkedIn URL to fill in, unless another contact
     // already has them: either would make the write fail with a conflict.
@@ -451,6 +478,7 @@ export class JobApplicationsService {
     await this.checkForConflict({
       jobId: applicationDto.jobId,
       email: applicationDto.email,
+      primaryMobile: applicationDto.primaryMobile,
     });
 
     const files = await this.resolveApplicationFiles(contact, {
@@ -545,9 +573,13 @@ export class JobApplicationsService {
       Promise.resolve({ resume, coverLetter }),
     );
 
-    return toJobApplicationPublicResponse(
-      await this.findWithAttachmentsOrFail(jobApplicationId),
-    );
+    // Loaded with its lists and address, which a new contact is created
+    // from.
+    const application = await this.findWithAttachmentsOrFail(jobApplicationId);
+
+    await this.createOrSyncContact(application);
+
+    return toJobApplicationPublicResponse(application);
   }
 
   // Shared by the candidate and public updates, after the caller has checked
@@ -971,8 +1003,17 @@ export class JobApplicationsService {
     return jobApplication;
   }
 
+  // The application with its details, as the admin and status update
+  // responses return it.
   async findById(jobApplicationId: string) {
-    return this.findOneOrFail(jobApplicationId);
+    const jobApplication =
+      await this.jobApplicationRepository.findDetailsById(jobApplicationId);
+
+    if (jobApplication == null) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    return jobApplication;
   }
 
   // Used by ResumeService.applyCandidateFields: an earlier application for

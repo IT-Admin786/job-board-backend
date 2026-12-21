@@ -32,6 +32,7 @@ import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   JobApplicationNotificationsService,
+  JobApplicationQueue,
   JobApplicationsService,
 } from '@/job/job-application/service';
 import {
@@ -40,6 +41,7 @@ import {
   AttachFilesFunction,
   CheckIsDraftFunction,
   DraftUpdateAttachments,
+  JobApplicationQueueActionEnum,
   JobApplicationSubmission,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
@@ -109,6 +111,7 @@ describe('JobApplicationsService', () => {
     createMock<JobApplicationActivitiesService>();
   const jobApplicationNotificationsService =
     createMock<JobApplicationNotificationsService>();
+  const jobApplicationQueue = createMock<JobApplicationQueue>();
 
   const createDto: CreateJobApplicationDto = {
     jobId: JOB_ID,
@@ -287,6 +290,7 @@ describe('JobApplicationsService', () => {
         { provide: RolesService, useValue: createMock<RolesService>() },
         { provide: MobileNumbersService, useValue: mobileNumbersService },
         { provide: JwtService, useValue: jwtService },
+        { provide: JobApplicationQueue, useValue: jobApplicationQueue },
       ],
     }).compile();
 
@@ -1515,10 +1519,103 @@ describe('JobApplicationsService', () => {
     });
 
     describe('when a guest contact has the email', () => {
-      it('fills in its blank mobile and LinkedIn URL', async () => {
+      beforeEach(() => {
         contactsService.findByEmail.mockResolvedValue(createGuestContact());
+      });
 
+      it('links the application and queues the contact sync', async () => {
         await saveAsGuest();
+
+        expect(jobApplicationRepository.setContactId).toHaveBeenCalledWith(
+          expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
+          expect.objectContaining({ contactId: CONTACT_ID }),
+        );
+        expect(jobApplicationQueue.add).toHaveBeenCalledWith(
+          JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+          { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
+        );
+      });
+
+      it('leaves the sync itself to the queue', async () => {
+        await saveAsGuest();
+
+        expect(contactsService.createApplicantContact).not.toHaveBeenCalled();
+        expect(contactsService.update).not.toHaveBeenCalled();
+        expect(mobileNumbersService.create).not.toHaveBeenCalled();
+      });
+
+      it('still saves when queueing the sync fails', async () => {
+        jobApplicationQueue.add.mockRejectedValue(new Error('redis down'));
+
+        await expect(saveAsGuest()).resolves.toBeDefined();
+        expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
+      });
+    });
+
+    it('links and queues the sync for a contact with a verified email on another address', async () => {
+      contactsService.findByEmail.mockResolvedValue(
+        createGuestContact({
+          emails: [
+            { email: createDto.email, verifiedAt: null },
+            { email: 'owner@test.com', verifiedAt: new Date() },
+          ],
+        }),
+      );
+
+      await saveAsGuest();
+
+      expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
+      expect(jobApplicationQueue.add).toHaveBeenCalledWith(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
+      );
+    });
+
+    it('creates or syncs the contact after a guest update', async () => {
+      const jobApplication = createGuestApplication();
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      jobApplicationRepository.updatePublic.mockResolvedValue({
+        jobApplication,
+        replacedAttachmentIds: [],
+      });
+      jobApplicationRepository.findByIdWithAttachments.mockResolvedValue(
+        jobApplication,
+      );
+      jwtService.verifyAsync.mockResolvedValue({ id: JOB_APPLICATION_ID });
+      contactsService.findByEmail.mockResolvedValue(createGuestContact());
+
+      await service.updatePublicJobApplication(JOB_APPLICATION_ID, {
+        token: 'application-token',
+        linkedinUrl: LINKEDIN_URL,
+      });
+
+      expect(contactsService.findByEmail).toHaveBeenCalledWith(createDto.email);
+      expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
+      expect(jobApplicationQueue.add).toHaveBeenCalledWith(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
+      );
+    });
+
+    // The queued job: fills in the guest contact's blanks.
+    describe('syncGuestCandidateById', () => {
+      const syncFromQueue = () =>
+        service.syncGuestCandidateById({
+          contactId: CONTACT_ID,
+          jobApplicationId: JOB_APPLICATION_ID,
+        });
+
+      const mockStored = (contact: ContactEntity) => {
+        contactsService.findOneById.mockResolvedValue(contact);
+        jobApplicationRepository.findDetailsById.mockResolvedValue(
+          createGuestApplication(),
+        );
+      };
+
+      it('fills in its blank mobile and LinkedIn URL', async () => {
+        mockStored(createGuestContact());
+
+        await syncFromQueue();
 
         expect(contactsService.findConflictingContacts).toHaveBeenCalledWith(
           { mobiles: [createDto.primaryMobile], linkedinUrl: LINKEDIN_URL },
@@ -1532,11 +1629,10 @@ describe('JobApplicationsService', () => {
           mobile: createDto.primaryMobile,
           verified: false,
         });
-        expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
       });
 
       it('skips a mobile and LinkedIn URL another contact has', async () => {
-        contactsService.findByEmail.mockResolvedValue(createGuestContact());
+        mockStored(createGuestContact());
         contactsService.findConflictingContacts.mockResolvedValue([
           createGuestContact({
             contactId: 'other-1',
@@ -1545,22 +1641,21 @@ describe('JobApplicationsService', () => {
           }),
         ]);
 
-        await saveAsGuest();
+        await syncFromQueue();
 
         expect(contactsService.update).not.toHaveBeenCalled();
         expect(mobileNumbersService.create).not.toHaveBeenCalled();
-        expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
       });
 
       it("keeps the contact's own mobile and LinkedIn URL", async () => {
-        contactsService.findByEmail.mockResolvedValue(
+        mockStored(
           createGuestContact({
             linkedinUrl: 'https://linkedin.com/in/existing',
             mobiles: [{ mobile: '1112223333' }],
           }),
         );
 
-        await saveAsGuest();
+        await syncFromQueue();
 
         expect(contactsService.findConflictingContacts).toHaveBeenCalledWith(
           { mobiles: undefined, linkedinUrl: undefined },
@@ -1570,35 +1665,20 @@ describe('JobApplicationsService', () => {
         expect(mobileNumbersService.create).not.toHaveBeenCalled();
       });
 
-      it('still links the application when the sync fails', async () => {
-        contactsService.findByEmail.mockResolvedValue(createGuestContact());
+      it('throws NotFoundException when the application is gone', async () => {
+        contactsService.findOneById.mockResolvedValue(createGuestContact());
+        jobApplicationRepository.findDetailsById.mockResolvedValue(null);
+
+        await expect(syncFromQueue()).rejects.toThrow(NotFoundException);
+        expect(contactsService.update).not.toHaveBeenCalled();
+      });
+
+      it('lets a failed write throw, so the queue retries it', async () => {
+        mockStored(createGuestContact());
         contactsService.update.mockRejectedValue(new Error('update failed'));
 
-        await saveAsGuest();
-
-        expect(jobApplicationRepository.setContactId).toHaveBeenCalledWith(
-          expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
-          expect.objectContaining({ contactId: CONTACT_ID }),
-        );
+        await expect(syncFromQueue()).rejects.toThrow('update failed');
       });
-    });
-
-    it('links but leaves alone a contact with a verified email on another address', async () => {
-      contactsService.findByEmail.mockResolvedValue(
-        createGuestContact({
-          emails: [
-            { email: createDto.email, verifiedAt: null },
-            { email: 'owner@test.com', verifiedAt: new Date() },
-          ],
-        }),
-      );
-
-      await saveAsGuest();
-
-      expect(contactsService.findConflictingContacts).not.toHaveBeenCalled();
-      expect(contactsService.update).not.toHaveBeenCalled();
-      expect(mobileNumbersService.create).not.toHaveBeenCalled();
-      expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
     });
   });
 
