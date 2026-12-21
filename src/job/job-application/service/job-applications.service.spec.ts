@@ -562,6 +562,7 @@ describe('JobApplicationsService', () => {
       expect(jobApplicationRepository.findConflicting).toHaveBeenCalledWith({
         jobId: createDto.jobId,
         email: createDto.email,
+        primaryMobile: createDto.primaryMobile,
       });
       expect(jobApplicationRepository.createPublic).not.toHaveBeenCalled();
       expect(fileUploadService.upload).not.toHaveBeenCalled();

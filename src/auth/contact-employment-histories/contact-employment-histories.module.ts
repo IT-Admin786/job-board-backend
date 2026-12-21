@@ -5,7 +5,10 @@ import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histor
 import { ContactEmploymentHistoryRepository } from '@/auth/contact-employment-histories/repository';
 import { ContactsModule } from '@/auth/contacts/contacts.module';
 import { SchoolsModule } from '@/school/schools/schools.module';
-import { ContactEmploymentHistoriesController } from './controller';
+import {
+  ContactEmploymentHistoriesCandidateController,
+  ContactEmploymentHistoriesController,
+} from './controller';
 import { ContactEmploymentHistoriesService } from './service';
 
 @Module({
@@ -14,7 +17,10 @@ import { ContactEmploymentHistoriesService } from './service';
     ContactsModule,
     SchoolsModule,
   ],
-  controllers: [ContactEmploymentHistoriesController],
+  controllers: [
+    ContactEmploymentHistoriesController,
+    ContactEmploymentHistoriesCandidateController,
+  ],
   providers: [
     ContactEmploymentHistoriesService,
     ContactEmploymentHistoryRepository,
