@@ -13,7 +13,10 @@ import type { JobApplicationNotificationInput } from '@/job/job-application/type
 import { JobEntity } from '@/job/jobs/entity';
 import { JobApplicationStatusEnum } from '@/job/types';
 import { NotificationService } from '@/shared/modules/notification/notification.service';
-import type { NotificationRecipient } from '@/shared/types';
+import {
+  NotificationAudienceEnum,
+  type NotificationRecipient,
+} from '@/shared/types';
 import { fullName } from '@/shared/utils';
 
 // Sends the job application notifications. Never throws - a failed
@@ -85,7 +88,8 @@ export class JobApplicationNotificationsService {
       case JobApplicationStatusEnum.HIRED:
       case JobApplicationStatusEnum.REJECTED:
         return true;
-      default:
+      case JobApplicationStatusEnum.DRAFT:
+      case JobApplicationStatusEnum.APPLIED:
         return false;
     }
   }
@@ -102,7 +106,7 @@ export class JobApplicationNotificationsService {
       job.managerId,
     );
 
-    if (contactManager) {
+    if (contactManager !== null) {
       recipients.push(contactManager);
     }
 
@@ -110,7 +114,7 @@ export class JobApplicationNotificationsService {
       job.staffManagerId,
     );
 
-    if (staffManager) {
+    if (staffManager !== null) {
       recipients.push(staffManager);
     }
 
@@ -120,41 +124,42 @@ export class JobApplicationNotificationsService {
   private async findContactManagerRecipient(
     managerId: string | null,
   ): Promise<NotificationRecipient | null> {
-    if (!managerId) {
+    if (managerId === null || managerId === '') {
       return null;
     }
 
     const manager =
       await this.contactsService.findActiveWithPrimaryEmail(managerId);
 
-    if (!manager) {
+    if (manager === null) {
       return null;
     }
 
     return {
       contactId: manager.contactId,
+      audience: NotificationAudienceEnum.EMPLOYER,
       email: manager.emails?.[0]?.email,
-      name: fullName(manager.firstName, manager.lastName) || undefined,
+      name: this.nameOrUndefined(manager.firstName, manager.lastName),
     };
   }
 
   private async findStaffManagerRecipient(
     staffManagerId: string | null,
   ): Promise<NotificationRecipient | null> {
-    if (!staffManagerId) {
+    if (staffManagerId === null || staffManagerId === '') {
       return null;
     }
 
     const staff = await this.staffsService.findOneActiveById(staffManagerId);
 
-    if (!staff) {
+    if (staff === null) {
       return null;
     }
 
     return {
       staffId: staff.staffId,
       email: staff.email,
-      name: fullName(staff.firstName, staff.lastName) || undefined,
+      name: this.nameOrUndefined(staff.firstName, staff.lastName),
     };
   }
 
@@ -164,6 +169,7 @@ export class JobApplicationNotificationsService {
   ): NotificationRecipient {
     return {
       contactId: jobApplication.contactId ?? undefined,
+      audience: NotificationAudienceEnum.CANDIDATE,
       email: jobApplication.email ?? undefined,
       name: this.candidateName(jobApplication),
     };
@@ -181,11 +187,21 @@ export class JobApplicationNotificationsService {
   }
 
   private candidateName(jobApplication: JobApplicationEntity) {
-    return (
-      fullName(jobApplication.firstName, jobApplication.lastName) ||
-      jobApplication.email ||
-      'A candidate'
-    );
+    const name = fullName(jobApplication.firstName, jobApplication.lastName);
+
+    if (name !== '') {
+      return name;
+    }
+
+    const { email } = jobApplication;
+
+    return email !== null && email !== '' ? email : 'A candidate';
+  }
+
+  private nameOrUndefined(...names: (string | null | undefined)[]) {
+    const name = fullName(...names);
+
+    return name !== '' ? name : undefined;
   }
 
   private logFailure(

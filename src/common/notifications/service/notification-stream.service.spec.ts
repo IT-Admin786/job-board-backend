@@ -3,14 +3,20 @@ import { Test } from '@nestjs/testing';
 import type Redis from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
 
-import type { NotificationStreamMessage } from '@/common/notifications/types';
+import type {
+  NotificationOwner,
+  NotificationStreamMessage,
+} from '@/common/notifications/types';
 import {
   NOTIFICATION_STREAM_PUBLISHER,
   NOTIFICATION_STREAM_QUIT_TIMEOUT_MS,
   NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
   NOTIFICATION_STREAM_SUBSCRIBER,
 } from '@/shared/constants';
-import { NotificationStreamEventEnum } from '@/shared/types';
+import {
+  NotificationAudienceEnum,
+  NotificationStreamEventEnum,
+} from '@/shared/types';
 import { NotificationStreamService } from './notification-stream.service';
 
 describe('NotificationStreamService', () => {
@@ -20,6 +26,12 @@ describe('NotificationStreamService', () => {
   let logger: DeepMocked<PinoLogger>;
   // The handler the service registered for Redis "message" events.
   let deliver: (channel: string, raw: string) => void;
+
+  // The candidate inbox of contact-1.
+  const candidate: NotificationOwner = {
+    contactId: 'contact-1',
+    audience: NotificationAudienceEnum.CANDIDATE,
+  };
 
   const countMessage: NotificationStreamMessage = {
     event: NotificationStreamEventEnum.UNREAD_COUNT,
@@ -55,10 +67,10 @@ describe('NotificationStreamService', () => {
     it("publishes the message as JSON to the contact's channel", async () => {
       publisher.publish.mockResolvedValue(1);
 
-      await service.publish({ contactId: 'contact-1' }, countMessage);
+      await service.publish(candidate, countMessage);
 
       expect(publisher.publish).toHaveBeenCalledWith(
-        'notifications:contact:contact-1',
+        'notifications:contact:contact-1:candidate',
         '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
     });
@@ -80,7 +92,7 @@ describe('NotificationStreamService', () => {
       );
 
       await expect(
-        service.publish({ contactId: 'contact-1' }, countMessage),
+        service.publish(candidate, countMessage),
       ).resolves.toBeUndefined();
       expect(logger.warn).toHaveBeenCalledWith({
         event: 'notification_stream_publish_failed',
@@ -92,21 +104,19 @@ describe('NotificationStreamService', () => {
 
   describe('stream', () => {
     it("subscribes to the owner's channel when the first stream opens", () => {
-      service.stream({ contactId: 'contact-1' }).subscribe();
+      service.stream(candidate).subscribe();
 
       expect(subscriber.subscribe).toHaveBeenCalledWith(
-        'notifications:contact:contact-1',
+        'notifications:contact:contact-1:candidate',
       );
     });
 
     it("delivers a message on the owner's channel to the stream", () => {
       const received: NotificationStreamMessage[] = [];
-      service
-        .stream({ contactId: 'contact-1' })
-        .subscribe((message) => received.push(message));
+      service.stream(candidate).subscribe((message) => received.push(message));
 
       deliver(
-        'notifications:contact:contact-1',
+        'notifications:contact:contact-1:candidate',
         '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
 
@@ -115,16 +125,39 @@ describe('NotificationStreamService', () => {
 
     it("does not deliver another owner's messages", () => {
       const received: NotificationStreamMessage[] = [];
-      service
-        .stream({ contactId: 'contact-1' })
-        .subscribe((message) => received.push(message));
+      service.stream(candidate).subscribe((message) => received.push(message));
 
       deliver(
-        'notifications:contact:contact-2',
+        'notifications:contact:contact-2:candidate',
         '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
       );
 
       expect(received).toEqual([]);
+    });
+
+    it("does not deliver the same contact's employer messages to their candidate stream", () => {
+      const received: NotificationStreamMessage[] = [];
+      service.stream(candidate).subscribe((message) => received.push(message));
+
+      deliver(
+        'notifications:contact:contact-1:employer',
+        '{"event":"notification.unread_count","data":{"count":2,"version":1781000000000001}}',
+      );
+
+      expect(received).toEqual([]);
+    });
+
+    it("subscribes to the employer channel for the contact's employer stream", () => {
+      service
+        .stream({
+          contactId: 'contact-1',
+          audience: NotificationAudienceEnum.EMPLOYER,
+        })
+        .subscribe();
+
+      expect(subscriber.subscribe).toHaveBeenCalledWith(
+        'notifications:contact:contact-1:employer',
+      );
     });
 
     it("shares one subscription between the owner's tabs and delivers to both", () => {
@@ -148,8 +181,8 @@ describe('NotificationStreamService', () => {
     });
 
     it("keeps the subscription while another of the owner's tabs is open", () => {
-      const firstTab = service.stream({ contactId: 'contact-1' }).subscribe();
-      service.stream({ contactId: 'contact-1' }).subscribe();
+      const firstTab = service.stream(candidate).subscribe();
+      service.stream(candidate).subscribe();
 
       firstTab.unsubscribe();
 
@@ -157,31 +190,29 @@ describe('NotificationStreamService', () => {
     });
 
     it("unsubscribes from the channel when the owner's last tab closes", () => {
-      const firstTab = service.stream({ contactId: 'contact-1' }).subscribe();
-      const secondTab = service.stream({ contactId: 'contact-1' }).subscribe();
+      const firstTab = service.stream(candidate).subscribe();
+      const secondTab = service.stream(candidate).subscribe();
 
       firstTab.unsubscribe();
       secondTab.unsubscribe();
 
       expect(subscriber.unsubscribe).toHaveBeenCalledWith(
-        'notifications:contact:contact-1',
+        'notifications:contact:contact-1:candidate',
       );
     });
 
     it('subscribes again when the owner opens a stream after closing the last one', () => {
-      service.stream({ contactId: 'contact-1' }).subscribe().unsubscribe();
-      service.stream({ contactId: 'contact-1' }).subscribe();
+      service.stream(candidate).subscribe().unsubscribe();
+      service.stream(candidate).subscribe();
 
       expect(subscriber.subscribe).toHaveBeenCalledTimes(2);
     });
 
     it('ignores a message that is not JSON', () => {
       const received: NotificationStreamMessage[] = [];
-      service
-        .stream({ contactId: 'contact-1' })
-        .subscribe((message) => received.push(message));
+      service.stream(candidate).subscribe((message) => received.push(message));
 
-      deliver('notifications:contact:contact-1', 'not json');
+      deliver('notifications:contact:contact-1:candidate', 'not json');
 
       expect(received).toEqual([]);
       expect(logger.warn).toHaveBeenCalledWith(
@@ -206,8 +237,8 @@ describe('NotificationStreamService', () => {
       );
       let ready = false;
 
-      service.stream({ contactId: 'contact-1' }).subscribe();
-      void service.ready({ contactId: 'contact-1' }).then(() => {
+      service.stream(candidate).subscribe();
+      void service.ready(candidate).then(() => {
         ready = true;
       });
       await Promise.resolve();
@@ -226,11 +257,9 @@ describe('NotificationStreamService', () => {
       jest.useFakeTimers();
       subscriber.subscribe.mockRejectedValue(new Error('Connection is closed'));
 
-      service.stream({ contactId: 'contact-1' }).subscribe();
+      service.stream(candidate).subscribe();
 
-      await expect(
-        service.ready({ contactId: 'contact-1' }),
-      ).resolves.toBeUndefined();
+      await expect(service.ready(candidate)).resolves.toBeUndefined();
     });
 
     it('settles right away for an owner without an open stream', async () => {
@@ -254,14 +283,14 @@ describe('NotificationStreamService', () => {
         new Error('Connection is closed'),
       );
 
-      service.stream({ contactId: 'contact-1' }).subscribe();
+      service.stream(candidate).subscribe();
       await jest.advanceTimersByTimeAsync(
         NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
       );
 
       expect(subscriber.subscribe).toHaveBeenCalledTimes(2);
       expect(subscriber.subscribe).toHaveBeenLastCalledWith(
-        'notifications:contact:contact-1',
+        'notifications:contact:contact-1:candidate',
       );
       expect(logger.warn).toHaveBeenCalledWith(
         expect.objectContaining({
@@ -275,9 +304,7 @@ describe('NotificationStreamService', () => {
         new Error('Connection is closed'),
       );
 
-      const subscription = service
-        .stream({ contactId: 'contact-1' })
-        .subscribe();
+      const subscription = service.stream(candidate).subscribe();
       await jest.advanceTimersByTimeAsync(0);
       subscription.unsubscribe();
       await jest.advanceTimersByTimeAsync(
@@ -292,10 +319,10 @@ describe('NotificationStreamService', () => {
         new Error('Connection is closed'),
       );
 
-      const first = service.stream({ contactId: 'contact-1' }).subscribe();
+      const first = service.stream(candidate).subscribe();
       await jest.advanceTimersByTimeAsync(0);
       first.unsubscribe();
-      service.stream({ contactId: 'contact-1' }).subscribe();
+      service.stream(candidate).subscribe();
       await jest.advanceTimersByTimeAsync(
         NOTIFICATION_STREAM_SUBSCRIBE_RETRY_MS,
       );
@@ -310,7 +337,7 @@ describe('NotificationStreamService', () => {
       publisher.quit.mockResolvedValue('OK');
       subscriber.quit.mockResolvedValue('OK');
 
-      service.stream({ contactId: 'contact-1' }).subscribe();
+      service.stream(candidate).subscribe();
       await jest.advanceTimersByTimeAsync(0);
       await service.onModuleDestroy();
       await jest.advanceTimersByTimeAsync(

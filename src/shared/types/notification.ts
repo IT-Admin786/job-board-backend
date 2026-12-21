@@ -27,6 +27,22 @@ export enum NotificationEnum {
   CONTACT_PASSWORD_RESET = 'contact_password_reset',
 }
 
+// Which inbox an in-app notification belongs to. A contact can be a
+// candidate and later an employer, so their notifications are split by the
+// audience they were sent to, not by the account.
+export enum NotificationAudienceEnum {
+  // The candidate webportal (/notifications).
+  CANDIDATE = 'candidate',
+  // The employer webportal (/employer/notifications).
+  EMPLOYER = 'employer',
+  // The admin panel (/admin/notifications); every staff notification.
+  STAFF = 'staff',
+}
+
+// The audiences a contact's notification can have.
+export type ContactNotificationAudience =
+  NotificationAudienceEnum.CANDIDATE | NotificationAudienceEnum.EMPLOYER;
+
 // Event names on the live notification stream (GET /notifications/stream).
 export enum NotificationStreamEventEnum {
   // A new notification was saved to the inbox; data is the notification.
@@ -40,8 +56,11 @@ export enum NotificationStreamEventEnum {
 // Who a notification goes to. The database channel needs contactId or
 // staffId (an account to show it to), the mail channel needs email - a
 // recipient without them is skipped by that channel.
+// audience picks the contact's inbox, so the database channel needs it with
+// contactId; a staff member's notification always goes to the staff inbox.
 export type NotificationRecipient = {
   contactId?: string;
+  audience?: ContactNotificationAudience;
   staffId?: string;
   email?: string;
   name?: string;

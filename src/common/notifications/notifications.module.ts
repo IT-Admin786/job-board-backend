@@ -11,6 +11,7 @@ import {
 } from '@/shared/constants';
 import {
   NotificationsAdminController,
+  NotificationsEmployerController,
   NotificationsPublicController,
 } from './controller';
 import { NotificationEntity } from './entity';
@@ -42,7 +43,11 @@ const streamRedisClient =
 
 @Module({
   imports: [TypeOrmModule.forFeature([NotificationEntity], 'postgres')],
-  controllers: [NotificationsAdminController, NotificationsPublicController],
+  controllers: [
+    NotificationsAdminController,
+    NotificationsEmployerController,
+    NotificationsPublicController,
+  ],
   providers: [
     {
       // Publishing fails right away while Redis is down, and after
