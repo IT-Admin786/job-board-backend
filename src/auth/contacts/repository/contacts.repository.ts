@@ -34,7 +34,7 @@ import {
 } from '@/auth/contacts/type';
 import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
-import { ActiveStatusEnum } from '@/shared/types';
+import { ActiveStatusEnum, ContactDocumentTypeEnum } from '@/shared/types';
 import { paginate } from '@/shared/utils';
 
 const CANDIDATE_HOME_ADDRESS_LABEL = 'Home';
@@ -378,6 +378,152 @@ export class ContactRepository {
       references,
       certifications,
     });
+  }
+
+  // Only the columns the job application form takes: the primary email and
+  // mobile, the "Home" address, the primary resume and the latest cover
+  findApplicationAutofill(contactId: string) {
+    return this.repository.manager.transaction('REPEATABLE READ', (manager) =>
+      this.readApplicationAutofill(contactId, manager),
+    );
+  }
+
+  // The contact comes in one find, its short lists (emails, mobiles,
+  // addresses) loaded by their own queries, not joins. The ordered lists each
+  // get their own query below, as in readCandidateProfile: ordering a
+  // relation in the root find makes TypeORM join it even with the 'query'
+  // strategy, and those joins multiply each other's rows. A relation's rows
+  // can't be filtered in the find, so the primary email and mobile, the
+  // "Home" address, the primary resume and the latest cover letter are picked
+  // from them. Each relation's id is selected: TypeORM matches the rows to
+  // the contact by it.
+  private async readApplicationAutofill(
+    contactId: string,
+    manager: EntityManager,
+  ) {
+    const contact = await manager
+      .getRepository(ContactEntity)
+      .createQueryBuilder('contact')
+      .setFindOptions({
+        select: {
+          contactId: true,
+          firstName: true,
+          lastName: true,
+          linkedinUrl: true,
+          gender: true,
+          preferredContactMethod: true,
+          role: { roleId: true, name: true },
+          emails: { emailId: true, email: true, isPrimary: true },
+          mobiles: { mobileId: true, mobile: true, isPrimary: true },
+          addresses: {
+            contactAddressId: true,
+            label: true,
+            addressLine1: true,
+            addressLine2: true,
+            country: true,
+            countryCode: true,
+            state: true,
+            stateCode: true,
+            city: true,
+            zipCode: true,
+            location: true,
+          },
+        },
+        relations: {
+          role: true,
+          emails: true,
+          mobiles: true,
+          addresses: true,
+        },
+        relationLoadStrategy: 'query',
+        where: { contactId },
+      })
+      .getOne();
+
+    if (contact === null) {
+      return null;
+    }
+
+    // One after another: a transaction has one connection, which runs one
+    // query at a time anyway.
+    const educations = await manager.find(ContactEducationEntity, {
+      select: {
+        contactEducationId: true,
+        nameOfSchool: true,
+        educationLevel: true,
+        address: true,
+        degree: true,
+        gpa: true,
+        graduationDate: true,
+        isCurrentlyPersuing: true,
+      },
+      where: { contactId },
+      order: { graduationDate: { direction: 'DESC', nulls: 'FIRST' } },
+    });
+    const employmentHistories = await manager.find(
+      ContactEmploymentHistoryEntity,
+      {
+        select: {
+          contactEmploymentHistoryId: true,
+          schoolName: true,
+          title: true,
+          description: true,
+          fromDate: true,
+          toDate: true,
+          currentlyWorking: true,
+        },
+        where: { contactId },
+        order: { fromDate: 'DESC' },
+      },
+    );
+    const certifications = await manager.find(ContactCertificationEntity, {
+      select: {
+        contactCertificationId: true,
+        certificationAreaId: true,
+        certificationArea: true,
+        certificateId: true,
+        issueDate: true,
+        expirationDate: true,
+        doesNotExpire: true,
+        address: true,
+      },
+      where: { contactId },
+      order: { createdAt: 'DESC' },
+    });
+    const documents = await manager.find(ContactDocumentEntity, {
+      select: {
+        contactDocumentId: true,
+        type: true,
+        isPrimary: true,
+        fileUrl: true,
+      },
+      where: { contactId },
+      order: { createdAt: 'DESC' },
+    });
+
+    return {
+      contact,
+      primaryEmail: contact.emails?.find(({ isPrimary }) => isPrimary) ?? null,
+      primaryMobile:
+        contact.mobiles?.find(({ isPrimary }) => isPrimary) ?? null,
+      homeAddress:
+        contact.addresses?.find(
+          ({ label }) => label === CANDIDATE_HOME_ADDRESS_LABEL,
+        ) ?? null,
+      educations,
+      employmentHistories,
+      certifications,
+      // Newest first, so the first cover letter is the latest.
+      resume:
+        documents.find(
+          ({ type, isPrimary }) =>
+            type === ContactDocumentTypeEnum.RESUME && isPrimary,
+        ) ?? null,
+      coverLetter:
+        documents.find(
+          ({ type }) => type === ContactDocumentTypeEnum.COVER_LETTER,
+        ) ?? null,
+    };
   }
 
   // The candidate's location lives on their "Home" address; other addresses
