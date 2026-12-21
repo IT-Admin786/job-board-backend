@@ -1,5 +1,9 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
@@ -64,6 +68,7 @@ describe('ContactCertificationsService', () => {
     repository.update.mockImplementation((entity, dto) =>
       Promise.resolve({ ...entity, ...dto } as ContactCertificationEntity),
     );
+    repository.findAllForContact.mockResolvedValue([]);
   });
 
   it('should be defined', () => {
@@ -146,6 +151,43 @@ describe('ContactCertificationsService', () => {
     });
   });
 
+  describe('createForContact: duplicates', () => {
+    it('rejects a certificate the contact already has, ignoring case', async () => {
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await expect(
+        service.createForContact(CONTACT_ID, {
+          certificationArea: 'special education',
+          certificateId: 'cert-1',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('allows a second certificate in the same area', async () => {
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await service.createForContact(CONTACT_ID, {
+        certificationArea: 'Special Education',
+        certificateId: 'CERT-2',
+      });
+
+      expect(repository.create).toHaveBeenCalled();
+    });
+
+    it('rejects a second row in the same area without a certificate id', async () => {
+      repository.findAllForContact.mockResolvedValue([
+        certification({ certificateId: null }),
+      ]);
+
+      await expect(
+        service.createForContact(CONTACT_ID, {
+          certificationArea: 'Special Education',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
   describe('updateForContact', () => {
     it('updates the contact’s own certification', async () => {
       const existing = certification({ doesNotExpire: false });
@@ -159,6 +201,35 @@ describe('ContactCertificationsService', () => {
       expect(repository.update).toHaveBeenCalledWith(existing, {
         certificateId: 'CERT-2',
       });
+    });
+
+    it('rejects a change that repeats another of the contact’s certificates', async () => {
+      repository.findById.mockResolvedValue(certification());
+      repository.findAllForContact.mockResolvedValue([
+        certification(),
+        certification({
+          contactCertificationId: 'certification-2',
+          certificateId: 'CERT-2',
+        }),
+      ]);
+
+      await expect(
+        service.updateForContact(CONTACT_ID, CERTIFICATION_ID, {
+          certificateId: 'CERT-2',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('does not count the row being updated as a duplicate', async () => {
+      repository.findById.mockResolvedValue(certification());
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await service.updateForContact(CONTACT_ID, CERTIFICATION_ID, {
+        address: 'Dallas',
+      });
+
+      expect(repository.update).toHaveBeenCalled();
     });
 
     it('reports a missing certification as not found', async () => {
@@ -483,6 +554,65 @@ describe('ContactCertificationsService', () => {
           }),
         ]);
       });
+    });
+
+    it('rejects two rows with the same certificate', async () => {
+      repository.build.mockImplementation(
+        (dto) => dto as ContactCertificationEntity,
+      );
+
+      await expect(
+        service.upsertMany({
+          contactId: CONTACT_ID,
+          certifications: [
+            { certificationArea: 'A', certificateId: 'X' },
+            { certificationArea: 'a', certificateId: 'x' },
+          ],
+        }),
+      ).rejects.toThrow('Certification 2: This certificate is already added');
+      expect(repository.saveMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a new row that repeats a stored row not in the batch', async () => {
+      repository.build.mockImplementation(
+        (dto) => dto as ContactCertificationEntity,
+      );
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await expect(
+        service.upsertMany({
+          contactId: CONTACT_ID,
+          certifications: [
+            { certificationArea: 'Special Education', certificateId: 'CERT-1' },
+          ],
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.saveMany).not.toHaveBeenCalled();
+    });
+
+    it('allows a new row to take the certificate a replaced row gives up', async () => {
+      repository.findManyForContact.mockResolvedValue([certification()]);
+      repository.findAllForContact.mockResolvedValue([certification()]);
+      repository.assign.mockImplementation(
+        (entity, dto) => ({ ...entity, ...dto }) as ContactCertificationEntity,
+      );
+      repository.build.mockImplementation(
+        (dto) => dto as ContactCertificationEntity,
+      );
+
+      await service.upsertMany({
+        contactId: CONTACT_ID,
+        certifications: [
+          {
+            contactCertificationId: CERTIFICATION_ID,
+            certificationArea: 'Special Education',
+            certificateId: 'CERT-2',
+          },
+          { certificationArea: 'Special Education', certificateId: 'CERT-1' },
+        ],
+      });
+
+      expect(repository.saveMany).toHaveBeenCalled();
     });
 
     it('validates every row before writing anything', async () => {
