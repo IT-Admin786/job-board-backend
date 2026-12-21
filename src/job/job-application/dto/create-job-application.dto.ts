@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
 import { IsArray, IsEnum, ValidateNested } from 'class-validator';
 
+import { IsSingleCurrentlyPursuing } from '@/job/job-educations/decorators';
 import { CreatePublicJobEducationDto } from '@/job/job-educations/dto';
 import { CreatePublicJobEmploymentHistoryDto } from '@/job/job-employment-histories/dto';
 import {
@@ -70,6 +71,7 @@ export class CreateJobApplicationDto extends SubmitJobApplicationDto {
   })
   @IsOptionalNonNullable()
   @IsArray()
+  @IsSingleCurrentlyPursuing()
   @ValidateNested({ each: true })
   @JsonNested(() => CreatePublicJobEducationDto)
   educations?: CreatePublicJobEducationDto[];

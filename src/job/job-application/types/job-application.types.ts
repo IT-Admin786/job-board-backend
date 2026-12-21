@@ -1,3 +1,4 @@
+import { ContactEntity } from '@/auth/contacts/entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import type { SubmitJobApplicationDto } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
@@ -14,6 +15,11 @@ export type JobApplicationCompletenessInput = Record<
   keyof SubmitJobApplicationDto,
   string | null | undefined
 > & { hasResume: boolean };
+
+export type SyncGuestCandidateParams = {
+  contact: ContactEntity;
+  application: JobApplicationEntity;
+};
 
 export type UpdateCandidateFieldsInput = Partial<
   Pick<
@@ -81,6 +87,8 @@ export type DraftUpdateResult = {
   // The previous resume / cover letter the update replaced, for the caller
   // to delete once the update is saved.
   replacedAttachmentIds: string[];
+  // The contact the update linked the application to, when asked to link.
+  linkedContactId: string | null;
 };
 
 export type CreateJobApplicationAddressFunction = (
