@@ -635,8 +635,10 @@ describe('ContactCertificationsService', () => {
     it('allows a new row to take the certificate a replaced row gives up', async () => {
       repository.findManyForContact.mockResolvedValue([certification()]);
       repository.findAllForContact.mockResolvedValue([certification()]);
-      repository.assign.mockImplementation(
-        (entity, dto) => ({ ...entity, ...dto }) as ContactCertificationEntity,
+      // Mutates the stored row, as the real merge does, so the expected
+      // releaseIds depend on the keys being taken before the merge.
+      repository.assign.mockImplementation((entity, dto) =>
+        Object.assign(entity, dto),
       );
       repository.build.mockImplementation(
         (dto) => dto as ContactCertificationEntity,
@@ -684,8 +686,10 @@ describe('ContactCertificationsService', () => {
           certificateId: 'CERT-2',
         }),
       ]);
-      repository.assign.mockImplementation(
-        (entity, dto) => ({ ...entity, ...dto }) as ContactCertificationEntity,
+      // Mutates the stored row, as the real merge does, so the expected
+      // releaseIds depend on the keys being taken before the merge.
+      repository.assign.mockImplementation((entity, dto) =>
+        Object.assign(entity, dto),
       );
 
       await service.upsertMany({

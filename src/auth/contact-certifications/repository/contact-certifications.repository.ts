@@ -67,24 +67,26 @@ export class ContactCertificationRepository {
     return this.repository.merge(certification, dto);
   }
 
-  // One transaction. The stored rows in releaseIds first give up their
-  // certificate (a placeholder certificate id unique to the row), so a batch
+  // One transaction. The stored rows in releaseIds first leave the unique
+  // index, which covers active rows only, by being soft-deleted, so a batch
   // can move a certificate to a new row or swap two: save() runs inserts
-  // before updates, and the unique index is checked on every statement.
+  // before updates, and the index is checked on every statement. They are
+  // restored before the transaction ends. Changing their certificate id
+  // instead could collide with a certificate id a user typed.
   saveMany(certifications: ContactCertificationEntity[], releaseIds: string[]) {
     return this.repository.manager.transaction(async (manager) => {
-      if (releaseIds.length > 0) {
-        await manager
-          .createQueryBuilder()
-          .update(ContactCertificationEntity)
-          .set({
-            certificateId: () => `'releasing:' || "contact_certification_id"`,
-          })
-          .whereInIds(releaseIds)
-          .execute();
+      const repository = manager.getRepository(ContactCertificationEntity);
+
+      if (releaseIds.length === 0) {
+        return repository.save(certifications);
       }
 
-      return manager.save(ContactCertificationEntity, certifications);
+      await repository.softDelete({ contactCertificationId: In(releaseIds) });
+      // deletedAt isn't selected, so save() leaves it as it is.
+      const saved = await repository.save(certifications);
+      await repository.restore({ contactCertificationId: In(releaseIds) });
+
+      return saved;
     });
   }
 
