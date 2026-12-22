@@ -1,5 +1,9 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  NotFoundException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
 import { ContactCertificationEntity } from '@/auth/contact-certifications/entity';
@@ -64,6 +68,7 @@ describe('ContactCertificationsService', () => {
     repository.update.mockImplementation((entity, dto) =>
       Promise.resolve({ ...entity, ...dto } as ContactCertificationEntity),
     );
+    repository.findAllForContact.mockResolvedValue([]);
   });
 
   it('should be defined', () => {
@@ -146,6 +151,67 @@ describe('ContactCertificationsService', () => {
     });
   });
 
+  describe('createForContact: duplicates', () => {
+    it('rejects a certificate the contact already has, ignoring case', async () => {
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await expect(
+        service.createForContact(CONTACT_ID, {
+          certificationArea: 'special education',
+          certificateId: 'cert-1',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.create).not.toHaveBeenCalled();
+    });
+
+    it('allows a second certificate in the same area', async () => {
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await service.createForContact(CONTACT_ID, {
+        certificationArea: 'Special Education',
+        certificateId: 'CERT-2',
+      });
+
+      expect(repository.create).toHaveBeenCalledWith({
+        contactId: CONTACT_ID,
+        certificationArea: 'Special Education',
+        certificateId: 'CERT-2',
+      });
+    });
+
+    it('does not mistake a separator in a name for a field boundary', async () => {
+      repository.findAllForContact.mockResolvedValue([
+        certification({
+          certificationArea: 'Reading|State',
+          certificateId: 'A',
+        }),
+      ]);
+
+      await service.createForContact(CONTACT_ID, {
+        certificationArea: 'Reading',
+        certificateId: 'State|A',
+      });
+
+      expect(repository.create).toHaveBeenCalledWith({
+        contactId: CONTACT_ID,
+        certificationArea: 'Reading',
+        certificateId: 'State|A',
+      });
+    });
+
+    it('rejects a second row in the same area without a certificate id', async () => {
+      repository.findAllForContact.mockResolvedValue([
+        certification({ certificateId: null }),
+      ]);
+
+      await expect(
+        service.createForContact(CONTACT_ID, {
+          certificationArea: 'Special Education',
+        }),
+      ).rejects.toThrow(ConflictException);
+    });
+  });
+
   describe('updateForContact', () => {
     it('updates the contact’s own certification', async () => {
       const existing = certification({ doesNotExpire: false });
@@ -159,6 +225,41 @@ describe('ContactCertificationsService', () => {
       expect(repository.update).toHaveBeenCalledWith(existing, {
         certificateId: 'CERT-2',
       });
+    });
+
+    it('rejects a change that repeats another of the contact’s certificates', async () => {
+      repository.findById.mockResolvedValue(certification());
+      repository.findAllForContact.mockResolvedValue([
+        certification(),
+        certification({
+          contactCertificationId: 'certification-2',
+          certificateId: 'CERT-2',
+        }),
+      ]);
+
+      await expect(
+        service.updateForContact(CONTACT_ID, CERTIFICATION_ID, {
+          certificateId: 'CERT-2',
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.update).not.toHaveBeenCalled();
+    });
+
+    it('does not count the row being updated as a duplicate', async () => {
+      repository.findById.mockResolvedValue(certification());
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await service.updateForContact(CONTACT_ID, CERTIFICATION_ID, {
+        address: 'Dallas',
+      });
+
+      expect(repository.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          contactCertificationId: CERTIFICATION_ID,
+          certificateId: 'CERT-1',
+        }),
+        { address: 'Dallas', expirationDate: null },
+      );
     });
 
     it('reports a missing certification as not found', async () => {
@@ -347,17 +448,20 @@ describe('ContactCertificationsService', () => {
       expect(repository.findManyForContact).toHaveBeenCalledWith(CONTACT_ID, [
         CERTIFICATION_ID,
       ]);
-      expect(repository.saveMany).toHaveBeenCalledWith([
-        expect.objectContaining({
-          contactCertificationId: CERTIFICATION_ID,
-          certificationAreaId: null,
-          certificationArea: 'A',
-        }),
-        expect.objectContaining({
-          contactId: CONTACT_ID,
-          certificationArea: 'B',
-        }),
-      ]);
+      expect(repository.saveMany).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            contactCertificationId: CERTIFICATION_ID,
+            certificationAreaId: null,
+            certificationArea: 'A',
+          }),
+          expect.objectContaining({
+            contactId: CONTACT_ID,
+            certificationArea: 'B',
+          }),
+        ],
+        [CERTIFICATION_ID],
+      );
       expect(repository.findAllForContact).toHaveBeenCalledWith(CONTACT_ID);
     });
 
@@ -387,13 +491,16 @@ describe('ContactCertificationsService', () => {
         ],
       });
 
-      expect(repository.saveMany).toHaveBeenCalledWith([
-        expect.objectContaining({ certificationAreaId: AREA_ID }),
-        expect.objectContaining({
-          certificationAreaId: null,
-          certificationArea: 'Reading',
-        }),
-      ]);
+      expect(repository.saveMany).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({ certificationAreaId: AREA_ID }),
+          expect.objectContaining({
+            certificationAreaId: null,
+            certificationArea: 'Reading',
+          }),
+        ],
+        ['certification-2'],
+      );
     });
 
     it('rejects ids that are not the contact’s', async () => {
@@ -443,12 +550,15 @@ describe('ContactCertificationsService', () => {
           { certificationArea: 'A', expirationDate: '2030-01-01' },
         );
 
-        expect(repository.saveMany).toHaveBeenCalledWith([
-          expect.objectContaining({
-            doesNotExpire: true,
-            expirationDate: null,
-          }),
-        ]);
+        expect(repository.saveMany).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({
+              doesNotExpire: true,
+              expirationDate: null,
+            }),
+          ],
+          [CERTIFICATION_ID],
+        );
       });
 
       it('checks a new expiration date against the stored issue date', async () => {
@@ -476,13 +586,141 @@ describe('ContactCertificationsService', () => {
           { certificationAreaId: null },
         );
 
-        expect(repository.saveMany).toHaveBeenCalledWith([
-          expect.objectContaining({
-            certificationAreaId: null,
-            certificationArea: 'Special Education',
-          }),
-        ]);
+        expect(repository.saveMany).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({
+              certificationAreaId: null,
+              certificationArea: 'Special Education',
+            }),
+          ],
+          [],
+        );
       });
+    });
+
+    it('rejects two rows with the same certificate', async () => {
+      repository.build.mockImplementation(
+        (dto) => dto as ContactCertificationEntity,
+      );
+
+      await expect(
+        service.upsertMany({
+          contactId: CONTACT_ID,
+          certifications: [
+            { certificationArea: 'A', certificateId: 'X' },
+            { certificationArea: 'a', certificateId: 'x' },
+          ],
+        }),
+      ).rejects.toThrow('Certification 2: This certificate is already added');
+      expect(repository.saveMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects a new row that repeats a stored row not in the batch', async () => {
+      repository.build.mockImplementation(
+        (dto) => dto as ContactCertificationEntity,
+      );
+      repository.findAllForContact.mockResolvedValue([certification()]);
+
+      await expect(
+        service.upsertMany({
+          contactId: CONTACT_ID,
+          certifications: [
+            { certificationArea: 'Special Education', certificateId: 'CERT-1' },
+          ],
+        }),
+      ).rejects.toThrow(ConflictException);
+      expect(repository.saveMany).not.toHaveBeenCalled();
+    });
+
+    it('allows a new row to take the certificate a replaced row gives up', async () => {
+      repository.findManyForContact.mockResolvedValue([certification()]);
+      repository.findAllForContact.mockResolvedValue([certification()]);
+      // Mutates the stored row, as the real merge does, so the expected
+      // releaseIds depend on the keys being taken before the merge.
+      repository.assign.mockImplementation((entity, dto) =>
+        Object.assign(entity, dto),
+      );
+      repository.build.mockImplementation(
+        (dto) => dto as ContactCertificationEntity,
+      );
+
+      await service.upsertMany({
+        contactId: CONTACT_ID,
+        certifications: [
+          {
+            contactCertificationId: CERTIFICATION_ID,
+            certificationArea: 'Special Education',
+            certificateId: 'CERT-2',
+          },
+          { certificationArea: 'Special Education', certificateId: 'CERT-1' },
+        ],
+      });
+
+      expect(repository.saveMany).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            contactCertificationId: CERTIFICATION_ID,
+            certificateId: 'CERT-2',
+          }),
+          expect.objectContaining({
+            contactId: CONTACT_ID,
+            certificateId: 'CERT-1',
+          }),
+        ],
+        [CERTIFICATION_ID],
+      );
+    });
+
+    it('releases both certificates when two stored rows swap them', async () => {
+      repository.findManyForContact.mockResolvedValue([
+        certification(),
+        certification({
+          contactCertificationId: 'certification-2',
+          certificateId: 'CERT-2',
+        }),
+      ]);
+      repository.findAllForContact.mockResolvedValue([
+        certification(),
+        certification({
+          contactCertificationId: 'certification-2',
+          certificateId: 'CERT-2',
+        }),
+      ]);
+      // Mutates the stored row, as the real merge does, so the expected
+      // releaseIds depend on the keys being taken before the merge.
+      repository.assign.mockImplementation((entity, dto) =>
+        Object.assign(entity, dto),
+      );
+
+      await service.upsertMany({
+        contactId: CONTACT_ID,
+        certifications: [
+          {
+            contactCertificationId: CERTIFICATION_ID,
+            certificationArea: 'Special Education',
+            certificateId: 'CERT-2',
+          },
+          {
+            contactCertificationId: 'certification-2',
+            certificationArea: 'Special Education',
+            certificateId: 'CERT-1',
+          },
+        ],
+      });
+
+      expect(repository.saveMany).toHaveBeenCalledWith(
+        [
+          expect.objectContaining({
+            contactCertificationId: CERTIFICATION_ID,
+            certificateId: 'CERT-2',
+          }),
+          expect.objectContaining({
+            contactCertificationId: 'certification-2',
+            certificateId: 'CERT-1',
+          }),
+        ],
+        [CERTIFICATION_ID, 'certification-2'],
+      );
     });
 
     it('validates every row before writing anything', async () => {
