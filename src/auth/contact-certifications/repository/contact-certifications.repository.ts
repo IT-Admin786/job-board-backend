@@ -67,9 +67,25 @@ export class ContactCertificationRepository {
     return this.repository.merge(certification, dto);
   }
 
-  // A single save() of the whole array runs in one transaction.
-  saveMany(certifications: ContactCertificationEntity[]) {
-    return this.repository.save(certifications);
+  // One transaction. The stored rows in releaseIds first give up their
+  // certificate (a placeholder certificate id unique to the row), so a batch
+  // can move a certificate to a new row or swap two: save() runs inserts
+  // before updates, and the unique index is checked on every statement.
+  saveMany(certifications: ContactCertificationEntity[], releaseIds: string[]) {
+    return this.repository.manager.transaction(async (manager) => {
+      if (releaseIds.length > 0) {
+        await manager
+          .createQueryBuilder()
+          .update(ContactCertificationEntity)
+          .set({
+            certificateId: () => `'releasing:' || "contact_certification_id"`,
+          })
+          .whereInIds(releaseIds)
+          .execute();
+      }
+
+      return manager.save(ContactCertificationEntity, certifications);
+    });
   }
 
   deleteMany(contactCertificationIds: string[]) {

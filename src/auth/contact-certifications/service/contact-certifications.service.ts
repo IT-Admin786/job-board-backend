@@ -208,6 +208,13 @@ export class ContactCertificationsService {
         certification,
       ]),
     );
+    // Taken before the merge below, which changes the stored rows in place.
+    const storedKeysById = new Map(
+      existingCertifications.map((certification) => [
+        certification.contactCertificationId,
+        this.certificationKey(certification),
+      ]),
+    );
 
     // A row with an id is merged with the stored one first, as applyUpdate
     // does, so omitted fields keep their stored values in every check.
@@ -268,7 +275,21 @@ export class ContactCertificationsService {
     // values, and against the contact's stored rows the batch doesn't replace.
     await this.checkDuplicates(contactId, entities, certificationIds);
 
-    await this.contactCertificationRepository.saveMany(entities);
+    // Stored rows whose certificate changes release it before the save, so
+    // another row of the batch can take it.
+    const releaseIds: string[] = [];
+    for (const entity of entities) {
+      const storedKey = storedKeysById.get(entity.contactCertificationId);
+
+      if (
+        storedKey !== undefined &&
+        storedKey !== this.certificationKey(entity)
+      ) {
+        releaseIds.push(entity.contactCertificationId);
+      }
+    }
+
+    await this.contactCertificationRepository.saveMany(entities, releaseIds);
 
     return this.contactCertificationRepository.findAllForContact(contactId);
   }
@@ -379,13 +400,14 @@ export class ContactCertificationsService {
   // certificate id, both without case; a missing certificate id counts as
   // ''. The UQ_ACTIVE_CONTACT_CERTIFICATIONS_CONTACT_AREA_CERTIFICATE index
   // backs it in the database, but compares case and treats nulls as distinct,
-  // so the service check is the stricter one.
+  // so this check is the stricter one. A JSON array keeps the field
+  // boundaries, as the names may contain any separator.
   certificationKey(certification: CertificationKeyFields) {
-    return [
+    return JSON.stringify([
       certification.contactId,
       certification.certificationArea.toLowerCase(),
       certification.certificateId?.toLowerCase() ?? '',
-    ].join('|');
+    ]);
   }
 
   // Throws when a certification repeats another in the list or one of the
