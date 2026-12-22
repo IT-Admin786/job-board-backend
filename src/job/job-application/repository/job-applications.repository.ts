@@ -864,8 +864,8 @@ export class JobApplicationRepository {
   // contact, that committed since the application was read is kept.
   // Returns whether it was linked.
   async setContactId(
-    application: JobApplicationEntity,
-    contact: ContactEntity,
+    application: Pick<JobApplicationEntity, 'jobApplicationId'>,
+    contact: Pick<ContactEntity, 'contactId'>,
   ): Promise<boolean> {
     const result = await this.repository.update(
       {
@@ -1208,7 +1208,25 @@ export class JobApplicationRepository {
         );
       }
 
-      await manager.update(JobApplicationEntity, { jobApplicationId }, fields);
+      const { educations, employmentHistories, ...columns } = fields;
+
+      if (Object.keys(columns).length > 0) {
+        await manager.update(
+          JobApplicationEntity,
+          { jobApplicationId },
+          columns,
+        );
+      }
+
+      // Saved through the application's relations, which cascade the new
+      // rows. The draft has none yet, so nothing is replaced.
+      if (educations != null || employmentHistories != null) {
+        await manager.save(JobApplicationEntity, {
+          jobApplicationId,
+          educations: educations ?? undefined,
+          employmentHistories: employmentHistories ?? undefined,
+        });
+      }
 
       return removedAttachmentUrls;
     });

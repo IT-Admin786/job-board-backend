@@ -31,6 +31,7 @@ import {
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
+  JobApplicationContactSyncService,
   JobApplicationNotificationsService,
   JobApplicationQueue,
   JobApplicationsService,
@@ -96,6 +97,7 @@ const createJobApplication = (
 
 describe('JobApplicationsService', () => {
   let service: JobApplicationsService;
+  let contactSyncService: JobApplicationContactSyncService;
 
   const jobApplicationRepository = createMock<JobApplicationRepository>();
   const jobsService = createMock<JobsService>();
@@ -295,10 +297,13 @@ describe('JobApplicationsService', () => {
         { provide: MobileNumbersService, useValue: mobileNumbersService },
         { provide: JwtService, useValue: jwtService },
         { provide: JobApplicationQueue, useValue: jobApplicationQueue },
+        // Real, so the contact sync is exercised through the service.
+        JobApplicationContactSyncService,
       ],
     }).compile();
 
     service = module.get<JobApplicationsService>(JobApplicationsService);
+    contactSyncService = module.get(JobApplicationContactSyncService);
     jobsService.findById.mockResolvedValue(mockJob);
     jobApplicationRepository.findConflicting.mockResolvedValue(null);
     jobScreeningQuestionsService.findByJobId.mockResolvedValue([]);
@@ -1617,7 +1622,7 @@ describe('JobApplicationsService', () => {
     // The queued job: fills in the guest contact's blanks.
     describe('syncGuestCandidateById', () => {
       const syncFromQueue = () =>
-        service.syncGuestCandidateById({
+        contactSyncService.syncGuestCandidateById({
           contactId: CONTACT_ID,
           jobApplicationId: JOB_APPLICATION_ID,
         });

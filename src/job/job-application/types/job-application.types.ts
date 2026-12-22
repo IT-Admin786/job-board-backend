@@ -1,3 +1,5 @@
+import { DeepPartial } from 'typeorm';
+
 import { ContactEntity } from '@/auth/contacts/entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import type { SubmitJobApplicationDto } from '@/job/job-application/dto';
@@ -16,9 +18,28 @@ export type JobApplicationCompletenessInput = Record<
   string | null | undefined
 > & { hasResume: boolean };
 
+// What the contact sync reads from an application: the applicant fields a
+// contact is created or filled in from, and the lists and address copied to
+// it. The apply form and the resume upload both pass their application.
+export type ContactSyncApplication = Pick<
+  JobApplicationEntity,
+  | 'jobApplicationId'
+  | 'contactId'
+  | 'firstName'
+  | 'lastName'
+  | 'email'
+  | 'primaryMobile'
+  | 'gender'
+  | 'linkedinUrl'
+  | 'educations'
+  | 'employmentHistories'
+  | 'certifications'
+  | 'address'
+>;
+
 export type SyncGuestCandidateParams = {
   contact: ContactEntity;
-  application: JobApplicationEntity;
+  application: ContactSyncApplication;
 };
 
 export type UpdateCandidateFieldsInput = Partial<
@@ -39,7 +60,9 @@ export type UpdateCandidateFieldsInput = Partial<
     | 'country'
     | 'postalCode'
   >
->;
+> &
+  // Saved through the application's relations, as new rows.
+  DeepPartial<Pick<JobApplicationEntity, 'educations' | 'employmentHistories'>>;
 
 // Fields used to create a JobApplication — see JobApplicationsService.create
 // and JobApplicationRepository.create. POST /job-applications/resume only

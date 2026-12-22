@@ -1,12 +1,20 @@
 import { createMock } from '@golevelup/ts-jest';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import { JobApplicationQuestionAnswerRepository } from '@/job/job-application-question-answers/repository';
 import { JobApplicationQuestionAnswersService } from '@/job/job-application-question-answers/service';
 import { JobApplicationEntity } from '@/job/job-application/entity';
-import { JobApplicationsService } from '@/job/job-application/service';
+import {
+  JobApplicationsCandidateService,
+  JobApplicationsService,
+} from '@/job/job-application/service';
 import { JobScreeningQuestionEntity } from '@/job/job-screening-questions/entity';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
@@ -14,6 +22,11 @@ import { JobApplicationStatusEnum } from '@/job/types';
 
 const JOB_ID = '2c115733-0117-4a56-a9ad-79854f41e8b5';
 const JOB_APPLICATION_ID = '7a1d2f9e-3c4b-4e5f-8a6b-1c2d3e4f5a6b';
+const CANDIDATE_ID = '5e4d3c2b-1a09-4f8e-9d7c-6b5a4f3e2d1c';
+const CANDIDATE = {
+  ...createMock<ContactEntity>(),
+  contactId: CANDIDATE_ID,
+};
 const REQUIRED_QUESTION_ID = '0b6a8f0e-1d2c-4b3a-9e8f-7a6b5c4d3e2f';
 const OPTIONAL_QUESTION_ID = '9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f';
 
@@ -38,8 +51,8 @@ const createAnswer = (jobScreeningQuestionId: string) => ({
   answerValue: 'yes',
 });
 
-describe('JobApplicationQuestionAnswersService', () => {
-  let service: JobApplicationQuestionAnswersService;
+describe('JobApplicationsCandidateService', () => {
+  let service: JobApplicationsCandidateService;
 
   const jobApplicationQuestionAnswerRepository =
     createMock<JobApplicationQuestionAnswerRepository>();
@@ -52,9 +65,15 @@ describe('JobApplicationQuestionAnswersService', () => {
       ...createMock<JobApplicationEntity>(),
       jobApplicationId: JOB_APPLICATION_ID,
       jobId: JOB_ID,
+      contactId: CANDIDATE_ID,
       status,
     };
     jobApplicationsService.findById.mockResolvedValue(jobApplication);
+    jobApplicationsService.assertOwner.mockImplementation((application) => {
+      if (application.contactId !== CANDIDATE_ID) {
+        throw new ForbiddenException('not yours');
+      }
+    });
     jobApplicationsService.checkIsDraft.mockImplementation((application) => {
       if (application.status !== JobApplicationStatusEnum.DRAFT) {
         throw new ConflictException('submitted');
@@ -67,6 +86,7 @@ describe('JobApplicationQuestionAnswersService', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        JobApplicationsCandidateService,
         JobApplicationQuestionAnswersService,
         {
           provide: JobApplicationQuestionAnswerRepository,
@@ -80,7 +100,7 @@ describe('JobApplicationQuestionAnswersService', () => {
       ],
     }).compile();
 
-    service = module.get(JobApplicationQuestionAnswersService);
+    service = module.get(JobApplicationsCandidateService);
     mockApplication(JobApplicationStatusEnum.DRAFT);
     jobScreeningQuestionsService.findByJobId.mockResolvedValue([
       createQuestion(REQUIRED_QUESTION_ID, true),
@@ -89,6 +109,7 @@ describe('JobApplicationQuestionAnswersService', () => {
     jobApplicationQuestionAnswerRepository.findByQuestionIds.mockResolvedValue(
       [],
     );
+    jobApplicationsService.submit.mockResolvedValue(true);
     jobApplicationQuestionAnswerRepository.createMany.mockImplementation(
       (data) =>
         Promise.resolve(
@@ -97,12 +118,11 @@ describe('JobApplicationQuestionAnswersService', () => {
     );
   });
 
-  describe('createMany', () => {
+  describe('submitScreeningAnswers', () => {
     it('saves the answers and submits the application', async () => {
       const answers = [createAnswer(REQUIRED_QUESTION_ID)];
 
-      await service.createMany({
-        jobApplicationId: JOB_APPLICATION_ID,
+      await service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
         answers,
       });
 
@@ -113,6 +133,7 @@ describe('JobApplicationQuestionAnswersService', () => {
       ]);
       expect(jobApplicationsService.submit).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
+        CANDIDATE_ID,
       );
     });
 
@@ -122,8 +143,7 @@ describe('JobApplicationQuestionAnswersService', () => {
       );
 
       await expect(
-        service.createMany({
-          jobApplicationId: JOB_APPLICATION_ID,
+        service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
           answers: [createAnswer(REQUIRED_QUESTION_ID)],
         }),
       ).rejects.toThrow(BadRequestException);
@@ -142,8 +162,7 @@ describe('JobApplicationQuestionAnswersService', () => {
       );
 
       await expect(
-        service.createMany({
-          jobApplicationId: JOB_APPLICATION_ID,
+        service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
           answers: [createAnswer(REQUIRED_QUESTION_ID)],
         }),
       ).rejects.toThrow(BadRequestException);
@@ -161,12 +180,12 @@ describe('JobApplicationQuestionAnswersService', () => {
         ...createMock<JobApplicationEntity>(),
         jobApplicationId: JOB_APPLICATION_ID,
         jobId: JOB_ID,
+        contactId: CANDIDATE_ID,
         status: JobApplicationStatusEnum.DRAFT,
         resumeId: null,
       });
 
-      await service.createMany({
-        jobApplicationId: JOB_APPLICATION_ID,
+      await service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
         answers: [createAnswer(REQUIRED_QUESTION_ID)],
       });
 
@@ -175,12 +194,31 @@ describe('JobApplicationQuestionAnswersService', () => {
       );
     });
 
+    it("rejects answers to another candidate's application", async () => {
+      jobApplicationsService.findById.mockResolvedValue({
+        ...createMock<JobApplicationEntity>(),
+        jobApplicationId: JOB_APPLICATION_ID,
+        jobId: JOB_ID,
+        contactId: null,
+        status: JobApplicationStatusEnum.DRAFT,
+      });
+
+      await expect(
+        service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
+          answers: [createAnswer(REQUIRED_QUESTION_ID)],
+        }),
+      ).rejects.toThrow(ForbiddenException);
+      expect(
+        jobApplicationQuestionAnswerRepository.createMany,
+      ).not.toHaveBeenCalled();
+      expect(jobApplicationsService.submit).not.toHaveBeenCalled();
+    });
+
     it('rejects answers to a submitted application', async () => {
       mockApplication(JobApplicationStatusEnum.APPLIED);
 
       await expect(
-        service.createMany({
-          jobApplicationId: JOB_APPLICATION_ID,
+        service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
           answers: [createAnswer(REQUIRED_QUESTION_ID)],
         }),
       ).rejects.toThrow(ConflictException);
@@ -192,8 +230,7 @@ describe('JobApplicationQuestionAnswersService', () => {
 
     it('rejects answers that leave a required question unanswered', async () => {
       await expect(
-        service.createMany({
-          jobApplicationId: JOB_APPLICATION_ID,
+        service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
           answers: [createAnswer(OPTIONAL_QUESTION_ID)],
         }),
       ).rejects.toThrow(BadRequestException);
@@ -213,13 +250,13 @@ describe('JobApplicationQuestionAnswersService', () => {
         ],
       );
 
-      await service.createMany({
-        jobApplicationId: JOB_APPLICATION_ID,
+      await service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
         answers: [createAnswer(OPTIONAL_QUESTION_ID)],
       });
 
       expect(jobApplicationsService.submit).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
+        CANDIDATE_ID,
       );
     });
 
@@ -228,10 +265,13 @@ describe('JobApplicationQuestionAnswersService', () => {
         createQuestion(OPTIONAL_QUESTION_ID, false),
       ]);
 
-      const result = await service.createMany({
-        jobApplicationId: JOB_APPLICATION_ID,
-        answers: [],
-      });
+      const result = await service.submitScreeningAnswers(
+        CANDIDATE,
+        JOB_APPLICATION_ID,
+        {
+          answers: [],
+        },
+      );
 
       expect(result).toEqual([]);
       expect(
@@ -239,23 +279,8 @@ describe('JobApplicationQuestionAnswersService', () => {
       ).not.toHaveBeenCalled();
       expect(jobApplicationsService.submit).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
+        CANDIDATE_ID,
       );
-    });
-  });
-
-  describe('create', () => {
-    it('rejects an answer to a submitted application', async () => {
-      mockApplication(JobApplicationStatusEnum.SHORTLISTED);
-
-      await expect(
-        service.create({
-          jobApplicationId: JOB_APPLICATION_ID,
-          ...createAnswer(REQUIRED_QUESTION_ID),
-        }),
-      ).rejects.toThrow(ConflictException);
-      expect(
-        jobApplicationQuestionAnswerRepository.create,
-      ).not.toHaveBeenCalled();
     });
   });
 });
