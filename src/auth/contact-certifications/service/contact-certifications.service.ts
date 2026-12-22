@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  ConflictException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -19,9 +20,15 @@ import { ContactCertificationImport } from '@/auth/contact-certifications/types'
 import { ContactsService } from '@/auth/contacts/service';
 import { CertificationAreasService } from '@/common/certification-areas/service';
 import { ImportSkippedRow, ImportWriteResult } from '@/shared/types';
-import { hasValue, safeDateFormat } from '@/shared/utils';
+import { hasValue } from '@/shared/utils';
 
 type CertificationDate = Date | string | null | undefined;
+
+type CertificationKeyFields = {
+  contactId: string;
+  certificationArea: string;
+  certificateId?: string | null;
+};
 
 @Injectable()
 export class ContactCertificationsService {
@@ -66,6 +73,8 @@ export class ContactCertificationsService {
     const expirationDate =
       dto.doesNotExpire === true ? null : dto.expirationDate;
     this.checkDates(dto.issueDate, expirationDate);
+
+    await this.checkDuplicates(dto.contactId, [{ ...dto, certificationArea }]);
 
     return this.contactCertificationRepository.create({
       ...dto,
@@ -134,6 +143,23 @@ export class ContactCertificationsService {
       ? await this.getCertificationAreaName(dto.certificationAreaId)
       : dto.certificationArea;
 
+    await this.checkDuplicates(
+      certification.contactId,
+      [
+        {
+          contactId: certification.contactId,
+          certificationArea: hasValue(certificationArea)
+            ? certificationArea
+            : certification.certificationArea,
+          certificateId:
+            dto.certificateId !== undefined
+              ? dto.certificateId
+              : certification.certificateId,
+        },
+      ],
+      [certification.contactCertificationId],
+    );
+
     return this.contactCertificationRepository.update(certification, {
       ...dto,
       ...(hasValue(certificationArea) && { certificationArea }),
@@ -180,6 +206,13 @@ export class ContactCertificationsService {
       existingCertifications.map((certification) => [
         certification.contactCertificationId,
         certification,
+      ]),
+    );
+    // Taken before the merge below, which changes the stored rows in place.
+    const storedKeysById = new Map(
+      existingCertifications.map((certification) => [
+        certification.contactCertificationId,
+        this.certificationKey(certification),
       ]),
     );
 
@@ -238,7 +271,25 @@ export class ContactCertificationsService {
       },
     );
 
-    await this.contactCertificationRepository.saveMany(entities);
+    // Rows in the batch are checked against each other with their new
+    // values, and against the contact's stored rows the batch doesn't replace.
+    await this.checkDuplicates(contactId, entities, certificationIds);
+
+    // Stored rows whose certificate changes release it before the save, so
+    // another row of the batch can take it.
+    const releaseIds: string[] = [];
+    for (const entity of entities) {
+      const storedKey = storedKeysById.get(entity.contactCertificationId);
+
+      if (
+        storedKey !== undefined &&
+        storedKey !== this.certificationKey(entity)
+      ) {
+        releaseIds.push(entity.contactCertificationId);
+      }
+    }
+
+    await this.contactCertificationRepository.saveMany(entities, releaseIds);
 
     return this.contactCertificationRepository.findAllForContact(contactId);
   }
@@ -261,8 +312,8 @@ export class ContactCertificationsService {
   }
 
   // Bulk contact import (see ContactsImporter). A certification the contact
-  // already has - same area, certificate id and issue date - is skipped with the reason, as is
-  // one repeated in the file.
+  // already has - same area and certificate id, see certificationKey - is
+  // skipped with the reason, as is one repeated in the file.
   async importMany(
     rows: ContactCertificationImport[],
     manager: EntityManager,
@@ -285,14 +336,14 @@ export class ContactCertificationsService {
 
     const existingKeys = new Set<string>();
     for (const certification of existing) {
-      existingKeys.add(this.importKey(certification));
+      existingKeys.add(this.certificationKey(certification));
     }
 
     const seen = new Set<string>();
     const newRows: ContactCertificationImport[] = [];
 
     for (const [index, row] of rows.entries()) {
-      const key = this.importKey(row);
+      const key = this.certificationKey(row);
 
       if (seen.has(key)) {
         skipped.push({
@@ -345,18 +396,53 @@ export class ContactCertificationsService {
     );
   }
 
-  importKey(certification: {
-    contactId: string;
-    certificationArea: string;
-    certificateId?: string | null;
-    issueDate?: Date | string | null;
-  }) {
-    return [
+  // What makes a certification the same one for a contact: area name and
+  // certificate id, both without case; a missing certificate id counts as
+  // ''. The UQ_ACTIVE_CONTACT_CERTIFICATIONS_CONTACT_AREA_CERTIFICATE index
+  // backs it in the database, but compares case and treats nulls as distinct,
+  // so this check is the stricter one. A JSON array keeps the field
+  // boundaries, as the names may contain any separator.
+  certificationKey(certification: CertificationKeyFields) {
+    return JSON.stringify([
       certification.contactId,
       certification.certificationArea.toLowerCase(),
       certification.certificateId?.toLowerCase() ?? '',
-      safeDateFormat(certification.issueDate) ?? '',
-    ].join('|');
+    ]);
+  }
+
+  // Throws when a certification repeats another in the list or one of the
+  // contact's active rows. replacedIds are stored rows being overwritten, so
+  // their old values don't count.
+  async checkDuplicates(
+    contactId: string,
+    certifications: CertificationKeyFields[],
+    replacedIds: string[] = [],
+  ) {
+    const stored =
+      await this.contactCertificationRepository.findAllForContact(contactId);
+    const replaced = new Set(replacedIds);
+
+    const takenKeys = new Set<string>();
+    for (const certification of stored) {
+      if (!replaced.has(certification.contactCertificationId)) {
+        takenKeys.add(this.certificationKey(certification));
+      }
+    }
+
+    for (const [index, certification] of certifications.entries()) {
+      const key = this.certificationKey(certification);
+
+      if (takenKeys.has(key)) {
+        const messagePrefix =
+          certifications.length > 1 ? `Certification ${index + 1}: ` : '';
+
+        throw new ConflictException(
+          `${messagePrefix}This certificate is already added for this contact`,
+        );
+      }
+
+      takenKeys.add(key);
+    }
   }
 
   checkDates(
