@@ -29,15 +29,17 @@ export type ContactSyncApplication = Pick<
   | 'lastName'
   | 'email'
   | 'primaryMobile'
+  | 'alternateMobile'
   | 'gender'
   | 'linkedinUrl'
+  | 'dob'
   | 'educations'
   | 'employmentHistories'
   | 'certifications'
   | 'address'
 >;
 
-export type SyncGuestCandidateParams = {
+export type SyncCandidateParams = {
   contact: ContactEntity;
   application: ContactSyncApplication;
 };

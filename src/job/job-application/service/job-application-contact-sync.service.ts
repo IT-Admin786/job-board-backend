@@ -14,7 +14,7 @@ import {
   ContactSyncApplication,
   JobApplicationQueueActionEnum,
   SyncCandidateChildrenJobData,
-  SyncGuestCandidateParams,
+  SyncCandidateParams,
 } from '@/job/job-application/types';
 import {
   toContactAddress,
@@ -22,7 +22,7 @@ import {
   toContactEducations,
   toContactEmploymentHistories,
 } from '@/job/job-application/utils';
-import { hasValue } from '@/shared/utils';
+import { hasValue, safeDateFormat } from '@/shared/utils';
 import { JobApplicationQueue } from './job-application-queue';
 
 // Keeps the contact behind an application in step with it: creates or links
@@ -45,10 +45,12 @@ export class JobApplicationContactSyncService {
   ) {}
 
   // Links the application to the contact with its email. With no such
-  // contact, one is created from the application and linked, in the
-  // request. An existing contact is linked in the request too, but filled
-  // in from the application by the application queue (see
-  // syncGuestCandidateById), so the request doesn't wait for it. Best
+  // contact, one is created from the application's fields and linked, in the
+  // request, and its educations, employment histories, certifications and
+  // address are copied by the application queue (see
+  // syncCandidateChildrenById). An existing contact is linked in the request
+  // too, but filled in from the application by the application queue (see
+  // syncCandidateById), so the request doesn't wait for either. Best
   // effort: a failure is logged, never thrown, so it can't fail the save.
   // Returns the id of the contact linked, or null when none was.
   // The caller passes the application loaded with its lists and address,
@@ -76,7 +78,18 @@ export class JobApplicationContactSyncService {
             newContact,
           );
 
-        return isNewContactLinked ? newContact.contactId : null;
+        // Linked to another contact, or submitted, since it was read.
+        if (!isNewContactLinked) {
+          return null;
+        }
+
+        await this.queueCandidateSync(
+          JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+          newContact.contactId,
+          application.jobApplicationId,
+        );
+
+        return newContact.contactId;
       }
 
       const isLinked = await this.jobApplicationRepository.setContactId(
@@ -90,7 +103,7 @@ export class JobApplicationContactSyncService {
       }
 
       await this.queueCandidateSync(
-        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
         contact.contactId,
         application.jobApplicationId,
       );
@@ -109,7 +122,7 @@ export class JobApplicationContactSyncService {
   }
 
   // Fills in the linked contact from the application in the background (see
-  // syncGuestCandidateById and syncCandidateById). Best effort, like
+  // syncCandidateById and syncCandidateChildrenById). Best effort, like
   // createOrSyncContact: a failure is logged, never thrown, so it can't fail
   // the save.
   async queueCandidateSync(
@@ -130,8 +143,10 @@ export class JobApplicationContactSyncService {
     }
   }
 
-  // A contact needs a first name and an email; everything else the
-  // application has is copied when present.
+  // A contact needs a first name and an email; the other fields the
+  // application has are copied when present. Its lists and address are
+  // copied once the application is linked to it (see
+  // syncCandidateChildrenById).
   async createContactFromApplication(application: ContactSyncApplication) {
     const { firstName, email } = application;
 
@@ -149,6 +164,20 @@ export class JobApplicationContactSyncService {
       candidateFields.mobile = application.primaryMobile;
     }
 
+    // The same number twice would conflict with itself.
+    if (
+      hasValue(application.alternateMobile) &&
+      application.alternateMobile !== application.primaryMobile
+    ) {
+      candidateFields.alternateMobile = application.alternateMobile;
+    }
+
+    const dob = safeDateFormat(application.dob);
+
+    if (dob !== null) {
+      candidateFields.dob = dob;
+    }
+
     if (application.gender !== null) {
       candidateFields.gender = application.gender;
     }
@@ -161,65 +190,12 @@ export class JobApplicationContactSyncService {
 
     const contact =
       await this.contactsService.createApplicantContact(candidateFields);
-    const { contactId } = contact;
-
-    const educations = toContactEducations(application);
-    const employmentHistories = toContactEmploymentHistories(application);
-    const certifications = toContactCertifications(application);
-
-    // Separate tables and none locks the contact, so they run in parallel.
-    // An empty list is skipped: there's nothing to write.
-    await Promise.all([
-      educations.length > 0 &&
-        this.contactEducationsService.upsertMany({ contactId, educations }),
-      employmentHistories.length > 0 &&
-        this.contactEmploymentHistoriesService.upsertMany({
-          contactId,
-          employmentHistories,
-        }),
-      certifications.length > 0 &&
-        this.contactCertificationsService.upsertMany({
-          contactId,
-          certifications,
-        }),
-    ]);
-
-    const address = toContactAddress(application, contactId);
-
-    if (address != null) {
-      await this.contactAddressesService.create(address);
-    }
-
     return contact;
   }
 
-  // Fills in a guest contact (no verified email) from a later application
-  // under the same email. Only blanks are filled: a field, mobile or address
-  // the contact already has is kept, and a list (educations, employment
-  // histories, certifications) is copied only when the contact has none of
-  // that kind yet. A contact with a verified email is a real account, which
-  // its owner keeps up to date, so it's left alone.
-  // Run by the application queue's SYNC_CANDIDATE_CHILDREN job (see
-  // JobApplicationProcessor): reloads the contact and the application with
-  // its lists, then syncs them. Throws NotFoundException when either is gone.
-  // Skipped when the application was linked to another contact since the job
-  // was queued: a retry wouldn't change that, so it isn't thrown.
-  async syncGuestCandidateById(data: SyncCandidateChildrenJobData) {
-    const params = await this.loadSyncParams(data);
-
-    if (params !== null) {
-      await this.syncGuestCandidate(params);
-    }
-  }
-
-  async syncGuestCandidate({ contact, application }: SyncGuestCandidateParams) {
-    await this.fillBlankContactFields(contact, application);
-    await this.copyBlankContactLists(contact.contactId, application);
-  }
-
   // Fills in the logged-in candidate's blanks from their application, e.g.
-  // one filled from a parsed resume, the same way as syncGuestCandidate.
-  // Queued, so the request doesn't wait for it (see syncCandidateById).
+  // one filled from a parsed resume. Queued, so the request doesn't wait for
+  // it (see syncCandidateById).
   async syncCandidate(
     contact: ContactEntity,
     application: ContactSyncApplication,
@@ -231,8 +207,16 @@ export class JobApplicationContactSyncService {
     );
   }
 
-  // Run by the application queue's SYNC_CANDIDATE job, like
-  // syncGuestCandidateById.
+  // Run by the application queue's SYNC_CANDIDATE job (see
+  // JobApplicationProcessor), for a guest's existing contact linked to a
+  // later application under the same email, or for the logged-in candidate.
+  // Only blanks are filled: a field, mobile or address the contact already
+  // has is kept, and a list (educations, employment histories,
+  // certifications) is copied only when the contact has none of that kind
+  // yet. Reloads the contact and the application with its lists; throws
+  // NotFoundException when either is gone. Skipped when the application was
+  // linked to another contact since the job was queued: a retry wouldn't
+  // change that, so it isn't thrown.
   async syncCandidateById(data: SyncCandidateChildrenJobData) {
     const params = await this.loadSyncParams(data);
 
@@ -247,6 +231,23 @@ export class JobApplicationContactSyncService {
     );
   }
 
+  // Run by the application queue's SYNC_CANDIDATE_CHILDREN job, once a
+  // contact created from the application is linked to it: copies the
+  // application's educations, employment histories, certifications and
+  // address to the contact. Each kind is copied only when the contact has
+  // none yet, so a retry doesn't copy it twice. Skipped like
+  // syncCandidateById when the application no longer belongs to the contact.
+  async syncCandidateChildrenById(data: SyncCandidateChildrenJobData) {
+    const params = await this.loadSyncParams(data);
+
+    if (params !== null) {
+      await this.copyBlankContactLists(
+        params.contact.contactId,
+        params.application,
+      );
+    }
+  }
+
   // ====== Helper functions ======
 
   // The contact and the application with its lists, or null when the
@@ -254,7 +255,7 @@ export class JobApplicationContactSyncService {
   private async loadSyncParams({
     contactId,
     jobApplicationId,
-  }: SyncCandidateChildrenJobData): Promise<SyncGuestCandidateParams | null> {
+  }: SyncCandidateChildrenJobData): Promise<SyncCandidateParams | null> {
     const contact = await this.contactsService.findOneById(contactId);
     const application = await this.findDetailsOrFail(jobApplicationId);
 
@@ -279,7 +280,8 @@ export class JobApplicationContactSyncService {
     return application;
   }
 
-  // Drops the mobile and LinkedIn URL another contact already has, so the
+  // Drops the mobile, alternate mobile and LinkedIn URL another contact
+  // already has, so the
   // contact is still created, without them. The email isn't checked: no
   // contact has it, or this one would have been synced instead.
   private async removeConflictingFields(
@@ -291,24 +293,35 @@ export class JobApplicationContactSyncService {
       delete candidateFields.mobile;
     }
 
+    if (conflicts.alternateMobile) {
+      delete candidateFields.alternateMobile;
+    }
+
     if (conflicts.linkedinUrl) {
       delete candidateFields.linkedinUrl;
     }
   }
 
-  // Which of the given mobile and LinkedIn URL a contact other than ignoreId
-  // already has. Neither is checked when not given.
+  // Which of the given mobiles and LinkedIn URL a contact other than
+  // ignoreId already has. None is checked when not given.
   private async findConflictingFields(
-    fields: { mobile?: string; linkedinUrl?: string },
+    fields: { mobile?: string; alternateMobile?: string; linkedinUrl?: string },
     ignoreId?: string,
   ) {
-    const { mobile, linkedinUrl } = fields;
-    const conflicts = { mobile: false, linkedinUrl: false };
+    const { mobile, alternateMobile, linkedinUrl } = fields;
+    const conflicts = {
+      mobile: false,
+      alternateMobile: false,
+      linkedinUrl: false,
+    };
+    const mobiles = [mobile, alternateMobile].filter(
+      (value) => value !== undefined,
+    );
 
     const conflictingContacts =
       await this.contactsService.findConflictingContacts(
         {
-          mobiles: mobile !== undefined ? [mobile] : undefined,
+          mobiles: mobiles.length > 0 ? mobiles : undefined,
           linkedinUrl,
         },
         ignoreId,
@@ -329,6 +342,15 @@ export class JobApplicationContactSyncService {
         )
       ) {
         conflicts.mobile = true;
+      }
+
+      if (
+        alternateMobile !== undefined &&
+        (conflictingContact.mobiles ?? []).some(
+          (contactMobile) => contactMobile.mobile === alternateMobile,
+        )
+      ) {
+        conflicts.alternateMobile = true;
       }
     }
 

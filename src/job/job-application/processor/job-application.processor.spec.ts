@@ -13,7 +13,7 @@ import { JobApplicationProcessor } from './job-application.processor';
 const DATA = { contactId: 'contact-1', jobApplicationId: 'application-1' };
 
 const syncJob = (
-  name: JobApplicationQueueActionEnum = JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+  name: JobApplicationQueueActionEnum = JobApplicationQueueActionEnum.SYNC_CANDIDATE,
 ) =>
   ({
     id: 'job-1',
@@ -30,25 +30,26 @@ describe('JobApplicationProcessor', () => {
     jest.resetAllMocks();
   });
 
-  it('syncs the contact for a sync-candidate-children job', async () => {
+  it('fills in the contact for a sync-candidate job', async () => {
     await processor.process(syncJob());
 
-    expect(contactSyncService.syncGuestCandidateById).toHaveBeenCalledWith(
-      DATA,
-    );
+    expect(contactSyncService.syncCandidateById).toHaveBeenCalledWith(DATA);
+    expect(contactSyncService.syncCandidateChildrenById).not.toHaveBeenCalled();
   });
 
-  it('syncs the logged-in candidate for a sync-candidate job', async () => {
+  it('copies the lists for a sync-candidate-children job', async () => {
     await processor.process(
-      syncJob(JobApplicationQueueActionEnum.SYNC_CANDIDATE),
+      syncJob(JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN),
     );
 
-    expect(contactSyncService.syncCandidateById).toHaveBeenCalledWith(DATA);
-    expect(contactSyncService.syncGuestCandidateById).not.toHaveBeenCalled();
+    expect(contactSyncService.syncCandidateChildrenById).toHaveBeenCalledWith(
+      DATA,
+    );
+    expect(contactSyncService.syncCandidateById).not.toHaveBeenCalled();
   });
 
   it('rethrows a failure so the job is retried', async () => {
-    contactSyncService.syncGuestCandidateById.mockRejectedValue(
+    contactSyncService.syncCandidateById.mockRejectedValue(
       new Error('db down'),
     );
 
@@ -59,7 +60,7 @@ describe('JobApplicationProcessor', () => {
   });
 
   it('fails the job without retries when the contact or application is gone', async () => {
-    contactSyncService.syncGuestCandidateById.mockRejectedValue(
+    contactSyncService.syncCandidateById.mockRejectedValue(
       new NotFoundException('Contact not found'),
     );
 

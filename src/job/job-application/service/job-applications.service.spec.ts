@@ -1544,7 +1544,7 @@ describe('JobApplicationsService', () => {
           expect.objectContaining({ contactId: CONTACT_ID }),
         );
         expect(jobApplicationQueue.add).toHaveBeenCalledWith(
-          JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+          JobApplicationQueueActionEnum.SYNC_CANDIDATE,
           { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
         );
       });
@@ -1579,7 +1579,7 @@ describe('JobApplicationsService', () => {
 
       expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
       expect(jobApplicationQueue.add).toHaveBeenCalledWith(
-        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
         { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
       );
     });
@@ -1614,15 +1614,15 @@ describe('JobApplicationsService', () => {
       expect(contactsService.findByEmail).not.toHaveBeenCalled();
       expect(jobApplicationRepository.setContactId).not.toHaveBeenCalled();
       expect(jobApplicationQueue.add).toHaveBeenCalledWith(
-        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
         { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
       );
     });
 
     // The queued job: fills in the guest contact's blanks.
-    describe('syncGuestCandidateById', () => {
+    describe('syncCandidateById', () => {
       const syncFromQueue = () =>
-        contactSyncService.syncGuestCandidateById({
+        contactSyncService.syncCandidateById({
           contactId: CONTACT_ID,
           jobApplicationId: JOB_APPLICATION_ID,
         });

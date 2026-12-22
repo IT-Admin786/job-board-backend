@@ -29,11 +29,11 @@ export class JobApplicationProcessor extends BaseProcessor {
 
     try {
       switch (job.name) {
-        case JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN:
-          await this.contactSyncService.syncGuestCandidateById(job.data);
-          break;
         case JobApplicationQueueActionEnum.SYNC_CANDIDATE:
           await this.contactSyncService.syncCandidateById(job.data);
+          break;
+        case JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN:
+          await this.contactSyncService.syncCandidateChildrenById(job.data);
           break;
         default:
           throw new UnrecoverableError(`Unknown job: ${jobName}`);

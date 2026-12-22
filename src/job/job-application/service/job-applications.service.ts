@@ -244,7 +244,7 @@ export class JobApplicationsService {
     // contact for its email, one is created from it.
     if (linkedContactId !== null) {
       await this.contactSyncService.queueCandidateSync(
-        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
         linkedContactId,
         jobApplicationId,
       );
