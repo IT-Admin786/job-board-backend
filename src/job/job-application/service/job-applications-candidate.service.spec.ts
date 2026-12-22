@@ -29,26 +29,28 @@ const CANDIDATE = {
 };
 const REQUIRED_QUESTION_ID = '0b6a8f0e-1d2c-4b3a-9e8f-7a6b5c4d3e2f';
 const OPTIONAL_QUESTION_ID = '9f8e7d6c-5b4a-4c3d-8e2f-1a0b9c8d7e6f';
+const CHECKBOX_QUESTION_ID = '3d2c1b0a-9f8e-4d7c-8b6a-5f4e3d2c1b0a';
 
 const createQuestion = (
   jobScreeningQuestionId: string,
   isRequired: boolean,
+  questionInputType = JobScreeningQuestionInputType.RADIO,
 ): JobScreeningQuestionEntity => ({
   ...createMock<JobScreeningQuestionEntity>(),
   jobScreeningQuestionId,
   jobId: JOB_ID,
   isRequired,
-  questionInputType: JobScreeningQuestionInputType.RADIO,
+  questionInputType,
   options: [{ value: 'yes' }, { value: 'no' }] as never,
   idealAnswers: [],
   minValue: null,
   maxValue: null,
 });
 
-const createAnswer = (jobScreeningQuestionId: string) => ({
+const createAnswer = (jobScreeningQuestionId: string, answerValue = 'yes') => ({
   jobScreeningQuestionId,
-  answerLabel: 'Yes',
-  answerValue: 'yes',
+  answerLabel: answerValue,
+  answerValue,
 });
 
 describe('JobApplicationsCandidateService', () => {
@@ -129,12 +131,88 @@ describe('JobApplicationsCandidateService', () => {
       expect(
         jobApplicationQuestionAnswerRepository.createMany,
       ).toHaveBeenCalledWith([
-        { ...answers[0], jobApplicationId: JOB_APPLICATION_ID, isIdeal: false },
+        {
+          ...answers[0],
+          jobApplicationId: JOB_APPLICATION_ID,
+          isIdeal: false,
+          allowsMultipleAnswers: false,
+        },
       ]);
       expect(jobApplicationsService.submit).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
         CANDIDATE_ID,
       );
+    });
+
+    describe('answering a question more than once', () => {
+      beforeEach(() => {
+        jobScreeningQuestionsService.findByJobId.mockResolvedValue([
+          createQuestion(REQUIRED_QUESTION_ID, true),
+          createQuestion(
+            CHECKBOX_QUESTION_ID,
+            false,
+            JobScreeningQuestionInputType.CHECKBOX,
+          ),
+        ]);
+      });
+
+      it('saves two options checked for the same checkbox question', async () => {
+        const answers = [
+          createAnswer(REQUIRED_QUESTION_ID),
+          createAnswer(CHECKBOX_QUESTION_ID, 'yes'),
+          createAnswer(CHECKBOX_QUESTION_ID, 'no'),
+        ];
+
+        await service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
+          answers,
+        });
+
+        expect(
+          jobApplicationQuestionAnswerRepository.createMany,
+        ).toHaveBeenCalledWith([
+          expect.objectContaining({ allowsMultipleAnswers: false }),
+          expect.objectContaining({
+            jobScreeningQuestionId: CHECKBOX_QUESTION_ID,
+            answerValue: 'yes',
+            allowsMultipleAnswers: true,
+          }),
+          expect.objectContaining({
+            jobScreeningQuestionId: CHECKBOX_QUESTION_ID,
+            answerValue: 'no',
+            allowsMultipleAnswers: true,
+          }),
+        ]);
+        expect(jobApplicationsService.submit).toHaveBeenCalled();
+      });
+
+      it('rejects the same checkbox option checked twice', async () => {
+        await expect(
+          service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
+            answers: [
+              createAnswer(REQUIRED_QUESTION_ID),
+              createAnswer(CHECKBOX_QUESTION_ID, 'yes'),
+              createAnswer(CHECKBOX_QUESTION_ID, 'yes'),
+            ],
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(
+          jobApplicationQuestionAnswerRepository.createMany,
+        ).not.toHaveBeenCalled();
+      });
+
+      it('rejects two answers to a single-answer question', async () => {
+        await expect(
+          service.submitScreeningAnswers(CANDIDATE, JOB_APPLICATION_ID, {
+            answers: [
+              createAnswer(REQUIRED_QUESTION_ID, 'yes'),
+              createAnswer(REQUIRED_QUESTION_ID, 'no'),
+            ],
+          }),
+        ).rejects.toThrow(BadRequestException);
+        expect(
+          jobApplicationQuestionAnswerRepository.createMany,
+        ).not.toHaveBeenCalled();
+      });
     });
 
     it("rejects answers when the job's school isn't verified", async () => {

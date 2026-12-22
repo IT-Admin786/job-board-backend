@@ -4,11 +4,9 @@ import { ContactAddressesService } from '@/auth/contact-addresses/service';
 import { ContactCertificationsService } from '@/auth/contact-certifications/service';
 import { ContactEducationsService } from '@/auth/contact-educations/service';
 import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
-import { UpdateContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
 import { CreateApplicantContactInput } from '@/auth/contacts/type';
-import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   ContactSyncApplication,
@@ -40,7 +38,6 @@ export class JobApplicationContactSyncService {
     private readonly contactEmploymentHistoriesService: ContactEmploymentHistoriesService,
     private readonly contactCertificationsService: ContactCertificationsService,
     private readonly contactAddressesService: ContactAddressesService,
-    private readonly mobileNumbersService: MobileNumbersService,
     private readonly jobApplicationQueue: JobApplicationQueue,
   ) {}
 
@@ -224,7 +221,10 @@ export class JobApplicationContactSyncService {
       return;
     }
 
-    await this.fillBlankContactFields(params.contact, params.application);
+    await this.fillBlankContactFields(
+      params.contact.contactId,
+      params.application,
+    );
     await this.copyBlankContactLists(
       params.contact.contactId,
       params.application,
@@ -302,12 +302,13 @@ export class JobApplicationContactSyncService {
     }
   }
 
-  // Which of the given mobiles and LinkedIn URL a contact other than
-  // ignoreId already has. None is checked when not given.
-  private async findConflictingFields(
-    fields: { mobile?: string; alternateMobile?: string; linkedinUrl?: string },
-    ignoreId?: string,
-  ) {
+  // Which of the given mobiles and LinkedIn URL a contact already has. None
+  // is checked when not given.
+  private async findConflictingFields(fields: {
+    mobile?: string;
+    alternateMobile?: string;
+    linkedinUrl?: string;
+  }) {
     const { mobile, alternateMobile, linkedinUrl } = fields;
     const conflicts = {
       mobile: false,
@@ -319,13 +320,10 @@ export class JobApplicationContactSyncService {
     );
 
     const conflictingContacts =
-      await this.contactsService.findConflictingContacts(
-        {
-          mobiles: mobiles.length > 0 ? mobiles : undefined,
-          linkedinUrl,
-        },
-        ignoreId,
-      );
+      await this.contactsService.findConflictingContacts({
+        mobiles: mobiles.length > 0 ? mobiles : undefined,
+        linkedinUrl,
+      });
 
     for (const conflictingContact of conflictingContacts) {
       if (
@@ -357,58 +355,20 @@ export class JobApplicationContactSyncService {
     return conflicts;
   }
 
-  // Sets the guest contact's blank last name, gender, LinkedIn URL and mobile
-  // from the application. The mobile and LinkedIn URL are skipped when
-  // another contact already has them.
+  // Sets the contact's blank last name, gender, LinkedIn URL and mobile from
+  // the application. fillBlankFields() decides under the contact's lock
+  // which are still blank, and skips a mobile or LinkedIn URL another
+  // contact already has.
   private async fillBlankContactFields(
-    contact: ContactEntity,
+    contactId: string,
     application: ContactSyncApplication,
   ) {
-    const { contactId } = await this.contactsService.findOneById(
-      contact.contactId,
-    );
-
-    // The mobile and LinkedIn URL to fill in, unless another contact
-    // already has them: either would make the write fail with a conflict.
-    const mobile =
-      (contact.mobiles ?? []).length === 0 &&
-      hasValue(application.primaryMobile)
-        ? application.primaryMobile
-        : undefined;
-    const linkedinUrl =
-      contact.linkedinUrl === null && hasValue(application.linkedinUrl)
-        ? application.linkedinUrl
-        : undefined;
-    const conflicts = await this.findConflictingFields(
-      { mobile, linkedinUrl },
-      contactId,
-    );
-
-    const candidateFields: UpdateContactDto = {};
-
-    if (contact.lastName === null && hasValue(application.lastName)) {
-      candidateFields.lastName = application.lastName;
-    }
-
-    if (contact.gender === null && hasValue(application.gender)) {
-      candidateFields.gender = application.gender;
-    }
-
-    if (linkedinUrl !== undefined && !conflicts.linkedinUrl) {
-      candidateFields.linkedinUrl = linkedinUrl;
-    }
-
-    if (Object.keys(candidateFields).length > 0) {
-      await this.contactsService.update(contactId, candidateFields);
-    }
-
-    if (mobile !== undefined && !conflicts.mobile) {
-      await this.mobileNumbersService.create({
-        contactId,
-        mobile,
-        verified: false,
-      });
-    }
+    await this.contactsService.fillBlankFields(contactId, {
+      lastName: application.lastName,
+      gender: application.gender,
+      linkedinUrl: application.linkedinUrl,
+      mobile: application.primaryMobile,
+    });
   }
 
   // Copies the application's educations, employment histories,

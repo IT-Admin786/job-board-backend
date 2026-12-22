@@ -70,7 +70,14 @@ export class JobApplicationQuestionAnswersService {
   // ====== Helper functions ======
 
   // Checkbox questions take one answer per checked option, every other type
-  // a single answer, so this key is unique per allowed answer.
+  // a single answer.
+  allowsMultipleAnswers(question: JobScreeningQuestionEntity) {
+    return (
+      question.questionInputType === JobScreeningQuestionInputType.CHECKBOX
+    );
+  }
+
+  // Unique per allowed answer, as the table's unique indexes are.
   getAnswerKey(
     question: JobScreeningQuestionEntity,
     answer: Pick<
@@ -78,7 +85,7 @@ export class JobApplicationQuestionAnswersService {
       'jobScreeningQuestionId' | 'answerValue'
     >,
   ) {
-    return question.questionInputType === JobScreeningQuestionInputType.CHECKBOX
+    return this.allowsMultipleAnswers(question)
       ? `${answer.jobScreeningQuestionId}:${answer.answerValue}`
       : answer.jobScreeningQuestionId;
   }

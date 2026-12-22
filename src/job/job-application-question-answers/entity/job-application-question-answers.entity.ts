@@ -13,12 +13,22 @@ import { BaseEntity } from '@/shared/entity';
 
 @Entity({ schema: 'job', name: 'job_application_question_answers' })
 @Index('IDX_JOB_APPLICATION_QUESTION_ANSWERS_DELETED_AT', ['deletedAt'])
+// One live answer per question, or for a question that allows multiple
+// answers (checkbox), one per question and value - see getAnswerKey().
 @Index(
   'UQ_JOB_APPLICATION_QUESTION_ANSWERS',
   ['jobApplicationId', 'jobScreeningQuestionId'],
   {
     unique: true,
-    where: 'deleted_at IS NULL',
+    where: '"deleted_at" IS NULL AND NOT "allows_multiple_answers"',
+  },
+)
+@Index(
+  'UQ_JOB_APPLICATION_QUESTION_ANSWERS_VALUE',
+  ['jobApplicationId', 'jobScreeningQuestionId', 'answerValue'],
+  {
+    unique: true,
+    where: '"deleted_at" IS NULL AND "allows_multiple_answers"',
   },
 )
 export class JobApplicationQuestionAnswerEntity extends BaseEntity {
@@ -41,6 +51,11 @@ export class JobApplicationQuestionAnswerEntity extends BaseEntity {
 
   @BooleanColumn({ name: 'is_ideal', default: false })
   isIdeal: boolean;
+
+  // Whether the question took one answer per checked option when answered,
+  // which decides the unique index that applies.
+  @BooleanColumn({ name: 'allows_multiple_answers', default: false })
+  allowsMultipleAnswers: boolean;
 
   // Relations
 

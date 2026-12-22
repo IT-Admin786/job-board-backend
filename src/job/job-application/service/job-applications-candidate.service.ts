@@ -88,6 +88,10 @@ export class JobApplicationsCandidateService {
           question,
           answer.answerValue,
         ),
+        allowsMultipleAnswers:
+          this.jobApplicationQuestionAnswersService.allowsMultipleAnswers(
+            question,
+          ),
       };
     });
 

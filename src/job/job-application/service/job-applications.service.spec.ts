@@ -1518,10 +1518,10 @@ describe('JobApplicationsService', () => {
 
         await saveAsGuest();
 
-        expect(contactsService.findConflictingContacts).toHaveBeenCalledWith(
-          { mobiles: [createDto.primaryMobile], linkedinUrl: LINKEDIN_URL },
-          undefined,
-        );
+        expect(contactsService.findConflictingContacts).toHaveBeenCalledWith({
+          mobiles: [createDto.primaryMobile],
+          linkedinUrl: LINKEDIN_URL,
+        });
         expect(contactsService.createApplicantContact).toHaveBeenCalledWith({
           firstName: createDto.firstName,
           lastName: createDto.lastName,
@@ -1553,7 +1553,7 @@ describe('JobApplicationsService', () => {
         await saveAsGuest();
 
         expect(contactsService.createApplicantContact).not.toHaveBeenCalled();
-        expect(contactsService.update).not.toHaveBeenCalled();
+        expect(contactsService.fillBlankFields).not.toHaveBeenCalled();
         expect(mobileNumbersService.create).not.toHaveBeenCalled();
       });
 
@@ -1636,56 +1636,22 @@ describe('JobApplicationsService', () => {
         });
       };
 
-      it('fills in its blank mobile and LinkedIn URL', async () => {
+      // ContactsService.fillBlankFields() decides under the contact's lock
+      // which are still blank and which another contact has.
+      it("passes the application's last name, gender, LinkedIn URL and mobile to fill in", async () => {
         mockStored(createGuestContact());
 
         await syncFromQueue();
 
-        expect(contactsService.findConflictingContacts).toHaveBeenCalledWith(
-          { mobiles: [createDto.primaryMobile], linkedinUrl: LINKEDIN_URL },
+        expect(contactsService.fillBlankFields).toHaveBeenCalledWith(
           CONTACT_ID,
-        );
-        expect(contactsService.update).toHaveBeenCalledWith(CONTACT_ID, {
-          linkedinUrl: LINKEDIN_URL,
-        });
-        expect(mobileNumbersService.create).toHaveBeenCalledWith({
-          contactId: CONTACT_ID,
-          mobile: createDto.primaryMobile,
-          verified: false,
-        });
-      });
-
-      it('skips a mobile and LinkedIn URL another contact has', async () => {
-        mockStored(createGuestContact());
-        contactsService.findConflictingContacts.mockResolvedValue([
-          createGuestContact({
-            contactId: 'other-1',
+          {
+            lastName: createDto.lastName,
+            gender: null,
             linkedinUrl: LINKEDIN_URL,
-            mobiles: [{ mobile: createDto.primaryMobile }],
-          }),
-        ]);
-
-        await syncFromQueue();
-
-        expect(contactsService.update).not.toHaveBeenCalled();
-        expect(mobileNumbersService.create).not.toHaveBeenCalled();
-      });
-
-      it("keeps the contact's own mobile and LinkedIn URL", async () => {
-        mockStored(
-          createGuestContact({
-            linkedinUrl: 'https://linkedin.com/in/existing',
-            mobiles: [{ mobile: '1112223333' }],
-          }),
+            mobile: createDto.primaryMobile,
+          },
         );
-
-        await syncFromQueue();
-
-        expect(contactsService.findConflictingContacts).toHaveBeenCalledWith(
-          { mobiles: undefined, linkedinUrl: undefined },
-          CONTACT_ID,
-        );
-        expect(contactsService.update).not.toHaveBeenCalled();
         expect(mobileNumbersService.create).not.toHaveBeenCalled();
       });
 
@@ -1694,12 +1660,14 @@ describe('JobApplicationsService', () => {
         jobApplicationRepository.findDetailsById.mockResolvedValue(null);
 
         await expect(syncFromQueue()).rejects.toThrow(NotFoundException);
-        expect(contactsService.update).not.toHaveBeenCalled();
+        expect(contactsService.fillBlankFields).not.toHaveBeenCalled();
       });
 
       it('lets a failed write throw, so the queue retries it', async () => {
         mockStored(createGuestContact());
-        contactsService.update.mockRejectedValue(new Error('update failed'));
+        contactsService.fillBlankFields.mockRejectedValue(
+          new Error('update failed'),
+        );
 
         await expect(syncFromQueue()).rejects.toThrow('update failed');
       });
