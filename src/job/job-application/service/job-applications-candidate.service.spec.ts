@@ -5,6 +5,7 @@ import {
   ForbiddenException,
 } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
+import { EntityManager } from 'typeorm';
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
@@ -52,6 +53,8 @@ const createAnswer = (jobScreeningQuestionId: string, answerValue = 'yes') => ({
   answerLabel: answerValue,
   answerValue,
 });
+
+const MANAGER = createMock<EntityManager>();
 
 describe('JobApplicationsCandidateService', () => {
   let service: JobApplicationsCandidateService;
@@ -111,7 +114,13 @@ describe('JobApplicationsCandidateService', () => {
     jobApplicationQuestionAnswerRepository.findByQuestionIds.mockResolvedValue(
       [],
     );
-    jobApplicationsService.submit.mockResolvedValue(true);
+    // A successful submit runs the answers' save in its transaction.
+    jobApplicationsService.submit.mockImplementation(
+      async (_jobApplicationId, _ownerContactId, inTransaction) => {
+        await inTransaction?.(MANAGER);
+        return true;
+      },
+    );
     jobApplicationQuestionAnswerRepository.createMany.mockImplementation(
       (data) =>
         Promise.resolve(
@@ -130,17 +139,21 @@ describe('JobApplicationsCandidateService', () => {
 
       expect(
         jobApplicationQuestionAnswerRepository.createMany,
-      ).toHaveBeenCalledWith([
-        {
-          ...answers[0],
-          jobApplicationId: JOB_APPLICATION_ID,
-          isIdeal: false,
-          allowsMultipleAnswers: false,
-        },
-      ]);
+      ).toHaveBeenCalledWith(
+        [
+          {
+            ...answers[0],
+            jobApplicationId: JOB_APPLICATION_ID,
+            isIdeal: false,
+            allowsMultipleAnswers: false,
+          },
+        ],
+        MANAGER,
+      );
       expect(jobApplicationsService.submit).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
         CANDIDATE_ID,
+        expect.any(Function),
       );
     });
 
@@ -169,19 +182,22 @@ describe('JobApplicationsCandidateService', () => {
 
         expect(
           jobApplicationQuestionAnswerRepository.createMany,
-        ).toHaveBeenCalledWith([
-          expect.objectContaining({ allowsMultipleAnswers: false }),
-          expect.objectContaining({
-            jobScreeningQuestionId: CHECKBOX_QUESTION_ID,
-            answerValue: 'yes',
-            allowsMultipleAnswers: true,
-          }),
-          expect.objectContaining({
-            jobScreeningQuestionId: CHECKBOX_QUESTION_ID,
-            answerValue: 'no',
-            allowsMultipleAnswers: true,
-          }),
-        ]);
+        ).toHaveBeenCalledWith(
+          [
+            expect.objectContaining({ allowsMultipleAnswers: false }),
+            expect.objectContaining({
+              jobScreeningQuestionId: CHECKBOX_QUESTION_ID,
+              answerValue: 'yes',
+              allowsMultipleAnswers: true,
+            }),
+            expect.objectContaining({
+              jobScreeningQuestionId: CHECKBOX_QUESTION_ID,
+              answerValue: 'no',
+              allowsMultipleAnswers: true,
+            }),
+          ],
+          MANAGER,
+        );
         expect(jobApplicationsService.submit).toHaveBeenCalled();
       });
 
@@ -335,6 +351,7 @@ describe('JobApplicationsCandidateService', () => {
       expect(jobApplicationsService.submit).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
         CANDIDATE_ID,
+        expect.any(Function),
       );
     });
 
@@ -358,6 +375,7 @@ describe('JobApplicationsCandidateService', () => {
       expect(jobApplicationsService.submit).toHaveBeenCalledWith(
         JOB_APPLICATION_ID,
         CANDIDATE_ID,
+        expect.any(Function),
       );
     });
   });

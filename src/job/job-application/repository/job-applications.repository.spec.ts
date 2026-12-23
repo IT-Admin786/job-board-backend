@@ -1364,32 +1364,61 @@ describe('JobApplicationRepository', () => {
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date('2026-12-15T10:00:00Z'),
     };
+    let manager: DeepMocked<EntityManager>;
+    const inTransaction = jest.fn();
+
+    beforeEach(() => {
+      manager = createMock<EntityManager>();
+      inTransaction.mockReset();
+      jest
+        .mocked(ormRepository.manager.transaction)
+        .mockImplementation(((
+          work: (transactionManager: EntityManager) => Promise<unknown>,
+        ) => work(manager)) as never);
+    });
 
     it('updates the application only while it is a draft', async () => {
-      const update = jest
-        .spyOn(ormRepository, 'update')
-        .mockResolvedValue({ affected: 1, raw: [], generatedMaps: [] });
+      manager.update.mockResolvedValue({
+        affected: 1,
+        raw: [],
+        generatedMaps: [],
+      });
 
       await expect(
-        repository.submit('application-1', submission),
+        repository.submit(
+          'application-1',
+          submission,
+          undefined,
+          inTransaction,
+        ),
       ).resolves.toBe(true);
-      expect(update).toHaveBeenCalledWith(
+      expect(manager.update).toHaveBeenCalledWith(
+        JobApplicationEntity,
         {
           jobApplicationId: 'application-1',
           status: JobApplicationStatusEnum.DRAFT,
         },
         submission,
       );
+      expect(inTransaction).toHaveBeenCalledWith(manager);
     });
 
     it('reports nothing submitted when the application is no longer a draft', async () => {
-      jest
-        .spyOn(ormRepository, 'update')
-        .mockResolvedValue({ affected: 0, raw: [], generatedMaps: [] });
+      manager.update.mockResolvedValue({
+        affected: 0,
+        raw: [],
+        generatedMaps: [],
+      });
 
       await expect(
-        repository.submit('application-1', submission),
+        repository.submit(
+          'application-1',
+          submission,
+          undefined,
+          inTransaction,
+        ),
       ).resolves.toBe(false);
+      expect(inTransaction).not.toHaveBeenCalled();
     });
   });
 

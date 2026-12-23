@@ -11,6 +11,7 @@ import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { isValid, parseISO } from 'date-fns';
+import { EntityManager } from 'typeorm';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -820,9 +821,13 @@ export class JobApplicationsService {
   // update changed the row records the activity and sends the notification.
   // Returns whether this call submitted it. ownerContactId, when given, must
   // still own it at the moment of the update.
+  // inTransaction runs only when this call submits the draft, in the
+  // submit's transaction: e.g. saving the screening answers, so a rejected
+  // or failed submit leaves none behind.
   async submit(
     jobApplicationId: string,
     ownerContactId?: string,
+    inTransaction?: (manager: EntityManager) => Promise<unknown>,
   ): Promise<boolean> {
     const submission: JobApplicationSubmission = {
       status: JobApplicationStatusEnum.APPLIED,
@@ -833,6 +838,7 @@ export class JobApplicationsService {
       jobApplicationId,
       submission,
       ownerContactId,
+      inTransaction,
     );
 
     if (!isSubmitted) {

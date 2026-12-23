@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
   CreateJobApplicationQuestionAnswerItemDto,
@@ -63,8 +64,14 @@ export class JobApplicationQuestionAnswersService {
     );
   }
 
-  async createMany(data: JobApplicationQuestionAnswerCreate[]) {
-    return this.jobApplicationQuestionAnswerRepository.createMany(data);
+  async createMany(
+    data: JobApplicationQuestionAnswerCreate[],
+    manager?: EntityManager,
+  ) {
+    return this.jobApplicationQuestionAnswerRepository.createMany(
+      data,
+      manager,
+    );
   }
 
   // ====== Helper functions ======

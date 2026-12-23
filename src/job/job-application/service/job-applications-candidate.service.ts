@@ -6,6 +6,7 @@ import {
 
 import { ContactEntity } from '@/auth/contacts/entity';
 import { CreateManyJobApplicationQuestionAnswersDto } from '@/job/job-application-question-answers/dto';
+import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import { JobApplicationQuestionAnswersService } from '@/job/job-application-question-answers/service';
 import { JobScreeningQuestionsService } from '@/job/job-screening-questions/service';
 import { handleForeignKeyNotFound } from '@/shared/utils';
@@ -137,19 +138,28 @@ export class JobApplicationsCandidateService {
       throw new BadRequestException('Answer every required screening question');
     }
 
-    const savedAnswers =
-      data.length !== 0
-        ? await this.jobApplicationQuestionAnswersService.createMany(data)
-        : [];
+    let savedAnswers: JobApplicationQuestionAnswerEntity[] = [];
+
+    // The answers are saved in the submit's transaction, only once it
+    // changed the draft: a rejected submit saves none, and a failed save
+    // leaves the application a draft.
+    const isSubmitted = await this.jobApplicationsService.submit(
+      jobApplicationId,
+      candidate.contactId,
+      async (manager) => {
+        if (data.length !== 0) {
+          savedAnswers =
+            await this.jobApplicationQuestionAnswersService.createMany(
+              data,
+              manager,
+            );
+        }
+      },
+    );
 
     // Another request submitted it, or relinked it to another contact, after
     // the checks above.
-    if (
-      !(await this.jobApplicationsService.submit(
-        jobApplicationId,
-        candidate.contactId,
-      ))
-    ) {
+    if (!isSubmitted) {
       throw new ConflictException('This application is already submitted');
     }
 

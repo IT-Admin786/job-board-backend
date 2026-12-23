@@ -321,6 +321,7 @@ describe('JobApplicationsService', () => {
       JOB_APPLICATION_ID,
       expectedSubmission,
       OWNER_ID,
+      undefined,
     );
     expect(jobApplicationActivitiesService.record).toHaveBeenCalledWith({
       jobApplicationId: JOB_APPLICATION_ID,
