@@ -11,17 +11,11 @@ import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { isValid, parseISO } from 'date-fns';
+import { EntityManager } from 'typeorm';
 
-import { ContactAddressesService } from '@/auth/contact-addresses/service';
-import { ContactCertificationsService } from '@/auth/contact-certifications/service';
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
-import { ContactEducationsService } from '@/auth/contact-educations/service';
-import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
-import { UpdateContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
-import { CreateApplicantContactInput } from '@/auth/contacts/type';
-import { MobileNumbersService } from '@/auth/mobile-numbers/service';
 import { env } from '@/env';
 import { FindJobApplicationActivityDto } from '@/job/job-application-activities/dto';
 import { JobApplicationActivitiesService } from '@/job/job-application-activities/service';
@@ -63,16 +57,10 @@ import {
   JobApplicationQueueActionEnum,
   JobApplicationSubmission,
   JobApplicationTokenPayload,
-  SyncCandidateChildrenJobData,
-  SyncGuestCandidateParams,
   UpdateCandidateFieldsInput,
 } from '@/job/job-application/types';
 import {
   getApplicationToken,
-  toContactAddress,
-  toContactCertifications,
-  toContactEducations,
-  toContactEmploymentHistories,
   toJobApplicationPublicResponse,
 } from '@/job/job-application/utils';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
@@ -86,8 +74,8 @@ import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 import { capitalize, hasValue } from '@/shared/utils';
+import { JobApplicationContactSyncService } from './job-application-contact-sync.service';
 import { JobApplicationNotificationsService } from './job-application-notifications.service';
-import { JobApplicationQueue } from './job-application-queue';
 
 @Injectable()
 export class JobApplicationsService {
@@ -103,13 +91,8 @@ export class JobApplicationsService {
     private readonly jobApplicationNotificationsService: JobApplicationNotificationsService,
     private readonly contactDocumentsService: ContactDocumentsService,
     private readonly contactsService: ContactsService,
-    private readonly contactEducationsService: ContactEducationsService,
-    private readonly contactEmploymentHistoriesService: ContactEmploymentHistoriesService,
-    private readonly contactCertificationsService: ContactCertificationsService,
-    private readonly contactAddressesService: ContactAddressesService,
-    private readonly mobileNumbersService: MobileNumbersService,
     private readonly jwtService: JwtService,
-    private readonly jobApplicationQueue: JobApplicationQueue,
+    private readonly contactSyncService: JobApplicationContactSyncService,
   ) {}
 
   /**
@@ -136,368 +119,10 @@ export class JobApplicationsService {
     await this.checkNotVerifiedAccountEmail(dto.email);
     const application = await this.saveJobApplication(dto, resume, coverLetter);
 
-    await this.createOrSyncContact(application);
+    await this.contactSyncService.createOrSyncContact(application);
 
     const token = await getApplicationToken(this.jwtService, application);
     return { application: toJobApplicationPublicResponse(application), token };
-  }
-
-  // Links the application to the contact with its email. With no such
-  // contact, one is created from the application and linked, in the
-  // request. An existing contact is linked in the request too, but filled
-  // in from the application by the application queue (see
-  // syncGuestCandidateById), so the request doesn't wait for it. Best
-  // effort: a failure is logged, never thrown, so it can't fail the save.
-  async createOrSyncContact(application: JobApplicationEntity): Promise<void> {
-    try {
-      if (!hasValue(application.email)) {
-        return;
-      }
-
-      const contact = await this.contactsService.findByEmail(application.email);
-
-      if (contact === null) {
-        const newContact = await this.createContactFromApplication(application);
-
-        if (newContact !== undefined) {
-          await this.jobApplicationRepository.setContactId(
-            application,
-            newContact,
-          );
-        }
-
-        return;
-      }
-
-      const isLinked = await this.jobApplicationRepository.setContactId(
-        application,
-        contact,
-      );
-
-      // Linked to another contact, or submitted, since it was read.
-      if (!isLinked) {
-        return;
-      }
-
-      await this.queueCandidateSync(
-        contact.contactId,
-        application.jobApplicationId,
-      );
-    } catch (error) {
-      if (error instanceof Error) {
-        this.logger.error(
-          `Failed to save or sync contact with error: ${error.message}, and cause: ${String(error.cause)} and full error: ${error}`,
-          error.stack,
-        );
-      }
-    }
-  }
-
-  // Fills in the linked contact from the application in the background (see
-  // syncGuestCandidateById). Best effort, like createOrSyncContact: a failure
-  // is logged, never thrown, so it can't fail the save.
-  private async queueCandidateSync(
-    contactId: string,
-    jobApplicationId: string,
-  ) {
-    try {
-      await this.jobApplicationQueue.add(
-        JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
-        { contactId, jobApplicationId },
-      );
-    } catch (error) {
-      this.logger.error(
-        `Failed to queue syncing contact ${contactId} from job application ${jobApplicationId}: ${error instanceof Error ? error.message : String(error)}`,
-        error instanceof Error ? error.stack : undefined,
-      );
-    }
-  }
-
-  async createContactFromApplication(application: JobApplicationEntity) {
-    const missingFields = await this.findMissingFields({
-      ...application,
-      hasResume: application.resumeId !== null,
-    });
-
-    if (
-      missingFields.length > 0 ||
-      application.firstName === null ||
-      application.lastName === null ||
-      application.email === null
-    ) {
-      return;
-    }
-
-    const candidateFields: CreateApplicantContactInput = {
-      firstName: application.firstName,
-      lastName: application.lastName,
-      email: application.email,
-    };
-
-    if (application.primaryMobile !== null) {
-      candidateFields.mobile = application.primaryMobile;
-    }
-
-    if (application.gender !== null) {
-      candidateFields.gender = application.gender;
-    }
-
-    if (application.linkedinUrl !== null) {
-      candidateFields.linkedinUrl = application.linkedinUrl;
-    }
-
-    await this.removeConflictingFields(candidateFields);
-
-    const contact =
-      await this.contactsService.createApplicantContact(candidateFields);
-    const { contactId } = contact;
-
-    const educations = toContactEducations(application);
-    const employmentHistories = toContactEmploymentHistories(application);
-    const certifications = toContactCertifications(application);
-
-    // Separate tables and none locks the contact, so they run in parallel.
-    // An empty list is skipped: there's nothing to write.
-    await Promise.all([
-      educations.length > 0 &&
-        this.contactEducationsService.upsertMany({ contactId, educations }),
-      employmentHistories.length > 0 &&
-        this.contactEmploymentHistoriesService.upsertMany({
-          contactId,
-          employmentHistories,
-        }),
-      certifications.length > 0 &&
-        this.contactCertificationsService.upsertMany({
-          contactId,
-          certifications,
-        }),
-    ]);
-
-    const address = toContactAddress(application, contactId);
-
-    if (address != null) {
-      await this.contactAddressesService.create(address);
-    }
-
-    return contact;
-  }
-
-  // Drops the mobile and LinkedIn URL another contact already has, so the
-  // contact is still created, without them. The email isn't checked: no
-  // contact has it, or this one would have been synced instead.
-  private async removeConflictingFields(
-    candidateFields: CreateApplicantContactInput,
-  ) {
-    const conflicts = await this.findConflictingFields(candidateFields);
-
-    if (conflicts.mobile) {
-      delete candidateFields.mobile;
-    }
-
-    if (conflicts.linkedinUrl) {
-      delete candidateFields.linkedinUrl;
-    }
-  }
-
-  // Which of the given mobile and LinkedIn URL a contact other than ignoreId
-  // already has. Neither is checked when not given.
-  private async findConflictingFields(
-    fields: { mobile?: string; linkedinUrl?: string },
-    ignoreId?: string,
-  ) {
-    const { mobile, linkedinUrl } = fields;
-    const conflicts = { mobile: false, linkedinUrl: false };
-
-    const conflictingContacts =
-      await this.contactsService.findConflictingContacts(
-        {
-          mobiles: mobile !== undefined ? [mobile] : undefined,
-          linkedinUrl,
-        },
-        ignoreId,
-      );
-
-    for (const conflictingContact of conflictingContacts) {
-      if (
-        linkedinUrl !== undefined &&
-        conflictingContact.linkedinUrl === linkedinUrl
-      ) {
-        conflicts.linkedinUrl = true;
-      }
-
-      if (
-        mobile !== undefined &&
-        (conflictingContact.mobiles ?? []).some(
-          (contactMobile) => contactMobile.mobile === mobile,
-        )
-      ) {
-        conflicts.mobile = true;
-      }
-    }
-
-    return conflicts;
-  }
-
-  // Fills in a guest contact (no verified email) from a later application
-  // under the same email. Only blanks are filled: a field, mobile or address
-  // the contact already has is kept, and a list (educations, employment
-  // histories, certifications) is copied only when the contact has none of
-  // that kind yet. A contact with a verified email is a real account, which
-  // its owner keeps up to date, so it's left alone.
-  // Run by the application queue's SYNC_CANDIDATE_CHILDREN job (see
-  // JobApplicationProcessor): reloads the contact and the application with
-  // its lists, then syncs them. Throws NotFoundException when either is gone.
-  // Skipped when the application was linked to another contact since the job
-  // was queued: a retry wouldn't change that, so it isn't thrown.
-  async syncGuestCandidateById({
-    contactId,
-    jobApplicationId,
-  }: SyncCandidateChildrenJobData) {
-    const contact = await this.contactsService.findOneById(contactId);
-    const application = await this.findById(jobApplicationId);
-
-    if (application.contactId !== contactId) {
-      this.logger.warn(
-        `Skipped syncing contact ${contactId}: job application ${jobApplicationId} no longer belongs to it`,
-      );
-      return;
-    }
-
-    await this.syncGuestCandidate({ contact, application });
-  }
-
-  async syncGuestCandidate({ contact, application }: SyncGuestCandidateParams) {
-    const { contactId } = contact;
-
-    await this.fillBlankContactFields(contact, application);
-    await this.copyBlankContactLists(contactId, application);
-  }
-
-  // Sets the guest contact's blank last name, gender, LinkedIn URL and mobile
-  // from the application. The mobile and LinkedIn URL are skipped when
-  // another contact already has them.
-  private async fillBlankContactFields(
-    contact: ContactEntity,
-    application: JobApplicationEntity,
-  ) {
-    const { contactId } = await this.contactsService.findOneById(
-      contact.contactId,
-    );
-
-    // The mobile and LinkedIn URL to fill in, unless another contact
-    // already has them: either would make the write fail with a conflict.
-    const mobile =
-      (contact.mobiles ?? []).length === 0 &&
-      hasValue(application.primaryMobile)
-        ? application.primaryMobile
-        : undefined;
-    const linkedinUrl =
-      contact.linkedinUrl === null && hasValue(application.linkedinUrl)
-        ? application.linkedinUrl
-        : undefined;
-    const conflicts = await this.findConflictingFields(
-      { mobile, linkedinUrl },
-      contactId,
-    );
-
-    const candidateFields: UpdateContactDto = {};
-
-    if (contact.lastName === null && hasValue(application.lastName)) {
-      candidateFields.lastName = application.lastName;
-    }
-
-    if (contact.gender === null && hasValue(application.gender)) {
-      candidateFields.gender = application.gender;
-    }
-
-    if (linkedinUrl !== undefined && !conflicts.linkedinUrl) {
-      candidateFields.linkedinUrl = linkedinUrl;
-    }
-
-    if (Object.keys(candidateFields).length > 0) {
-      await this.contactsService.update(contactId, candidateFields);
-    }
-
-    if (mobile !== undefined && !conflicts.mobile) {
-      await this.mobileNumbersService.create({
-        contactId,
-        mobile,
-        verified: false,
-      });
-    }
-  }
-
-  // Copies the application's educations, employment histories,
-  // certifications and address to the contact, each kind only when the
-  // contact has none of it yet.
-  private async copyBlankContactLists(
-    contactId: string,
-    application: JobApplicationEntity,
-  ) {
-    // limit: 1 since only whether the contact has any is needed.
-    // Each list is checked and copied on its own, all in parallel: separate
-    // tables, and none locks the contact.
-    await Promise.all([
-      this.copyListIfContactHasNone(
-        () => this.contactEducationsService.findAll({ contactId, limit: 1 }),
-        toContactEducations(application),
-        (educations) =>
-          this.contactEducationsService.upsertMany({ contactId, educations }),
-      ),
-      this.copyListIfContactHasNone(
-        () =>
-          this.contactEmploymentHistoriesService.findAll({
-            contactId,
-            limit: 1,
-          }),
-        toContactEmploymentHistories(application),
-        (employmentHistories) =>
-          this.contactEmploymentHistoriesService.upsertMany({
-            contactId,
-            employmentHistories,
-          }),
-      ),
-      this.copyListIfContactHasNone(
-        () =>
-          this.contactCertificationsService.findAll({ contactId, limit: 1 }),
-        toContactCertifications(application),
-        (certifications) =>
-          this.contactCertificationsService.upsertMany({
-            contactId,
-            certifications,
-          }),
-      ),
-    ]);
-
-    const address = toContactAddress(application, contactId);
-
-    if (address != null) {
-      const { total: addressCount } =
-        await this.contactAddressesService.findAll({ contactId, limit: 1 });
-
-      if (addressCount === 0) {
-        await this.contactAddressesService.create(address);
-      }
-    }
-  }
-
-  // Writes the application's items unless there are none to copy or the
-  // contact already has some of that kind. The count query is skipped when
-  // there's nothing to copy.
-  private async copyListIfContactHasNone<T>(
-    countContactItems: () => Promise<{ total: number }>,
-    items: T[],
-    write: (items: T[]) => Promise<unknown>,
-  ) {
-    if (items.length === 0) {
-      return;
-    }
-
-    const { total } = await countContactItems();
-
-    if (total === 0) {
-      await write(items);
-    }
   }
 
   async saveJobApplication(
@@ -619,9 +244,13 @@ export class JobApplicationsService {
     // An application already linked to a contact keeps it. Without a
     // contact for its email, one is created from it.
     if (linkedContactId !== null) {
-      await this.queueCandidateSync(linkedContactId, jobApplicationId);
+      await this.contactSyncService.queueCandidateSync(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
+        linkedContactId,
+        jobApplicationId,
+      );
     } else if (application.contactId === null) {
-      await this.createOrSyncContact(application);
+      await this.contactSyncService.createOrSyncContact(application);
     }
 
     return toJobApplicationPublicResponse(application);
@@ -1065,7 +694,9 @@ export class JobApplicationsService {
 
   // Used by ResumeService.applyCandidateFields: an earlier application for
   // the same job with the same parsed email or primary mobile is replaced
-  // by this one. The old resume files are only deleted from storage once
+  // by this one. The parsed employment histories and educations are saved
+  // with it, in the same transaction. The old resume files are only deleted
+  // from storage once
   // the database change has committed, and best effort — a storage failure
   // leaves an orphaned file rather than failing the upload.
   async replaceDuplicatesAndUpdateCandidateFields(
@@ -1184,15 +815,19 @@ export class JobApplicationsService {
   }
 
   // Marks a draft as applied. Also called by
-  // JobApplicationQuestionAnswersService once the screening answers are saved.
+  // JobApplicationsCandidateService once the screening answers are saved.
   // An overlapping request (e.g. a double-clicked submit) may already have
   // submitted it, after both passed the draft check: only the request whose
   // update changed the row records the activity and sends the notification.
   // Returns whether this call submitted it. ownerContactId, when given, must
   // still own it at the moment of the update.
+  // inTransaction runs only when this call submits the draft, in the
+  // submit's transaction: e.g. saving the screening answers, so a rejected
+  // or failed submit leaves none behind.
   async submit(
     jobApplicationId: string,
     ownerContactId?: string,
+    inTransaction?: (manager: EntityManager) => Promise<unknown>,
   ): Promise<boolean> {
     const submission: JobApplicationSubmission = {
       status: JobApplicationStatusEnum.APPLIED,
@@ -1203,6 +838,7 @@ export class JobApplicationsService {
       jobApplicationId,
       submission,
       ownerContactId,
+      inTransaction,
     );
 
     if (!isSubmitted) {
@@ -1378,10 +1014,7 @@ export class JobApplicationsService {
 
   // Applications not linked to the candidate (another candidate's, or a
   // guest's) can't be updated by them.
-  private assertOwner(
-    application: JobApplicationEntity,
-    contact: ContactEntity,
-  ) {
+  assertOwner(application: JobApplicationEntity, contact: ContactEntity) {
     if (application.contactId !== contact.contactId) {
       throw new ForbiddenException('You can only update your own applications');
     }

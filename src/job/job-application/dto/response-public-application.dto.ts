@@ -39,7 +39,7 @@ export class JobApplicationPublicResponse {
 
   @StringField({
     description:
-      'draft while the job has screening questions left to answer, applied once submitted',
+      'applied once submitted. Stays draft when the job has screening questions: only a logged-in candidate can answer them, so the guest has to log in to finish applying',
     example: JobApplicationStatusEnum.APPLIED,
     enum: JobApplicationStatusEnum,
   })

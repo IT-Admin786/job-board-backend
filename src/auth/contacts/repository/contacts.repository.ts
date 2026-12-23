@@ -54,12 +54,13 @@ export class ContactRepository {
 
   // Same match as findConflict(), returning the contacts. Their mobiles are
   // loaded when mobiles are checked, so the caller can tell which field
-  // conflicts.
+  // conflicts. manager runs it inside the caller's transaction.
   async findConflictingContacts(
     fields: ContactUniqueFields,
     ignoreId?: string,
+    manager?: EntityManager,
   ): Promise<ContactEntity[]> {
-    const query = this.conflictQuery(fields, ignoreId);
+    const query = this.conflictQuery(fields, ignoreId, 'contact', manager);
 
     if (query === null) {
       return [];
@@ -75,11 +76,13 @@ export class ContactRepository {
 
   // Contacts other than ignoreId with one of the emails, mobiles or the
   // LinkedIn URL; null when none is given. alias names the contact table, so
-  // the query can sit inside another one on contacts.
+  // the query can sit inside another one on contacts. manager runs it inside
+  // the caller's transaction.
   private conflictQuery(
     fields: ContactUniqueFields,
     ignoreId?: string,
     alias = 'contact',
+    manager?: EntityManager,
   ) {
     const hasEmails = (fields.emails?.length ?? 0) > 0;
     const hasMobiles = (fields.mobiles?.length ?? 0) > 0;
@@ -90,7 +93,9 @@ export class ContactRepository {
       return null;
     }
 
-    const queryBuilder = this.repository.createQueryBuilder(alias);
+    const queryBuilder = (manager ?? this.repository.manager)
+      .getRepository(ContactEntity)
+      .createQueryBuilder(alias);
 
     if (hasEmails) {
       queryBuilder.leftJoin(`${alias}.emails`, `${alias}_emails`);
@@ -688,13 +693,15 @@ export class ContactRepository {
         throw new NotFoundException('Contact not found');
       }
       await options.onLocked?.(current, manager);
+      const dynamicFields =
+        (await options.getFieldsDynamically?.(current, manager)) ?? {};
 
       // Only the changed fields are written, so values loaded earlier can't
       // overwrite a concurrent change (and a loaded role relation can't win
       // over a changed roleId). update() writes them without save()'s
       // re-read of the row.
       const fields = Object.fromEntries(
-        Object.entries(dto).filter(
+        Object.entries({ ...dto, ...dynamicFields }).filter(
           ([, value]) => (value as unknown) !== undefined,
         ),
       ) as QueryDeepPartialEntity<ContactEntity>;

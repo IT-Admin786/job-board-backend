@@ -2,7 +2,7 @@ import { createMock } from '@golevelup/ts-jest';
 import { NotFoundException } from '@nestjs/common';
 import { UnrecoverableError } from 'bullmq';
 
-import { JobApplicationsService } from '@/job/job-application/service/job-applications.service';
+import { JobApplicationContactSyncService } from '@/job/job-application/service/job-application-contact-sync.service';
 import {
   JobApplicationQueueActionEnum,
   JobApplicationQueueJobs,
@@ -12,32 +12,44 @@ import { JobApplicationProcessor } from './job-application.processor';
 
 const DATA = { contactId: 'contact-1', jobApplicationId: 'application-1' };
 
-const syncJob = () =>
+const syncJob = (
+  name: JobApplicationQueueActionEnum = JobApplicationQueueActionEnum.SYNC_CANDIDATE,
+) =>
   ({
     id: 'job-1',
-    name: JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN,
+    name,
     data: DATA,
     attemptsMade: 0,
   }) as unknown as TypedJob<JobApplicationQueueJobs>;
 
 describe('JobApplicationProcessor', () => {
-  const jobApplicationsService = createMock<JobApplicationsService>();
-  const processor = new JobApplicationProcessor(jobApplicationsService);
+  const contactSyncService = createMock<JobApplicationContactSyncService>();
+  const processor = new JobApplicationProcessor(contactSyncService);
 
   beforeEach(() => {
     jest.resetAllMocks();
   });
 
-  it('syncs the contact for a sync-candidate-children job', async () => {
+  it('fills in the contact for a sync-candidate job', async () => {
     await processor.process(syncJob());
 
-    expect(jobApplicationsService.syncGuestCandidateById).toHaveBeenCalledWith(
+    expect(contactSyncService.syncCandidateById).toHaveBeenCalledWith(DATA);
+    expect(contactSyncService.syncCandidateChildrenById).not.toHaveBeenCalled();
+  });
+
+  it('copies the lists for a sync-candidate-children job', async () => {
+    await processor.process(
+      syncJob(JobApplicationQueueActionEnum.SYNC_CANDIDATE_CHILDREN),
+    );
+
+    expect(contactSyncService.syncCandidateChildrenById).toHaveBeenCalledWith(
       DATA,
     );
+    expect(contactSyncService.syncCandidateById).not.toHaveBeenCalled();
   });
 
   it('rethrows a failure so the job is retried', async () => {
-    jobApplicationsService.syncGuestCandidateById.mockRejectedValue(
+    contactSyncService.syncCandidateById.mockRejectedValue(
       new Error('db down'),
     );
 
@@ -48,7 +60,7 @@ describe('JobApplicationProcessor', () => {
   });
 
   it('fails the job without retries when the contact or application is gone', async () => {
-    jobApplicationsService.syncGuestCandidateById.mockRejectedValue(
+    contactSyncService.syncCandidateById.mockRejectedValue(
       new NotFoundException('Contact not found'),
     );
 

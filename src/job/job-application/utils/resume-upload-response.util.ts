@@ -16,6 +16,5 @@ export function toResumeUploadResponseDto(
     },
     candidate: result.candidate,
     contactId: result.contactId,
-    contactSyncNote: result.contactSyncNote,
   };
 }

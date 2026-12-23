@@ -15,12 +15,14 @@ import { MobileNumbersModule } from '@/auth/mobile-numbers/mobile-numbers.module
 import { StaffsModule } from '@/auth/staffs/staffs.module';
 import { LanguagesModule } from '@/common/languages/languages.module';
 import { JobApplicationActivitiesModule } from '@/job/job-application-activities/job-application-activities.module';
+import { JobApplicationQuestionAnswersModule } from '@/job/job-application-question-answers/job-application-question-answers.module';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationProcessor } from '@/job/job-application/processor';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
   AffindaResumeParserService,
   JobApplicationNotificationsService,
+  JobApplicationsCandidateService,
   ResumeService,
 } from '@/job/job-application/service';
 import { JobAttachmentsModule } from '@/job/job-attachments/job-attachments.module';
@@ -34,7 +36,11 @@ import {
   JobApplicationsEmployerController,
   JobApplicationsPublicController,
 } from './controller';
-import { JobApplicationQueue, JobApplicationsService } from './service';
+import {
+  JobApplicationContactSyncService,
+  JobApplicationQueue,
+  JobApplicationsService,
+} from './service';
 
 const APPLICATION_QUEUE_DEFAULT_OPTIONS: DefaultJobOptions = {
   // 1 try + 4 retries at 10s, 20s, 40s, 80s.
@@ -68,6 +74,7 @@ const APPLICATION_QUEUE_DEFAULT_OPTIONS: DefaultJobOptions = {
     JobsModule,
     JobScreeningQuestionsModule,
     JobApplicationActivitiesModule,
+    JobApplicationQuestionAnswersModule,
   ],
   controllers: [
     JobApplicationsAdminController,
@@ -77,11 +84,13 @@ const APPLICATION_QUEUE_DEFAULT_OPTIONS: DefaultJobOptions = {
   ],
   providers: [
     JobApplicationsService,
+    JobApplicationsCandidateService,
     JobApplicationRepository,
     ResumeService,
     AffindaResumeParserService,
     JobApplicationNotificationsService,
     JobApplicationQueue,
+    JobApplicationContactSyncService,
     JobApplicationProcessor,
   ],
   exports: [JobApplicationsService],

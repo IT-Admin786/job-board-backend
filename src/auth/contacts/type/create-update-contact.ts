@@ -30,6 +30,12 @@ export type CandidateLocation = {
 
 export type ContactUpdate = Partial<ContactCreate>;
 
+// The values ContactsService.fillBlankFields() sets where the contact has
+// none. Null or empty values are skipped.
+export type ContactBlankFields = Partial<
+  Pick<ContactEntity, 'lastName' | 'gender' | 'linkedinUrl'>
+> & { mobile?: string | null };
+
 export type ContactCreateOptions = {
   onCreateEmailsAndMobiles?: CreateEmailsAndMobilesCallback;
   // Runs in the transaction before the contact is saved.
@@ -45,6 +51,13 @@ export type ContactUpdateOptions = {
     current: ContactEntity,
     manager: EntityManager,
   ) => void | Promise<void>;
+  // Gets the contact as saved, once its row is locked (after onLocked), and
+  // returns more fields to write along with the update's own. For writes
+  // that depend on the committed row, such as filling only blank fields.
+  getFieldsDynamically?: (
+    current: ContactEntity,
+    manager: EntityManager,
+  ) => ContactUpdate | Promise<ContactUpdate>;
   // Runs last, inside the same transaction as the contact update.
   onUpdated?: (
     manager: EntityManager,

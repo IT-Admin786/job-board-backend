@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { In, Repository, SelectQueryBuilder } from 'typeorm';
+import { EntityManager, In, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { FindJobApplicationQuestionAnswerDto } from '@/job/job-application-question-answers/dto';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
@@ -27,14 +27,17 @@ export class JobApplicationQuestionAnswerRepository {
 
     this.scopeToEmployer(queryBuilder, owner);
 
-    if (dto.jobApplicationId) {
+    if (dto.jobApplicationId != null && dto.jobApplicationId !== '') {
       queryBuilder.andWhere(
         'jobApplicationQuestionAnswer.jobApplicationId = :jobApplicationId',
         { jobApplicationId: dto.jobApplicationId },
       );
     }
 
-    if (dto.jobScreeningQuestionId) {
+    if (
+      dto.jobScreeningQuestionId != null &&
+      dto.jobScreeningQuestionId !== ''
+    ) {
       queryBuilder.andWhere(
         'jobApplicationQuestionAnswer.jobScreeningQuestionId = :jobScreeningQuestionId',
         { jobScreeningQuestionId: dto.jobScreeningQuestionId },
@@ -47,7 +50,7 @@ export class JobApplicationQuestionAnswerRepository {
       });
     }
 
-    if (dto.search) {
+    if (dto.search != null && dto.search !== '') {
       queryBuilder.andWhere(
         'jobApplicationQuestionAnswer.answerLabel ILIKE :search',
         { search: `%${dto.search}%` },
@@ -114,14 +117,20 @@ export class JobApplicationQuestionAnswerRepository {
   }
 
   // Saved in one transaction, so a failed row leaves none of them behind.
-  async createMany(data: JobApplicationQuestionAnswerCreate[]) {
+  // manager saves them in the caller's transaction instead.
+  async createMany(
+    data: JobApplicationQuestionAnswerCreate[],
+    manager?: EntityManager,
+  ) {
     const newJobApplicationQuestionAnswers = this.repository.create(data);
-
-    return this.repository.manager.transaction((manager) =>
-      manager
+    const save = (transaction: EntityManager) =>
+      transaction
         .getRepository(JobApplicationQuestionAnswerEntity)
-        .save(newJobApplicationQuestionAnswers),
-    );
+        .save(newJobApplicationQuestionAnswers);
+
+    return manager !== undefined
+      ? save(manager)
+      : this.repository.manager.transaction(save);
   }
 
   // ====== Helper functions ======

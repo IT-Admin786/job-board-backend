@@ -18,10 +18,6 @@ export interface ResumeUploadResult {
   status: ResumeParseStatusEnum;
   parsedAt: Date | null;
   candidate: NormalizedResumeData | null;
+  // The logged-in candidate the application belongs to; null for a guest.
   contactId: string | null;
-  // Non-null only when a contact could not be linked, so this known
-  // limitation (no passwordless contact-creation path exists yet — see
-  // ResumeService.syncContact) is surfaced to the caller instead of only
-  // living in a code comment.
-  contactSyncNote: string | null;
 }

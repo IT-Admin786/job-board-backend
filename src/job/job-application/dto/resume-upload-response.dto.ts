@@ -178,22 +178,14 @@ export class ResumeUploadResponseDto {
     example: null,
     nullable: true,
     description:
-      'The auth.contacts contact_id linked to this application, if a matching contact was found by email.',
+      'The contact_id of the logged-in candidate the application belongs to.',
   })
   contactId: string | null;
-
-  @ApiPropertyOptional({
-    example: null,
-    nullable: true,
-    description:
-      'Non-null only when the candidate could not be linked to a contact (e.g. no matching contact exists yet — automatic contact creation from a resume is not currently supported). Explains why contactId is null.',
-  })
-  contactSyncNote: string | null;
 }
 
 export class ResumeUploadPublicResponseDto extends OmitType(
   ResumeUploadResponseDto,
-  ['contactId', 'contactSyncNote'],
+  ['contactId'],
 ) {
   @StringField({
     example:

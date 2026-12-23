@@ -864,8 +864,8 @@ export class JobApplicationRepository {
   // contact, that committed since the application was read is kept.
   // Returns whether it was linked.
   async setContactId(
-    application: JobApplicationEntity,
-    contact: ContactEntity,
+    application: Pick<JobApplicationEntity, 'jobApplicationId'>,
+    contact: Pick<ContactEntity, 'contactId'>,
   ): Promise<boolean> {
     const result = await this.repository.update(
       {
@@ -1086,25 +1086,38 @@ export class JobApplicationRepository {
   }
 
   // Only a draft is submitted, checked in the same statement as the update,
-  // so of two overlapping submissions only one changes the row. Returns
-  // whether this call submitted it.
+  // so of two overlapping submissions only one changes the row: the other
+  // waits for its row lock, then finds it no longer a draft. Returns whether
+  // this call submitted it.
   // contactId, when given, is checked in the same update, so an application
   // relinked to another contact since the owner check isn't submitted.
+  // inTransaction runs only once the update changed the row, in the same
+  // transaction: throwing rolls the submit back with it.
   async submit(
     jobApplicationId: string,
     submission: JobApplicationSubmission,
     contactId?: string,
+    inTransaction?: (manager: EntityManager) => Promise<unknown>,
   ): Promise<boolean> {
-    const result = await this.repository.update(
-      {
-        jobApplicationId,
-        status: JobApplicationStatusEnum.DRAFT,
-        ...(contactId !== undefined && { contactId }),
-      },
-      submission,
-    );
+    return this.repository.manager.transaction(async (manager) => {
+      const result = await manager.update(
+        JobApplicationEntity,
+        {
+          jobApplicationId,
+          status: JobApplicationStatusEnum.DRAFT,
+          ...(contactId !== undefined && { contactId }),
+        },
+        submission,
+      );
 
-    return (result.affected ?? 0) > 0;
+      if ((result.affected ?? 0) === 0) {
+        return false;
+      }
+
+      await inTransaction?.(manager);
+
+      return true;
+    });
   }
 
   async updateStatus(
@@ -1208,7 +1221,25 @@ export class JobApplicationRepository {
         );
       }
 
-      await manager.update(JobApplicationEntity, { jobApplicationId }, fields);
+      const { educations, employmentHistories, ...columns } = fields;
+
+      if (Object.keys(columns).length > 0) {
+        await manager.update(
+          JobApplicationEntity,
+          { jobApplicationId },
+          columns,
+        );
+      }
+
+      // Saved through the application's relations, which cascade the new
+      // rows. The draft has none yet, so nothing is replaced.
+      if (educations != null || employmentHistories != null) {
+        await manager.save(JobApplicationEntity, {
+          jobApplicationId,
+          educations: educations ?? undefined,
+          employmentHistories: employmentHistories ?? undefined,
+        });
+      }
 
       return removedAttachmentUrls;
     });

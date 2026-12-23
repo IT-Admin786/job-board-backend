@@ -126,11 +126,11 @@ const isDeleteEdge = (fk) =>
 const isNullEdge = (fk) =>
   (fk.on_delete === 'a' || fk.on_delete === 'r') && fk.nullable;
 
-/** Walk the FK graph from the contact and collect every row to delete. */
-async function collectDoomed(client, fksByParent, rootCtid) {
-  const doomed = new Map([[tableKey(ROOT.schema, ROOT.table), new Set([rootCtid])]]);
-  const order = [tableKey(ROOT.schema, ROOT.table)];
-  let frontier = new Map([[tableKey(ROOT.schema, ROOT.table), [rootCtid]]]);
+/** Walk the FK graph from the root rows and collect every row to delete. */
+async function collectDoomed(client, fksByParent, rootKey, rootCtids) {
+  const doomed = new Map([[rootKey, new Set(rootCtids)]]);
+  const order = [rootKey];
+  let frontier = new Map([[rootKey, [...rootCtids]]]);
 
   while (frontier.size > 0) {
     const next = new Map();
@@ -217,8 +217,8 @@ async function applyDeletes(client, doomed, order) {
   }
 }
 
-function printPlan(contactId, doomed, order, updates) {
-  console.log(`\nContact ${contactId}\n`);
+function printPlan(heading, doomed, order, updates) {
+  console.log(`\n${heading}\n`);
   console.log('Rows to delete:');
   for (const key of order) {
     console.log(`  ${key.padEnd(55)} ${doomed.get(key).size}`);
@@ -277,11 +277,12 @@ async function main() {
     const { doomed, order } = await collectDoomed(
       client,
       fksByParent,
-      rows[0].ctid,
+      tableKey(ROOT.schema, ROOT.table),
+      [rows[0].ctid],
     );
     const updates = await collectNullifications(client, fksByParent, doomed);
 
-    printPlan(contactId, doomed, order, updates);
+    printPlan(`Contact ${contactId}`, doomed, order, updates);
 
     await applyNullifications(client, updates);
     await applyDeletes(client, doomed, order);
@@ -303,4 +304,14 @@ async function main() {
   }
 }
 
-main();
+// Reused by the other scripts in this directory.
+module.exports = {
+  loadForeignKeys,
+  collectDoomed,
+  collectNullifications,
+  applyNullifications,
+  applyDeletes,
+  printPlan,
+};
+
+if (require.main === module) main();

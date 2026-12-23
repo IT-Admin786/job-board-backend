@@ -1,7 +1,6 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
 import { Test } from '@nestjs/testing';
 import { Job, UnrecoverableError } from 'bullmq';
-import { PinoLogger } from 'nestjs-pino';
 
 import { NOTIFICATION_CHANNELS } from '@/shared/constants';
 import {
@@ -49,7 +48,6 @@ describe('NotificationProcessor', () => {
       providers: [
         NotificationProcessor,
         { provide: NOTIFICATION_CHANNELS, useValue: channels },
-        { provide: PinoLogger, useValue: createMock<PinoLogger>() },
       ],
     }).compile();
 
