@@ -1,8 +1,9 @@
-import { Body, Controller, Post, Put } from '@nestjs/common';
+import { Body, Controller, Get, Post, Put } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
 import {
   ContactResponseWithRelationsDto,
+  EmployerProfileResponseDto,
   SaveEmployerAccountDto,
   UpdateEmployerAccountDto,
 } from '@/auth/contacts/dto';
@@ -22,6 +23,24 @@ import {
 @ApiTags('Employer Public')
 export class EmployersPublicController {
   constructor(private readonly contactsService: ContactsService) {}
+
+  @Get('profile')
+  @EmployerAuth()
+  @ApiOperation({ summary: "Get the logged in employer's profile" })
+  @ApiSuccessResponse(EmployerProfileResponseDto, 'Employer profile retrieved')
+  async findProfile(
+    @CurrentContact() currentEmployer: ContactEntity,
+  ): Promise<ApiResponseDto<EmployerProfileResponseDto>> {
+    const profile = await this.contactsService.findEmployerProfile(
+      currentEmployer.contactId,
+    );
+
+    return {
+      success: true,
+      message: 'Employer profile retrieved',
+      data: profile,
+    };
+  }
 
   @Post()
   @ApiOperation({ summary: 'Create a new employer account' })

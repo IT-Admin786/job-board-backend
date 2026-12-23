@@ -297,6 +297,59 @@ export class ContactRepository {
     });
   }
 
+  // Only the columns the employer profile shows. Not findOne(): its LIMIT makes
+  // TypeORM build invalid SQL when relations are ordered and each one loads in
+  // its own query. contactId is unique, so there is at most one row.
+  async findEmployerProfile(contactId: string) {
+    const contacts = await this.repository.find({
+      where: { contactId },
+      relations: {
+        emails: true,
+        mobiles: true,
+        school: true,
+        employmentHistories: true,
+      },
+      select: {
+        contactId: true,
+        firstName: true,
+        lastName: true,
+        bio: true,
+        profileUrl: true,
+        linkedinUrl: true,
+        unverifiedSchoolName: true,
+        emails: { emailId: true, email: true, isPrimary: true },
+        mobiles: { mobileId: true, mobile: true, isPrimary: true },
+        school: {
+          schoolId: true,
+          name: true,
+          slug: true,
+          logoUrl: true,
+          website: true,
+          sector: true,
+          type: true,
+          studentCount: true,
+        },
+        employmentHistories: {
+          contactEmploymentHistoryId: true,
+          title: true,
+          schoolName: true,
+          employerName: true,
+          fromDate: true,
+          toDate: true,
+          currentlyWorking: true,
+        },
+      },
+      order: {
+        emails: { isPrimary: 'DESC' },
+        mobiles: { isPrimary: 'DESC' },
+        employmentHistories: { fromDate: 'DESC' },
+      },
+      relationLoadStrategy: 'query',
+    });
+
+    return contacts.at(0) ?? null;
+  }
+
   // Everything shown on the candidate profile, soft-deleted rows left out.
   // The contact comes in one query, then each collection in its own ordered
   // query: a fixed number of queries and no N+1. All of them read one

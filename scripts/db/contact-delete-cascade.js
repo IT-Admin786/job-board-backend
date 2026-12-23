@@ -15,10 +15,13 @@
  *   - RESTRICT / NO ACTION, nullable    -> the FK column(s) are set to NULL,
  *                                          e.g. jobs.manager_id, reviewed_by
  *
- * Everything runs in one transaction. Reads DB_* settings from .env.
+ * Everything runs in one transaction. Reads DB_* settings from .env. Outside a
+ * local development database it asks for confirmation first, even with --yes.
  */
 const path = require('path');
 const { Client } = require('pg');
+
+const { confirmEnvironment } = require('./confirm-environment');
 
 // Load the repo's .env no matter which directory the script is run from.
 require('dotenv').config({
@@ -244,6 +247,11 @@ async function main() {
     database: process.env.DB_DATABASE,
   };
   const client = new Client(config);
+  if (!(await confirmEnvironment(client))) {
+    process.exitCode = 1;
+    return;
+  }
+
   try {
     await client.connect();
   } catch (err) {

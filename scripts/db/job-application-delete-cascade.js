@@ -14,7 +14,8 @@
  * Contacts and jobs are kept, and so are uploaded files in storage. See
  * contact-delete-cascade.js for how each foreign key is handled.
  *
- * Everything runs in one transaction. Reads DB_* settings from .env.
+ * Everything runs in one transaction. Reads DB_* settings from .env. Outside a
+ * local development database it asks for confirmation first, even with --yes.
  */
 const path = require('path');
 const { Client } = require('pg');
@@ -27,6 +28,7 @@ const {
   applyDeletes,
   printPlan,
 } = require('./contact-delete-cascade');
+const { confirmEnvironment } = require('./confirm-environment');
 
 // Load the repo's .env no matter which directory the script is run from.
 require('dotenv').config({
@@ -95,6 +97,11 @@ async function main() {
   };
   const target = `${config.host || 'localhost'}:${config.port}/${config.database || ''}`;
   const client = new Client(config);
+  if (!(await confirmEnvironment(client))) {
+    process.exitCode = 1;
+    return;
+  }
+
   try {
     await client.connect();
   } catch (err) {
