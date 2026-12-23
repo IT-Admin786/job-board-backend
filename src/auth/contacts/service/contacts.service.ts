@@ -161,6 +161,16 @@ export class ContactsService {
     return this.findOneById(contact.contactId);
   }
 
+  async findEmployerProfile(contactId: string) {
+    const contact = await this.contactRepository.findEmployerProfile(contactId);
+
+    if (contact === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return contact;
+  }
+
   async findOneById(id: string, withDeleted?: boolean): Promise<ContactEntity> {
     const contact = await this.contactRepository.findOneById(id, withDeleted);
 

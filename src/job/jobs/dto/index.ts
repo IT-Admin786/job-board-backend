@@ -6,3 +6,4 @@ export * from './find-job.dto';
 export * from './response-job.dto';
 export * from './response-employer-dashboard-summary.dto';
 export * from './response-job-performance.dto';
+export * from './response-employer-recruiting-overview.dto';

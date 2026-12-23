@@ -13,8 +13,10 @@ import { JobEntity } from '@/job/jobs/entity';
 import {
   CreateJobData,
   EMPLOYER_JOB_SCOPE,
+  EmployerActiveJob,
   EmployerDashboardSummary,
   EmployerJobOwner,
+  EmployerRecruitingStats,
   FindApplicationsForJobDto,
   JobPerformance,
   JobPerformanceSortByEnum,
@@ -25,6 +27,7 @@ import {
   JobShowPayByEnum,
   JobStatusEnum,
 } from '@/job/types';
+import { AddressEntity } from '@/school/addresses/entity';
 import { DEFAULT_PAGE_LIMIT, MAX_PAGE_LIMIT } from '@/shared/constants';
 import { BooleanStatusEnum } from '@/shared/types';
 import {
@@ -36,6 +39,10 @@ import {
 const JOB_UNVERIFIED_SCHOOL_FILTER = new Brackets((qb) =>
   qb.andWhere('job.schoolId IS NULL OR school.verifiedAt IS NOT NULL'),
 );
+
+// Open and not past its expiry date. Takes :openStatus as a parameter.
+const ACTIVE_JOB_CONDITION =
+  '(job.status = :openStatus AND (job.expiresAt IS NULL OR job.expiresAt >= CURRENT_DATE))';
 
 @Injectable()
 export class JobRepository {
@@ -201,25 +208,7 @@ export class JobRepository {
       );
     }
 
-    if (dto.sortBy != null) {
-      switch (dto.sortBy) {
-        case JobSortByEnum.MOST_RECENT:
-          queryBuilder.orderBy('job.createdAt', 'DESC');
-          break;
-        case JobSortByEnum.HIGH_TO_LOW_SALARY:
-          queryBuilder
-            .andWhere(
-              new Brackets((b) =>
-                b
-                  .where('job.doNotDisclosePay = FALSE')
-                  .orWhere('job.doNotDisclosePay IS NULL'),
-              ),
-            )
-            .andWhere('job.maxPay IS NOT NULL')
-            .orderBy('job.maxPay', 'DESC');
-          break;
-      }
-    }
+    this.applyPublicJobSort(queryBuilder, dto.sortBy);
 
     // Group the user's preferred pay type first, as a secondary sort
     if (hasSalaryFilter) {
@@ -230,6 +219,33 @@ export class JobRepository {
     }
 
     return await queryBuilder.getManyAndCount();
+  }
+
+  private applyPublicJobSort(
+    queryBuilder: SelectQueryBuilder<JobEntity>,
+    sortBy?: JobSortByEnum,
+  ) {
+    switch (sortBy) {
+      case JobSortByEnum.MOST_RECENT:
+        queryBuilder.orderBy('job.createdAt', 'DESC');
+        break;
+      case JobSortByEnum.HIGH_TO_LOW_SALARY:
+        queryBuilder
+          .andWhere(
+            new Brackets((b) =>
+              b
+                .where('job.doNotDisclosePay = FALSE')
+                .orWhere('job.doNotDisclosePay IS NULL'),
+            ),
+          )
+          .andWhere('job.maxPay IS NOT NULL')
+          .orderBy('job.maxPay', 'DESC');
+        break;
+      // No order of its own.
+      case JobSortByEnum.MOST_RELEVANT:
+      case undefined:
+        break;
+    }
   }
 
   async findById(jobId: string, withDeleted: boolean = false) {
@@ -332,11 +348,14 @@ export class JobRepository {
   }
 
   async findSimilar(job: JobEntity, limit: number = 3) {
-    if (job.address?.location == null) {
+    // Typed as always set, but address_id is nullable, so it can be null.
+    const address = job.address as AddressEntity | null;
+
+    if (address?.location == null) {
       return [];
     }
 
-    const [longitude, latitude] = job.address.location.coordinates;
+    const [longitude, latitude] = address.location.coordinates;
 
     const queryBuilder = this.repository
       .createQueryBuilder('job')
@@ -483,13 +502,7 @@ export class JobRepository {
   ): Promise<EmployerDashboardSummary> {
     const jobCounts = await this.repository
       .createQueryBuilder('job')
-      .select(
-        `COUNT(*) FILTER (
-          WHERE job.status = :openStatus
-          AND (job.expiresAt IS NULL OR job.expiresAt >= CURRENT_DATE)
-        )`,
-        'activeJobs',
-      )
+      .select(`COUNT(*) FILTER (WHERE ${ACTIVE_JOB_CONDITION})`, 'activeJobs')
       .addSelect(
         `COUNT(*) FILTER (
           WHERE job.status = :openStatus
@@ -516,6 +529,76 @@ export class JobRepository {
       totalApplicants,
       expiringSoon: Number(jobCounts?.expiringSoon ?? 0),
     };
+  }
+
+  // Draft applications are not applicants. Each hired applicant fills one
+  // position.
+  async getEmployerRecruitingStats(
+    owner: EmployerJobOwner,
+  ): Promise<EmployerRecruitingStats> {
+    const activeJobs = await this.repository
+      .createQueryBuilder('job')
+      .where(EMPLOYER_JOB_SCOPE, owner)
+      .andWhere(ACTIVE_JOB_CONDITION, { openStatus: JobStatusEnum.OPEN })
+      .getCount();
+
+    const applicationCounts = await this.repository.manager
+      .createQueryBuilder(JobApplicationEntity, 'jobApplication')
+      .innerJoin('jobApplication.job', 'job')
+      .select(
+        'COUNT(*) FILTER (WHERE jobApplication.status != :draftStatus)',
+        'totalApplicants',
+      )
+      .addSelect(
+        'COUNT(*) FILTER (WHERE jobApplication.status = :hiredStatus)',
+        'positionsFilled',
+      )
+      .where(EMPLOYER_JOB_SCOPE, owner)
+      .setParameters({
+        draftStatus: JobApplicationStatusEnum.DRAFT,
+        hiredStatus: JobApplicationStatusEnum.HIRED,
+      })
+      .getRawOne<{ totalApplicants: string; positionsFilled: string }>();
+
+    return {
+      activeJobs,
+      totalApplicants: Number(applicationCounts?.totalApplicants ?? 0),
+      positionsFilled: Number(applicationCounts?.positionsFilled ?? 0),
+    };
+  }
+
+  // Latest posted first. Rows are returned as Postgres gives them, so
+  // totalApplicants is a string. postedOn is cast to text because pg turns a
+  // raw date into a local-midnight Date, which can shift a day in JSON.
+  async findEmployerRecentActiveJobs(owner: EmployerJobOwner, limit: number) {
+    return this.repository
+      .createQueryBuilder('job')
+      .leftJoin('job.address', 'address')
+      .leftJoin(
+        'job.applications',
+        'jobApplication',
+        'jobApplication.status != :draftStatus',
+        { draftStatus: JobApplicationStatusEnum.DRAFT },
+      )
+      .select('job.jobId', 'jobId')
+      .addSelect('job.title', 'title')
+      .addSelect('job.slug', 'slug')
+      .addSelect('job.contractType', 'contractType')
+      .addSelect('job.locationType', 'locationType')
+      .addSelect('CAST(job.postedOn AS text)', 'postedOn')
+      .addSelect('address.city', 'city')
+      .addSelect('address.state', 'state')
+      .addSelect('address.stateCode', 'stateCode')
+      .addSelect('COUNT(jobApplication.jobApplicationId)', 'totalApplicants')
+      .where(EMPLOYER_JOB_SCOPE, owner)
+      .andWhere(ACTIVE_JOB_CONDITION, { openStatus: JobStatusEnum.OPEN })
+      .groupBy('job.jobId')
+      .addGroupBy('address.addressId')
+      .orderBy('job.postedOn', 'DESC', 'NULLS LAST')
+      .addOrderBy('job.createdAt', 'DESC')
+      .addOrderBy('job.jobId')
+      .limit(limit)
+      .getRawMany<EmployerActiveJob>();
   }
 
   // Applicants come from a LEFT JOIN grouped by job, so each job comes back
@@ -576,6 +659,10 @@ export class JobRepository {
         break;
       case JobPerformanceSortByEnum.LAST_APPLIED:
         queryBuilder.orderBy('"lastAppliedAt"', 'DESC', 'NULLS LAST');
+        break;
+      // The order added below.
+      case JobPerformanceSortByEnum.MOST_RECENT:
+      case undefined:
         break;
     }
 

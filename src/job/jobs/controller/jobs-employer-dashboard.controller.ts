@@ -5,6 +5,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import {
   CreatePublicJobDto,
   EmployerDashboardSummaryResponseDto,
+  EmployerRecruitingOverviewResponseDto,
   FindJobPerformanceDto,
   JobEmployerDto,
   JobEmployerResponseDto,
@@ -54,6 +55,28 @@ export class JobsEmployerController {
       success: true,
       message: 'Dashboard summary fetched successfully',
       data: summary,
+    };
+  }
+
+  @Get('recruiting-overview')
+  @ApiOperation({
+    summary:
+      "Get the logged in employer's 5 most recent active jobs and recruiting stats",
+  })
+  @ApiSuccessResponse(
+    EmployerRecruitingOverviewResponseDto,
+    'Recruiting overview retrieved',
+  )
+  async getRecruitingOverview(
+    @CurrentContact() currentEmployer: ContactEntity,
+  ): Promise<ApiResponseDto<EmployerRecruitingOverviewResponseDto>> {
+    const overview =
+      await this.jobsService.getEmployerRecruitingOverview(currentEmployer);
+
+    return {
+      success: true,
+      message: 'Recruiting overview retrieved',
+      data: overview,
     };
   }
 
