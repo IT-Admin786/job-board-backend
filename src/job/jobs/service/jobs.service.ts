@@ -45,6 +45,8 @@ import {
 } from '@/shared/constants';
 import { handleForeignKeyNotFound, safeDateFormat } from '@/shared/utils';
 
+const RECENT_ACTIVE_JOBS_LIMIT = 5;
+
 @Injectable()
 export class JobsService {
   constructor(
@@ -73,6 +75,25 @@ export class JobsService {
       await this.getEmployerJobOwner(employer),
       expiringSoonDays,
     );
+  }
+
+  // Shown on the employer's profile page. An employer yet to set up a required
+  // school gets no jobs, where getEmployerJobOwner() of this service throws.
+  async getEmployerRecruitingOverview(employer: ContactEntity) {
+    const owner = getEmployerJobOwner(
+      employer,
+      await this.isSchoolRequiredToPostJob(),
+    );
+
+    const [recentActiveJobs, stats] = await Promise.all([
+      this.jobRepository.findEmployerRecentActiveJobs(
+        owner,
+        RECENT_ACTIVE_JOBS_LIMIT,
+      ),
+      this.jobRepository.getEmployerRecruitingStats(owner),
+    ]);
+
+    return { recentActiveJobs, stats };
   }
 
   // Scoped to the employer's jobs, same as the dashboard summary.
@@ -240,7 +261,10 @@ export class JobsService {
 
     const school = await this.findJobSchool(employer, schoolId);
 
-    if (address == null && school?.addressId == null) {
+    // A new address to create, or the id of the school's.
+    const location = address ?? school?.addressId;
+
+    if (location == null) {
       throw new BadRequestException('Add a location for the job');
     }
     if (school?.verifiedAt == null) {
@@ -266,9 +290,9 @@ export class JobsService {
     // Created only after the other checks pass, so a rejected job leaves no
     // orphan address behind.
     const addressId =
-      address != null
-        ? (await this.addressService.create(address)).addressId
-        : school!.addressId!;
+      typeof location === 'string'
+        ? location
+        : (await this.addressService.create(location)).addressId;
 
     const job = await this.jobRepository.create({ ...data, addressId });
 
@@ -311,6 +335,21 @@ export class JobsService {
 
     await this.commonJobValidations(data, job);
 
+    await this.applyAddressChange(employer, job, data, dto);
+
+    await this.jobRepository.update(job, data);
+
+    return await this.findEmployerJob(jobId);
+  }
+
+  // Moves the job to a new address or to a school's. Sets it on both the loaded
+  // job and the data to save; neither changes when the dto has no address.
+  private async applyAddressChange(
+    employer: ContactEntity,
+    job: JobEntity,
+    data: UpdateJobDto,
+    { address, useSchoolAddress, schoolId }: UpdatePublicJobDto,
+  ) {
     if (address != null) {
       // A new address, since the current one may be shared with the school.
       job.address = await this.addressService.create(address);
@@ -337,10 +376,6 @@ export class JobsService {
       job.address = school.address;
       data.addressId = school.address.addressId;
     }
-
-    await this.jobRepository.update(job, data);
-
-    return await this.findEmployerJob(jobId);
   }
 
   // Employer jobs take their category from the job profile.
@@ -377,7 +412,9 @@ export class JobsService {
       return this.schoolService.findById(employer.schoolId);
     }
 
-    if (schoolId == null) return null;
+    if (schoolId == null) {
+      return null;
+    }
 
     return handleForeignKeyNotFound(
       () => this.schoolService.findById(schoolId),
@@ -511,7 +548,9 @@ export class JobsService {
     await handleForeignKeyNotFound(async () => {
       if (dto.addressId != null) {
         const address = await this.addressService.findById(dto.addressId);
-        if (job != null) job.address = address;
+        if (job != null) {
+          job.address = address;
+        }
         return address;
       }
     }, 'Address not found');
@@ -521,7 +560,9 @@ export class JobsService {
         const jobCategory = await this.jobCategoryService.findById(
           dto.jobCategoryId,
         );
-        if (job != null) job.category = jobCategory;
+        if (job != null) {
+          job.category = jobCategory;
+        }
         return jobCategory;
       }
     }, 'Job Category not found');
@@ -529,7 +570,9 @@ export class JobsService {
     await handleForeignKeyNotFound(async () => {
       if (dto.managerId != null) {
         const manager = await this.contactService.findOneById(dto.managerId);
-        if (job != null) job.manager = manager;
+        if (job != null) {
+          job.manager = manager;
+        }
         return manager;
       }
     }, 'Manager not found');
@@ -540,7 +583,9 @@ export class JobsService {
           dto.staffManagerId,
         );
 
-        if (job != null) job.staffManager = staffManager;
+        if (job != null) {
+          job.staffManager = staffManager;
+        }
 
         return staffManager;
       }
@@ -551,7 +596,9 @@ export class JobsService {
         const jobProfile = await this.jobProfileService.findById(
           dto.jobProfileId,
         );
-        if (job != null) job.profile = jobProfile;
+        if (job != null) {
+          job.profile = jobProfile;
+        }
 
         return jobProfile;
       }
@@ -560,7 +607,9 @@ export class JobsService {
     await handleForeignKeyNotFound(async () => {
       if (dto.schoolId != null) {
         const school = await this.schoolService.findById(dto.schoolId);
-        if (job != null) job.school = school;
+        if (job != null) {
+          job.school = school;
+        }
         return school;
       }
     }, 'School not found');
@@ -602,6 +651,7 @@ export class JobsService {
         return true;
       case 'false':
         return false;
+      case undefined:
       default:
         return DEFAULT_IS_SCHOOL_REQUIRED_TO_POST_JOB;
     }

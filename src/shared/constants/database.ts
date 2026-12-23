@@ -16,4 +16,8 @@ export const UNIQUE_CONSTRAINT_MESSAGES: Record<string, string> = {
   // TypeORM in its migration.
   IDX_95996fe15cc35ebbe9edfe5aac:
     'Address with same label already exists for this contact',
+  // Reached only when another request adds the certificate between the
+  // service's check and the insert.
+  UQ_ACTIVE_CONTACT_CERTIFICATIONS_CONTACT_AREA_CERTIFICATE:
+    'This certificate is already added for this contact',
 };

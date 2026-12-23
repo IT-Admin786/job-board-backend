@@ -11,6 +11,7 @@ import { JwtService } from '@nestjs/jwt';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { isValid, parseISO } from 'date-fns';
+import { EntityManager } from 'typeorm';
 
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
 import { ContactEntity } from '@/auth/contacts/entity';
@@ -53,6 +54,7 @@ import {
   DraftUpdateResult,
   JobApplicationCompletenessInput,
   JobApplicationConflictInput,
+  JobApplicationQueueActionEnum,
   JobApplicationSubmission,
   JobApplicationTokenPayload,
   UpdateCandidateFieldsInput,
@@ -72,6 +74,7 @@ import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
 import { FileUploadService } from '@/shared/modules';
 import { FileUploadFolderEnum } from '@/shared/types';
 import { capitalize, hasValue } from '@/shared/utils';
+import { JobApplicationContactSyncService } from './job-application-contact-sync.service';
 import { JobApplicationNotificationsService } from './job-application-notifications.service';
 
 @Injectable()
@@ -89,6 +92,7 @@ export class JobApplicationsService {
     private readonly contactDocumentsService: ContactDocumentsService,
     private readonly contactsService: ContactsService,
     private readonly jwtService: JwtService,
+    private readonly contactSyncService: JobApplicationContactSyncService,
   ) {}
 
   /**
@@ -114,6 +118,9 @@ export class JobApplicationsService {
   ): Promise<JobApplicationPublicSaveResponse> {
     await this.checkNotVerifiedAccountEmail(dto.email);
     const application = await this.saveJobApplication(dto, resume, coverLetter);
+
+    await this.contactSyncService.createOrSyncContact(application);
+
     const token = await getApplicationToken(this.jwtService, application);
     return { application: toJobApplicationPublicResponse(application), token };
   }
@@ -152,7 +159,7 @@ export class JobApplicationsService {
       files.coverLetter,
     );
 
-    return this.submitIfReady(created);
+    return this.findWithAttachmentsOrFail(created.jobApplicationId);
   }
 
   // Only the logged-in candidate the application belongs to may update it.
@@ -170,18 +177,44 @@ export class JobApplicationsService {
     this.checkIsDraft(existing);
     this.assertOwner(existing, contact);
 
-    return this.applyUpdate(existing, applicationDto, () =>
-      this.resolveApplicationFiles(contact, {
-        resume,
-        coverLetter,
-        useProfileResume,
-        coverLetterDocumentId,
-      }),
+    const { jobApplication } = await this.applyUpdate(
+      existing,
+      applicationDto,
+      () =>
+        this.resolveApplicationFiles(contact, {
+          resume,
+          coverLetter,
+          useProfileResume,
+          coverLetterDocumentId,
+        }),
     );
+
+    // Saving submits the application once it's complete and the job has no
+    // screening questions; otherwise it stays a draft. Both are checked
+    // after the save: the saved row holds what the update actually wrote
+    // (a null sent for a field clears it), and a question an employer added
+    // during the upload still leaves a draft the applicant can answer.
+    const missingFields = await this.findMissingFields({
+      ...jobApplication,
+      hasResume: jobApplication.resumeId != null,
+    });
+
+    // submit() sends the submitted notification once the application is
+    // actually submitted.
+    if (
+      missingFields.length === 0 &&
+      !(await this.hasScreeningQuestions(existing.jobId))
+    ) {
+      await this.submit(jobApplicationId, contact.contactId);
+    }
+
+    return this.findWithAttachmentsOrFail(jobApplicationId);
   }
 
   // Guest edit of a draft, e.g. one created by POST /job-applications/resume.
-  // Takes only uploaded files; profile documents need login.
+  // Takes only uploaded files; profile documents need login. The application
+  // stays a draft: a guest can't submit it, the candidate does through
+  // submitCandidateApplication once logged in.
   async updatePublicJobApplication(
     jobApplicationId: string,
     dto: UpdatePublicJobApplicationDto,
@@ -195,15 +228,37 @@ export class JobApplicationsService {
     this.checkIsDraft(existing);
     await this.checkNotVerifiedAccountEmail(restOfDto.email ?? existing.email);
 
-    const application = await this.applyUpdate(existing, restOfDto, () =>
-      Promise.resolve({ resume, coverLetter }),
+    // Linked to an existing contact with its email in the update's
+    // transaction, see JobApplicationRepository.updatePublic.
+    const { linkedContactId } = await this.applyUpdate(
+      existing,
+      restOfDto,
+      () => Promise.resolve({ resume, coverLetter }),
+      true,
     );
+
+    // Loaded with its lists and address, which a new contact is created
+    // from.
+    const application = await this.findWithAttachmentsOrFail(jobApplicationId);
+
+    // An application already linked to a contact keeps it. Without a
+    // contact for its email, one is created from it.
+    if (linkedContactId !== null) {
+      await this.contactSyncService.queueCandidateSync(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
+        linkedContactId,
+        jobApplicationId,
+      );
+    } else if (application.contactId === null) {
+      await this.contactSyncService.createOrSyncContact(application);
+    }
 
     return toJobApplicationPublicResponse(application);
   }
 
   // Shared by the candidate and public updates, after the caller has checked
-  // the application is a draft it may change. Resolving files only looks up
+  // the application is a draft it may change. Only saves it: submitting is
+  // up to the caller. Resolving files only looks up
   // profile documents; uploads happen after every check, so nothing is
   // uploaded for a rejected update. If it's submitted by another request
   // meanwhile, the save rejects it and the uploads are discarded.
@@ -214,6 +269,7 @@ export class JobApplicationsService {
       resume?: ApplicationFile;
       coverLetter?: ApplicationFile;
     }>,
+    linkContact = false,
   ) {
     const { jobApplicationId } = existing;
 
@@ -245,6 +301,7 @@ export class JobApplicationsService {
         dto,
         attachments,
         this.checkIsDraft.bind(this),
+        linkContact,
       );
     } catch (error) {
       await this.discardAttachments(uploadedIds);
@@ -256,32 +313,10 @@ export class JobApplicationsService {
       throw new NotFoundException('Job-application not found');
     }
 
-    const { jobApplication, replacedAttachmentIds } = result;
+    const { jobApplication, replacedAttachmentIds, linkedContactId } = result;
     await this.discardAttachments(replacedAttachmentIds);
 
-    // Saving submits the application once it's complete and the job has no
-    // screening questions; otherwise it stays a draft. Both are checked
-    // after the save: the saved row holds what the update actually wrote
-    // (a null sent for a field clears it), and a question an employer added
-    // during the upload still leaves a draft the applicant can answer.
-    const missingFields = await this.findMissingFields({
-      firstName: jobApplication.firstName,
-      lastName: jobApplication.lastName,
-      email: jobApplication.email,
-      primaryMobile: jobApplication.primaryMobile,
-      hasResume: jobApplication.resumeId != null,
-    });
-
-    // submit() sends the submitted notification once the application is
-    // actually submitted.
-    if (
-      missingFields.length === 0 &&
-      !(await this.hasScreeningQuestions(existing.jobId))
-    ) {
-      await this.submit(jobApplicationId);
-    }
-
-    return this.findWithAttachmentsOrFail(jobApplicationId);
+    return { jobApplication, linkedContactId };
   }
 
   async countApplicants(jobId: string) {
@@ -644,13 +679,24 @@ export class JobApplicationsService {
     return jobApplication;
   }
 
+  // The application with its details, as the admin and status update
+  // responses return it.
   async findById(jobApplicationId: string) {
-    return this.findOneOrFail(jobApplicationId);
+    const jobApplication =
+      await this.jobApplicationRepository.findDetailsById(jobApplicationId);
+
+    if (jobApplication == null) {
+      throw new NotFoundException('Job-application not found');
+    }
+
+    return jobApplication;
   }
 
   // Used by ResumeService.applyCandidateFields: an earlier application for
   // the same job with the same parsed email or primary mobile is replaced
-  // by this one. The old resume files are only deleted from storage once
+  // by this one. The parsed employment histories and educations are saved
+  // with it, in the same transaction. The old resume files are only deleted
+  // from storage once
   // the database change has committed, and best effort — a storage failure
   // leaves an orphaned file rather than failing the upload.
   async replaceDuplicatesAndUpdateCandidateFields(
@@ -769,12 +815,20 @@ export class JobApplicationsService {
   }
 
   // Marks a draft as applied. Also called by
-  // JobApplicationQuestionAnswersService once the screening answers are saved.
+  // JobApplicationsCandidateService once the screening answers are saved.
   // An overlapping request (e.g. a double-clicked submit) may already have
   // submitted it, after both passed the draft check: only the request whose
   // update changed the row records the activity and sends the notification.
-  // Returns whether this call submitted it.
-  async submit(jobApplicationId: string): Promise<boolean> {
+  // Returns whether this call submitted it. ownerContactId, when given, must
+  // still own it at the moment of the update.
+  // inTransaction runs only when this call submits the draft, in the
+  // submit's transaction: e.g. saving the screening answers, so a rejected
+  // or failed submit leaves none behind.
+  async submit(
+    jobApplicationId: string,
+    ownerContactId?: string,
+    inTransaction?: (manager: EntityManager) => Promise<unknown>,
+  ): Promise<boolean> {
     const submission: JobApplicationSubmission = {
       status: JobApplicationStatusEnum.APPLIED,
       appliedAt: new Date(),
@@ -783,6 +837,8 @@ export class JobApplicationsService {
     const isSubmitted = await this.jobApplicationRepository.submit(
       jobApplicationId,
       submission,
+      ownerContactId,
+      inTransaction,
     );
 
     if (!isSubmitted) {
@@ -803,16 +859,36 @@ export class JobApplicationsService {
     return true;
   }
 
-  // A job with screening questions keeps the application a draft until the
-  // answers are saved; one without is submitted right away.
-  private async submitIfReady(jobApplication: JobApplicationEntity) {
-    if (!(await this.hasScreeningQuestions(jobApplication.jobId))) {
-      await this.submit(jobApplication.jobApplicationId);
+  // The logged-in candidate submits one of their drafts, e.g. one they
+  // started as a guest. A job with screening questions is submitted by
+  // saving the answers instead.
+  async submitCandidateApplication(
+    candidate: ContactEntity,
+    jobApplicationId: string,
+  ): Promise<CandidateApplicationDetails> {
+    const jobApplication = await this.findOneOrFail(jobApplicationId);
+
+    this.assertOwner(jobApplication, candidate);
+    this.checkIsDraft(jobApplication);
+    await this.findJobOpenToApply(jobApplication.jobId);
+    await this.checkIsComplete({
+      ...jobApplication,
+      hasResume: jobApplication.resumeId != null,
+    });
+
+    if (await this.hasScreeningQuestions(jobApplication.jobId)) {
+      throw new BadRequestException(
+        'Answer the screening questions to submit this application',
+      );
     }
 
-    // Reloaded so the resume and cover letter come back even when the update
-    // didn't replace them.
-    return this.findWithAttachmentsOrFail(jobApplication.jobApplicationId);
+    // Another request submitted it, or relinked it to another contact, after
+    // the checks above.
+    if (!(await this.submit(jobApplicationId, candidate.contactId))) {
+      throw new ConflictException('This application is already submitted');
+    }
+
+    return this.findCandidateApplicationDetails(candidate, jobApplicationId);
   }
 
   private async hasScreeningQuestions(jobId: string) {
@@ -938,10 +1014,7 @@ export class JobApplicationsService {
 
   // Applications not linked to the candidate (another candidate's, or a
   // guest's) can't be updated by them.
-  private assertOwner(
-    application: JobApplicationEntity,
-    contact: ContactEntity,
-  ) {
+  assertOwner(application: JobApplicationEntity, contact: ContactEntity) {
     if (application.contactId !== contact.contactId) {
       throw new ForbiddenException('You can only update your own applications');
     }

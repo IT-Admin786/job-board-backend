@@ -25,6 +25,7 @@ import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import {
   CandidateLocation,
+  ContactBlankFields,
   ContactCreate,
   ContactEmailsAndMobiles,
   ContactImportCreate,
@@ -50,7 +51,7 @@ import {
   ContactDocumentTypeEnum,
   FileUploadFolderEnum,
 } from '@/shared/types';
-import { candidateFolder } from '@/shared/utils';
+import { candidateFolder, hasValue } from '@/shared/utils';
 
 // Profile fields stored in NOT NULL columns, or turned into rows that need a
 // value. They may be omitted, but not sent as null.
@@ -158,6 +159,16 @@ export class ContactsService {
     });
 
     return this.findOneById(contact.contactId);
+  }
+
+  async findEmployerProfile(contactId: string) {
+    const contact = await this.contactRepository.findEmployerProfile(contactId);
+
+    if (contact === null) {
+      throw new NotFoundException('Contact not found');
+    }
+
+    return contact;
   }
 
   async findOneById(id: string, withDeleted?: boolean): Promise<ContactEntity> {
@@ -341,6 +352,107 @@ export class ContactsService {
 
     const contact = await this.findOneById(contactId);
     await this.contactRepository.update(contact, dto);
+  }
+
+  // Sets the contact's last name, gender and LinkedIn URL where they're
+  // still null, and adds the mobile when it has none. Decided under the
+  // contact's lock from the committed rows, so an edit made since the caller
+  // read the contact is never overwritten; nothing else is written. The
+  // LinkedIn URL and mobile are skipped when another contact has them. One
+  // taken by another contact between that check and the write still fails
+  // on the unique index.
+  async fillBlankFields(contactId: string, values: ContactBlankFields) {
+    const { lastName, gender, linkedinUrl, mobile } = values;
+
+    if (
+      !hasValue(lastName) &&
+      gender == null &&
+      !hasValue(linkedinUrl) &&
+      !hasValue(mobile)
+    ) {
+      return;
+    }
+
+    const contact = await this.findOneById(contactId);
+    let mobileToAdd: string | undefined;
+
+    await this.contactRepository.updateWithoutRefresh(
+      contact,
+      {},
+      {},
+      {
+        getFieldsDynamically: async (current, manager) => {
+          const fields: ContactUpdate = {};
+
+          if (current.lastName === null && hasValue(lastName)) {
+            fields.lastName = lastName;
+          }
+
+          if (current.gender === null && gender != null) {
+            fields.gender = gender;
+          }
+
+          const newLinkedinUrl =
+            current.linkedinUrl === null && hasValue(linkedinUrl)
+              ? linkedinUrl
+              : undefined;
+          const newMobile =
+            hasValue(mobile) &&
+            !(await this.mobileNumbersService.hasMobiles(
+              current.contactId,
+              manager,
+            ))
+              ? mobile
+              : undefined;
+
+          const conflictingContacts =
+            await this.contactRepository.findConflictingContacts(
+              {
+                mobiles: newMobile !== undefined ? [newMobile] : undefined,
+                linkedinUrl: newLinkedinUrl,
+              },
+              current.contactId,
+              manager,
+            );
+
+          if (
+            newLinkedinUrl !== undefined &&
+            !conflictingContacts.some(
+              (other) => other.linkedinUrl === newLinkedinUrl,
+            )
+          ) {
+            fields.linkedinUrl = newLinkedinUrl;
+          }
+
+          if (
+            newMobile !== undefined &&
+            !conflictingContacts.some((other) =>
+              (other.mobiles ?? []).some(
+                (otherMobile) => otherMobile.mobile === newMobile,
+              ),
+            )
+          ) {
+            mobileToAdd = newMobile;
+          }
+
+          return fields;
+        },
+        // Same transaction, after the contact's fields are written.
+        onUpdated: async (manager) => {
+          if (mobileToAdd !== undefined) {
+            await this.mobileNumbersService.createMany(
+              {
+                contactId: contact.contactId,
+                mobiles: [mobileToAdd],
+                verified: false,
+              },
+              manager,
+              { hasMobiles: false, checked: true },
+            );
+          }
+        },
+      },
+    );
   }
 
   async update(contactId: string, updateContactDto: UpdateContactDto) {
@@ -640,6 +752,13 @@ export class ContactsService {
         mobileOptions,
       );
     }
+  }
+
+  async findConflictingContacts(
+    fields: ContactUniqueFields,
+    ignoreId?: string,
+  ) {
+    return this.contactRepository.findConflictingContacts(fields, ignoreId);
   }
 
   private async checkForConflicts(

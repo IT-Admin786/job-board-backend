@@ -4,6 +4,7 @@ import {
   Brackets,
   EntityManager,
   In,
+  IsNull,
   Not,
   Repository,
   SelectQueryBuilder,
@@ -11,6 +12,7 @@ import {
 
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactEmploymentHistoryEntity } from '@/auth/contact-employment-histories/entity';
+import { ContactEntity } from '@/auth/contacts/entity';
 import { JobApplicationAddressEntity } from '@/job/job-application-addresses/entity';
 import { JobApplicationQuestionAnswerEntity } from '@/job/job-application-question-answers/entity';
 import {
@@ -94,10 +96,21 @@ export class JobApplicationRepository {
   }
 
   // For the public apply responses, which return the attachment URLs.
+  // 'query' loads each collection separately: joining educations,
+  // employment histories and certifications together would return the
+  // product of their sizes as rows.
   async findByIdWithAttachments(jobApplicationId: string) {
     return this.repository.findOne({
       where: { jobApplicationId },
-      relations: { resume: true, coverLetter: true },
+      relationLoadStrategy: 'query',
+      relations: {
+        resume: true,
+        coverLetter: true,
+        educations: true,
+        address: true,
+        employmentHistories: true,
+        certifications: true,
+      },
     });
   }
 
@@ -847,17 +860,40 @@ export class JobApplicationRepository {
     return this.repository.save(jobApplication);
   }
 
+  // Only an unlinked draft is linked: a submission, or a link to another
+  // contact, that committed since the application was read is kept.
+  // Returns whether it was linked.
+  async setContactId(
+    application: Pick<JobApplicationEntity, 'jobApplicationId'>,
+    contact: Pick<ContactEntity, 'contactId'>,
+  ): Promise<boolean> {
+    const result = await this.repository.update(
+      {
+        jobApplicationId: application.jobApplicationId,
+        status: JobApplicationStatusEnum.DRAFT,
+        contactId: IsNull(),
+      },
+      { contactId: contact.contactId },
+    );
+
+    return (result.affected ?? 0) > 0;
+  }
+
   // The row is locked from the draft check until the save commits, so a
   // concurrent submit() (an UPDATE) waits for it, and an update that starts
   // after a submission sees the submitted row and is rejected. Without the
   // lock, a copy read before a submission would save status = draft back.
   // for_no_key_update, the lock an UPDATE takes, still lets other requests
   // insert rows that reference the application.
+  // With linkContact, an unlinked application is linked to the contact with
+  // its email in the same transaction, so a concurrent submit waits for the
+  // link and checks its owner against it.
   async updatePublic(
     jobApplicationId: string,
     dto: UpdateJobApplicationDto,
     attachments: DraftUpdateAttachments,
     checkIsDraft: CheckIsDraftFunction,
+    linkContact = false,
   ): Promise<DraftUpdateResult | undefined> {
     const { address, ...restOfDto } = dto;
 
@@ -926,11 +962,53 @@ export class JobApplicationRepository {
         jobApplication.coverLetterId = attachments.coverLetterId;
       }
 
+      const savedJobApplication = await manager.save(jobApplication, {
+        reload: true,
+      });
+      const linkedContactId = linkContact
+        ? await this.linkContactByEmail(manager, savedJobApplication)
+        : null;
+
       return {
-        jobApplication: await manager.save(jobApplication, { reload: true }),
+        jobApplication: savedJobApplication,
         replacedAttachmentIds,
+        linkedContactId,
       };
     });
+  }
+
+  // Runs in updatePublic's transaction, on the locked draft, so it can't
+  // have been submitted or linked meanwhile. Returns the linked contact's id,
+  // or null when it was already linked or no contact has its email.
+  private async linkContactByEmail(
+    manager: EntityManager,
+    jobApplication: JobApplicationEntity,
+  ) {
+    if (jobApplication.contactId !== null || !hasValue(jobApplication.email)) {
+      return null;
+    }
+
+    const contact = await manager
+      .getRepository(ContactEntity)
+      .createQueryBuilder('contact')
+      .select('contact.contactId')
+      .innerJoin('contact.emails', 'email', 'email.email = :email', {
+        email: jobApplication.email,
+      })
+      .getOne();
+
+    if (contact === null) {
+      return null;
+    }
+
+    await manager.update(
+      JobApplicationEntity,
+      { jobApplicationId: jobApplication.jobApplicationId },
+      { contactId: contact.contactId },
+    );
+    jobApplication.contactId = contact.contactId;
+
+    return contact.contactId;
   }
 
   async findApplicantDetails(
@@ -961,13 +1039,29 @@ export class JobApplicationRepository {
     );
   }
 
+  // For the checks before a change (status, ownership, draft, job scope),
+  // which only read the application's own columns and its job.
   async findById(jobApplicationId: string, withDeleted: boolean = false) {
     return this.repository.findOne({
       where: { jobApplicationId },
+      relations: { job: true },
+      withDeleted,
+    });
+  }
+
+  // For responses that return the application with its details. 'query'
+  // loads each collection separately, as in findByIdWithAttachments.
+  async findDetailsById(jobApplicationId: string) {
+    return this.repository.findOne({
+      where: { jobApplicationId },
+      relationLoadStrategy: 'query',
       relations: {
         job: true,
+        educations: true,
+        employmentHistories: true,
+        certifications: true,
+        address: true,
       },
-      withDeleted,
     });
   }
 
@@ -992,18 +1086,38 @@ export class JobApplicationRepository {
   }
 
   // Only a draft is submitted, checked in the same statement as the update,
-  // so of two overlapping submissions only one changes the row. Returns
-  // whether this call submitted it.
+  // so of two overlapping submissions only one changes the row: the other
+  // waits for its row lock, then finds it no longer a draft. Returns whether
+  // this call submitted it.
+  // contactId, when given, is checked in the same update, so an application
+  // relinked to another contact since the owner check isn't submitted.
+  // inTransaction runs only once the update changed the row, in the same
+  // transaction: throwing rolls the submit back with it.
   async submit(
     jobApplicationId: string,
     submission: JobApplicationSubmission,
+    contactId?: string,
+    inTransaction?: (manager: EntityManager) => Promise<unknown>,
   ): Promise<boolean> {
-    const result = await this.repository.update(
-      { jobApplicationId, status: JobApplicationStatusEnum.DRAFT },
-      submission,
-    );
+    return this.repository.manager.transaction(async (manager) => {
+      const result = await manager.update(
+        JobApplicationEntity,
+        {
+          jobApplicationId,
+          status: JobApplicationStatusEnum.DRAFT,
+          ...(contactId !== undefined && { contactId }),
+        },
+        submission,
+      );
 
-    return (result.affected ?? 0) > 0;
+      if ((result.affected ?? 0) === 0) {
+        return false;
+      }
+
+      await inTransaction?.(manager);
+
+      return true;
+    });
   }
 
   async updateStatus(
@@ -1107,7 +1221,25 @@ export class JobApplicationRepository {
         );
       }
 
-      await manager.update(JobApplicationEntity, { jobApplicationId }, fields);
+      const { educations, employmentHistories, ...columns } = fields;
+
+      if (Object.keys(columns).length > 0) {
+        await manager.update(
+          JobApplicationEntity,
+          { jobApplicationId },
+          columns,
+        );
+      }
+
+      // Saved through the application's relations, which cascade the new
+      // rows. The draft has none yet, so nothing is replaced.
+      if (educations != null || employmentHistories != null) {
+        await manager.save(JobApplicationEntity, {
+          jobApplicationId,
+          educations: educations ?? undefined,
+          employmentHistories: employmentHistories ?? undefined,
+        });
+      }
 
       return removedAttachmentUrls;
     });

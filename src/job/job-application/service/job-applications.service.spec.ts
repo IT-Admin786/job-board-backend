@@ -9,9 +9,15 @@ import {
 import { JwtService } from '@nestjs/jwt';
 import { Test, TestingModule } from '@nestjs/testing';
 
+import { ContactAddressesService } from '@/auth/contact-addresses/service';
+import { ContactCertificationsService } from '@/auth/contact-certifications/service';
 import { ContactDocumentsService } from '@/auth/contact-documents/service';
+import { ContactEducationsService } from '@/auth/contact-educations/service';
+import { ContactEmploymentHistoriesService } from '@/auth/contact-employment-histories/service';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
+import { MobileNumbersService } from '@/auth/mobile-numbers/service';
+import { RolesService } from '@/auth/roles/service';
 import { CertificationAreaTypeEntity } from '@/common/certification-area-types/entity';
 import { JobCertificationEntity } from '@/job/entity/job-certifications.entity';
 import { JobApplicationActivityEntity } from '@/job/job-application-activities/entity';
@@ -25,7 +31,9 @@ import {
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import { JobApplicationRepository } from '@/job/job-application/repository';
 import {
+  JobApplicationContactSyncService,
   JobApplicationNotificationsService,
+  JobApplicationQueue,
   JobApplicationsService,
 } from '@/job/job-application/service';
 import {
@@ -34,6 +42,7 @@ import {
   AttachFilesFunction,
   CheckIsDraftFunction,
   DraftUpdateAttachments,
+  JobApplicationQueueActionEnum,
   JobApplicationSubmission,
 } from '@/job/job-application/types';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
@@ -88,6 +97,7 @@ const createJobApplication = (
 
 describe('JobApplicationsService', () => {
   let service: JobApplicationsService;
+  let contactSyncService: JobApplicationContactSyncService;
 
   const jobApplicationRepository = createMock<JobApplicationRepository>();
   const jobsService = createMock<JobsService>();
@@ -95,6 +105,7 @@ describe('JobApplicationsService', () => {
   const jobAttachmentsService = createMock<JobAttachmentsService>();
   const contactDocumentsService = createMock<ContactDocumentsService>();
   const contactsService = createMock<ContactsService>();
+  const mobileNumbersService = createMock<MobileNumbersService>();
   const jwtService = createMock<JwtService>();
   const jobScreeningQuestionsService =
     createMock<JobScreeningQuestionsService>();
@@ -102,6 +113,7 @@ describe('JobApplicationsService', () => {
     createMock<JobApplicationActivitiesService>();
   const jobApplicationNotificationsService =
     createMock<JobApplicationNotificationsService>();
+  const jobApplicationQueue = createMock<JobApplicationQueue>();
 
   const createDto: CreateJobApplicationDto = {
     jobId: JOB_ID,
@@ -192,7 +204,11 @@ describe('JobApplicationsService', () => {
         );
         mockSubmitOn(jobApplication);
 
-        return Promise.resolve({ jobApplication, replacedAttachmentIds });
+        return Promise.resolve({
+          jobApplication,
+          replacedAttachmentIds,
+          linkedContactId: null,
+        });
       },
     );
 
@@ -261,11 +277,33 @@ describe('JobApplicationsService', () => {
           useValue: jobApplicationNotificationsService,
         },
         { provide: ContactsService, useValue: contactsService },
+        {
+          provide: ContactEducationsService,
+          useValue: createMock<ContactEducationsService>(),
+        },
+        {
+          provide: ContactEmploymentHistoriesService,
+          useValue: createMock<ContactEmploymentHistoriesService>(),
+        },
+        {
+          provide: ContactCertificationsService,
+          useValue: createMock<ContactCertificationsService>(),
+        },
+        {
+          provide: ContactAddressesService,
+          useValue: createMock<ContactAddressesService>(),
+        },
+        { provide: RolesService, useValue: createMock<RolesService>() },
+        { provide: MobileNumbersService, useValue: mobileNumbersService },
         { provide: JwtService, useValue: jwtService },
+        { provide: JobApplicationQueue, useValue: jobApplicationQueue },
+        // Real, so the contact sync is exercised through the service.
+        JobApplicationContactSyncService,
       ],
     }).compile();
 
     service = module.get<JobApplicationsService>(JobApplicationsService);
+    contactSyncService = module.get(JobApplicationContactSyncService);
     jobsService.findById.mockResolvedValue(mockJob);
     jobApplicationRepository.findConflicting.mockResolvedValue(null);
     jobScreeningQuestionsService.findByJobId.mockResolvedValue([]);
@@ -277,10 +315,13 @@ describe('JobApplicationsService', () => {
     appliedAt: expect.any(Date) as Date,
   };
 
+  // Every candidate path submits only while the candidate still owns it.
   const expectSubmitted = () => {
     expect(jobApplicationRepository.submit).toHaveBeenCalledWith(
       JOB_APPLICATION_ID,
       expectedSubmission,
+      OWNER_ID,
+      undefined,
     );
     expect(jobApplicationActivitiesService.record).toHaveBeenCalledWith({
       jobApplicationId: JOB_APPLICATION_ID,
@@ -539,7 +580,7 @@ describe('JobApplicationsService', () => {
       expect(fileUploadService.upload).not.toHaveBeenCalled();
     });
 
-    it('saves the application and attaches the uploaded resume', async () => {
+    it('saves the application as a draft and attaches the uploaded resume', async () => {
       const jobApplication = createJobApplication();
       const resume = createFile('resume.pdf');
       mockCreatePublic(jobApplication);
@@ -553,8 +594,8 @@ describe('JobApplicationsService', () => {
         resume,
         undefined,
       );
-      expectSubmitted();
-      expect(result.status).toBe(JobApplicationStatusEnum.APPLIED);
+      expectNotSubmitted();
+      expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
       expect(fileUploadService.upload).toHaveBeenCalledTimes(1);
       expect(fileUploadService.upload).toHaveBeenCalledWith(
         resume,
@@ -1067,6 +1108,22 @@ describe('JobApplicationsService', () => {
         expectNotSubmitted();
       });
 
+      it("keeps a guest's complete update as a draft", async () => {
+        const jobApplication = createDraft({ contactId: null });
+        jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+        mockUpdatePublic(jobApplication);
+        jwtService.verifyAsync.mockResolvedValue({ id: JOB_APPLICATION_ID });
+
+        const result = await service.updatePublicJobApplication(
+          JOB_APPLICATION_ID,
+          { token: 'application-token', firstName: 'Irshad' },
+        );
+
+        expect(jobApplicationRepository.updatePublic).toHaveBeenCalled();
+        expectNotSubmitted();
+        expect(result.status).toBe(JobApplicationStatusEnum.DRAFT);
+      });
+
       it('keeps it a draft when a screening question is added while it saves', async () => {
         const jobApplication = createDraft({});
         jobApplicationRepository.findById.mockResolvedValue(jobApplication);
@@ -1196,6 +1253,7 @@ describe('JobApplicationsService', () => {
         updateDto,
         {},
         expect.any(Function),
+        false,
       );
       expectSubmitted();
       expect(fileUploadService.upload).not.toHaveBeenCalled();
@@ -1377,6 +1435,328 @@ describe('JobApplicationsService', () => {
         managerId: employer.contactId,
       }),
     );
+
+  describe('saveJobApplicationPublic contact sync', () => {
+    const CONTACT_ID = 'guest-contact-1';
+    const LINKEDIN_URL = 'https://linkedin.com/in/irshad';
+
+    // A complete guest application: no contact yet, a resume, and no lists
+    // or address to copy, so only the contact fields are written.
+    const createGuestApplication = () =>
+      createJobApplication({
+        contactId: null,
+        resumeId: 'resume-1',
+        gender: null,
+        linkedinUrl: LINKEDIN_URL,
+        educations: [],
+        employmentHistories: [],
+        certifications: [],
+        address: null,
+      });
+
+    const createGuestContact = (
+      overrides: Record<string, unknown> = {},
+    ): ContactEntity =>
+      ({
+        contactId: CONTACT_ID,
+        lastName: 'Kurawale',
+        gender: null,
+        linkedinUrl: null,
+        emails: [{ email: createDto.email, verifiedAt: null }],
+        mobiles: [],
+        ...overrides,
+      }) as unknown as ContactEntity;
+
+    const saveAsGuest = async () => {
+      mockCreatePublic(createGuestApplication());
+      mockSuccessfulUploads();
+
+      return service.saveJobApplicationPublic(
+        createDto,
+        createFile('resume.pdf'),
+      );
+    };
+
+    beforeEach(() => {
+      contactsService.findConflictingContacts.mockResolvedValue([]);
+    });
+
+    describe('when no contact has the email', () => {
+      beforeEach(() => {
+        contactsService.findByEmail.mockResolvedValue(null);
+        contactsService.createApplicantContact.mockResolvedValue(
+          createGuestContact(),
+        );
+      });
+
+      it('creates a contact and links the application to it', async () => {
+        await saveAsGuest();
+
+        expect(contactsService.createApplicantContact).toHaveBeenCalledWith({
+          firstName: createDto.firstName,
+          lastName: createDto.lastName,
+          email: createDto.email,
+          mobile: createDto.primaryMobile,
+          linkedinUrl: LINKEDIN_URL,
+        });
+        expect(jobApplicationRepository.setContactId).toHaveBeenCalledWith(
+          expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
+          expect.objectContaining({ contactId: CONTACT_ID }),
+        );
+      });
+
+      it('creates the contact without a mobile or LinkedIn URL another contact has', async () => {
+        contactsService.findConflictingContacts.mockResolvedValue([
+          createGuestContact({
+            contactId: 'other-1',
+            mobiles: [{ mobile: createDto.primaryMobile }],
+          }),
+          createGuestContact({
+            contactId: 'other-2',
+            linkedinUrl: LINKEDIN_URL,
+          }),
+        ]);
+
+        await saveAsGuest();
+
+        expect(contactsService.findConflictingContacts).toHaveBeenCalledWith({
+          mobiles: [createDto.primaryMobile],
+          linkedinUrl: LINKEDIN_URL,
+        });
+        expect(contactsService.createApplicantContact).toHaveBeenCalledWith({
+          firstName: createDto.firstName,
+          lastName: createDto.lastName,
+          email: createDto.email,
+        });
+        expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
+      });
+    });
+
+    describe('when a guest contact has the email', () => {
+      beforeEach(() => {
+        contactsService.findByEmail.mockResolvedValue(createGuestContact());
+      });
+
+      it('links the application and queues the contact sync', async () => {
+        await saveAsGuest();
+
+        expect(jobApplicationRepository.setContactId).toHaveBeenCalledWith(
+          expect.objectContaining({ jobApplicationId: JOB_APPLICATION_ID }),
+          expect.objectContaining({ contactId: CONTACT_ID }),
+        );
+        expect(jobApplicationQueue.add).toHaveBeenCalledWith(
+          JobApplicationQueueActionEnum.SYNC_CANDIDATE,
+          { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
+        );
+      });
+
+      it('leaves the sync itself to the queue', async () => {
+        await saveAsGuest();
+
+        expect(contactsService.createApplicantContact).not.toHaveBeenCalled();
+        expect(contactsService.fillBlankFields).not.toHaveBeenCalled();
+        expect(mobileNumbersService.create).not.toHaveBeenCalled();
+      });
+
+      it('still saves when queueing the sync fails', async () => {
+        jobApplicationQueue.add.mockRejectedValue(new Error('redis down'));
+
+        await expect(saveAsGuest()).resolves.toBeDefined();
+        expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
+      });
+    });
+
+    it('links and queues the sync for a contact with a verified email on another address', async () => {
+      contactsService.findByEmail.mockResolvedValue(
+        createGuestContact({
+          emails: [
+            { email: createDto.email, verifiedAt: null },
+            { email: 'owner@test.com', verifiedAt: new Date() },
+          ],
+        }),
+      );
+
+      await saveAsGuest();
+
+      expect(jobApplicationRepository.setContactId).toHaveBeenCalled();
+      expect(jobApplicationQueue.add).toHaveBeenCalledWith(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
+        { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
+      );
+    });
+
+    // The update links the existing contact in its own transaction.
+    it('syncs the contact the guest update linked', async () => {
+      const jobApplication = createGuestApplication();
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      jobApplicationRepository.updatePublic.mockResolvedValue({
+        jobApplication,
+        replacedAttachmentIds: [],
+        linkedContactId: CONTACT_ID,
+      });
+      jobApplicationRepository.findByIdWithAttachments.mockResolvedValue({
+        ...jobApplication,
+        contactId: CONTACT_ID,
+      });
+      jwtService.verifyAsync.mockResolvedValue({ id: JOB_APPLICATION_ID });
+
+      await service.updatePublicJobApplication(JOB_APPLICATION_ID, {
+        token: 'application-token',
+        linkedinUrl: LINKEDIN_URL,
+      });
+
+      expect(jobApplicationRepository.updatePublic).toHaveBeenCalledWith(
+        JOB_APPLICATION_ID,
+        expect.anything(),
+        {},
+        expect.any(Function),
+        true,
+      );
+      expect(contactsService.findByEmail).not.toHaveBeenCalled();
+      expect(jobApplicationRepository.setContactId).not.toHaveBeenCalled();
+      expect(jobApplicationQueue.add).toHaveBeenCalledWith(
+        JobApplicationQueueActionEnum.SYNC_CANDIDATE,
+        { contactId: CONTACT_ID, jobApplicationId: JOB_APPLICATION_ID },
+      );
+    });
+
+    // The queued job: fills in the guest contact's blanks.
+    describe('syncCandidateById', () => {
+      const syncFromQueue = () =>
+        contactSyncService.syncCandidateById({
+          contactId: CONTACT_ID,
+          jobApplicationId: JOB_APPLICATION_ID,
+        });
+
+      // createOrSyncContact links the application before queueing the job.
+      const mockStored = (contact: ContactEntity) => {
+        contactsService.findOneById.mockResolvedValue(contact);
+        jobApplicationRepository.findDetailsById.mockResolvedValue({
+          ...createGuestApplication(),
+          contactId: CONTACT_ID,
+        });
+      };
+
+      // ContactsService.fillBlankFields() decides under the contact's lock
+      // which are still blank and which another contact has.
+      it("passes the application's last name, gender, LinkedIn URL and mobile to fill in", async () => {
+        mockStored(createGuestContact());
+
+        await syncFromQueue();
+
+        expect(contactsService.fillBlankFields).toHaveBeenCalledWith(
+          CONTACT_ID,
+          {
+            lastName: createDto.lastName,
+            gender: null,
+            linkedinUrl: LINKEDIN_URL,
+            mobile: createDto.primaryMobile,
+          },
+        );
+        expect(mobileNumbersService.create).not.toHaveBeenCalled();
+      });
+
+      it('throws NotFoundException when the application is gone', async () => {
+        contactsService.findOneById.mockResolvedValue(createGuestContact());
+        jobApplicationRepository.findDetailsById.mockResolvedValue(null);
+
+        await expect(syncFromQueue()).rejects.toThrow(NotFoundException);
+        expect(contactsService.fillBlankFields).not.toHaveBeenCalled();
+      });
+
+      it('lets a failed write throw, so the queue retries it', async () => {
+        mockStored(createGuestContact());
+        contactsService.fillBlankFields.mockRejectedValue(
+          new Error('update failed'),
+        );
+
+        await expect(syncFromQueue()).rejects.toThrow('update failed');
+      });
+    });
+  });
+
+  describe('submitCandidateApplication', () => {
+    const other = { ...createMock<ContactEntity>(), contactId: 'other-1' };
+
+    const mockDraft = (overrides: Partial<JobApplicationEntity> = {}) => {
+      const jobApplication = createJobApplication({
+        resumeId: 'current-resume',
+        ...overrides,
+      });
+      jobApplicationRepository.findById.mockResolvedValue(jobApplication);
+      mockSubmitOn(jobApplication);
+      jobApplicationRepository.findCandidateApplicationDetails.mockResolvedValue(
+        jobApplication,
+      );
+      jobScreeningQuestionsService.findAnsweredForCandidate.mockResolvedValue(
+        [],
+      );
+      jobApplicationActivitiesService.findCandidateTimeline.mockResolvedValue(
+        [],
+      );
+
+      return jobApplication;
+    };
+
+    it("submits the candidate's complete draft", async () => {
+      mockDraft();
+
+      const result = await service.submitCandidateApplication(
+        OWNER,
+        JOB_APPLICATION_ID,
+      );
+
+      expectSubmitted();
+      expect(result.status).toBe(JobApplicationStatusEnum.APPLIED);
+    });
+
+    it("refuses another candidate's application", async () => {
+      mockDraft();
+
+      await expect(
+        service.submitCandidateApplication(other, JOB_APPLICATION_ID),
+      ).rejects.toThrow(ForbiddenException);
+      expectNotSubmitted();
+    });
+
+    it('refuses an application already submitted', async () => {
+      mockDraft({ status: JobApplicationStatusEnum.APPLIED });
+
+      await expect(
+        service.submitCandidateApplication(OWNER, JOB_APPLICATION_ID),
+      ).rejects.toThrow(ConflictException);
+      expectNotSubmitted();
+    });
+
+    it('refuses an incomplete draft', async () => {
+      mockDraft({ resumeId: null, email: null });
+
+      await expect(
+        service.submitCandidateApplication(OWNER, JOB_APPLICATION_ID),
+      ).rejects.toThrow(BadRequestException);
+      expectNotSubmitted();
+    });
+
+    it('refuses a draft whose job has screening questions', async () => {
+      mockDraft();
+      mockJobHasScreeningQuestions();
+
+      await expect(
+        service.submitCandidateApplication(OWNER, JOB_APPLICATION_ID),
+      ).rejects.toThrow(BadRequestException);
+      expectNotSubmitted();
+    });
+
+    it('throws ConflictException when an overlapping request submitted it first', async () => {
+      mockDraft();
+      jobApplicationRepository.submit.mockResolvedValue(false);
+
+      await expect(
+        service.submitCandidateApplication(OWNER, JOB_APPLICATION_ID),
+      ).rejects.toThrow(ConflictException);
+      expect(jobApplicationActivitiesService.record).not.toHaveBeenCalled();
+    });
+  });
 
   describe('findRecentApplicants', () => {
     beforeEach(useEmployerJobOwner);

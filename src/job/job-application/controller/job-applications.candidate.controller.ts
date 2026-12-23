@@ -7,9 +7,19 @@ import {
   Put,
   Query,
 } from '@nestjs/common';
-import { ApiForbiddenResponse, ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiForbiddenResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import { ContactEntity } from '@/auth/contacts/entity';
+import {
+  CreateManyJobApplicationQuestionAnswersDto,
+  PublicJobApplicationQuestionAnswerResponseDto,
+} from '@/job/job-application-question-answers/dto';
 import {
   CandidateApplicationDetailsResponseDto,
   CandidateApplicationResponseDto,
@@ -22,6 +32,7 @@ import {
 } from '@/job/job-application/dto';
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
+  JobApplicationsCandidateService,
   JobApplicationsService,
   ResumeService,
 } from '@/job/job-application/service';
@@ -54,6 +65,7 @@ export class JobApplicationsCandidateController {
   constructor(
     private readonly resumeService: ResumeService,
     private readonly jobApplicationService: JobApplicationsService,
+    private readonly jobApplicationsCandidateService: JobApplicationsCandidateService,
   ) {}
 
   @Get()
@@ -239,6 +251,93 @@ export class JobApplicationsCandidateController {
     };
   }
 
+  @Post(':jobApplicationId/submit')
+  @ApiOperation({
+    summary: 'Submit one of my draft applications',
+    description:
+      'Marks the draft as applied, e.g. one started as a guest. A job with screening questions is submitted by saving the answers instead.',
+  })
+  @ApiBadRequestResponse({
+    description:
+      'The application is missing required fields or a resume, its job has screening questions, or the job is not accepting applications',
+  })
+  @ApiForbiddenResponse({
+    description: 'The application does not belong to the logged-in candidate',
+  })
+  @ApiConflictResponse({ description: 'The application is already submitted' })
+  @ApiSuccessResponse(
+    CandidateApplicationDetailsResponseDto,
+    'Job application submitted',
+  )
+  async submitJobApplication(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @CurrentContact() candidate: ContactEntity,
+  ): Promise<ApiResponseDto<CandidateApplicationDetailsResponseDto>> {
+    const jobApplication =
+      await this.jobApplicationService.submitCandidateApplication(
+        candidate,
+        jobApplicationId,
+      );
+
+    return {
+      success: true,
+      message: 'Job application submitted',
+      data: jobApplication,
+    };
+  }
+
+  @Post(':jobApplicationId/screening-answers')
+  @ApiOperation({
+    summary:
+      'Answer the screening questions of one of my applications and submit it',
+    description:
+      'Send one answer per checked option. Send an empty list when every optional question is skipped.',
+  })
+  @ApiForbiddenResponse({
+    description: 'The application does not belong to the logged-in candidate',
+  })
+  @ApiPaginationResponse(
+    PublicJobApplicationQuestionAnswerResponseDto,
+    'Screening answers saved',
+  )
+  async submitScreeningAnswers(
+    @UuidParam('jobApplicationId') jobApplicationId: string,
+    @Body() dto: CreateManyJobApplicationQuestionAnswersDto,
+    @CurrentContact() candidate: ContactEntity,
+  ): Promise<
+    ApiPaginationResponseDto<PublicJobApplicationQuestionAnswerResponseDto>
+  > {
+    const answers =
+      await this.jobApplicationsCandidateService.submitScreeningAnswers(
+        candidate,
+        jobApplicationId,
+        dto,
+      );
+
+    // isIdeal is left out so the candidate can't work out the ideal answers.
+    const data = answers.map(
+      ({
+        jobApplicationQuestionAnswerId,
+        jobScreeningQuestionId,
+        answerLabel,
+        answerValue,
+      }) => ({
+        jobApplicationQuestionAnswerId,
+        jobApplicationId,
+        jobScreeningQuestionId,
+        answerLabel,
+        answerValue,
+      }),
+    );
+
+    return {
+      success: true,
+      message: 'Screening answers saved',
+      data,
+      total: data.length,
+    };
+  }
+
   @Post('resume')
   @ApiOperation({
     summary: 'Upload and parse a resume as the logged-in candidate',
@@ -259,14 +358,14 @@ export class JobApplicationsCandidateController {
       dto.useProfileResume,
     );
 
-    if (!resume) {
+    if (resume == null) {
       throw new BadRequestException('File is required');
     }
 
-    const result = await this.resumeService.uploadAndParse(
+    const result = await this.resumeService.uploadAndParseCandidate(
       dto.jobId,
       resume,
-      contact.contactId,
+      contact,
     );
 
     return {

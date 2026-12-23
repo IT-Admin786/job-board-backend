@@ -52,13 +52,37 @@ export class ContactRepository {
     return query === null ? false : query.getExists();
   }
 
+  // Same match as findConflict(), returning the contacts. Their mobiles are
+  // loaded when mobiles are checked, so the caller can tell which field
+  // conflicts. manager runs it inside the caller's transaction.
+  async findConflictingContacts(
+    fields: ContactUniqueFields,
+    ignoreId?: string,
+    manager?: EntityManager,
+  ): Promise<ContactEntity[]> {
+    const query = this.conflictQuery(fields, ignoreId, 'contact', manager);
+
+    if (query === null) {
+      return [];
+    }
+
+    // conflictQuery joins the mobiles as `contact_mobiles` when given.
+    if ((fields.mobiles?.length ?? 0) > 0) {
+      query.addSelect('contact_mobiles');
+    }
+
+    return query.getMany();
+  }
+
   // Contacts other than ignoreId with one of the emails, mobiles or the
   // LinkedIn URL; null when none is given. alias names the contact table, so
-  // the query can sit inside another one on contacts.
+  // the query can sit inside another one on contacts. manager runs it inside
+  // the caller's transaction.
   private conflictQuery(
     fields: ContactUniqueFields,
     ignoreId?: string,
     alias = 'contact',
+    manager?: EntityManager,
   ) {
     const hasEmails = (fields.emails?.length ?? 0) > 0;
     const hasMobiles = (fields.mobiles?.length ?? 0) > 0;
@@ -69,7 +93,9 @@ export class ContactRepository {
       return null;
     }
 
-    const queryBuilder = this.repository.createQueryBuilder(alias);
+    const queryBuilder = (manager ?? this.repository.manager)
+      .getRepository(ContactEntity)
+      .createQueryBuilder(alias);
 
     if (hasEmails) {
       queryBuilder.leftJoin(`${alias}.emails`, `${alias}_emails`);
@@ -269,6 +295,59 @@ export class ContactRepository {
       },
       withDeleted,
     });
+  }
+
+  // Only the columns the employer profile shows. Not findOne(): its LIMIT makes
+  // TypeORM build invalid SQL when relations are ordered and each one loads in
+  // its own query. contactId is unique, so there is at most one row.
+  async findEmployerProfile(contactId: string) {
+    const contacts = await this.repository.find({
+      where: { contactId },
+      relations: {
+        emails: true,
+        mobiles: true,
+        school: true,
+        employmentHistories: true,
+      },
+      select: {
+        contactId: true,
+        firstName: true,
+        lastName: true,
+        bio: true,
+        profileUrl: true,
+        linkedinUrl: true,
+        unverifiedSchoolName: true,
+        emails: { emailId: true, email: true, isPrimary: true },
+        mobiles: { mobileId: true, mobile: true, isPrimary: true },
+        school: {
+          schoolId: true,
+          name: true,
+          slug: true,
+          logoUrl: true,
+          website: true,
+          sector: true,
+          type: true,
+          studentCount: true,
+        },
+        employmentHistories: {
+          contactEmploymentHistoryId: true,
+          title: true,
+          schoolName: true,
+          employerName: true,
+          fromDate: true,
+          toDate: true,
+          currentlyWorking: true,
+        },
+      },
+      order: {
+        emails: { isPrimary: 'DESC' },
+        mobiles: { isPrimary: 'DESC' },
+        employmentHistories: { fromDate: 'DESC' },
+      },
+      relationLoadStrategy: 'query',
+    });
+
+    return contacts.at(0) ?? null;
   }
 
   // Everything shown on the candidate profile, soft-deleted rows left out.
@@ -526,7 +605,7 @@ export class ContactRepository {
       `INSERT INTO "auth"."contact_addresses" AS address
         ("contact_id", "label", "city", "state", "zip_code", "country", "country_code")
       VALUES ($1, $2, $3, $4, $5, $6, $7)
-      ON CONFLICT ("contact_id", "label") DO UPDATE SET
+      ON CONFLICT ("contact_id", "label") WHERE "deleted_at" IS NULL DO UPDATE SET
         "city" = EXCLUDED.city,
         "state" = EXCLUDED.state,
         "zip_code" = EXCLUDED.zip_code,
@@ -550,20 +629,24 @@ export class ContactRepository {
     );
   }
 
+  // Matches on a separate join, so the contact comes back with all of its
+  // emails, not only the one searched for.
   findByEmail(email: string) {
-    return this.repository.findOne({
-      where: {
-        emails: {
-          email: email,
+    return this.repository
+      .createQueryBuilder('contact')
+      .innerJoin(
+        'contact.emails',
+        'matched_email',
+        'matched_email.email = :email',
+        {
+          email,
         },
-      },
-      relations: {
-        emails: true,
-        mobiles: true,
-        role: true,
-        school: true,
-      },
-    });
+      )
+      .leftJoinAndSelect('contact.emails', 'emails')
+      .leftJoinAndSelect('contact.mobiles', 'mobiles')
+      .leftJoinAndSelect('contact.role', 'role')
+      .leftJoinAndSelect('contact.school', 'school')
+      .getOne();
   }
 
   // A contact who has verified this email, whatever their role, i.e. one who
@@ -663,13 +746,15 @@ export class ContactRepository {
         throw new NotFoundException('Contact not found');
       }
       await options.onLocked?.(current, manager);
+      const dynamicFields =
+        (await options.getFieldsDynamically?.(current, manager)) ?? {};
 
       // Only the changed fields are written, so values loaded earlier can't
       // overwrite a concurrent change (and a loaded role relation can't win
       // over a changed roleId). update() writes them without save()'s
       // re-read of the row.
       const fields = Object.fromEntries(
-        Object.entries(dto).filter(
+        Object.entries({ ...dto, ...dynamicFields }).filter(
           ([, value]) => (value as unknown) !== undefined,
         ),
       ) as QueryDeepPartialEntity<ContactEntity>;

@@ -67,9 +67,27 @@ export class ContactCertificationRepository {
     return this.repository.merge(certification, dto);
   }
 
-  // A single save() of the whole array runs in one transaction.
-  saveMany(certifications: ContactCertificationEntity[]) {
-    return this.repository.save(certifications);
+  // One transaction. The stored rows in releaseIds first leave the unique
+  // index, which covers active rows only, by being soft-deleted, so a batch
+  // can move a certificate to a new row or swap two: save() runs inserts
+  // before updates, and the index is checked on every statement. They are
+  // restored before the transaction ends. Changing their certificate id
+  // instead could collide with a certificate id a user typed.
+  saveMany(certifications: ContactCertificationEntity[], releaseIds: string[]) {
+    return this.repository.manager.transaction(async (manager) => {
+      const repository = manager.getRepository(ContactCertificationEntity);
+
+      if (releaseIds.length === 0) {
+        return repository.save(certifications);
+      }
+
+      await repository.softDelete({ contactCertificationId: In(releaseIds) });
+      // deletedAt isn't selected, so save() leaves it as it is.
+      const saved = await repository.save(certifications);
+      await repository.restore({ contactCertificationId: In(releaseIds) });
+
+      return saved;
+    });
   }
 
   deleteMany(contactCertificationIds: string[]) {
