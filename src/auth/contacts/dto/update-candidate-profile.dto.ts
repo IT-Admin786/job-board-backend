@@ -1,7 +1,7 @@
 import { PartialType, PickType } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, Matches, MaxLength } from 'class-validator';
 
-import { MobileField, StringField } from '@/shared/decorators';
+import { MobileField, StringField, UuidField } from '@/shared/decorators';
 import { PreferredContactMethod } from '@/shared/types';
 import { CreateContactDto } from './create-contact.dto';
 
@@ -21,6 +21,15 @@ export class UpdateCandidateProfileDto extends PartialType(
     'linkedinUrl',
   ] as const),
 ) {
+  // Never selects the contact to update: only compared with the signed-in
+  // one, whose session may have changed since the form was loaded.
+  @UuidField({
+    description:
+      'contactId of the profile being edited, as returned by GET. The update is refused with a 409 when another account is signed in. Required for employers.',
+    optional: true,
+  })
+  contactId?: string;
+
   @MobileField({
     description:
       'Mobile number of the candidate. Replaces all of their mobile numbers, alternate ones included.',

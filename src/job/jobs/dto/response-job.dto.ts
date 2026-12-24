@@ -1,4 +1,4 @@
-import { ApiProperty, OmitType } from '@nestjs/swagger';
+import { ApiProperty, OmitType, PickType } from '@nestjs/swagger';
 import { IsArray, IsEnum } from 'class-validator';
 
 import { ContactResponseDto } from '@/auth/contacts/dto';
@@ -203,7 +203,20 @@ export class JobEmployerResponseDto {
   recentApplications: JobApplicationResponseDto[];
 }
 
+// The contact fields shown publicly on a job. profileUrl is the contact's
+// current profile image: an employer changing it in their profile changes it
+// on their published jobs too.
+export class JobPublicManagerResponseDto extends PickType(ContactResponseDto, [
+  'contactId',
+  'firstName',
+  'lastName',
+  'profileUrl',
+] as const) {}
+
 export class JobPublicDetailResponseDto extends JobResponseDto {
+  @ApiProperty({ type: JobPublicManagerResponseDto, nullable: true })
+  manager: JobPublicManagerResponseDto | null;
+
   @ApiProperty({ type: [JobResponseDto] })
   similarJobs: JobResponseDto[];
 

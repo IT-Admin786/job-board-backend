@@ -860,6 +860,10 @@ export class ContactsService {
 
   // For candidates and employers. Only the fields sent are changed. mobile
   // replaces the contact's mobiles.
+  // The session can switch to another account after the form was loaded (the
+  // JWT guard falls back from the candidate cookie to the employer one), so
+  // dto.contactId must match the signed-in contact. Employers must send it:
+  // a candidate form that doesn't can then never be saved to an employer.
   // A new profile image is stored in the contact's folder and its url saved
   // as profileUrl; the previous image is recorded for cleanup with it (see
   // ProfileImageCleanupsService).
@@ -868,23 +872,19 @@ export class ContactsService {
     dto: UpdateCandidateProfileDto,
     profileImage?: Express.Multer.File,
   ) {
-    const nullFields = NON_NULLABLE_PROFILE_FIELDS.filter(
-      (field) => (dto[field] as unknown) === null,
-    );
+    this.checkProfileUpdate(contactId, dto);
 
-    if (nullFields.length > 0) {
-      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
-    }
+    const {
+      contactId: editedContactId,
+      mobile,
+      city,
+      state,
+      zipCode,
+      ...profile
+    } = dto;
 
-    const { mobile, city, state, zipCode, ...profile } = dto;
-    const locationFields = [city, state, zipCode];
-    const hasLocation = locationFields.some((field) => field !== undefined);
-
-    if (hasLocation && locationFields.includes(undefined)) {
-      throw new BadRequestException(
-        'city, state and zipCode must be sent together',
-      );
-    }
+    // All three are sent, or none (see checkProfileUpdate()).
+    const hasLocation = city !== undefined;
 
     const emailsAndMobiles = {
       mobiles: mobile !== undefined ? [mobile] : undefined,
@@ -894,6 +894,10 @@ export class ContactsService {
       ...emailsAndMobiles,
       linkedinUrl: profile.linkedinUrl,
     });
+
+    if (editedContactId === undefined && this.isEmployer(contact)) {
+      throw new BadRequestException('contactId is required for employers');
+    }
 
     // Read inside the update's transaction, so of two concurrent image
     // replacements only the one that ran first removes the old image.
@@ -1013,6 +1017,37 @@ export class ContactsService {
     // Not checked again: the role was checked under lock in the committed
     // update, and a change made since mustn't turn it into a 403.
     return this.loadCandidateProfile(contactId);
+  }
+
+  // Checks that need only the request, made before anything is read or written.
+  private checkProfileUpdate(
+    contactId: string,
+    dto: UpdateCandidateProfileDto,
+  ) {
+    const nullFields = NON_NULLABLE_PROFILE_FIELDS.filter(
+      (field) => (dto[field] as unknown) === null,
+    );
+
+    if (nullFields.length > 0) {
+      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
+    }
+
+    if (dto.contactId !== undefined && dto.contactId !== contactId) {
+      throw new ConflictException(
+        'You are signed in to a different account than the profile being edited. Reload and try again.',
+      );
+    }
+
+    const locationFields = [dto.city, dto.state, dto.zipCode];
+
+    if (
+      locationFields.includes(undefined) &&
+      locationFields.some((field) => field !== undefined)
+    ) {
+      throw new BadRequestException(
+        'city, state and zipCode must be sent together',
+      );
+    }
   }
 
   // Only the id and role are used; the update locks and re-reads the

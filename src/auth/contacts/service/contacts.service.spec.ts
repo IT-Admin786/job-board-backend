@@ -983,7 +983,7 @@ describe('ContactsService', () => {
       await expect(
         service.updateCandidateProfile(
           'contact-1',
-          { firstName: 'Jo', ...location },
+          { contactId: 'contact-1', firstName: 'Jo', ...location },
           image,
         ),
       ).resolves.toMatchObject({ contactId: 'contact-1' });
@@ -999,6 +999,35 @@ describe('ContactsService', () => {
         'contact-1',
         location,
       );
+    });
+
+    // The candidate's session ended and an employer's took over.
+    it('refuses to save a form loaded for another account', async () => {
+      await expect(
+        service.updateCandidateProfile(
+          'contact-1',
+          { contactId: 'contact-2', firstName: 'Jo' },
+          image,
+        ),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(repository.findOneLean).not.toHaveBeenCalled();
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
+    });
+
+    it('refuses an employer update without contactId', async () => {
+      repository.findOneLean.mockResolvedValue({
+        contact: { ...contact, role: { name: 'Employer' } } as ContactEntity,
+        hasConflict: false,
+      });
+
+      await expect(
+        service.updateCandidateProfile('contact-1', { firstName: 'Jo' }, image),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
     });
 
     it.each([
