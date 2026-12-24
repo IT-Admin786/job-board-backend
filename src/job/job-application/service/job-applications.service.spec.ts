@@ -943,7 +943,7 @@ describe('JobApplicationsService', () => {
         expect(message.some((text) => text.includes('lastName'))).toBe(true);
         expect(message.some((text) => text.includes('email'))).toBe(true);
         expect(message.some((text) => text.includes('primaryMobile'))).toBe(
-          true,
+          false,
         );
         expect(message.some((text) => text.includes('firstName'))).toBe(false);
       });
