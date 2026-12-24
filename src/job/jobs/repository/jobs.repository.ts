@@ -1,6 +1,6 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Brackets, Repository, SelectQueryBuilder } from 'typeorm';
+import { Brackets, Not, Repository, SelectQueryBuilder } from 'typeorm';
 
 import { JobApplicationEntity } from '@/job/job-application/entity';
 import {
@@ -345,6 +345,17 @@ export class JobRepository {
       ...job,
       applicantsCount: Number(applicantsCountRaw?.applicantsCount ?? 0),
     };
+  }
+
+  // Drafts aren't applications yet.
+  async hasApplied(jobId: string, contactId: string) {
+    return this.repository.manager.getRepository(JobApplicationEntity).exists({
+      where: {
+        jobId,
+        contactId,
+        status: Not(JobApplicationStatusEnum.DRAFT),
+      },
+    });
   }
 
   async findSimilar(job: JobEntity, limit: number = 3) {
