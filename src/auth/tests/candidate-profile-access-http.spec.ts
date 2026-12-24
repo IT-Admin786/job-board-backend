@@ -28,8 +28,8 @@ const CONTACTS: Record<string, Partial<ContactEntity>> = {
 const jwt = new JwtService({ secret: env.JWT_ACCESS_SECRET });
 const token = (sub: string, type: AuthSubjectEnum) => jwt.sign({ sub, type });
 
-// GET /candidate/profile over HTTP with the real contact JWT strategy: who
-// may read it, and that the profile read is always the caller's own.
+// GET and PUT /candidate/profile over HTTP with the real contact JWT strategy:
+// who may use it, and that the profile is always the caller's own.
 describe('Candidate profile access (HTTP)', () => {
   let app: INestApplication<App>;
   let contactsService: DeepMocked<ContactsService>;
@@ -101,6 +101,33 @@ describe('Candidate profile access (HTTP)', () => {
         .set('Cookie', `${cookie}=${token(id, type)}`)
         .expect(200);
       expect(contactsService.findCandidateProfile).toHaveBeenCalledWith(id);
+    });
+  });
+
+  describe('update', () => {
+    it.each([
+      ['a candidate', CANDIDATE_ID, AuthSubjectEnum.CONTACT],
+      ['an employer', EMPLOYER_ID, AuthSubjectEnum.EMPLOYER],
+    ])('updates the caller’s own profile for %s', async (_, id, type) => {
+      contactsService.updateCandidateProfile.mockResolvedValue({
+        contactId: id,
+      } as never);
+
+      const response = await request(app.getHttpServer())
+        .put('/candidate/profile')
+        .set('Authorization', `Bearer ${token(id, type)}`)
+        .field('firstName', 'Jo')
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        success: true,
+        data: { contactId: id },
+      });
+      expect(contactsService.updateCandidateProfile).toHaveBeenCalledWith(
+        id,
+        expect.objectContaining({ firstName: 'Jo' }),
+        undefined,
+      );
     });
   });
 

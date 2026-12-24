@@ -331,11 +331,13 @@ export class ContactsService {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
   }
 
-  // The candidate profile is only a candidate's, like the employer account
-  // is only an employer's (see isEmployer()).
-  private checkCandidate(contact: { role?: RoleEntity | null }) {
-    if (contact.role?.name.toLowerCase() !== APPLICANT_ROLE_NAME) {
-      throw new ForbiddenException('Contact is not a candidate');
+  // Candidates and employers update their profile through the same endpoint;
+  // any other role, or none, is refused.
+  private checkCandidateOrEmployer(contact: { role?: RoleEntity | null }) {
+    const roleName = contact.role?.name.toLowerCase();
+
+    if (roleName !== APPLICANT_ROLE_NAME && roleName !== EMPLOYER_ROLE) {
+      throw new ForbiddenException('Contact is not a candidate or an employer');
     }
   }
 
@@ -781,8 +783,8 @@ export class ContactsService {
     );
   }
 
-  // Any signed-in contact, candidate or employer, can view its own profile.
-  // Updating it stays candidate-only (see findCandidateToUpdate()).
+  // Any signed-in contact, candidate or employer, can view its own profile,
+  // and update it (see updateCandidateProfile()).
   async findCandidateProfile(contactId: string) {
     return this.loadCandidateProfile(contactId);
   }
@@ -856,8 +858,9 @@ export class ContactsService {
     };
   }
 
-  // Only the fields sent are changed. mobile replaces the candidate's mobiles.
-  // A new profile image is stored in the candidate's folder and its url saved
+  // For candidates and employers. Only the fields sent are changed. mobile
+  // replaces the contact's mobiles.
+  // A new profile image is stored in the contact's folder and its url saved
   // as profileUrl; the previous image is recorded for cleanup with it (see
   // ProfileImageCleanupsService).
   async updateCandidateProfile(
@@ -887,7 +890,7 @@ export class ContactsService {
       mobiles: mobile !== undefined ? [mobile] : undefined,
     };
 
-    const contact = await this.findCandidateToUpdate(contactId, {
+    const contact = await this.findProfileToUpdate(contactId, {
       ...emailsAndMobiles,
       linkedinUrl: profile.linkedinUrl,
     });
@@ -925,7 +928,7 @@ export class ContactsService {
               current.roleId,
               manager,
             );
-            this.checkCandidate({ role });
+            this.checkCandidateOrEmployer({ role });
             transaction.previousUrl = current.profileUrl;
           },
           onCreateEmailsAndMobiles: (
@@ -1015,7 +1018,7 @@ export class ContactsService {
   // Only the id and role are used; the update locks and re-reads the
   // contact. The conflict check comes in the same query: 404, then 403, then
   // 409.
-  private async findCandidateToUpdate(
+  private async findProfileToUpdate(
     contactId: string,
     uniqueFields: ContactUniqueFields,
   ) {
@@ -1028,7 +1031,7 @@ export class ContactsService {
       throw new NotFoundException('Contact not found');
     }
 
-    this.checkCandidate(found.contact);
+    this.checkCandidateOrEmployer(found.contact);
 
     if (found.hasConflict) {
       this.throwConflict();

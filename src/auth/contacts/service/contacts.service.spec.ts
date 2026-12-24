@@ -960,9 +960,53 @@ describe('ContactsService', () => {
       ).toBeUndefined();
     });
 
-    it("refuses to update an employer's profile before uploading", async () => {
+    it("updates an employer's profile, image and location", async () => {
+      const employer = {
+        ...contact,
+        roleId: 'employer-role',
+        role: { roleId: 'employer-role', name: 'Employer' },
+      } as ContactEntity;
+      const location = { city: 'Brooklyn', state: 'NY', zipCode: '11201' };
       repository.findOneLean.mockResolvedValue({
-        contact: { ...contact, role: { name: 'employer' } } as ContactEntity,
+        contact: employer,
+        hasConflict: false,
+      });
+      repository.findRoleForUpdate.mockResolvedValue(employer.role);
+      repository.updateWithoutRefresh.mockImplementation(
+        async (_contact, _dto, _emailsAndMobiles, options) => {
+          await options?.onLocked?.(employer, lockManager);
+          await options?.onUpdated?.(lockManager, false);
+        },
+      );
+      repository.findCandidateProfile.mockResolvedValue(employer as never);
+
+      await expect(
+        service.updateCandidateProfile(
+          'contact-1',
+          { firstName: 'Jo', ...location },
+          image,
+        ),
+      ).resolves.toMatchObject({ contactId: 'contact-1' });
+
+      expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
+        employer,
+        { firstName: 'Jo', profileUrl: 'https://files/new.png' },
+        { mobiles: undefined },
+        expect.any(Object),
+      );
+      expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
+        lockManager,
+        'contact-1',
+        location,
+      );
+    });
+
+    it.each([
+      ['another role', { name: 'staff' }],
+      ['no role', undefined],
+    ])('refuses a contact with %s before uploading', async (_, role) => {
+      repository.findOneLean.mockResolvedValue({
+        contact: { ...contact, role } as ContactEntity,
         hasConflict: true,
       });
 
@@ -1014,9 +1058,9 @@ describe('ContactsService', () => {
       });
 
       it('refuses a contact moved to another role before it was locked', async () => {
-        updateWith({ ...contact, roleId: 'employer-role' });
+        updateWith({ ...contact, roleId: 'staff-role' });
         repository.findRoleForUpdate.mockImplementation((roleId) =>
-          Promise.resolve({ roleId, name: 'Employer' } as RoleEntity),
+          Promise.resolve({ roleId, name: 'Staff' } as RoleEntity),
         );
 
         await expectRefused();
