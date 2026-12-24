@@ -8,8 +8,9 @@ import {
   BlogMediaSync,
 } from '@/blog/blog-media/types';
 import { MediaService } from '@/blog/media/service';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import { FileUploadFolderEnum, MediaTypeEnum } from '@/shared/types';
+import { hasValue } from '@/shared/utils';
 
 @Injectable()
 export class BlogMediaService {
@@ -43,23 +44,27 @@ export class BlogMediaService {
     }
 
     const requestedIds = [
-      ...(featuredMediaId ? [featuredMediaId] : []),
+      ...(hasValue(featuredMediaId) ? [featuredMediaId] : []),
       ...(contentMediaIds ?? []),
     ];
-    const media = requestedIds.length
-      ? await this.mediaService.findExistingByIds(requestedIds)
-      : [];
+    const media =
+      requestedIds.length > 0
+        ? await this.mediaService.findExistingByIds(requestedIds)
+        : [];
     const featuredMedia = media.find(
       ({ mediaId }) => mediaId === featuredMediaId,
     );
 
-    if (featuredMedia && featuredMedia.mediaType !== MediaTypeEnum.IMAGE) {
+    if (
+      featuredMedia !== undefined &&
+      featuredMedia.mediaType !== MediaTypeEnum.IMAGE
+    ) {
       throw new BadRequestException('Featured media must be an image');
     }
 
     const sync: BlogMediaSync = { contentMediaIds };
 
-    if (featuredImage) {
+    if (featuredImage !== undefined) {
       const { fileUrl } = await this.fileUploadService.upload(
         featuredImage,
         FileUploadFolderEnum.BLOG_FEATURED_IMAGES,
@@ -68,11 +73,11 @@ export class BlogMediaService {
       return { sync, featuredImageUrl: fileUrl };
     }
 
-    if (featuredMedia) {
+    if (featuredMedia !== undefined) {
       return { sync, featuredImageUrl: featuredMedia.fileUrl };
     }
 
-    if (removeFeaturedMedia) {
+    if (removeFeaturedMedia !== undefined && removeFeaturedMedia === true) {
       return { sync, featuredImageUrl: null };
     }
 
@@ -83,7 +88,7 @@ export class BlogMediaService {
   async sync(blogId: string, sync: BlogMediaSync, manager?: EntityManager) {
     const { contentMediaIds } = sync;
 
-    if (!contentMediaIds) {
+    if (contentMediaIds === undefined) {
       return;
     }
 
@@ -93,7 +98,7 @@ export class BlogMediaService {
       manager,
     );
 
-    if (contentMediaIds.length) {
+    if (contentMediaIds.length > 0) {
       await this.blogMediaRepository.upsertMany(
         contentMediaIds.map((mediaId) => ({ blogId, mediaId })),
         manager,

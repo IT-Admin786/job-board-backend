@@ -5,7 +5,7 @@ import { QueryFailedError } from 'typeorm';
 
 import { ContactDocumentEntity } from '@/auth/contact-documents/entity';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   ContactDocumentTypeEnum,
   FileUploadFolderEnum,

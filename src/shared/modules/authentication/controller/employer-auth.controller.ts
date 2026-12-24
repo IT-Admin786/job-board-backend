@@ -140,8 +140,7 @@ export class EmployerAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.employerRefresh(
-      refreshTokenDto.refreshToken ||
-        getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
+      this.getRefreshToken(refreshTokenDto, request),
     );
 
     setAccessCookie(response, AuthSubjectEnum.EMPLOYER, data.accessToken);
@@ -167,8 +166,7 @@ export class EmployerAuthController {
     // is never left holding tokens after a logout.
     try {
       await this.authService.employerLogout(
-        refreshTokenDto.refreshToken ||
-          getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
+        this.getRefreshToken(refreshTokenDto, request),
       );
     } finally {
       clearAuthCookies(response, AuthSubjectEnum.EMPLOYER);
@@ -237,6 +235,19 @@ export class EmployerAuthController {
 
   // Helpers
 
+  // The body token wins when it is non-empty; an empty one (StringField trims
+  // whitespace to '') falls back to the refresh cookie, like a missing one.
+  private getRefreshToken(
+    refreshTokenDto: RefreshTokenDto,
+    request: Request,
+  ): string | undefined {
+    const { refreshToken } = refreshTokenDto;
+
+    return refreshToken !== undefined && refreshToken !== ''
+      ? refreshToken
+      : getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE);
+  }
+
   // Same as ContactAuthController.handleOauthCallback(), signing in as an
   // employer.
   private async handleOauthCallback(
@@ -254,7 +265,9 @@ export class EmployerAuthController {
     setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
 
     // Tokens travel only in the httpOnly cookies, never in the URL.
-    if (redirectUrl) return response.redirect(redirectUrl);
+    if (redirectUrl !== undefined) {
+      return response.redirect(redirectUrl);
+    }
 
     return {
       success: true,

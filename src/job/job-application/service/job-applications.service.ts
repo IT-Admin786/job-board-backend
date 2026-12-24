@@ -71,7 +71,7 @@ import { FindSimilarJobsDto } from '@/job/jobs/dto';
 import { JobsService } from '@/job/jobs/service';
 import { isEmployerJobOwner } from '@/job/jobs/utils';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import { FileUploadFolderEnum } from '@/shared/types';
 import { capitalize, hasValue } from '@/shared/utils';
 import { JobApplicationContactSyncService } from './job-application-contact-sync.service';

@@ -7,7 +7,7 @@ import {
   AuthTokens,
 } from '@/shared/modules/authentication/type';
 
-const AUTH_COOKIE_NAMES = {
+export const AUTH_COOKIE_NAMES = {
   [AuthSubjectEnum.STAFF]: {
     access: COOKIES.STAFF_ACCESS_TOKEN_COOKIE,
     refresh: COOKIES.STAFF_REFRESH_TOKEN_COOKIE,
@@ -60,46 +60,47 @@ const AUTH_ROUTE_PREFIXES = {
   [AuthSubjectEnum.EMPLOYER]: AUTH_ROUTE_PREFIX.EMPLOYER,
 };
 
-// The refresh token is only ever needed by the subject's auth controller
-// (POST .../refresh and .../logout), so scope its cookie to that controller's
-// route prefix — it is never sent anywhere else.
-function refreshCookiePath(subject: AuthSubjectEnum) {
-  return `/api/${env.API_VERSION}/${AUTH_ROUTE_PREFIXES[subject]}`;
+// The refresh cookie is sent on every route (path /), not only to the auth
+// controller: the JWT auth guards use it to issue a new access token when the
+// access token has expired (see refreshingJwtAuthGuard).
+const REFRESH_COOKIE_PATH = '/';
+
+// Paths refresh cookies were scoped to before they moved to /. A cookie is
+// only removed when name, domain and path all match, so each must be expired
+// at its own path:
+// - /api/{version}/{auth controller prefix}, used until the guards started
+//   refreshing access tokens.
+// - /api/{version}/auth/{subject}, which for staff did not match the
+//   controller (admin/auth/staff).
+function legacyRefreshCookiePaths(subject: AuthSubjectEnum) {
+  return [
+    ...new Set([
+      `/api/${env.API_VERSION}/${AUTH_ROUTE_PREFIXES[subject]}`,
+      `/api/${env.API_VERSION}/auth/${subject}`,
+    ]),
+  ];
 }
 
-// Refresh cookies used to be scoped to /api/{version}/auth/{subject}, which
-// for staff did not match the controller (admin/auth/staff). Cookies already
-// stored at that old path are never sent to the auth routes, so they can only
-// be removed by expiring them at that exact path.
-function legacyRefreshCookiePath(subject: AuthSubjectEnum) {
-  return `/api/${env.API_VERSION}/auth/${subject}`;
-}
-
-// Expires auth cookies left over from earlier cookie settings. A cookie is
-// only removed when name, domain and path all match, so each old variant must
-// be cleared explicitly:
+// Expires auth cookies left over from earlier cookie settings:
 // - Host-only cookies (no Domain attribute), set before COOKIE_DOMAIN was
 //   introduced. The browser sends them alongside the current domain-scoped
 //   ones and cookie-parser keeps the first (oldest) value, so a stale token
 //   shadows the fresh one. `domain: undefined` omits the attribute.
-// - Refresh cookies at the legacy path, both host-only and domain-scoped.
+// - Refresh cookies at the legacy paths, both host-only and domain-scoped.
+//   Left in place, the browser would send the legacy cookie before the one
+//   at / (longer paths first) to the auth controller.
 function clearLegacyAuthCookies(response: Response, subject: AuthSubjectEnum) {
   const names = AUTH_COOKIE_NAMES[subject];
 
   clearCookie(response, names.access, { path: '/', domain: undefined });
   clearCookie(response, names.refresh, {
-    path: refreshCookiePath(subject),
+    path: REFRESH_COOKIE_PATH,
     domain: undefined,
   });
 
-  if (legacyRefreshCookiePath(subject) !== refreshCookiePath(subject)) {
-    clearCookie(response, names.refresh, {
-      path: legacyRefreshCookiePath(subject),
-      domain: undefined,
-    });
-    clearCookie(response, names.refresh, {
-      path: legacyRefreshCookiePath(subject),
-    });
+  for (const path of legacyRefreshCookiePaths(subject)) {
+    clearCookie(response, names.refresh, { path, domain: undefined });
+    clearCookie(response, names.refresh, { path });
   }
 }
 
@@ -134,7 +135,7 @@ export function setAuthCookies(
     maxAge: env.JWT_ACCESS_EXPIRES_IN * 1000,
   });
   setCookie(response, names.refresh, tokens.refreshToken, {
-    path: refreshCookiePath(subject),
+    path: REFRESH_COOKIE_PATH,
     maxAge: env.JWT_REFRESH_EXPIRES_IN * 1000,
   });
 }
@@ -159,11 +160,11 @@ export function clearAuthCookies(response: Response, subject: AuthSubjectEnum) {
   clearCookie(response, names.access, { ...baseCookieOptions, path: '/' });
   clearCookie(response, names.refresh, {
     ...baseCookieOptions,
-    path: refreshCookiePath(subject),
+    path: REFRESH_COOKIE_PATH,
   });
 }
 
 // passport-jwt extractor for an access token stored in a cookie.
 export function fromCookie(name: string) {
-  return (request: Request): string | null => getCookie(request, name) || null;
+  return (request: Request): string | null => getCookie(request, name) ?? null;
 }

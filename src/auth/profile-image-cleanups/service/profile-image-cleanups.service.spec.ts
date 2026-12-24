@@ -5,7 +5,7 @@ import { EntityManager } from 'typeorm';
 
 import { ProfileImageCleanupEntity } from '@/auth/profile-image-cleanups/entity';
 import { ProfileImageCleanupRepository } from '@/auth/profile-image-cleanups/repository';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import { LocalStorageProvider } from '@/shared/modules/file-upload/providers';
 import {
   FileStorageProvider,

@@ -11,7 +11,7 @@ import { FindContactDocumentDto } from '@/auth/contact-documents/dto';
 import { ContactDocumentRepository } from '@/auth/contact-documents/repository';
 import { ContactDocumentCreate } from '@/auth/contact-documents/types';
 import { UNIQUE_VIOLATION_CODE } from '@/shared/constants';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   ContactDocumentTypeEnum,
   FileMetadata,
@@ -56,7 +56,7 @@ export class ContactDocumentsService {
       contactDocumentId,
     );
 
-    if (!document) {
+    if (document == null) {
       throw new NotFoundException('Document not found');
     }
 
@@ -122,7 +122,7 @@ export class ContactDocumentsService {
       true,
     );
 
-    if (!document) {
+    if (document == null) {
       throw new NotFoundException('Document not found');
     }
 
@@ -135,7 +135,7 @@ export class ContactDocumentsService {
     const document =
       await this.contactDocumentRepository.findPrimaryResume(contactId);
 
-    if (!document) {
+    if (document == null) {
       throw new BadRequestException('No primary resume on your profile');
     }
 
@@ -154,7 +154,10 @@ export class ContactDocumentsService {
       true,
     );
 
-    if (!document || document.type !== ContactDocumentTypeEnum.COVER_LETTER) {
+    if (
+      document == null ||
+      document.type !== ContactDocumentTypeEnum.COVER_LETTER
+    ) {
       throw new NotFoundException('Cover letter not found');
     }
 

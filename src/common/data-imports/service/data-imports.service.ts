@@ -19,7 +19,7 @@ import {
   DataImportFile,
 } from '@/common/data-imports/types';
 import { XLSX_MIME_TYPE } from '@/shared/constants';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   DataTransferStatusEnum,
   DataTransferTypeEnum,
@@ -60,7 +60,7 @@ export class DataImportsService implements OnApplicationBootstrap {
   async findById(dataImportId: string) {
     const dataImport = await this.dataImportRepository.findById(dataImportId);
 
-    if (!dataImport) {
+    if (dataImport === null) {
       throw new NotFoundException('Data import not found');
     }
 
@@ -80,7 +80,7 @@ export class DataImportsService implements OnApplicationBootstrap {
 
     const existing =
       await this.dataImportRepository.findNotFailedByHash(fileHash);
-    if (existing) {
+    if (existing !== null) {
       throw new ConflictException(
         `This file was already uploaded (import ${existing.dataImportId}, ${existing.status}).`,
       );
@@ -182,7 +182,9 @@ export class DataImportsService implements OnApplicationBootstrap {
     name: 'imported' | 'errors',
     resultFile: DataImportFile | null,
   ) {
-    if (!resultFile) return null;
+    if (resultFile === null) {
+      return null;
+    }
 
     try {
       const { fileUrl: url } = await this.fileUploadService.upload(

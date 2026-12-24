@@ -15,7 +15,7 @@ import {
   UploadFile,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import { FileUploadFolderEnum } from '@/shared/types';
 
 @Controller('global')

@@ -16,7 +16,7 @@ import { normalizeAffindaResumeData } from '@/job/job-application/utils';
 import { JobAttachmentEntity } from '@/job/job-attachments/entity';
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { ResumeParseStatusEnum } from '@/job/types';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import { EducationLevel, FileMetadata, MediaTypeEnum } from '@/shared/types';
 
 // The parser's raw output isn't under test: each test sets the normalized

@@ -9,7 +9,7 @@ import { DATA_IMPORT_LIMITS } from '@/common/data-imports/constants';
 import { DataImportEntity } from '@/common/data-imports/entity';
 import { DataImportRepository } from '@/common/data-imports/repository';
 import { DataImporter, DataImportIssue } from '@/common/data-imports/types';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   DataTransferStatusEnum,
   DataTransferTypeEnum,
