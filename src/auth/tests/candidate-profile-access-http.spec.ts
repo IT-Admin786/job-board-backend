@@ -14,9 +14,9 @@ import { COOKIES } from '@/shared/constants';
 import { ContactJwtStrategy } from '@/shared/modules/authentication/strategy';
 import { AuthSubjectEnum } from '@/shared/modules/authentication/type';
 
-const CANDIDATE_ID = 'candidate-1';
-const EMPLOYER_ID = 'employer-1';
-const DEACTIVATED_ID = 'deactivated-1';
+const CANDIDATE_ID = '0b5b0c1e-6a4d-4c5e-9d57-2f1f0f6f3a01';
+const EMPLOYER_ID = '0b5b0c1e-6a4d-4c5e-9d57-2f1f0f6f3a02';
+const DEACTIVATED_ID = '0b5b0c1e-6a4d-4c5e-9d57-2f1f0f6f3a03';
 
 // Contacts the strategy can load, by id.
 const CONTACTS: Record<string, Partial<ContactEntity>> = {
@@ -28,8 +28,8 @@ const CONTACTS: Record<string, Partial<ContactEntity>> = {
 const jwt = new JwtService({ secret: env.JWT_ACCESS_SECRET });
 const token = (sub: string, type: AuthSubjectEnum) => jwt.sign({ sub, type });
 
-// GET /candidate/profile over HTTP with the real contact JWT strategy: who
-// may read it, and that the profile read is always the caller's own.
+// GET and PUT /candidate/profile over HTTP with the real contact JWT strategy:
+// who may use it, and that the profile is always the caller's own.
 describe('Candidate profile access (HTTP)', () => {
   let app: INestApplication<App>;
   let contactsService: DeepMocked<ContactsService>;
@@ -101,6 +101,55 @@ describe('Candidate profile access (HTTP)', () => {
         .set('Cookie', `${cookie}=${token(id, type)}`)
         .expect(200);
       expect(contactsService.findCandidateProfile).toHaveBeenCalledWith(id);
+    });
+  });
+
+  describe('update', () => {
+    it.each([
+      // Existing candidate clients don't send contactId.
+      [
+        'a candidate',
+        CANDIDATE_ID,
+        AuthSubjectEnum.CONTACT,
+        { firstName: 'Jo' },
+        false,
+      ],
+      [
+        'an employer',
+        EMPLOYER_ID,
+        AuthSubjectEnum.EMPLOYER,
+        { firstName: 'Jo', contactId: EMPLOYER_ID },
+        true,
+      ],
+      // The service refuses it when the contact is an employer by now.
+      [
+        'a candidate session with contactId',
+        EMPLOYER_ID,
+        AuthSubjectEnum.CONTACT,
+        { firstName: 'Jo', contactId: EMPLOYER_ID },
+        false,
+      ],
+    ])('passes on the update of %s', async (_, id, type, body, isEmployer) => {
+      contactsService.updateCandidateProfile.mockResolvedValue({
+        contactId: id,
+      } as never);
+
+      const response = await request(app.getHttpServer())
+        .put('/candidate/profile')
+        .set('Authorization', `Bearer ${token(id, type)}`)
+        .field(body)
+        .expect(200);
+
+      expect(response.body).toMatchObject({
+        success: true,
+        data: { contactId: id },
+      });
+      expect(contactsService.updateCandidateProfile).toHaveBeenCalledWith(
+        id,
+        body,
+        undefined,
+        isEmployer,
+      );
     });
   });
 

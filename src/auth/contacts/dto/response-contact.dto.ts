@@ -22,7 +22,7 @@ export class ContactResponseDto extends BaseResponseDto {
   @NameField({ example: 'John' })
   firstName: string;
 
-  @NameField({ example: 'Doe' })
+  @NameField({ example: 'Doe', nullable: true })
   lastName: string | null;
 
   @NameField({ example: 'SPED' })
@@ -34,7 +34,7 @@ export class ContactResponseDto extends BaseResponseDto {
   @UrlField({ example: 'https://johndoe.com' })
   websiteUrl: string | null;
 
-  @UrlField({ example: 'https://johndoe.com/profile' })
+  @UrlField({ example: 'https://johndoe.com/profile', nullable: true })
   profileUrl: string | null;
 
   @GenderField({})

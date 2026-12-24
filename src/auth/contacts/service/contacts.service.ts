@@ -331,11 +331,34 @@ export class ContactsService {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
   }
 
-  // The candidate profile is only a candidate's, like the employer account
-  // is only an employer's (see isEmployer()).
-  private checkCandidate(contact: { role?: RoleEntity | null }) {
-    if (contact.role?.name.toLowerCase() !== APPLICANT_ROLE_NAME) {
-      throw new ForbiddenException('Contact is not a candidate');
+  // Candidates and employers update their profile through the same endpoint;
+  // any other role, or none, is refused. An employer's needs an employer
+  // session, as on the employer routes: a candidate session outlives the
+  // contact becoming an employer. It also needs dto.contactId (see
+  // updateCandidateProfile()).
+  private checkCanUpdateProfile(
+    contact: { role?: RoleEntity | null },
+    dto: UpdateCandidateProfileDto,
+    isEmployerSession: boolean,
+  ) {
+    const roleName = contact.role?.name.toLowerCase();
+
+    if (roleName !== APPLICANT_ROLE_NAME && roleName !== EMPLOYER_ROLE) {
+      throw new ForbiddenException('Contact is not a candidate or an employer');
+    }
+
+    if (roleName !== EMPLOYER_ROLE) {
+      return;
+    }
+
+    if (!isEmployerSession) {
+      throw new ForbiddenException(
+        'Sign in as an employer to update this profile',
+      );
+    }
+
+    if (dto.contactId === undefined) {
+      throw new BadRequestException('contactId is required for employers');
     }
   }
 
@@ -781,8 +804,8 @@ export class ContactsService {
     );
   }
 
-  // Any signed-in contact, candidate or employer, can view its own profile.
-  // Updating it stays candidate-only (see findCandidateToUpdate()).
+  // Any signed-in contact, candidate or employer, can view its own profile,
+  // and update it (see updateCandidateProfile()).
   async findCandidateProfile(contactId: string) {
     return this.loadCandidateProfile(contactId);
   }
@@ -856,41 +879,45 @@ export class ContactsService {
     };
   }
 
-  // Only the fields sent are changed. mobile replaces the candidate's mobiles.
-  // A new profile image is stored in the candidate's folder and its url saved
+  // For candidates and employers. Only the fields sent are changed. mobile
+  // replaces the contact's mobiles.
+  // The session can switch to another account after the form was loaded (the
+  // JWT guard falls back from the candidate cookie to the employer one), so
+  // dto.contactId must match the signed-in contact. Employers must send it:
+  // a candidate form that doesn't can then never be saved to an employer.
+  // A new profile image is stored in the contact's folder and its url saved
   // as profileUrl; the previous image is recorded for cleanup with it (see
   // ProfileImageCleanupsService).
   async updateCandidateProfile(
     contactId: string,
     dto: UpdateCandidateProfileDto,
     profileImage?: Express.Multer.File,
+    isEmployerSession = false,
   ) {
-    const nullFields = NON_NULLABLE_PROFILE_FIELDS.filter(
-      (field) => (dto[field] as unknown) === null,
-    );
+    this.checkProfileUpdate(contactId, dto);
 
-    if (nullFields.length > 0) {
-      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
-    }
+    const {
+      contactId: _editedContactId,
+      mobile,
+      city,
+      state,
+      zipCode,
+      ...profile
+    } = dto;
 
-    const { mobile, city, state, zipCode, ...profile } = dto;
-    const locationFields = [city, state, zipCode];
-    const hasLocation = locationFields.some((field) => field !== undefined);
-
-    if (hasLocation && locationFields.includes(undefined)) {
-      throw new BadRequestException(
-        'city, state and zipCode must be sent together',
-      );
-    }
+    // All three are sent, or none (see checkProfileUpdate()).
+    const hasLocation = city !== undefined;
 
     const emailsAndMobiles = {
       mobiles: mobile !== undefined ? [mobile] : undefined,
     };
 
-    const contact = await this.findCandidateToUpdate(contactId, {
-      ...emailsAndMobiles,
-      linkedinUrl: profile.linkedinUrl,
-    });
+    const contact = await this.findProfileToUpdate(
+      contactId,
+      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
+      dto,
+      isEmployerSession,
+    );
 
     // Read inside the update's transaction, so of two concurrent image
     // replacements only the one that ran first removes the old image.
@@ -925,7 +952,7 @@ export class ContactsService {
               current.roleId,
               manager,
             );
-            this.checkCandidate({ role });
+            this.checkCanUpdateProfile({ role }, dto, isEmployerSession);
             transaction.previousUrl = current.profileUrl;
           },
           onCreateEmailsAndMobiles: (
@@ -1012,12 +1039,49 @@ export class ContactsService {
     return this.loadCandidateProfile(contactId);
   }
 
+  // Checks that need only the request, made before anything is read or written.
+  private checkProfileUpdate(
+    contactId: string,
+    dto: UpdateCandidateProfileDto,
+  ) {
+    const nullFields = NON_NULLABLE_PROFILE_FIELDS.filter(
+      (field) => (dto[field] as unknown) === null,
+    );
+
+    if (nullFields.length > 0) {
+      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
+    }
+
+    // UUIDs are case-insensitive, and validation accepts either case.
+    if (
+      dto.contactId !== undefined &&
+      dto.contactId.toLowerCase() !== contactId.toLowerCase()
+    ) {
+      throw new ConflictException(
+        'You are signed in to a different account than the profile being edited. Reload and try again.',
+      );
+    }
+
+    const locationFields = [dto.city, dto.state, dto.zipCode];
+
+    if (
+      locationFields.includes(undefined) &&
+      locationFields.some((field) => field !== undefined)
+    ) {
+      throw new BadRequestException(
+        'city, state and zipCode must be sent together',
+      );
+    }
+  }
+
   // Only the id and role are used; the update locks and re-reads the
-  // contact. The conflict check comes in the same query: 404, then 403, then
-  // 409.
-  private async findCandidateToUpdate(
+  // contact. The conflict check comes in the same query: 404, then 403 or
+  // 400, then 409.
+  private async findProfileToUpdate(
     contactId: string,
     uniqueFields: ContactUniqueFields,
+    dto: UpdateCandidateProfileDto,
+    isEmployerSession: boolean,
   ) {
     const found = await this.contactRepository.findOneLean(
       contactId,
@@ -1028,7 +1092,7 @@ export class ContactsService {
       throw new NotFoundException('Contact not found');
     }
 
-    this.checkCandidate(found.contact);
+    this.checkCanUpdateProfile(found.contact, dto, isEmployerSession);
 
     if (found.hasConflict) {
       this.throwConflict();
