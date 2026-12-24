@@ -70,8 +70,7 @@ export class StaffAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.staffRefresh(
-      refreshTokenDto.refreshToken ||
-        getCookie(request, COOKIES.STAFF_REFRESH_TOKEN_COOKIE),
+      this.getRefreshToken(refreshTokenDto, request),
     );
 
     setAccessCookie(response, AuthSubjectEnum.STAFF, data.accessToken);
@@ -105,5 +104,20 @@ export class StaffAuthController {
       message: 'Staff verified successfully',
       data: staff,
     };
+  }
+
+  // Helpers
+
+  // The body token wins when it is non-empty; an empty one (StringField trims
+  // whitespace to '') falls back to the refresh cookie, like a missing one.
+  private getRefreshToken(
+    refreshTokenDto: RefreshTokenDto,
+    request: Request,
+  ): string | undefined {
+    const { refreshToken } = refreshTokenDto;
+
+    return refreshToken !== undefined && refreshToken !== ''
+      ? refreshToken
+      : getCookie(request, COOKIES.STAFF_REFRESH_TOKEN_COOKIE);
   }
 }

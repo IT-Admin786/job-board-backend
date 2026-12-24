@@ -255,8 +255,7 @@ export class ContactAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.contactRefresh(
-      refreshTokenDto.refreshToken ??
-        getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
+      this.getRefreshToken(refreshTokenDto, request),
     );
 
     setAccessCookie(response, AuthSubjectEnum.CONTACT, data.accessToken);
@@ -282,8 +281,7 @@ export class ContactAuthController {
     // is never left holding tokens after a logout.
     try {
       await this.authService.contactLogout(
-        refreshTokenDto.refreshToken ??
-          getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE),
+        this.getRefreshToken(refreshTokenDto, request),
       );
     } finally {
       clearAuthCookies(response, AuthSubjectEnum.CONTACT);
@@ -350,6 +348,19 @@ export class ContactAuthController {
   }
 
   // Helpers
+
+  // The body token wins when it is non-empty; an empty one (StringField trims
+  // whitespace to '') falls back to the refresh cookie, like a missing one.
+  private getRefreshToken(
+    refreshTokenDto: RefreshTokenDto,
+    request: Request,
+  ): string | undefined {
+    const { refreshToken } = refreshTokenDto;
+
+    return refreshToken !== undefined && refreshToken !== ''
+      ? refreshToken
+      : getCookie(request, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE);
+  }
 
   // The provider's guard has already exchanged the code and put the mapped
   // OauthProfile on request.user. With a redirect URL configured, success

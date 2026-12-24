@@ -1,6 +1,6 @@
 // Route prefixes of the auth controllers (without the global /api/{version}
-// prefix). Also used to scope each subject's refresh-token cookie path, so the
-// two can never drift apart.
+// prefix). Refresh-token cookies used to be scoped to these paths; they are
+// still used to expire those legacy cookies.
 export const AUTH_ROUTE_PREFIX = {
   STAFF: 'admin/auth/staff',
   CONTACT: 'auth/contact',

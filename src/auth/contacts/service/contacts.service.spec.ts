@@ -21,7 +21,7 @@ import { ProfileImageCleanupsService } from '@/auth/profile-image-cleanups/servi
 import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   CandidateProfileSectionEnum,
   ContactDocumentTypeEnum,

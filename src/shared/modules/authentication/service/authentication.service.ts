@@ -53,7 +53,7 @@ import {
   PasswordResetTokenPayload,
   RefreshTokenPayload,
 } from '@/shared/modules/authentication/type';
-import { NotificationService } from '@/shared/modules/notification';
+import { NotificationService } from '@/shared/modules/notification/notification.service';
 import {
   OauthProviderEnum,
   VerificationTokenPurposeEnum,
@@ -166,6 +166,22 @@ export class AuthService {
         type: AuthSubjectEnum.STAFF,
       }),
     };
+  }
+
+  // Used by the JWT auth guards to replace an expired access token from the
+  // refresh-token cookie; same checks as the subject's refresh endpoint.
+  async refreshAccessToken(
+    subject: AuthSubjectEnum,
+    refreshToken: string | undefined,
+  ): Promise<AccessTokenOnly> {
+    switch (subject) {
+      case AuthSubjectEnum.STAFF:
+        return this.staffRefresh(refreshToken);
+      case AuthSubjectEnum.CONTACT:
+        return this.contactRefresh(refreshToken);
+      case AuthSubjectEnum.EMPLOYER:
+        return this.employerRefresh(refreshToken);
+    }
   }
 
   // Contacts — JWT + OAuth (Google, LinkedIn). Each login creates a row in

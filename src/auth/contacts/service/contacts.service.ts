@@ -47,7 +47,7 @@ import { RoleEntity } from '@/auth/roles/entity';
 import { RolesService } from '@/auth/roles/service';
 import { SchoolsService } from '@/school/schools/service';
 import { APPLICANT_ROLE_NAME, EMPLOYER_ROLE } from '@/shared/constants/role';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   CandidateProfileCompletion,
   CandidateProfileSectionEnum,

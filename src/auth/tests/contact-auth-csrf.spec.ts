@@ -274,14 +274,20 @@ describe('Contact auth CSRF protection', () => {
       },
     );
 
-    it('leaves staff and employer auth unchanged', () => {
+    it('adds the origin check to staff and employer auth', () => {
       @StaffAuth()
       class StaffTarget {}
       @EmployerAuth()
       class EmployerTarget {}
 
-      expect(guardsOf(StaffTarget)).toEqual([StaffJwtAuthGuard]);
-      expect(guardsOf(EmployerTarget)).toEqual([EmployerJwtAuthGuard]);
+      expect(guardsOf(StaffTarget)).toEqual([
+        StaffJwtAuthGuard,
+        TrustedOriginGuard,
+      ]);
+      expect(guardsOf(EmployerTarget)).toEqual([
+        EmployerJwtAuthGuard,
+        TrustedOriginGuard,
+      ]);
     });
   });
 });

@@ -27,7 +27,7 @@ import {
 import { JobAttachmentsService } from '@/job/job-attachments/service';
 import { toJobAttachmentFile } from '@/job/job-attachments/utils';
 import { ResumeParseStatusEnum } from '@/job/types';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import { FileUploadFolderEnum } from '@/shared/types';
 import { hasValue, safeDateParse } from '@/shared/utils';
 
