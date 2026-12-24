@@ -10,3 +10,5 @@ export * from './response-candidate-profile.dto';
 export * from './update-candidate-profile.dto';
 export * from './response-candidate-application-autofill.dto';
 export * from './response-employer-profile.dto';
+export * from './update-employer-profile.dto';
+export * from './change-employer-school.dto';
