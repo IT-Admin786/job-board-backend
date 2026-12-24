@@ -10,14 +10,16 @@ import {
 } from '@/shared/modules/authentication/guard';
 
 // Protects a route with a staff access token — Authorization: Bearer header
-// or the staff_access_token cookie.
+// or the staff_access_token cookie. A write authenticated by the cookie must
+// also come from a trusted origin (CSRF, see TrustedOriginGuard); guards run
+// in order, so a bad token is still a 401.
 //
 // @Get()
 // @StaffAuth()
 // findAll(@CurrentStaff() staff: StaffEntity) { ... }
 export function StaffAuth() {
   return applyDecorators(
-    UseGuards(StaffJwtAuthGuard),
+    UseGuards(StaffJwtAuthGuard, TrustedOriginGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({
       description: 'Missing, invalid or expired staff token',
@@ -43,7 +45,7 @@ export function ContactAuth() {
 // null.
 export function OptionalContactAuth() {
   return applyDecorators(
-    UseGuards(OptionalContactJwtAuthGuard),
+    UseGuards(OptionalContactJwtAuthGuard, TrustedOriginGuard),
     ApiBearerAuth(),
   );
 }
@@ -51,7 +53,7 @@ export function OptionalContactAuth() {
 // Same as StaffAuth(), for employers (employer_access_token cookie).
 export function EmployerAuth() {
   return applyDecorators(
-    UseGuards(EmployerJwtAuthGuard),
+    UseGuards(EmployerJwtAuthGuard, TrustedOriginGuard),
     ApiBearerAuth(),
     ApiUnauthorizedResponse({
       description: 'Missing, invalid or expired employer token',

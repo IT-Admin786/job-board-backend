@@ -62,7 +62,11 @@ export class BlogMediaService {
       throw new BadRequestException('Featured media must be an image');
     }
 
-    const sync: BlogMediaSync = { contentMediaIds };
+    // null, like undefined, leaves the content media as they are; only []
+    // clears them.
+    const sync: BlogMediaSync = {
+      contentMediaIds: contentMediaIds ?? undefined,
+    };
 
     if (featuredImage !== undefined) {
       const { fileUrl } = await this.fileUploadService.upload(

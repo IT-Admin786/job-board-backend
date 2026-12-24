@@ -24,10 +24,9 @@ import {
 // no refresh cookie works.
 //
 // A write (POST, PUT, PATCH, DELETE) must come from a trusted origin before
-// it is refreshed, the same check TrustedOriginGuard applies on ContactAuth()
-// routes; otherwise it fails with 403. Staff and employer routes have no
-// origin check of their own, so without this a cross-site request could ride
-// the refresh cookie after the access token has expired.
+// it is refreshed; otherwise it fails with 403. The auth decorators run
+// TrustedOriginGuard after the JWT guard as well; checking here first means
+// a request that will be rejected is never issued a new access token.
 //
 // `subjects` must follow the order of the strategy's cookie extractors, so
 // the refreshed cookie is the one the strategy reads.
