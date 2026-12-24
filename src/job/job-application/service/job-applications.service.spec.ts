@@ -53,7 +53,7 @@ import { JobEntity } from '@/job/jobs/entity';
 import { JobsService } from '@/job/jobs/service';
 import { JobScreeningQuestionInputType } from '@/job/screening-questions/types';
 import { JobApplicationStatusEnum, ResumeParseStatusEnum } from '@/job/types';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   FileMetadata,
   FileUploadFolderEnum,

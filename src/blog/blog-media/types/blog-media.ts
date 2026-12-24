@@ -3,10 +3,12 @@ export interface BlogMediaCreate {
   mediaId: string;
 }
 
-// The media fields of a blog create/update request.
+// The media fields of a blog create/update request. contentMediaIds can be
+// null at runtime: UpdateBlogDto is a PartialType, whose IsOptional() lets
+// null through validation.
 export interface BlogMediaInput {
   featuredMediaId?: string;
-  contentMediaIds?: string[];
+  contentMediaIds?: string[] | null;
   removeFeaturedMedia?: boolean;
 }
 

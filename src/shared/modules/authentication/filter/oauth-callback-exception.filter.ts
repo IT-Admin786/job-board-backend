@@ -43,7 +43,7 @@ export class OauthCallbackExceptionFilter implements ExceptionFilter {
       this.logger.warn({ err: exception }, 'OAuth callback failed');
     }
 
-    if (!this.redirectUrl) {
+    if (this.redirectUrl === undefined) {
       const httpException = this.toHttpException(exception);
 
       return this.httpExceptionFilter.catch(httpException, host);
@@ -58,7 +58,9 @@ export class OauthCallbackExceptionFilter implements ExceptionFilter {
   // A provider error (the user cancelling, a denied scope) is a 401; anything
   // else unexpected is a 500.
   private toHttpException(exception: unknown): HttpException {
-    if (exception instanceof HttpException) return exception;
+    if (exception instanceof HttpException) {
+      return exception;
+    }
 
     const message = this.getMessage(exception);
 
@@ -70,7 +72,9 @@ export class OauthCallbackExceptionFilter implements ExceptionFilter {
   // Only HttpException messages are ours to show; provider and unexpected
   // errors get a generic message.
   private getMessage(exception: unknown): string {
-    if (exception instanceof HttpException) return exception.message;
+    if (exception instanceof HttpException) {
+      return exception.message;
+    }
 
     // LinkedIn reports a cancel as user_cancelled_login / user_cancelled_authorize.
     if (

@@ -8,7 +8,7 @@ import {
 
 import { CreateMediaDto, FindMediaDto, UpdateMediaDto } from '@/blog/media/dto';
 import { MediaRepository } from '@/blog/media/repository';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import { FileUploadFolderEnum } from '@/shared/types';
 
 @Injectable()
@@ -29,7 +29,7 @@ export class MediaService {
   async findDetailById(mediaId: string) {
     const media = await this.mediaRepository.findDetailById(mediaId);
 
-    if (!media) {
+    if (media === null) {
       throw new NotFoundException('Media not found');
     }
 
@@ -39,7 +39,7 @@ export class MediaService {
   async findById(mediaId: string) {
     const media = await this.mediaRepository.findById(mediaId);
 
-    if (!media) {
+    if (media === null) {
       throw new NotFoundException('Media not found');
     }
 
@@ -52,7 +52,7 @@ export class MediaService {
     const foundIds = new Set(media.map(({ mediaId }) => mediaId));
     const missingIds = mediaIds.filter((mediaId) => !foundIds.has(mediaId));
 
-    if (missingIds.length) {
+    if (missingIds.length > 0) {
       throw new BadRequestException(
         `Media not found: ${missingIds.join(', ')}`,
       );
@@ -85,7 +85,7 @@ export class MediaService {
   ) {
     const media = await this.findById(mediaId);
 
-    if (!file) {
+    if (file === undefined) {
       await this.mediaRepository.update(media, dto);
 
       return this.findDetailById(mediaId);
@@ -123,7 +123,7 @@ export class MediaService {
   async restore(mediaId: string) {
     const media = await this.mediaRepository.findById(mediaId, true);
 
-    if (!media) {
+    if (media === null) {
       throw new NotFoundException('Media not found');
     }
 
