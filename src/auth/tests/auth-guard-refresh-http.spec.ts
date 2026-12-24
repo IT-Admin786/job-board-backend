@@ -286,31 +286,49 @@ describe('Auth guard access token refresh (HTTP)', () => {
       );
     });
 
-    it('falls back to the employer refresh cookie, ignoring the expired contact access cookie', async () => {
-      authService.refreshAccessToken.mockResolvedValue({
-        accessToken: accessToken(EMPLOYER_ID, AuthSubjectEnum.EMPLOYER),
-      });
-
-      const response = await get('/test/contact')
+    // A browser can hold a candidate login and an employer login for two
+    // different accounts. A candidate request must never continue as the
+    // employer account.
+    it('does not switch to the employer session when the candidate access token has expired', async () => {
+      await get('/test/contact')
         .set('Cookie', [
           `${COOKIES.CONTACT_ACCESS_TOKEN_COOKIE}=${expiredAccessToken(CANDIDATE_ID, AuthSubjectEnum.CONTACT)}`,
           `${COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE}=employer-refresh`,
         ])
-        .expect(200);
+        .expect(401);
 
-      expect(response.body).toEqual({ id: EMPLOYER_ID });
-      expect(authService.refreshAccessToken).toHaveBeenCalledWith(
-        AuthSubjectEnum.EMPLOYER,
-        'employer-refresh',
-      );
+      expect(authService.refreshAccessToken).not.toHaveBeenCalled();
     });
 
-    it('tries the employer refresh cookie after the contact one is rejected', async () => {
-      authService.refreshAccessToken
-        .mockRejectedValueOnce(new UnauthorizedException())
-        .mockResolvedValueOnce({
-          accessToken: accessToken(EMPLOYER_ID, AuthSubjectEnum.EMPLOYER),
-        });
+    it('does not switch to the employer session when the candidate refresh is rejected', async () => {
+      authService.refreshAccessToken.mockRejectedValue(
+        new UnauthorizedException(),
+      );
+
+      const response = await get('/test/contact')
+        .set('Cookie', [
+          `${COOKIES.CONTACT_REFRESH_TOKEN_COOKIE}=contact-refresh`,
+          `${COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE}=employer-refresh`,
+        ])
+        .expect(401);
+
+      expect(authService.refreshAccessToken).toHaveBeenCalledTimes(1);
+      expect(authService.refreshAccessToken).toHaveBeenCalledWith(
+        AuthSubjectEnum.CONTACT,
+        'contact-refresh',
+      );
+      expect(cookieValue(response, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE)).toBe(
+        '',
+      );
+      expect(
+        cookieValue(response, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
+      ).toBeUndefined();
+    });
+
+    it('refreshes the candidate session when both sessions have a refresh cookie', async () => {
+      authService.refreshAccessToken.mockResolvedValue({
+        accessToken: accessToken(CANDIDATE_ID, AuthSubjectEnum.CONTACT),
+      });
 
       const response = await get('/test/contact')
         .set('Cookie', [
@@ -319,9 +337,30 @@ describe('Auth guard access token refresh (HTTP)', () => {
         ])
         .expect(200);
 
+      expect(response.body).toEqual({ id: CANDIDATE_ID });
+      expect(authService.refreshAccessToken).toHaveBeenCalledTimes(1);
+      expect(authService.refreshAccessToken).toHaveBeenCalledWith(
+        AuthSubjectEnum.CONTACT,
+        'contact-refresh',
+      );
+    });
+
+    it('refreshes the employer session when the browser has no candidate cookies', async () => {
+      authService.refreshAccessToken.mockResolvedValue({
+        accessToken: accessToken(EMPLOYER_ID, AuthSubjectEnum.EMPLOYER),
+      });
+
+      const response = await get('/test/contact')
+        .set(
+          'Cookie',
+          `${COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE}=employer-refresh`,
+        )
+        .expect(200);
+
       expect(response.body).toEqual({ id: EMPLOYER_ID });
-      expect(cookieValue(response, COOKIES.CONTACT_REFRESH_TOKEN_COOKIE)).toBe(
-        '',
+      expect(authService.refreshAccessToken).toHaveBeenCalledWith(
+        AuthSubjectEnum.EMPLOYER,
+        'employer-refresh',
       );
     });
   });
