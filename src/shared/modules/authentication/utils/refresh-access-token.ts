@@ -12,24 +12,25 @@ import {
   setAccessCookie,
 } from '@/shared/utils';
 
-// Called by a JWT auth guard whose strategy rejected the request. Tries each
-// subject's refresh-token cookie in order; the first that refreshes sets the
-// new access-token cookie on the response and on this request, so the guard
-// can run its strategy again. A refresh token that is rejected (expired,
-// revoked session, deactivated account) has its subject's cookies cleared.
+// Called by a JWT auth guard whose strategy rejected the request. Refreshes
+// only the session the request belongs to: the first subject, in the order
+// of the strategy's cookie extractors, that has any auth cookie (access or
+// refresh). If that refresh fails, the request fails; it never falls back to
+// another subject's session, which may be a different account signed in on
+// the same browser. On success the new access-token cookie is set on the
+// response and on this request, so the guard can run its strategy again. A
+// rejected refresh token (expired, revoked session, deactivated account) has
+// its subject's cookies cleared.
 //
 // Returns false, leaving the guard's 401 in place, when the error is not a
 // 401, the request uses an Authorization header (the strategy then never
 // reads the cookie; a bearer client calls the refresh endpoint itself), or
-// no refresh cookie works.
+// the session has no usable refresh cookie.
 //
 // A write (POST, PUT, PATCH, DELETE) must come from a trusted origin before
 // it is refreshed; otherwise it fails with 403. The auth decorators run
 // TrustedOriginGuard after the JWT guard as well; checking here first means
 // a request that will be rejected is never issued a new access token.
-//
-// `subjects` must follow the order of the strategy's cookie extractors, so
-// the refreshed cookie is the one the strategy reads.
 //
 // The guards are created in each controller's own module, where AuthService
 // is not a provider, so it is looked up in the whole app (strict: false)
@@ -53,43 +54,47 @@ export async function refreshAccessTokenFromCookie(
     return false;
   }
 
-  const cookies = request.cookies as Record<string, string>;
+  const hasCookie = (name: string) => {
+    const value = getCookie(request, name);
+    return value !== undefined && value !== '';
+  };
+  const subject = subjects.find(
+    (candidate) =>
+      hasCookie(AUTH_COOKIE_NAMES[candidate].access) ||
+      hasCookie(AUTH_COOKIE_NAMES[candidate].refresh),
+  );
 
-  for (const [index, subject] of subjects.entries()) {
-    const refreshToken = getCookie(request, AUTH_COOKIE_NAMES[subject].refresh);
-
-    if (refreshToken === undefined || refreshToken === '') {
-      continue;
-    }
-
-    // Only once a refresh is about to happen: a request without a refresh
-    // cookie keeps its 401.
-    new TrustedOriginGuard().canActivate(context);
-
-    try {
-      const { accessToken } = await moduleRef
-        .get(AuthService, { strict: false })
-        .refreshAccessToken(subject, refreshToken);
-
-      setAccessCookie(response, subject, accessToken);
-
-      // The strategy reads earlier subjects' access cookies first; they
-      // failed, so drop them for this request.
-      subjects
-        .slice(0, index)
-        .forEach(
-          (earlier) => delete cookies[AUTH_COOKIE_NAMES[earlier].access],
-        );
-      cookies[AUTH_COOKIE_NAMES[subject].access] = accessToken;
-
-      return true;
-    } catch (refreshError) {
-      if (!(refreshError instanceof UnauthorizedException)) {
-        throw refreshError;
-      }
-      clearAuthCookies(response, subject);
-    }
+  if (subject === undefined) {
+    return false;
   }
 
-  return false;
+  const refreshToken = getCookie(request, AUTH_COOKIE_NAMES[subject].refresh);
+
+  if (refreshToken === undefined || refreshToken === '') {
+    return false;
+  }
+
+  // Only once a refresh is about to happen: a request without a refresh
+  // cookie keeps its 401.
+  new TrustedOriginGuard().canActivate(context);
+
+  try {
+    const { accessToken } = await moduleRef
+      .get(AuthService, { strict: false })
+      .refreshAccessToken(subject, refreshToken);
+
+    setAccessCookie(response, subject, accessToken);
+    (request.cookies as Record<string, string>)[
+      AUTH_COOKIE_NAMES[subject].access
+    ] = accessToken;
+
+    return true;
+  } catch (refreshError) {
+    if (!(refreshError instanceof UnauthorizedException)) {
+      throw refreshError;
+    }
+    clearAuthCookies(response, subject);
+
+    return false;
+  }
 }

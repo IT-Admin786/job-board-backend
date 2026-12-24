@@ -7,8 +7,10 @@ import { AuthSubjectEnum } from '@/shared/modules/authentication/type';
 import { refreshAccessTokenFromCookie } from '@/shared/modules/authentication/utils';
 
 // Accepts contact and employer tokens (see ContactJwtStrategy). An expired or
-// missing access token is replaced from the contact, else the employer,
-// refresh cookie (see refreshAccessTokenFromCookie).
+// missing access token is replaced from the refresh cookie of the session the
+// request belongs to: the contact one when any contact cookie is present,
+// the employer one only without contact cookies (see
+// refreshAccessTokenFromCookie).
 @Injectable()
 export class ContactJwtAuthGuard extends AuthGuard(
   STRATEGY.CONTACT_JWT_STRATEGY,
