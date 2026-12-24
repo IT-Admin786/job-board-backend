@@ -1,6 +1,7 @@
 import { Controller, Get, Header, Query, StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import {
   FindJobPublicDto,
   FindSimilarJobsDto,
@@ -17,6 +18,10 @@ import {
   UuidParam,
 } from '@/shared/decorators';
 import { ApiPaginationResponseDto, ApiResponseDto } from '@/shared/dto';
+import {
+  CurrentContact,
+  OptionalContactAuth,
+} from '@/shared/modules/authentication/decorator';
 
 @Controller('jobs')
 @ApiTags('Jobs Public')
@@ -41,15 +46,21 @@ export class JobsPublicController {
   }
 
   @Get(':slug')
-  @ApiOperation({ summary: 'Find job details based on job slug' })
+  @OptionalContactAuth()
+  @ApiOperation({
+    summary: 'Find job details based on job slug',
+    description:
+      'Public. isApplied is true when the logged-in candidate has applied to the job.',
+  })
   @ApiSuccessResponse(
     JobPublicDetailResponseDto,
     'Job details found successfully',
   )
   async findBySlug(
     @SlugParam('slug') slug: string,
+    @CurrentContact() candidate: ContactEntity | null,
   ): Promise<ApiResponseDto<JobDetail>> {
-    const job = await this.jobService.findBySlugPublic(slug);
+    const job = await this.jobService.findBySlugPublic(slug, candidate);
 
     return {
       success: true,

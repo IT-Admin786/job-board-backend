@@ -414,7 +414,7 @@ describe('JobsService', () => {
 
       await expect(
         service.findEmployerJobPreview(employer, 'job-1'),
-      ).resolves.toEqual({ ...job, similarJobs: [] });
+      ).resolves.toEqual({ ...job, similarJobs: [], isApplied: false });
     });
 
     it("records the preview as the job's last activity", async () => {

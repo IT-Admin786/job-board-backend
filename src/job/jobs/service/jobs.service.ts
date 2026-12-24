@@ -132,7 +132,10 @@ export class JobsService {
   }
 
   // A job at a school staff haven't verified yet stays hidden from candidates.
-  async findBySlugPublic(slug: string): Promise<JobDetail> {
+  async findBySlugPublic(
+    slug: string,
+    candidate?: ContactEntity | null,
+  ): Promise<JobDetail> {
     const job = await this.jobRepository.findBySlug(slug);
     if (job == null) {
       throw new NotFoundException('Job not found');
@@ -140,9 +143,14 @@ export class JobsService {
 
     this.isJobPublicallyAvailable(job);
 
-    const similarJobs = await this.jobRepository.findSimilar(job);
+    const [similarJobs, isApplied] = await Promise.all([
+      this.jobRepository.findSimilar(job),
+      candidate != null
+        ? this.jobRepository.hasApplied(job.jobId, candidate.contactId)
+        : false,
+    ]);
 
-    return { ...job, similarJobs };
+    return { ...job, similarJobs, isApplied };
   }
 
   async getStaticMapForJob(jobId: string) {
@@ -210,7 +218,7 @@ export class JobsService {
 
     const similarJobs = await this.jobRepository.findSimilar(job);
 
-    return { ...job, similarJobs };
+    return { ...job, similarJobs, isApplied: false };
   }
 
   async findSimilarJobs(job: JobEntity, dto: FindSimilarJobsDto) {

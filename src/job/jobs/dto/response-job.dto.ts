@@ -209,4 +209,11 @@ export class JobPublicDetailResponseDto extends JobResponseDto {
 
   @ApiProperty({ example: 84 })
   applicantsCount: number;
+
+  @BooleanField({
+    example: false,
+    description:
+      'Whether the logged-in candidate has applied to the job. False for guests and draft applications.',
+  })
+  isApplied: boolean;
 }
