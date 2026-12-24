@@ -19,7 +19,7 @@ import {
   PROFILE_IMAGE_CLEANUP_RETRY_MS,
   PROFILE_IMAGE_CLEANUP_SWEEP_MS,
 } from '@/shared/constants';
-import { FileUploadService } from '@/shared/modules';
+import { FileUploadService } from '@/shared/modules/file-upload';
 import {
   FileUploadFolderEnum,
   ProfileImageCleanupStatusEnum,

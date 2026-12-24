@@ -140,7 +140,7 @@ export class EmployerAuthController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<ApiResponseDto<AccessTokenResponseDto>> {
     const data = await this.authService.employerRefresh(
-      refreshTokenDto.refreshToken ||
+      refreshTokenDto.refreshToken ??
         getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
     );
 
@@ -167,7 +167,7 @@ export class EmployerAuthController {
     // is never left holding tokens after a logout.
     try {
       await this.authService.employerLogout(
-        refreshTokenDto.refreshToken ||
+        refreshTokenDto.refreshToken ??
           getCookie(request, COOKIES.EMPLOYER_REFRESH_TOKEN_COOKIE),
       );
     } finally {
@@ -254,7 +254,9 @@ export class EmployerAuthController {
     setAuthCookies(response, AuthSubjectEnum.EMPLOYER, data);
 
     // Tokens travel only in the httpOnly cookies, never in the URL.
-    if (redirectUrl) return response.redirect(redirectUrl);
+    if (redirectUrl !== undefined) {
+      return response.redirect(redirectUrl);
+    }
 
     return {
       success: true,
