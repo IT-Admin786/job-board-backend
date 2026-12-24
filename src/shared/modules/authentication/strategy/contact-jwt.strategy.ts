@@ -9,6 +9,7 @@ import { COOKIES, STRATEGY } from '@/shared/constants';
 import {
   AccessTokenPayload,
   AuthSubjectEnum,
+  ContactAuthInfo,
 } from '@/shared/modules/authentication/type';
 import { fromCookie } from '@/shared/utils';
 
@@ -30,7 +31,10 @@ export class ContactJwtStrategy extends PassportStrategy(
     });
   }
 
-  async validate(payload: AccessTokenPayload): Promise<ContactEntity> {
+  // The second item is set as request.authInfo (see IsEmployerSession).
+  async validate(
+    payload: AccessTokenPayload,
+  ): Promise<[ContactEntity, ContactAuthInfo]> {
     const allowedSubjects = [AuthSubjectEnum.EMPLOYER, AuthSubjectEnum.CONTACT];
     if (!allowedSubjects.includes(payload.type)) {
       throw new UnauthorizedException(
@@ -46,6 +50,6 @@ export class ContactJwtStrategy extends PassportStrategy(
       );
     }
 
-    return contact;
+    return [contact, { type: payload.type }];
   }
 }

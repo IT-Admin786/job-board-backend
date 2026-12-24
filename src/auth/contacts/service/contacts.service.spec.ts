@@ -983,8 +983,10 @@ describe('ContactsService', () => {
       await expect(
         service.updateCandidateProfile(
           'contact-1',
-          { contactId: 'contact-1', firstName: 'Jo', ...location },
+          // Another case of the same id.
+          { contactId: 'CONTACT-1', firstName: 'Jo', ...location },
           image,
+          true,
         ),
       ).resolves.toMatchObject({ contactId: 'contact-1' });
 
@@ -1023,8 +1025,32 @@ describe('ContactsService', () => {
       });
 
       await expect(
-        service.updateCandidateProfile('contact-1', { firstName: 'Jo' }, image),
+        service.updateCandidateProfile(
+          'contact-1',
+          { firstName: 'Jo' },
+          image,
+          true,
+        ),
       ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(fileUploadService.upload).not.toHaveBeenCalled();
+      expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
+    });
+
+    it('refuses an employer update from a candidate session', async () => {
+      repository.findOneLean.mockResolvedValue({
+        contact: { ...contact, role: { name: 'Employer' } } as ContactEntity,
+        hasConflict: false,
+      });
+
+      await expect(
+        service.updateCandidateProfile(
+          'contact-1',
+          { contactId: 'contact-1', firstName: 'Jo' },
+          image,
+          false,
+        ),
+      ).rejects.toBeInstanceOf(ForbiddenException);
 
       expect(fileUploadService.upload).not.toHaveBeenCalled();
       expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
@@ -1093,6 +1119,46 @@ describe('ContactsService', () => {
         );
 
         await expectRefused();
+      });
+
+      describe('when the contact became an employer before it was locked', () => {
+        beforeEach(() => {
+          updateWith({ ...contact, roleId: 'employer-role' });
+          repository.findRoleForUpdate.mockResolvedValue({
+            roleId: 'employer-role',
+            name: 'Employer',
+          } as RoleEntity);
+        });
+
+        it('refuses a candidate session', async () => {
+          await expectRefused();
+        });
+
+        it('refuses an employer session without contactId', async () => {
+          await expect(
+            service.updateCandidateProfile(
+              'contact-1',
+              { firstName: 'Jo' },
+              image,
+              true,
+            ),
+          ).rejects.toBeInstanceOf(BadRequestException);
+
+          expect(fileUploadService.delete.mock.calls).toEqual([
+            ['https://files/new.png'],
+          ]);
+        });
+
+        it('accepts an employer session with contactId', async () => {
+          await expect(
+            service.updateCandidateProfile(
+              'contact-1',
+              { contactId: 'contact-1', firstName: 'Jo' },
+              undefined,
+              true,
+            ),
+          ).resolves.toMatchObject({ contactId: 'contact-1' });
+        });
       });
 
       it('refuses a role renamed before the update', async () => {

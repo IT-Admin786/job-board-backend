@@ -332,12 +332,33 @@ export class ContactsService {
   }
 
   // Candidates and employers update their profile through the same endpoint;
-  // any other role, or none, is refused.
-  private checkCandidateOrEmployer(contact: { role?: RoleEntity | null }) {
+  // any other role, or none, is refused. An employer's needs an employer
+  // session, as on the employer routes: a candidate session outlives the
+  // contact becoming an employer. It also needs dto.contactId (see
+  // updateCandidateProfile()).
+  private checkCanUpdateProfile(
+    contact: { role?: RoleEntity | null },
+    dto: UpdateCandidateProfileDto,
+    isEmployerSession: boolean,
+  ) {
     const roleName = contact.role?.name.toLowerCase();
 
     if (roleName !== APPLICANT_ROLE_NAME && roleName !== EMPLOYER_ROLE) {
       throw new ForbiddenException('Contact is not a candidate or an employer');
+    }
+
+    if (roleName !== EMPLOYER_ROLE) {
+      return;
+    }
+
+    if (!isEmployerSession) {
+      throw new ForbiddenException(
+        'Sign in as an employer to update this profile',
+      );
+    }
+
+    if (dto.contactId === undefined) {
+      throw new BadRequestException('contactId is required for employers');
     }
   }
 
@@ -871,11 +892,12 @@ export class ContactsService {
     contactId: string,
     dto: UpdateCandidateProfileDto,
     profileImage?: Express.Multer.File,
+    isEmployerSession = false,
   ) {
     this.checkProfileUpdate(contactId, dto);
 
     const {
-      contactId: editedContactId,
+      contactId: _editedContactId,
       mobile,
       city,
       state,
@@ -890,14 +912,12 @@ export class ContactsService {
       mobiles: mobile !== undefined ? [mobile] : undefined,
     };
 
-    const contact = await this.findProfileToUpdate(contactId, {
-      ...emailsAndMobiles,
-      linkedinUrl: profile.linkedinUrl,
-    });
-
-    if (editedContactId === undefined && this.isEmployer(contact)) {
-      throw new BadRequestException('contactId is required for employers');
-    }
+    const contact = await this.findProfileToUpdate(
+      contactId,
+      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
+      dto,
+      isEmployerSession,
+    );
 
     // Read inside the update's transaction, so of two concurrent image
     // replacements only the one that ran first removes the old image.
@@ -932,7 +952,7 @@ export class ContactsService {
               current.roleId,
               manager,
             );
-            this.checkCandidateOrEmployer({ role });
+            this.checkCanUpdateProfile({ role }, dto, isEmployerSession);
             transaction.previousUrl = current.profileUrl;
           },
           onCreateEmailsAndMobiles: (
@@ -1032,7 +1052,11 @@ export class ContactsService {
       throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
     }
 
-    if (dto.contactId !== undefined && dto.contactId !== contactId) {
+    // UUIDs are case-insensitive, and validation accepts either case.
+    if (
+      dto.contactId !== undefined &&
+      dto.contactId.toLowerCase() !== contactId.toLowerCase()
+    ) {
       throw new ConflictException(
         'You are signed in to a different account than the profile being edited. Reload and try again.',
       );
@@ -1051,11 +1075,13 @@ export class ContactsService {
   }
 
   // Only the id and role are used; the update locks and re-reads the
-  // contact. The conflict check comes in the same query: 404, then 403, then
-  // 409.
+  // contact. The conflict check comes in the same query: 404, then 403 or
+  // 400, then 409.
   private async findProfileToUpdate(
     contactId: string,
     uniqueFields: ContactUniqueFields,
+    dto: UpdateCandidateProfileDto,
+    isEmployerSession: boolean,
   ) {
     const found = await this.contactRepository.findOneLean(
       contactId,
@@ -1066,7 +1092,7 @@ export class ContactsService {
       throw new NotFoundException('Contact not found');
     }
 
-    this.checkCandidateOrEmployer(found.contact);
+    this.checkCanUpdateProfile(found.contact, dto, isEmployerSession);
 
     if (found.hasConflict) {
       this.throwConflict();

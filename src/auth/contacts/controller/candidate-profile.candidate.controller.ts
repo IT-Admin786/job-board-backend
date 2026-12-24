@@ -23,6 +23,7 @@ import { ApiResponseDto } from '@/shared/dto';
 import {
   ContactAuth,
   CurrentContact,
+  IsEmployerSession,
 } from '@/shared/modules/authentication/decorator';
 
 // Full profile of the logged-in contact, candidate or employer: read in one
@@ -67,7 +68,8 @@ export class CandidateProfileCandidateController {
   )
   @ApiBadRequestResponse({ description: 'Invalid field or image file' })
   @ApiForbiddenResponse({
-    description: 'The contact is not a candidate or an employer',
+    description:
+      'The contact is not a candidate or an employer, or is an employer signed in with a candidate session',
   })
   @ApiConflictResponse({
     description:
@@ -76,6 +78,7 @@ export class CandidateProfileCandidateController {
   @UploadFile('profileImage', { bodyDto: UpdateCandidateProfileDto })
   async update(
     @CurrentContact() contact: ContactEntity,
+    @IsEmployerSession() isEmployerSession: boolean,
     @Body() dto: UpdateCandidateProfileDto,
     @UploadedFile({
       mimeTypes: IMAGE_MIME_TYPES,
@@ -89,6 +92,7 @@ export class CandidateProfileCandidateController {
       contact.contactId,
       dto,
       profileImage,
+      isEmployerSession,
     );
 
     return {

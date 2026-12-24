@@ -14,9 +14,9 @@ import { COOKIES } from '@/shared/constants';
 import { ContactJwtStrategy } from '@/shared/modules/authentication/strategy';
 import { AuthSubjectEnum } from '@/shared/modules/authentication/type';
 
-const CANDIDATE_ID = 'candidate-1';
-const EMPLOYER_ID = 'employer-1';
-const DEACTIVATED_ID = 'deactivated-1';
+const CANDIDATE_ID = '0b5b0c1e-6a4d-4c5e-9d57-2f1f0f6f3a01';
+const EMPLOYER_ID = '0b5b0c1e-6a4d-4c5e-9d57-2f1f0f6f3a02';
+const DEACTIVATED_ID = '0b5b0c1e-6a4d-4c5e-9d57-2f1f0f6f3a03';
 
 // Contacts the strategy can load, by id.
 const CONTACTS: Record<string, Partial<ContactEntity>> = {
@@ -106,9 +106,30 @@ describe('Candidate profile access (HTTP)', () => {
 
   describe('update', () => {
     it.each([
-      ['a candidate', CANDIDATE_ID, AuthSubjectEnum.CONTACT],
-      ['an employer', EMPLOYER_ID, AuthSubjectEnum.EMPLOYER],
-    ])('updates the caller’s own profile for %s', async (_, id, type) => {
+      // Existing candidate clients don't send contactId.
+      [
+        'a candidate',
+        CANDIDATE_ID,
+        AuthSubjectEnum.CONTACT,
+        { firstName: 'Jo' },
+        false,
+      ],
+      [
+        'an employer',
+        EMPLOYER_ID,
+        AuthSubjectEnum.EMPLOYER,
+        { firstName: 'Jo', contactId: EMPLOYER_ID },
+        true,
+      ],
+      // The service refuses it when the contact is an employer by now.
+      [
+        'a candidate session with contactId',
+        EMPLOYER_ID,
+        AuthSubjectEnum.CONTACT,
+        { firstName: 'Jo', contactId: EMPLOYER_ID },
+        false,
+      ],
+    ])('passes on the update of %s', async (_, id, type, body, isEmployer) => {
       contactsService.updateCandidateProfile.mockResolvedValue({
         contactId: id,
       } as never);
@@ -116,7 +137,7 @@ describe('Candidate profile access (HTTP)', () => {
       const response = await request(app.getHttpServer())
         .put('/candidate/profile')
         .set('Authorization', `Bearer ${token(id, type)}`)
-        .field('firstName', 'Jo')
+        .field(body)
         .expect(200);
 
       expect(response.body).toMatchObject({
@@ -125,8 +146,9 @@ describe('Candidate profile access (HTTP)', () => {
       });
       expect(contactsService.updateCandidateProfile).toHaveBeenCalledWith(
         id,
-        expect.objectContaining({ firstName: 'Jo' }),
+        body,
         undefined,
+        isEmployer,
       );
     });
   });
