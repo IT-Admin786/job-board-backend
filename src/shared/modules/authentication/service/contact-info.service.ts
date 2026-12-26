@@ -1,71 +1,114 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import {
+  ConflictException,
+  Injectable,
+  ServiceUnavailableException,
+} from '@nestjs/common';
 
+import { ContactEntity } from '@/auth/contacts/entity';
+import { ContactsService } from '@/auth/contacts/service';
+import { EmailChangeNoticesService } from '@/auth/email-change-notices/service';
 import { EmailsService } from '@/auth/emails/service';
 import {
   SendContactInfoOtpDto,
   VerifyContactInfoOtpDto,
 } from '@/shared/modules/authentication/dto';
-import {
-  ContactEmailChangedNotification,
-  ContactInfoOtpNotification,
-} from '@/shared/modules/authentication/notifications';
+import { ContactInfoOtpNotification } from '@/shared/modules/authentication/notifications';
 import { NotificationService } from '@/shared/modules/notification/notification.service';
 import { VerificationTokenPurposeEnum } from '@/shared/types';
 import { OtpService } from './otp.service';
+
+const INCORRECT_OTP = 'Incorrect email or otp';
 
 // Changes the primary email of a signed-in contact, candidate or employer, or
 // adds the first one. It is only saved once the code sent to it is verified.
 @Injectable()
 export class ContactInfoService {
   constructor(
+    private readonly contactsService: ContactsService,
     private readonly emailsService: EmailsService,
     private readonly otpService: OtpService,
     private readonly notificationService: NotificationService,
+    private readonly emailChangeNoticesService: EmailChangeNoticesService,
   ) {}
 
-  async sendOtp(contactId: string, dto: SendContactInfoOtpDto) {
+  async sendOtp(
+    contact: ContactEntity,
+    dto: SendContactInfoOtpDto,
+    isEmployerSession: boolean,
+  ) {
+    const { contactId } = contact;
+    const purpose = VerificationTokenPurposeEnum.CONTACT_EMAIL_OTP;
     this.checkSignedIn(contactId, dto);
+    await this.contactsService.checkCanChangeEmail(contact, isEmployerSession);
     await this.checkAvailable(contactId, dto.email);
 
-    const otp = await this.otpService.createWithinLimits(
+    const { otp, tokenHash } = await this.otpService.createWithinLimits(
       contactId,
-      VerificationTokenPurposeEnum.CONTACT_EMAIL_OTP,
+      purpose,
       dto.email,
     );
 
-    await this.notificationService.send(
+    const isQueued = await this.notificationService.send(
       { contactId, email: dto.email },
       new ContactInfoOtpNotification(otp),
     );
+
+    if (!isQueued) {
+      await this.otpService.discard(tokenHash, purpose);
+      throw new ServiceUnavailableException(
+        'Could not send the otp, please try again',
+      );
+    }
   }
 
   // Everything else is checked before the code, so a request refused for
-  // another reason doesn't use it up. Another contact can still take the
-  // email in between: that is checked again when saving.
-  async verifyOtp(contactId: string, dto: VerifyContactInfoOtpDto) {
+  // another reason doesn't use it up, and again when saving. The code is used
+  // up, the email saved and the notice to the previous one recorded together:
+  // when saving fails, the code still works. The token is locked before the
+  // contact, the order OtpService.createWithinLimits() follows too.
+  async verifyOtp(
+    contact: ContactEntity,
+    dto: VerifyContactInfoOtpDto,
+    isEmployerSession: boolean,
+  ) {
+    const { contactId } = contact;
+    const purpose = VerificationTokenPurposeEnum.CONTACT_EMAIL_OTP;
     this.checkSignedIn(contactId, dto);
+    await this.contactsService.checkCanChangeEmail(contact, isEmployerSession);
     await this.checkAvailable(contactId, dto.email);
 
-    await this.otpService.verify(
+    const tokenHash = await this.otpService.check(
       contactId,
-      VerificationTokenPurposeEnum.CONTACT_EMAIL_OTP,
+      purpose,
       dto.email,
       dto.otp,
-      'Incorrect email or otp',
+      INCORRECT_OTP,
     );
 
-    const previousEmail = await this.emailsService.saveVerifiedPrimary(
-      contactId,
-      dto.email,
-    );
+    await this.emailsService.transaction(async (manager) => {
+      await this.otpService.consume(tokenHash, purpose, INCORRECT_OTP, manager);
 
-    // The previous primary email is told about the change.
-    if (previousEmail !== null) {
-      await this.notificationService.send(
-        { contactId, email: previousEmail },
-        new ContactEmailChangedNotification(),
+      const previousEmail = await this.emailsService.saveVerifiedPrimary(
+        contactId,
+        dto.email,
+        manager,
       );
-    }
+      await this.contactsService.checkCanChangeEmail(
+        contact,
+        isEmployerSession,
+        manager,
+      );
+
+      if (previousEmail !== null) {
+        await this.emailChangeNoticesService.record(
+          manager,
+          contactId,
+          previousEmail,
+        );
+      }
+    });
+
+    await this.emailChangeNoticesService.sendPending();
   }
 
   private checkSignedIn(contactId: string, dto: SendContactInfoOtpDto) {

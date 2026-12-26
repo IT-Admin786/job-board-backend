@@ -350,13 +350,55 @@ export class ContactsService {
   }
 
   // Sets (or replaces) the contact's login password. Used by the password
-  // reset flow, which has already proven the caller owns one of the
-  // contact's emails.
-  async updatePassword(contactId: string, password: string) {
+  // reset flow, which has already proven the caller owns the given email of
+  // the contact. False, with nothing changed, when the email was replaced or
+  // the contact deactivated meanwhile: email changes take the contact's lock
+  // too, so one of the two runs entirely first.
+  async updatePassword(contactId: string, password: string, email: string) {
     const contact = await this.findOneById(contactId);
     const passwordHash = await argon2.hash(password);
+    let isAllowed = false;
 
-    await this.contactRepository.update(contact, { passwordHash });
+    await this.contactRepository.updateWithoutRefresh(
+      contact,
+      {},
+      {},
+      {
+        getFieldsDynamically: async (current, manager) => {
+          isAllowed =
+            current.deactivatedAt === null &&
+            (await this.contactRepository.hasEmail(contactId, email, manager));
+
+          return isAllowed ? { passwordHash } : {};
+        },
+      },
+    );
+
+    return isAllowed;
+  }
+
+  // An employer's sign-in email is only changed from an employer session: a
+  // candidate session outlives the contact becoming an employer. With a
+  // manager the role is read again under lock; the caller holds the
+  // contact's.
+  async checkCanChangeEmail(
+    contact: ContactEntity,
+    isEmployerSession: boolean,
+    manager?: EntityManager,
+  ) {
+    const role =
+      manager === undefined
+        ? contact.role
+        : await this.contactRepository.findContactRoleForUpdate(
+            contact.contactId,
+            manager,
+          );
+
+    if (this.isEmployer({ role }) && !isEmployerSession) {
+      throw new ForbiddenException(
+        'Sign in as an employer to change this email',
+      );
+    }
   }
 
   // Moves an existing contact to the employer role. A contact has a single

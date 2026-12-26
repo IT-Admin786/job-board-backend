@@ -2,7 +2,9 @@ import { Body, Controller, HttpCode, HttpStatus, Post } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
+  ApiForbiddenResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
 } from '@nestjs/swagger';
@@ -13,6 +15,7 @@ import { ApiResponseDto } from '@/shared/dto';
 import {
   ContactAuth,
   CurrentContact,
+  IsEmployerSession,
 } from '@/shared/modules/authentication/decorator';
 import {
   SendContactInfoOtpDto,
@@ -37,6 +40,9 @@ export class ContactInfoController {
   })
   @ApiSuccessResponseNoData('Otp sent successfully')
   @ApiBadRequestResponse({ description: 'Email missing or invalid' })
+  @ApiForbiddenResponse({
+    description: 'An employer signed in with a candidate session',
+  })
   @ApiConflictResponse({
     description:
       'Used by another account, already verified on my profile, or contactId is not the signed-in contact',
@@ -44,11 +50,15 @@ export class ContactInfoController {
   @ApiTooManyRequestsResponse({
     description: 'Otp requested too soon, or too many times today',
   })
+  @ApiServiceUnavailableResponse({
+    description: 'Otp could not be sent; it can be requested again right away',
+  })
   async sendOtp(
     @CurrentContact() contact: ContactEntity,
+    @IsEmployerSession() isEmployerSession: boolean,
     @Body() dto: SendContactInfoOtpDto,
   ): Promise<ApiResponseDto> {
-    await this.contactInfoService.sendOtp(contact.contactId, dto);
+    await this.contactInfoService.sendOtp(contact, dto, isEmployerSession);
 
     return { success: true, message: 'Otp sent successfully' };
   }
@@ -62,15 +72,19 @@ export class ContactInfoController {
   })
   @ApiSuccessResponseNoData('Contact information saved successfully')
   @ApiBadRequestResponse({ description: 'Otp incorrect or expired' })
+  @ApiForbiddenResponse({
+    description: 'An employer signed in with a candidate session',
+  })
   @ApiConflictResponse({
     description:
       'Used by another account, already verified on my profile, or contactId is not the signed-in contact',
   })
   async verifyOtp(
     @CurrentContact() contact: ContactEntity,
+    @IsEmployerSession() isEmployerSession: boolean,
     @Body() dto: VerifyContactInfoOtpDto,
   ): Promise<ApiResponseDto> {
-    await this.contactInfoService.verifyOtp(contact.contactId, dto);
+    await this.contactInfoService.verifyOtp(contact, dto, isEmployerSession);
 
     return {
       success: true,

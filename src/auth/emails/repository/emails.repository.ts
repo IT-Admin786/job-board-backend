@@ -335,10 +335,10 @@ export class EmailRepository {
 
   // Locks the contacts' rows, in a fixed order, so two writes to the same
   // contact's emails can't pick different primaries at once. Returns the
-  // contacts found, soft-deleted ones included with their deletedAt.
+  // contacts found, soft-deleted and deactivated ones included.
   lockContacts(contactIds: string[], manager: EntityManager) {
     return manager.find(ContactEntity, {
-      select: { contactId: true, deletedAt: true },
+      select: { contactId: true, deletedAt: true, deactivatedAt: true },
       where: { contactId: In(contactIds) },
       order: { contactId: 'ASC' },
       lock: { mode: 'pessimistic_write' },

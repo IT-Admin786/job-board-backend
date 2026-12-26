@@ -1,7 +1,7 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { subDays, subMinutes } from 'date-fns';
-import { IsNull, MoreThan, Not, Repository } from 'typeorm';
+import { EntityManager, IsNull, MoreThan, Not, Repository } from 'typeorm';
 import z from 'zod';
 
 import { FindVerificationTokenDto } from '@/auth/verification-tokens/dto';
@@ -119,14 +119,26 @@ export class VerificationTokenRepository {
 
   // Soft-deletes the live token with this hash and purpose in one statement,
   // so two concurrent requests can't both use it. True when it was live.
-  async consume(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
-    const result = await this.repository.softDelete({
+  async consume(
+    tokenHash: string,
+    purpose: VerificationTokenPurposeEnum,
+    manager?: EntityManager,
+  ) {
+    const result = await (
+      manager?.getRepository(VerificationTokenEntity) ?? this.repository
+    ).softDelete({
       tokenHash,
       purpose,
       deletedAt: IsNull(),
     });
 
     return (result.affected ?? 0) > 0;
+  }
+
+  // Removes the row, so the token doesn't count towards the limits of
+  // replaceWithinLimits().
+  async discard(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
+    await this.repository.delete({ tokenHash, purpose });
   }
 
   async exists(tokenHash: string, ignoreId?: string) {

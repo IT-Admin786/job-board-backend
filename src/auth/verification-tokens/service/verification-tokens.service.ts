@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
   CreateVerificationTokenDto,
@@ -59,8 +60,21 @@ export class VerificationTokensService {
 
   // Single-use tokens (e.g. email verification links). False when the token
   // was already used, replaced or never existed.
-  async consume(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
-    return await this.verificationTokenRepository.consume(tokenHash, purpose);
+  async consume(
+    tokenHash: string,
+    purpose: VerificationTokenPurposeEnum,
+    manager?: EntityManager,
+  ) {
+    return await this.verificationTokenRepository.consume(
+      tokenHash,
+      purpose,
+      manager,
+    );
+  }
+
+  // For a token that never reached the contact: as if it wasn't created.
+  async discard(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
+    await this.verificationTokenRepository.discard(tokenHash, purpose);
   }
 
   async findById(verificationTokenId: string) {

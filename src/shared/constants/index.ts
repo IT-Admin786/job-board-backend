@@ -14,3 +14,4 @@ export * from './health';
 export * from './metrics';
 export * from './fetch';
 export * from './profile-image-cleanup';
+export * from './email-change-notice';

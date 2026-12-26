@@ -95,7 +95,7 @@ describe('JobApplicationNotificationsService', () => {
     notificationService = module.get(NotificationService);
     contactsService = module.get(ContactsService);
     staffsService = module.get(StaffsService);
-    notificationService.send.mockResolvedValue();
+    notificationService.send.mockResolvedValue(true);
   });
 
   describe('notifySubmitted', () => {

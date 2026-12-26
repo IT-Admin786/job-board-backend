@@ -1,6 +1,7 @@
 import {
   BadRequestException,
   ConflictException,
+  ForbiddenException,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
@@ -117,48 +118,54 @@ export class EmailsService {
     return this.findById(emailId);
   }
 
+  // Runs the work in one transaction.
+  transaction<T>(work: (manager: EntityManager) => Promise<T>) {
+    return this.emailRepository.transaction(work);
+  }
+
   // Saves an email the contact has just proved is theirs as their primary
   // one: one they already have is verified, otherwise it replaces the
   // primary, or is added when there is none. Everything is read under the
   // contact's lock, so nothing changes in between. Returns the previous
   // primary address, or null when it didn't change.
-  async saveVerifiedPrimary(contactId: string, email: string) {
-    return this.emailRepository.transaction(async (manager) => {
-      const contact = (
-        await this.emailRepository.lockContacts([contactId], manager)
-      ).at(0);
+  async saveVerifiedPrimary(
+    contactId: string,
+    email: string,
+    manager: EntityManager,
+  ) {
+    const contact = (
+      await this.emailRepository.lockContacts([contactId], manager)
+    ).at(0);
 
-      if (contact === undefined || contact.deletedAt != null) {
-        throw new NotFoundException('Contact not found');
-      }
+    if (contact === undefined || contact.deletedAt != null) {
+      throw new NotFoundException('Contact not found');
+    }
 
-      const matches = await this.emailRepository.findAllByAddress(
-        email,
-        manager,
-      );
+    // The request was signed in before the lock.
+    if (contact.deactivatedAt != null) {
+      throw new ForbiddenException('Contact is deactivated');
+    }
 
-      if (matches.some((match) => match.contactId !== contactId)) {
-        throw new ConflictException('Email already exists');
-      }
+    const matches = await this.emailRepository.findAllByAddress(email, manager);
 
-      const existing =
-        matches.find((match) => match.email === email) ?? matches.at(0);
-      const primary = await this.emailRepository.findPrimary(
-        contactId,
-        manager,
-      );
-      const previous = primary?.email ?? null;
-      const saved =
-        existing ??
-        primary ??
-        this.emailRepository.build({ contactId, email, verifiedAt: null });
+    if (matches.some((match) => match.contactId !== contactId)) {
+      throw new ConflictException('Email already exists');
+    }
 
-      saved.email = email;
-      saved.verifiedAt = new Date();
-      await this.emailRepository.saveAsPrimary(saved, manager);
+    const existing =
+      matches.find((match) => match.email === email) ?? matches.at(0);
+    const primary = await this.emailRepository.findPrimary(contactId, manager);
+    const previous = primary?.email ?? null;
+    const saved =
+      existing ??
+      primary ??
+      this.emailRepository.build({ contactId, email, verifiedAt: null });
 
-      return previous?.toLowerCase() === email.toLowerCase() ? null : previous;
-    });
+    saved.email = email;
+    saved.verifiedAt = new Date();
+    await this.emailRepository.saveAsPrimary(saved, manager);
+
+    return previous?.toLowerCase() === email.toLowerCase() ? null : previous;
   }
 
   // Only a verified email can be made primary, the same as when it's picked

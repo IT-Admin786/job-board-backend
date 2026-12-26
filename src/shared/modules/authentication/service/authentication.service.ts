@@ -396,7 +396,14 @@ export class AuthService {
       throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
     }
 
-    await this.contactsService.updatePassword(contact.contactId, dto.password);
+    const isUpdated = await this.contactsService.updatePassword(
+      contact.contactId,
+      dto.password,
+      email.email,
+    );
+    if (!isUpdated) {
+      throw new BadRequestException(INVALID_PASSWORD_RESET_LINK);
+    }
 
     if (email.verifiedAt === null) {
       await this.emailService.update(email.emailId, { verified: true });

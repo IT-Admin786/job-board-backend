@@ -1,5 +1,9 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException, ConflictException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+} from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EntityManager } from 'typeorm';
 
@@ -81,7 +85,6 @@ describe('EmailsService', () => {
       ({ emailId, contactId, email: address, verifiedAt: null }) as EmailEntity;
 
     beforeEach(() => {
-      repository.transaction.mockImplementation((work) => work(manager));
       repository.lockContacts.mockResolvedValue([
         { contactId: 'contact-1' } as ContactEntity,
       ]);
@@ -94,7 +97,7 @@ describe('EmailsService', () => {
       repository.findPrimary.mockResolvedValue(primary);
 
       await expect(
-        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+        service.saveVerifiedPrimary('contact-1', 'new@x.com', manager),
       ).resolves.toBe('old@x.com');
 
       expect(repository.saveAsPrimary).toHaveBeenCalledWith(
@@ -114,7 +117,7 @@ describe('EmailsService', () => {
       ]);
 
       await expect(
-        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+        service.saveVerifiedPrimary('contact-1', 'new@x.com', manager),
       ).resolves.toBe('old@x.com');
 
       expect(repository.saveAsPrimary.mock.calls[0][0].emailId).toBe('email-2');
@@ -126,7 +129,7 @@ describe('EmailsService', () => {
       repository.findAllByAddress.mockResolvedValue([primary]);
 
       await expect(
-        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+        service.saveVerifiedPrimary('contact-1', 'new@x.com', manager),
       ).resolves.toBeNull();
     });
 
@@ -134,7 +137,7 @@ describe('EmailsService', () => {
       repository.findPrimary.mockResolvedValue(null);
 
       await expect(
-        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+        service.saveVerifiedPrimary('contact-1', 'new@x.com', manager),
       ).resolves.toBeNull();
 
       expect(repository.saveAsPrimary.mock.calls[0][0]).toMatchObject({
@@ -143,13 +146,25 @@ describe('EmailsService', () => {
       });
     });
 
+    it('refuses a contact deactivated since the request was signed in', async () => {
+      repository.lockContacts.mockResolvedValue([
+        { contactId: 'contact-1', deactivatedAt: new Date() } as ContactEntity,
+      ]);
+
+      await expect(
+        service.saveVerifiedPrimary('contact-1', 'new@x.com', manager),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+
+      expect(repository.saveAsPrimary).not.toHaveBeenCalled();
+    });
+
     it('refuses an email another contact has taken meanwhile', async () => {
       repository.findAllByAddress.mockResolvedValue([
         email('email-9', 'New@x.com', 'contact-2'),
       ]);
 
       await expect(
-        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+        service.saveVerifiedPrimary('contact-1', 'new@x.com', manager),
       ).rejects.toBeInstanceOf(ConflictException);
 
       expect(repository.saveAsPrimary).not.toHaveBeenCalled();

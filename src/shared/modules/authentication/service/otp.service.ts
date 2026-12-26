@@ -9,6 +9,7 @@ import {
 } from '@nestjs/common';
 import argon2 from 'argon2';
 import { addMinutes } from 'date-fns';
+import { EntityManager } from 'typeorm';
 
 import { VerificationTokensService } from '@/auth/verification-tokens/service';
 import { SystemConfigsService } from '@/common/system-configs/service';
@@ -57,6 +58,7 @@ export class OtpService {
   // Same as create(), for logged in requests: refused with a 429 inside the
   // resend cooldown or after MAX_DAILY_OTPS. Codes already used, or
   // invalidated by wrong guesses, count too, so neither resets the limits.
+  // The token's hash is for discard(), when the code can't be sent.
   async createWithinLimits(
     contactId: string,
     purpose: VerificationTokenPurposeEnum,
@@ -78,7 +80,13 @@ export class OtpService {
       );
     }
 
-    return otp;
+    return { otp, tokenHash: token.tokenHash };
+  }
+
+  // Forgets a code that could not be sent, so it isn't held against the
+  // contact's limits.
+  async discard(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
+    await this.verificationTokensService.discard(tokenHash, purpose);
   }
 
   private async build(
@@ -102,10 +110,29 @@ export class OtpService {
     };
   }
 
-  // Checks the latest code for the purpose against the email it was
-  // sent to (see hashInput()). It is invalidated after MAX_OTP_ATTEMPTS wrong
-  // guesses, and deleted once it is used.
+  // Checks a code and uses it up.
   async verify(
+    contactId: string,
+    purpose: VerificationTokenPurposeEnum,
+    sentTo: string,
+    otp: number,
+    incorrectMessage: string,
+  ) {
+    const tokenHash = await this.check(
+      contactId,
+      purpose,
+      sentTo,
+      otp,
+      incorrectMessage,
+    );
+
+    await this.consume(tokenHash, purpose, incorrectMessage);
+  }
+
+  // Checks the latest code for the purpose against the email it was sent to
+  // (see hashInput()). It is invalidated after MAX_OTP_ATTEMPTS wrong guesses.
+  // Returns the token's hash for consume(): until then the code still works.
+  async check(
     contactId: string,
     purpose: VerificationTokenPurposeEnum,
     sentTo: string,
@@ -149,8 +176,9 @@ export class OtpService {
 
     if (!isHashValid) {
       if (attempts >= MAX_OTP_ATTEMPTS) {
-        await this.verificationTokensService.deleteAllForContact(
-          contactId,
+        // Only this code: a newer one may have replaced it meanwhile.
+        await this.verificationTokensService.consume(
+          verificationToken.tokenHash,
           purpose,
         );
         throw new BadRequestException(FAILED_OTP_ATTEMPTS);
@@ -159,11 +187,22 @@ export class OtpService {
       throw new BadRequestException(incorrectMessage);
     }
 
-    // One statement, so of two concurrent requests with the right code only
-    // one passes.
+    return verificationToken.tokenHash;
+  }
+
+  // Uses up a checked code, in the caller's transaction if there is one. One
+  // statement, so of two concurrent requests with the right code only one
+  // passes.
+  async consume(
+    tokenHash: string,
+    purpose: VerificationTokenPurposeEnum,
+    incorrectMessage: string,
+    manager?: EntityManager,
+  ) {
     const isConsumed = await this.verificationTokensService.consume(
-      verificationToken.tokenHash,
+      tokenHash,
       purpose,
+      manager,
     );
 
     if (!isConsumed) {
