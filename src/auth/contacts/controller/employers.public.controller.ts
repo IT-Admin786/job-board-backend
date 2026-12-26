@@ -134,7 +134,11 @@ export class EmployersPublicController {
 
   @Put()
   @EmployerAuth()
-  @ApiOperation({ summary: "Update the logged in employer's account" })
+  @ApiOperation({
+    summary: "Update the logged in employer's account",
+    description:
+      'Email and mobile cannot be changed here; sending either is refused with a 400. To change the email use /contact-info/send-otp and /contact-info/verify-otp.',
+  })
   @ApiSuccessResponse(
     ContactResponseWithRelationsDto,
     'Employer account updated successfully',

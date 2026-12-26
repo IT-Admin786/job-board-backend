@@ -201,7 +201,7 @@ describe('NotificationService', () => {
 
     await expect(
       service.send({ contactId: 'contact-1' }, new TestNotification()),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
   });
 
   it('does not throw or queue when a listed channel has no renderer', async () => {
@@ -210,7 +210,7 @@ describe('NotificationService', () => {
         { email: 'ann@example.com' },
         new MissingRendererNotification(),
       ),
-    ).resolves.toBeUndefined();
+    ).resolves.toBe(false);
     expect(queue.addBulk).not.toHaveBeenCalled();
   });
 });

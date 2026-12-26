@@ -18,6 +18,9 @@ export class HttpExceptionFilter implements ExceptionFilter {
 
     if (expResponse instanceof Object && 'message' in expResponse) {
       message = expResponse.message;
+    } else if (typeof expResponse === 'string') {
+      // new HttpException('text', status) has the text itself as response.
+      message = expResponse;
     }
 
     response.status(status).json({

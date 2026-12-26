@@ -40,7 +40,6 @@ export type ContactUpdate = Partial<ContactCreate>;
 // What a candidate or employer changes on their own profile.
 export type ProfileUpdate = {
   fields: ContactUpdate;
-  mobile?: string;
   location?: CandidateLocation;
   profileImage?: Express.Multer.File;
   // Throws when the contact's role may not make the update.

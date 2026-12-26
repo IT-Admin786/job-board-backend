@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { PassportModule } from '@nestjs/passport';
 
 import { ContactsModule } from '@/auth/contacts/contacts.module';
+import { EmailChangeNoticesModule } from '@/auth/email-change-notices/email-change-notices.module';
 import { EmailsModule } from '@/auth/emails/emails.module';
 import { OauthAccountsModule } from '@/auth/oauth-accounts/oauth-accounts.module';
 import { SessionsModule } from '@/auth/sessions/sessions.module';
@@ -18,6 +19,7 @@ import {
 } from '@/shared/constants';
 import {
   ContactAuthController,
+  ContactInfoController,
   EmployerAuthController,
   StaffAuthController,
 } from './controller';
@@ -30,7 +32,7 @@ import {
   LinkedinAuthGuard,
   StaffJwtAuthGuard,
 } from './guard';
-import { AuthService } from './service';
+import { AuthService, ContactInfoService, OtpService } from './service';
 import {
   ContactJwtStrategy,
   EmployerGoogleStrategy,
@@ -56,15 +58,19 @@ import {
     OauthAccountsModule,
     VerificationTokensModule,
     EmailsModule,
+    EmailChangeNoticesModule,
     SystemConfigsModule,
   ],
   controllers: [
     StaffAuthController,
     ContactAuthController,
     EmployerAuthController,
+    ContactInfoController,
   ],
   providers: [
     AuthService,
+    OtpService,
+    ContactInfoService,
     StaffJwtStrategy,
     ContactJwtStrategy,
     EmployerJwtStrategy,

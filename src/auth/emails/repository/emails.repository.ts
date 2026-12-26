@@ -24,13 +24,13 @@ export class EmailRepository {
   async findAll(dto: FindEmailDto) {
     const queryBuilder = this.repository.createQueryBuilder('emails');
 
-    if (dto.contactId) {
+    if (dto.contactId !== undefined) {
       queryBuilder.andWhere('emails.contactId = :contactId', {
         contactId: dto.contactId,
       });
     }
 
-    if (dto.emailType) {
+    if (dto.emailType != null) {
       queryBuilder.andWhere('emails.emailType = :emailType', {
         emailType: dto.emailType,
       });
@@ -59,7 +59,7 @@ export class EmailRepository {
     return this.repository.exists({
       where: {
         email,
-        ...(ignoreId && {
+        ...(ignoreId !== undefined && {
           emailId: Not(ignoreId),
         }),
       },
@@ -70,7 +70,7 @@ export class EmailRepository {
     return this.repository.find({
       where: {
         email: In(emails),
-        ...(ignoreId && {
+        ...(ignoreId !== undefined && {
           emailId: Not(ignoreId),
         }),
       },
@@ -81,11 +81,43 @@ export class EmailRepository {
     return this.repository.findOne({
       where: {
         email,
-        ...(ignoreId && {
+        ...(ignoreId !== undefined && {
           emailId: Not(ignoreId),
         }),
       },
     });
+  }
+
+  // Runs the work in one transaction.
+  transaction<T>(work: (manager: EntityManager) => Promise<T>) {
+    return this.repository.manager.transaction(work);
+  }
+
+  // Any casing: older rows weren't always saved in lowercase, so the same
+  // address can have several rows.
+  findAllByAddress(email: string, manager?: EntityManager) {
+    return (manager?.getRepository(EmailEntity) ?? this.repository)
+      .createQueryBuilder('emails')
+      .where('LOWER(emails.email) = LOWER(:email)', { email })
+      .getMany();
+  }
+
+  findPrimary(contactId: string, manager: EntityManager) {
+    return manager.findOne(EmailEntity, {
+      where: { contactId, isPrimary: true },
+    });
+  }
+
+  // Saves the email, new or existing, as its contact's primary in place of
+  // the current one. The caller holds the contact's lock (lockContacts()).
+  async saveAsPrimary(email: EmailEntity, manager: EntityManager) {
+    await manager.update(
+      EmailEntity,
+      { contactId: email.contactId, isPrimary: true },
+      { isPrimary: false },
+    );
+    email.isPrimary = true;
+    await manager.save(email);
   }
 
   contactExists(contactId: string) {
@@ -132,9 +164,10 @@ export class EmailRepository {
   }
 
   async createMany(emailsDto: EmailCreate[], manager?: EntityManager) {
-    const repository = manager
-      ? manager.getRepository(EmailEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(EmailEntity)
+        : this.repository;
 
     const newEmails: EmailEntity[] = [];
     for (const email of emailsDto) {
@@ -154,9 +187,10 @@ export class EmailRepository {
   }
 
   async deleteMany(emailIds: string[], manager?: EntityManager) {
-    const repository = manager
-      ? manager.getRepository(EmailEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(EmailEntity)
+        : this.repository;
 
     await repository.softDelete({ emailId: In(emailIds) });
   }
@@ -170,11 +204,14 @@ export class EmailRepository {
 
   // The contacts of the given emails, soft-deleted emails included.
   async findContactIds(emailIds: string[], manager?: EntityManager) {
-    if (emailIds.length === 0) return [];
+    if (emailIds.length === 0) {
+      return [];
+    }
 
-    const repository = manager
-      ? manager.getRepository(EmailEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(EmailEntity)
+        : this.repository;
 
     const emails = await repository.find({
       select: { emailId: true, contactId: true },
@@ -191,11 +228,14 @@ export class EmailRepository {
     manager?: EntityManager,
   ) {
     const withEmails = new Set<string>();
-    if (contactIds.length === 0) return withEmails;
+    if (contactIds.length === 0) {
+      return withEmails;
+    }
 
-    const repository = manager
-      ? manager.getRepository(EmailEntity)
-      : this.repository;
+    const repository =
+      manager !== undefined
+        ? manager.getRepository(EmailEntity)
+        : this.repository;
 
     for (const ids of chunk(contactIds, BULK_INSERT_CHUNK_SIZE)) {
       const rows = await repository.find({
@@ -204,7 +244,9 @@ export class EmailRepository {
         withDeleted: true,
       });
 
-      for (const { contactId } of rows) withEmails.add(contactId);
+      for (const { contactId } of rows) {
+        withEmails.add(contactId);
+      }
     }
 
     return withEmails;
@@ -214,9 +256,11 @@ export class EmailRepository {
   // pickPrimaries()). Runs in the given transaction, or its own.
   async syncPrimary(contactIds: string[], manager?: EntityManager) {
     const uniqueIds = [...new Set(contactIds)];
-    if (uniqueIds.length === 0) return;
+    if (uniqueIds.length === 0) {
+      return;
+    }
 
-    if (manager) {
+    if (manager !== undefined) {
       return this.syncPrimaryInTransaction(uniqueIds, manager);
     }
 
@@ -243,7 +287,9 @@ export class EmailRepository {
 
   // The given addresses whose contact has Do Not Disturb on, lowercased.
   async findDndEmails(emails: string[]) {
-    if (emails.length === 0) return [];
+    if (emails.length === 0) {
+      return [];
+    }
 
     const rows = await this.repository
       .createQueryBuilder('emails')
@@ -288,10 +334,11 @@ export class EmailRepository {
   // ====== Helper functions ======
 
   // Locks the contacts' rows, in a fixed order, so two writes to the same
-  // contact's emails can't pick different primaries at once.
-  private lockContacts(contactIds: string[], manager: EntityManager) {
+  // contact's emails can't pick different primaries at once. Returns the
+  // contacts found, soft-deleted and deactivated ones included.
+  lockContacts(contactIds: string[], manager: EntityManager) {
     return manager.find(ContactEntity, {
-      select: { contactId: true },
+      select: { contactId: true, deletedAt: true, deactivatedAt: true },
       where: { contactId: In(contactIds) },
       order: { contactId: 'ASC' },
       lock: { mode: 'pessimistic_write' },

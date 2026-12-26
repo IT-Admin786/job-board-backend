@@ -24,11 +24,12 @@ export class NotificationService {
 
   // Queues one job per recipient and channel; the processor delivers them.
   // Never throws: a notification that can't be queued is logged, so the
-  // action that triggered it (e.g. applying for a job) still succeeds.
+  // action that triggered it (e.g. applying for a job) still succeeds. True
+  // when it was queued, for callers that depend on it.
   async send(
     recipients: NotificationRecipient | NotificationRecipient[],
     notification: Notification,
-  ): Promise<void> {
+  ): Promise<boolean> {
     try {
       const jobs: { name: string; data: NotificationJobData }[] = [];
 
@@ -41,7 +42,7 @@ export class NotificationService {
       }
 
       if (jobs.length === 0) {
-        return;
+        return false;
       }
 
       await this.queue.addBulk(jobs);
@@ -51,12 +52,16 @@ export class NotificationService {
         type: notification.type,
         jobs: jobs.length,
       });
+
+      return true;
     } catch (error) {
       this.logger.error({
         event: 'notification_enqueue_failed',
         type: notification.type,
         reason: error instanceof Error ? error.message : String(error),
       });
+
+      return false;
     }
   }
 

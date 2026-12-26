@@ -65,7 +65,6 @@ import {
 // value. They may be omitted, but not sent as null.
 const NON_NULLABLE_PROFILE_FIELDS = [
   'firstName',
-  'mobile',
   'city',
   'state',
   'zipCode',
@@ -126,8 +125,8 @@ export class ContactsService {
     return this.findOneById(contact.contactId);
   }
 
-  // mobile replaces the contact's mobiles. The work email can't be changed
-  // here, since the new address would never be verified.
+  // The work email and mobile can't be changed here, since the new one would
+  // never be verified (see ContactInfoService).
   async updateEmployerAccount(
     contactId: string,
     dto: UpdateEmployerAccountDto,
@@ -138,33 +137,11 @@ export class ContactsService {
       throw new ForbiddenException('Contact is not an employer');
     }
 
-    const { mobile, ...profile } = dto;
-    const emailsAndMobiles = {
-      mobiles: mobile !== undefined ? [mobile] : undefined,
-    };
-
     await this.checkForConflicts(
-      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
+      { linkedinUrl: dto.linkedinUrl },
       contact.contactId,
     );
-
-    await this.contactRepository.update(contact, profile, emailsAndMobiles, {
-      onCreateEmailsAndMobiles: (
-        manager,
-        updatedContact,
-        newEmailsAndMobiles,
-      ) =>
-        this.createEmailsAndMobiles(
-          manager,
-          updatedContact,
-          newEmailsAndMobiles,
-        ),
-      onRemoveEmailsAndMobiles: (manager, removedIds) =>
-        this.removeEmailsAndMobiles(manager, removedIds, {
-          syncPrimary: true,
-          contactId: contact.contactId,
-        }),
-    });
+    await this.contactRepository.updateWithoutRefresh(contact, dto);
 
     return this.findOneById(contact.contactId);
   }
@@ -373,13 +350,55 @@ export class ContactsService {
   }
 
   // Sets (or replaces) the contact's login password. Used by the password
-  // reset flow, which has already proven the caller owns one of the
-  // contact's emails.
-  async updatePassword(contactId: string, password: string) {
+  // reset flow, which has already proven the caller owns the given email of
+  // the contact. False, with nothing changed, when the email was replaced or
+  // the contact deactivated meanwhile: email changes take the contact's lock
+  // too, so one of the two runs entirely first.
+  async updatePassword(contactId: string, password: string, email: string) {
     const contact = await this.findOneById(contactId);
     const passwordHash = await argon2.hash(password);
+    let isAllowed = false;
 
-    await this.contactRepository.update(contact, { passwordHash });
+    await this.contactRepository.updateWithoutRefresh(
+      contact,
+      {},
+      {},
+      {
+        getFieldsDynamically: async (current, manager) => {
+          isAllowed =
+            current.deactivatedAt === null &&
+            (await this.contactRepository.hasEmail(contactId, email, manager));
+
+          return isAllowed ? { passwordHash } : {};
+        },
+      },
+    );
+
+    return isAllowed;
+  }
+
+  // An employer's sign-in email is only changed from an employer session: a
+  // candidate session outlives the contact becoming an employer. With a
+  // manager the role is read again under lock; the caller holds the
+  // contact's.
+  async checkCanChangeEmail(
+    contact: ContactEntity,
+    isEmployerSession: boolean,
+    manager?: EntityManager,
+  ) {
+    const role =
+      manager === undefined
+        ? contact.role
+        : await this.contactRepository.findContactRoleForUpdate(
+            contact.contactId,
+            manager,
+          );
+
+    if (this.isEmployer({ role }) && !isEmployerSession) {
+      throw new ForbiddenException(
+        'Sign in as an employer to change this email',
+      );
+    }
   }
 
   // Moves an existing contact to the employer role. A contact has a single
@@ -800,11 +819,6 @@ export class ContactsService {
     manager: EntityManager,
     contact: ContactEntity,
     emailsAndMobiles: ContactEmailsAndMobiles,
-    mobileOptions?: {
-      syncPrimary: boolean;
-      hasMobiles?: boolean;
-      checked?: boolean;
-    },
   ) {
     if (
       emailsAndMobiles.emails !== undefined &&
@@ -831,28 +845,6 @@ export class ContactsService {
           verified: false,
         },
         manager,
-        mobileOptions,
-      );
-    }
-  }
-
-  // Runs inside ContactRepository's transaction - removes the given
-  // emails/mobiles (by id) through their own services, same reasoning as
-  // createEmailsAndMobiles above.
-  private async removeEmailsAndMobiles(
-    manager: EntityManager,
-    { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
-    mobileOptions?: { syncPrimary: boolean; contactId?: string },
-  ) {
-    if (emailIds.length > 0) {
-      await this.emailsService.deleteMany(emailIds, manager);
-    }
-
-    if (mobileIds.length > 0) {
-      await this.mobileNumbersService.deleteMany(
-        mobileIds,
-        manager,
-        mobileOptions,
       );
     }
   }
@@ -959,8 +951,8 @@ export class ContactsService {
     };
   }
 
-  // For candidates and employers. Only the fields sent are changed. mobile
-  // replaces the contact's mobiles.
+  // For candidates and employers. Only the fields sent are changed;
+  // emails and mobiles never are.
   // The session can switch to another account after the form was loaded (the
   // JWT guard falls back from the candidate cookie to the employer one), so
   // dto.contactId must match the signed-in contact. Employers must send it:
@@ -976,7 +968,6 @@ export class ContactsService {
 
     const {
       contactId: _editedContactId,
-      mobile,
       city,
       state,
       zipCode,
@@ -988,7 +979,6 @@ export class ContactsService {
 
     await this.updateProfile(contactId, {
       fields,
-      mobile,
       location: hasLocation
         ? ({ city, state, zipCode } as CandidateLocation)
         : undefined,
@@ -1016,15 +1006,11 @@ export class ContactsService {
   // ProfileImageCleanupsService).
   private async updateProfile(
     contactId: string,
-    { fields, mobile, location, profileImage, checkRole }: ProfileUpdate,
+    { fields, location, profileImage, checkRole }: ProfileUpdate,
   ) {
-    const emailsAndMobiles = {
-      mobiles: mobile !== undefined ? [mobile] : undefined,
-    };
-
     const contact = await this.findContactToUpdate(
       contactId,
-      { ...emailsAndMobiles, linkedinUrl: fields.linkedinUrl },
+      { linkedinUrl: fields.linkedinUrl },
       checkRole,
     );
 
@@ -1047,47 +1033,15 @@ export class ContactsService {
       await this.contactRepository.updateWithoutRefresh(
         contact,
         { ...fields, ...(profileUrl !== undefined && { profileUrl }) },
-        emailsAndMobiles,
+        {},
         {
           onLocked: async (current, manager) => {
             await this.checkLockedContact(current, manager, checkRole);
             transaction.previousUrl = current.profileUrl;
           },
-          onCreateEmailsAndMobiles: (
-            manager,
-            updatedContact,
-            newEmailsAndMobiles,
-          ) =>
-            // mobile replaces every mobile, and a new one is only added
-            // when it isn't among them, so by now all of them were removed.
-            this.createEmailsAndMobiles(
-              manager,
-              updatedContact,
-              newEmailsAndMobiles,
-              // findOneLean() checked the numbers before the transaction;
-              // the unique index catches one taken since.
-              { syncPrimary: false, hasMobiles: false, checked: true },
-            ),
-          // Scoped to this contact: a number moved to another one meanwhile
-          // is never deleted.
-          onRemoveEmailsAndMobiles: (manager, removedIds) =>
-            this.removeEmailsAndMobiles(manager, removedIds, {
-              syncPrimary: false,
-              contactId,
-            }),
           onUpdated:
-            mobile !== undefined ||
-            location !== undefined ||
-            profileUrl !== undefined
-              ? async (manager, mobilesChanged) => {
-                  // The update already holds the contact's lock.
-                  if (mobilesChanged) {
-                    await this.mobileNumbersService.syncPrimary(
-                      contactId,
-                      manager,
-                      { locked: true },
-                    );
-                  }
+            location !== undefined || profileUrl !== undefined
+              ? async (manager) => {
                   if (location !== undefined) {
                     await this.contactRepository.saveCandidateLocation(
                       manager,

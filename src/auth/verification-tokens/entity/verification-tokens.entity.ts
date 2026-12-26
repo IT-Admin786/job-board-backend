@@ -23,6 +23,11 @@ import { VerificationTokenPurposeEnum } from '@/shared/types';
   unique: true,
   where: `"deleted_at" IS NULL`,
 })
+@Index('IDX_VERIFICATION_TOKENS_CONTACT_PURPOSE', [
+  'contactId',
+  'purpose',
+  'createdAt',
+])
 export class VerificationTokenEntity extends BaseEntity {
   @PrimaryGeneratedColumn('uuid', { name: 'verification_token_id' })
   verificationTokenId: string;

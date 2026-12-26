@@ -25,6 +25,11 @@ export enum NotificationEnum {
   LOGIN_OTP = 'login_otp',
   // To a contact, with the link that resets their password.
   CONTACT_PASSWORD_RESET = 'contact_password_reset',
+  // To the email a contact or employer is adding to their profile,
+  // with the one-time code that verifies it.
+  CONTACT_INFO_OTP = 'contact_info_otp',
+  // To the previous primary email of a contact or employer, when it changed.
+  CONTACT_EMAIL_CHANGED = 'contact_email_changed',
 }
 
 // Which inbox an in-app notification belongs to. A contact can be a

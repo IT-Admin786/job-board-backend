@@ -8,3 +8,7 @@ export type VerificationTokenCreate = Omit<
 };
 
 export type VerificationTokenUpdate = Partial<VerificationTokenCreate>;
+
+// At most one token per cooldown, and dailyMax in 24 hours.
+export type TokenLimits = { cooldownMinutes: number; dailyMax: number };
+export type TokenLimitExceeded = 'cooldown' | 'daily';

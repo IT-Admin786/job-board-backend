@@ -179,6 +179,51 @@ export const EMAIL_TEMPLATES: EmailTemplateSeed[] = [
     ],
   },
   {
+    name: NotificationEnum.CONTACT_INFO_OTP,
+    description:
+      'To the email a contact or employer is adding to their profile, with the one-time code that verifies it',
+    subject: 'Your verification code is {{otp}}',
+    html: emailLayout({
+      preheader: 'Your verification code is {{otp}}',
+      heading: 'Verify your email',
+      content: [
+        emailParagraph('Use this code to save this email on your profile:'),
+        emailCode('{{otp}}'),
+        emailParagraph('Do not share this code with anyone.'),
+      ].join(''),
+      footnote: 'If you did not ask for this code, you can ignore this email.',
+    }),
+    text: 'Your verification code is {{otp}}.\n\nIf you did not ask for this code, you can ignore this email.',
+    variables: [
+      {
+        name: 'otp',
+        type: MailTemplateVariableTypeEnum.TEXT,
+        isRequired: true,
+      },
+    ],
+  },
+  {
+    name: NotificationEnum.CONTACT_EMAIL_CHANGED,
+    description:
+      'To the previous primary email of a contact or employer, when it was changed',
+    subject: 'Your account email was changed',
+    html: emailLayout({
+      preheader: 'The email on your account was changed',
+      heading: 'Your email was changed',
+      content: [
+        emailParagraph(
+          'The primary email on your account was changed from this address to a new one.',
+        ),
+        emailParagraph(
+          'If you did not make this change, contact our support team right away.',
+        ),
+      ].join(''),
+      footnote: 'If you made this change, you can ignore this email.',
+    }),
+    text: 'The primary email on your account was changed from this address to a new one.\n\nIf you did not make this change, contact our support team right away.\n\nIf you made this change, you can ignore this email.',
+    variables: [],
+  },
+  {
     name: NotificationEnum.CONTACT_PASSWORD_RESET,
     description: 'To a contact, with the link that resets their password',
     subject: 'Reset your password',

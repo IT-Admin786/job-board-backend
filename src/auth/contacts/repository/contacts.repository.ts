@@ -268,6 +268,29 @@ export class ContactRepository {
     });
   }
 
+  // The contact's role as it is now, kept from being renamed or deleted (see
+  // findRoleForUpdate()). The caller holds the contact's lock.
+  async findContactRoleForUpdate(contactId: string, manager: EntityManager) {
+    const contact = await manager.findOne(ContactEntity, {
+      select: { contactId: true, roleId: true },
+      where: { contactId },
+    });
+
+    return contact === null
+      ? null
+      : this.findRoleForUpdate(contact.roleId, manager);
+  }
+
+  // Any casing: older rows weren't always saved in lowercase.
+  hasEmail(contactId: string, email: string, manager: EntityManager) {
+    return manager
+      .getRepository(EmailEntity)
+      .createQueryBuilder('emails')
+      .where('emails.contactId = :contactId', { contactId })
+      .andWhere('LOWER(emails.email) = LOWER(:email)', { email })
+      .getExists();
+  }
+
   findVerifiedEmails(contactId: string, manager: EntityManager) {
     return manager.find(EmailEntity, {
       select: { emailId: true, email: true },

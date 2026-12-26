@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
+import { EntityManager } from 'typeorm';
 
 import {
   CreateVerificationTokenDto,
@@ -11,6 +12,10 @@ import {
 } from '@/auth/verification-tokens/dto';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import { VerificationTokenRepository } from '@/auth/verification-tokens/repository';
+import {
+  TokenLimits,
+  VerificationTokenCreate,
+} from '@/auth/verification-tokens/types';
 import { VerificationTokenPurposeEnum } from '@/shared/types';
 
 @Injectable()
@@ -55,15 +60,28 @@ export class VerificationTokensService {
 
   // Single-use tokens (e.g. email verification links). False when the token
   // was already used, replaced or never existed.
-  async consume(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
-    return await this.verificationTokenRepository.consume(tokenHash, purpose);
+  async consume(
+    tokenHash: string,
+    purpose: VerificationTokenPurposeEnum,
+    manager?: EntityManager,
+  ) {
+    return await this.verificationTokenRepository.consume(
+      tokenHash,
+      purpose,
+      manager,
+    );
+  }
+
+  // For a token that never reached the contact: as if it wasn't created.
+  async discard(tokenHash: string, purpose: VerificationTokenPurposeEnum) {
+    await this.verificationTokenRepository.discard(tokenHash, purpose);
   }
 
   async findById(verificationTokenId: string) {
     const verificationToken =
       await this.verificationTokenRepository.findById(verificationTokenId);
 
-    if (!verificationToken) {
+    if (verificationToken === null) {
       throw new NotFoundException('Verification token not found');
     }
 
@@ -81,11 +99,19 @@ export class VerificationTokensService {
     });
   }
 
+  // Null when created, otherwise the limit that refused it.
+  replaceWithinLimits(dto: VerificationTokenCreate, limits: TokenLimits) {
+    return this.verificationTokenRepository.replaceWithinLimits(dto, limits);
+  }
+
   async update(verificationTokenId: string, dto: UpdateVerificationTokenDto) {
     const verificationToken = await this.findById(verificationTokenId);
     let usedAt = verificationToken.usedAt;
 
-    if (dto.tokenHash && verificationToken.tokenHash !== dto.tokenHash) {
+    if (
+      dto.tokenHash !== undefined &&
+      verificationToken.tokenHash !== dto.tokenHash
+    ) {
       await this.checkExistingVerificationToken(
         dto.tokenHash,
         verificationTokenId,
@@ -117,7 +143,7 @@ export class VerificationTokensService {
       true,
     );
 
-    if (!verificationToken) {
+    if (verificationToken === null) {
       throw new NotFoundException('Verification token not found');
     }
 
