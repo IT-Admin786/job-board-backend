@@ -1,10 +1,22 @@
+import { getDomain } from 'tldts';
+
 // Hostname of a website, lower-cased and without "www.". The protocol is
-// optional, as UrlField accepts urls without one. null when it can't be read.
+// optional, as UrlField accepts urls without one. null when it can't be
+// read, or has no domain of its own: an IP address or a public suffix (co.uk,
+// github.io), under which anyone can register a domain.
 export function websiteDomain(website: string | null) {
   const value = website?.trim() ?? '';
   const url = /^https?:\/\//i.test(value) ? value : `https://${value}`;
 
-  return URL.canParse(url) ? new URL(url).hostname.replace(/^www\./, '') : null;
+  if (!URL.canParse(url)) {
+    return null;
+  }
+
+  const domain = new URL(url).hostname.replace(/^www\./, '');
+
+  return getDomain(domain, { allowPrivateDomains: true }) === null
+    ? null
+    : domain;
 }
 
 // Whether the email is on the website's domain or a subdomain of it, e.g.

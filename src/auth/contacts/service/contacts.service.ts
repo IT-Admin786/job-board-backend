@@ -230,13 +230,13 @@ export class ContactsService {
           const verifiedEmails =
             await this.contactRepository.findVerifiedEmails(contactId, manager);
           const belongsToSchool =
-            current.schoolId === schoolId ||
+            current.schoolId === school.schoolId ||
             verifiedEmails.some(({ email }) =>
               isEmailOnWebsiteDomain(email, school.website),
             );
 
           return belongsToSchool
-            ? { schoolId, unverifiedSchoolName: null }
+            ? { schoolId: school.schoolId, unverifiedSchoolName: null }
             : { schoolId: null, unverifiedSchoolName: school.name };
         },
       },
