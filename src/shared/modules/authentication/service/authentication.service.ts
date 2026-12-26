@@ -1,9 +1,7 @@
-import { createHash, randomBytes, randomInt } from 'crypto';
+import { createHash, randomBytes } from 'crypto';
 import {
   BadRequestException,
   ConflictException,
-  HttpException,
-  HttpStatus,
   Injectable,
   InternalServerErrorException,
   Logger,
@@ -22,12 +20,10 @@ import { SessionEntity } from '@/auth/sessions/entity';
 import { SessionsService } from '@/auth/sessions/service';
 import { StaffsService } from '@/auth/staffs/service';
 import { VerificationTokensService } from '@/auth/verification-tokens/service';
-import { SystemConfigsService } from '@/common/system-configs/service';
 import { env } from '@/env';
 import {
   EMAIL_VERIFICATION_LINK_EXPIRY_CONFIG_KEY,
   PASSWORD_RESET_LINK_EXPIRY_CONFIG_KEY,
-  VERIFICATION_OTP_EXPIRY_CONFIG_KEY,
 } from '@/shared/constants';
 import {
   EmailLoginDto,
@@ -58,16 +54,13 @@ import {
   OauthProviderEnum,
   VerificationTokenPurposeEnum,
 } from '@/shared/types';
+import { OtpService } from './otp.service';
 
 const INVALID_CREDENTIALS = 'Invalid email or password';
 const ACCOUNT_DEACTIVATED = 'Account is Deactivated';
 const INVALID_REFRESH_TOKEN = 'Invalid or expired refresh token';
 const NOT_AN_EMPLOYER = 'This account is not an employer account';
-const OTP_RESEND_COOLDOWN_MINUTES = 1;
-const MAX_OTP_ATTEMPTS = 5;
 const INCORRECT_OTP = 'Incorrect email or otp';
-const FAILED_OTP_ATTEMPTS =
-  'Too many incorrect attempts, please request a new otp';
 const INVALID_VERIFICATION_LINK =
   'This verification link is invalid or has expired, please request a new one';
 const EMAIL_ALREADY_VERIFIED = 'Email is already verified';
@@ -109,7 +102,7 @@ export class AuthService {
     private readonly oauthAccountsService: OauthAccountsService,
     private readonly verificationTokensService: VerificationTokensService,
     private readonly notificationService: NotificationService,
-    private readonly systemConfigService: SystemConfigsService,
+    private readonly otpService: OtpService,
     private readonly emailService: EmailsService,
   ) {}
 
@@ -251,9 +244,9 @@ export class AuthService {
   }
 
   // Emails a new verification link to the given email, which must be one of
-  // the logged in contact's unverified emails. At most one link every
-  // OTP_RESEND_COOLDOWN_MINUTES per contact. Earlier links stay valid until
-  // they expire - each one can only verify its own email.
+  // the logged in contact's unverified emails. At most one link per
+  // contact in each resend cooldown (see OtpService). Earlier links stay
+  // valid until they expire - each one can only verify its own email.
   async contactResendEmailVerification(
     contactId: string,
     dto: ResendEmailVerificationDto,
@@ -272,7 +265,7 @@ export class AuthService {
       throw new BadRequestException(EMAIL_ALREADY_VERIFIED);
     }
 
-    await this.assertResendCooldown(
+    await this.otpService.assertResendCooldown(
       contactId,
       VerificationTokenPurposeEnum.EMAIL_VERIFICATION,
     );
@@ -305,7 +298,7 @@ export class AuthService {
 
   // Checks the code sent to that email, marks the email verified (receiving
   // the code proves the contact owns it) and logs the contact in. The code is
-  // invalidated after MAX_OTP_ATTEMPTS wrong guesses.
+  // invalidated after too many wrong guesses.
   async contactVerifyEmailLogin(dto: VerifyEmailLoginDto): Promise<AuthTokens> {
     const contact = await this.contactsService.findOneByEmailForAuth(dto.email);
     const email =
@@ -319,11 +312,12 @@ export class AuthService {
       throw new BadRequestException(INCORRECT_OTP);
     }
 
-    await this.verifyOtp(
+    await this.otpService.verify(
       contact.contactId,
       VerificationTokenPurposeEnum.CONTACT_LOGIN,
       dto.email,
       dto.otp,
+      INCORRECT_OTP,
     );
 
     if (email.verifiedAt === null) {
@@ -359,7 +353,7 @@ export class AuthService {
     }
 
     if (
-      await this.isInResendCooldown(
+      await this.otpService.isInResendCooldown(
         contact.contactId,
         VerificationTokenPurposeEnum.PASSWORD_RESET,
       )
@@ -425,9 +419,9 @@ export class AuthService {
   // auth/employer. Same session flow as contacts, but with their own token
   // type and cookies, so a contact token is never accepted on an employer
   // route (and vice versa).
-  // Emails a one-time login code. A new code is sent at most once every
-  // OTP_RESEND_COOLDOWN_MINUTES, and it replaces any earlier unused code. A
-  // request inside the cooldown is skipped silently, so the response never
+  // Emails a one-time login code. A new code is sent at most once in each
+  // resend cooldown (see OtpService), and it replaces any earlier unused
+  // code. A request inside the cooldown is skipped silently, so the response never
   // tells whether the email has an account.
   async employerEmailLogin(dto: EmailLoginDto) {
     const contact = await this.contactsService.findByEmail(dto.email);
@@ -450,7 +444,7 @@ export class AuthService {
     return this.employerEmailLogin(dto);
   }
 
-  // The code is invalidated after MAX_OTP_ATTEMPTS wrong guesses.
+  // The code is invalidated after too many wrong guesses.
   async verifyEmailLoginOtp(dto: VerifyEmailLoginDto) {
     const contact = await this.contactsService.findByEmail(dto.email);
 
@@ -460,11 +454,12 @@ export class AuthService {
 
     this.assertActiveEmployer(contact);
 
-    await this.verifyOtp(
+    await this.otpService.verify(
       contact.contactId,
       VerificationTokenPurposeEnum.EMPLOYER_LOGIN,
       dto.email,
       dto.otp,
+      INCORRECT_OTP,
     );
 
     const email = await this.emailService.findOneByEmail(dto.email);
@@ -575,92 +570,6 @@ export class AuthService {
     );
   }
 
-  // True while the last token for the purpose is younger than
-  // OTP_RESEND_COOLDOWN_MINUTES.
-  private async isInResendCooldown(
-    contactId: string,
-    purpose: VerificationTokenPurposeEnum,
-  ) {
-    const lastToken = await this.verificationTokensService.findLatest(
-      contactId,
-      purpose,
-    );
-
-    return (
-      lastToken !== null &&
-      new Date() < addMinutes(lastToken.createdAt, OTP_RESEND_COOLDOWN_MINUTES)
-    );
-  }
-
-  // For logged in requests, where a 429 leaks nothing.
-  private async assertResendCooldown(
-    contactId: string,
-    purpose: VerificationTokenPurposeEnum,
-  ) {
-    if (await this.isInResendCooldown(contactId, purpose)) {
-      throw new HttpException(
-        `Please wait ${OTP_RESEND_COOLDOWN_MINUTES} minute before requesting a new otp`,
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-  }
-
-  // Checks the latest code for the purpose against the email it was sent to
-  // (see otpHashInput()). It is invalidated after MAX_OTP_ATTEMPTS wrong
-  // guesses, and deleted once it is used.
-  private async verifyOtp(
-    contactId: string,
-    purpose: VerificationTokenPurposeEnum,
-    email: string,
-    otp: number,
-  ) {
-    const verificationToken = await this.verificationTokensService.findLatest(
-      contactId,
-      purpose,
-    );
-
-    if (verificationToken === null) {
-      throw new BadRequestException(INCORRECT_OTP);
-    }
-
-    if (verificationToken.failedAttempts >= MAX_OTP_ATTEMPTS) {
-      throw new BadRequestException(FAILED_OTP_ATTEMPTS);
-    }
-
-    if (new Date() > verificationToken.expiresAt) {
-      throw new BadRequestException(
-        'Otp has expired, please request a new one.',
-      );
-    }
-
-    const isHashValid = await argon2.verify(
-      verificationToken.tokenHash,
-      this.otpHashInput(email, otp.toString()),
-    );
-
-    if (!isHashValid) {
-      const failedAttempts =
-        await this.verificationTokensService.incrementFailedAttempts(
-          verificationToken,
-        );
-
-      if (failedAttempts >= MAX_OTP_ATTEMPTS) {
-        await this.verificationTokensService.deleteAllForContact(
-          contactId,
-          purpose,
-        );
-        throw new BadRequestException(FAILED_OTP_ATTEMPTS);
-      }
-
-      throw new BadRequestException(INCORRECT_OTP);
-    }
-
-    await this.verificationTokensService.deleteAllForContact(
-      contactId,
-      purpose,
-    );
-  }
-
   // Replaces any earlier unused code, unless the last one is still inside the
   // resend cooldown - then nothing is sent (see employerEmailLogin()). Queued
   // through the notification module, so a mail provider failure is retried
@@ -670,37 +579,16 @@ export class AuthService {
     email: string,
     purpose: VerificationTokenPurposeEnum,
   ) {
-    if (await this.isInResendCooldown(contactId, purpose)) {
+    if (await this.otpService.isInResendCooldown(contactId, purpose)) {
       return;
     }
 
-    const otp = randomInt(100000, 999999).toString();
-    const expiresAt = await this.getExpiresAt();
-
-    await this.verificationTokensService.deleteAllForContact(
-      contactId,
-      purpose,
-    );
-
-    await this.verificationTokensService.create({
-      contactId,
-      tokenHash: await argon2.hash(this.otpHashInput(email, otp)),
-      purpose,
-      used: false,
-      expiresAt: expiresAt.toISOString(),
-    });
+    const otp = await this.otpService.create(contactId, purpose, email);
 
     await this.notificationService.send(
       { contactId, email },
       new LoginOtpNotification(otp),
     );
-  }
-
-  // The code is hashed together with the email it is sent to, so it only
-  // works for that email - a contact with several emails can't use a code
-  // sent to one to log in with (and verify) another.
-  private otpHashInput(email: string, otp: string) {
-    return `${email.toLowerCase()}:${otp}`;
   }
 
   // The link carries a signed token holding the contact id and the email, so
@@ -710,7 +598,7 @@ export class AuthService {
     email: string,
   ) {
     const { secret, url } = this.getEmailVerificationConfig();
-    const expiryMinutes = await this.getExpiryMinutes(
+    const expiryMinutes = await this.otpService.getExpiryMinutes(
       EMAIL_VERIFICATION_LINK_EXPIRY_CONFIG_KEY,
     );
     const tokenId = this.createTokenId();
@@ -870,7 +758,7 @@ export class AuthService {
   // misconfiguration fails before the email lookup.
   private async getPasswordResetConfig() {
     const { secret, url } = this.getPasswordResetSecrets();
-    const expiryMinutes = await this.getExpiryMinutes(
+    const expiryMinutes = await this.otpService.getExpiryMinutes(
       PASSWORD_RESET_LINK_EXPIRY_CONFIG_KEY,
     );
 
@@ -889,34 +777,6 @@ export class AuthService {
     }
 
     return { secret, url };
-  }
-
-  private async getExpiresAt(): Promise<Date> {
-    const otpExpirationMinutes = await this.getExpiryMinutes(
-      VERIFICATION_OTP_EXPIRY_CONFIG_KEY,
-    );
-
-    return addMinutes(new Date(), otpExpirationMinutes);
-  }
-
-  // An expiry time in minutes from common.system_configs. Missing or invalid
-  // is a server misconfiguration, so it is logged and answered with a 500.
-  private async getExpiryMinutes(configKey: string): Promise<number> {
-    const minutes = Number(
-      await this.systemConfigService.findActiveValueByKey(configKey),
-    );
-
-    if (Number.isNaN(minutes) || minutes === 0) {
-      this.logger.error(`Please set ${configKey}`);
-      throw new InternalServerErrorException();
-    }
-
-    if (!Number.isSafeInteger(minutes) || minutes < 0) {
-      this.logger.error(`${configKey} must be a positive integer`);
-      throw new InternalServerErrorException();
-    }
-
-    return minutes;
   }
 
   private async verifyContactPassword(dto: LoginDto): Promise<ContactEntity> {

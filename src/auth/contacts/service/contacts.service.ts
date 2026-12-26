@@ -57,7 +57,6 @@ import { candidateFolder, hasValue } from '@/shared/utils';
 // value. They may be omitted, but not sent as null.
 const NON_NULLABLE_PROFILE_FIELDS = [
   'firstName',
-  'mobile',
   'city',
   'state',
   'zipCode',
@@ -118,8 +117,8 @@ export class ContactsService {
     return this.findOneById(contact.contactId);
   }
 
-  // mobile replaces the contact's mobiles. The work email can't be changed
-  // here, since the new address would never be verified.
+  // The work email and mobile can't be changed here, since the new one would
+  // never be verified (see ContactInfoService).
   async updateEmployerAccount(
     contactId: string,
     dto: UpdateEmployerAccountDto,
@@ -130,33 +129,11 @@ export class ContactsService {
       throw new ForbiddenException('Contact is not an employer');
     }
 
-    const { mobile, ...profile } = dto;
-    const emailsAndMobiles = {
-      mobiles: mobile !== undefined ? [mobile] : undefined,
-    };
-
     await this.checkForConflicts(
-      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
+      { linkedinUrl: dto.linkedinUrl },
       contact.contactId,
     );
-
-    await this.contactRepository.update(contact, profile, emailsAndMobiles, {
-      onCreateEmailsAndMobiles: (
-        manager,
-        updatedContact,
-        newEmailsAndMobiles,
-      ) =>
-        this.createEmailsAndMobiles(
-          manager,
-          updatedContact,
-          newEmailsAndMobiles,
-        ),
-      onRemoveEmailsAndMobiles: (manager, removedIds) =>
-        this.removeEmailsAndMobiles(manager, removedIds, {
-          syncPrimary: true,
-          contactId: contact.contactId,
-        }),
-    });
+    await this.contactRepository.updateWithoutRefresh(contact, dto);
 
     return this.findOneById(contact.contactId);
   }
@@ -720,11 +697,6 @@ export class ContactsService {
     manager: EntityManager,
     contact: ContactEntity,
     emailsAndMobiles: ContactEmailsAndMobiles,
-    mobileOptions?: {
-      syncPrimary: boolean;
-      hasMobiles?: boolean;
-      checked?: boolean;
-    },
   ) {
     if (
       emailsAndMobiles.emails !== undefined &&
@@ -751,28 +723,6 @@ export class ContactsService {
           verified: false,
         },
         manager,
-        mobileOptions,
-      );
-    }
-  }
-
-  // Runs inside ContactRepository's transaction - removes the given
-  // emails/mobiles (by id) through their own services, same reasoning as
-  // createEmailsAndMobiles above.
-  private async removeEmailsAndMobiles(
-    manager: EntityManager,
-    { emailIds, mobileIds }: { emailIds: string[]; mobileIds: string[] },
-    mobileOptions?: { syncPrimary: boolean; contactId?: string },
-  ) {
-    if (emailIds.length > 0) {
-      await this.emailsService.deleteMany(emailIds, manager);
-    }
-
-    if (mobileIds.length > 0) {
-      await this.mobileNumbersService.deleteMany(
-        mobileIds,
-        manager,
-        mobileOptions,
       );
     }
   }
@@ -879,8 +829,8 @@ export class ContactsService {
     };
   }
 
-  // For candidates and employers. Only the fields sent are changed. mobile
-  // replaces the contact's mobiles.
+  // For candidates and employers. Only the fields sent are changed;
+  // emails and mobiles never are.
   // The session can switch to another account after the form was loaded (the
   // JWT guard falls back from the candidate cookie to the employer one), so
   // dto.contactId must match the signed-in contact. Employers must send it:
@@ -898,7 +848,6 @@ export class ContactsService {
 
     const {
       contactId: _editedContactId,
-      mobile,
       city,
       state,
       zipCode,
@@ -908,13 +857,9 @@ export class ContactsService {
     // All three are sent, or none (see checkProfileUpdate()).
     const hasLocation = city !== undefined;
 
-    const emailsAndMobiles = {
-      mobiles: mobile !== undefined ? [mobile] : undefined,
-    };
-
     const contact = await this.findProfileToUpdate(
       contactId,
-      { ...emailsAndMobiles, linkedinUrl: profile.linkedinUrl },
+      { linkedinUrl: profile.linkedinUrl },
       dto,
       isEmployerSession,
     );
@@ -938,7 +883,7 @@ export class ContactsService {
       await this.contactRepository.updateWithoutRefresh(
         contact,
         { ...profile, ...(profileUrl !== undefined && { profileUrl }) },
-        emailsAndMobiles,
+        {},
         {
           onLocked: async (current, manager) => {
             if (current.deactivatedAt !== null) {
@@ -955,39 +900,9 @@ export class ContactsService {
             this.checkCanUpdateProfile({ role }, dto, isEmployerSession);
             transaction.previousUrl = current.profileUrl;
           },
-          onCreateEmailsAndMobiles: (
-            manager,
-            updatedContact,
-            newEmailsAndMobiles,
-          ) =>
-            // mobile replaces every mobile, and a new one is only added
-            // when it isn't among them, so by now all of them were removed.
-            this.createEmailsAndMobiles(
-              manager,
-              updatedContact,
-              newEmailsAndMobiles,
-              // findOneLean() checked the numbers before the transaction;
-              // the unique index catches one taken since.
-              { syncPrimary: false, hasMobiles: false, checked: true },
-            ),
-          // Scoped to this contact: a number moved to another one meanwhile
-          // is never deleted.
-          onRemoveEmailsAndMobiles: (manager, removedIds) =>
-            this.removeEmailsAndMobiles(manager, removedIds, {
-              syncPrimary: false,
-              contactId,
-            }),
           onUpdated:
-            mobile !== undefined || hasLocation || profileUrl !== undefined
-              ? async (manager, mobilesChanged) => {
-                  // The update already holds the contact's lock.
-                  if (mobilesChanged) {
-                    await this.mobileNumbersService.syncPrimary(
-                      contactId,
-                      manager,
-                      { locked: true },
-                    );
-                  }
+            hasLocation || profileUrl !== undefined
+              ? async (manager) => {
                   if (hasLocation) {
                     await this.contactRepository.saveCandidateLocation(
                       manager,

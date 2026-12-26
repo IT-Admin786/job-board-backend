@@ -1,8 +1,9 @@
 import { createMock, DeepMocked } from '@golevelup/ts-jest';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ConflictException } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import { EntityManager } from 'typeorm';
 
+import { ContactEntity } from '@/auth/contacts/entity';
 import { EmailEntity } from '@/auth/emails/entity';
 import { EmailRepository } from '@/auth/emails/repository';
 import { EmailTypeEnum } from '@/shared/types';
@@ -72,6 +73,86 @@ describe('EmailsService', () => {
           },
         ],
       });
+    });
+  });
+
+  describe('saveVerifiedPrimary', () => {
+    const email = (emailId: string, address: string, contactId = 'contact-1') =>
+      ({ emailId, contactId, email: address, verifiedAt: null }) as EmailEntity;
+
+    beforeEach(() => {
+      repository.transaction.mockImplementation((work) => work(manager));
+      repository.lockContacts.mockResolvedValue([
+        { contactId: 'contact-1' } as ContactEntity,
+      ]);
+      repository.findAllByAddress.mockResolvedValue([]);
+      repository.build.mockImplementation((dto) => dto as EmailEntity);
+    });
+
+    it('replaces the primary email and returns the previous address', async () => {
+      const primary = email('email-1', 'old@x.com');
+      repository.findPrimary.mockResolvedValue(primary);
+
+      await expect(
+        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+      ).resolves.toBe('old@x.com');
+
+      expect(repository.saveAsPrimary).toHaveBeenCalledWith(
+        expect.objectContaining({
+          emailId: 'email-1',
+          email: 'new@x.com',
+          verifiedAt: expect.any(Date) as Date,
+        }),
+        manager,
+      );
+    });
+
+    it('verifies an email already on the profile instead of replacing', async () => {
+      repository.findPrimary.mockResolvedValue(email('email-1', 'old@x.com'));
+      repository.findAllByAddress.mockResolvedValue([
+        email('email-2', 'new@x.com'),
+      ]);
+
+      await expect(
+        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+      ).resolves.toBe('old@x.com');
+
+      expect(repository.saveAsPrimary.mock.calls[0][0].emailId).toBe('email-2');
+    });
+
+    it('returns null when the primary address stays the same', async () => {
+      const primary = email('email-1', 'new@x.com');
+      repository.findPrimary.mockResolvedValue(primary);
+      repository.findAllByAddress.mockResolvedValue([primary]);
+
+      await expect(
+        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+      ).resolves.toBeNull();
+    });
+
+    it('adds the first email of a contact', async () => {
+      repository.findPrimary.mockResolvedValue(null);
+
+      await expect(
+        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+      ).resolves.toBeNull();
+
+      expect(repository.saveAsPrimary.mock.calls[0][0]).toMatchObject({
+        contactId: 'contact-1',
+        email: 'new@x.com',
+      });
+    });
+
+    it('refuses an email another contact has taken meanwhile', async () => {
+      repository.findAllByAddress.mockResolvedValue([
+        email('email-9', 'New@x.com', 'contact-2'),
+      ]);
+
+      await expect(
+        service.saveVerifiedPrimary('contact-1', 'new@x.com'),
+      ).rejects.toBeInstanceOf(ConflictException);
+
+      expect(repository.saveAsPrimary).not.toHaveBeenCalled();
     });
   });
 

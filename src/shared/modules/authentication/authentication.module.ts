@@ -18,6 +18,7 @@ import {
 } from '@/shared/constants';
 import {
   ContactAuthController,
+  ContactInfoController,
   EmployerAuthController,
   StaffAuthController,
 } from './controller';
@@ -30,7 +31,7 @@ import {
   LinkedinAuthGuard,
   StaffJwtAuthGuard,
 } from './guard';
-import { AuthService } from './service';
+import { AuthService, ContactInfoService, OtpService } from './service';
 import {
   ContactJwtStrategy,
   EmployerGoogleStrategy,
@@ -62,9 +63,12 @@ import {
     StaffAuthController,
     ContactAuthController,
     EmployerAuthController,
+    ContactInfoController,
   ],
   providers: [
     AuthService,
+    OtpService,
+    ContactInfoService,
     StaffJwtStrategy,
     ContactJwtStrategy,
     EmployerJwtStrategy,

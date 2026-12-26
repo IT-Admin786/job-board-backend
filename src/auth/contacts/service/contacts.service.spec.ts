@@ -12,7 +12,10 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { EntityManager } from 'typeorm';
 
-import { UpdateCandidateProfileDto } from '@/auth/contacts/dto';
+import {
+  UpdateCandidateProfileDto,
+  UpdateEmployerAccountDto,
+} from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
 import { EmailsService } from '@/auth/emails/service';
@@ -33,7 +36,6 @@ describe('ContactsService', () => {
   let service: ContactsService;
   let repository: DeepMocked<ContactRepository>;
   let rolesService: DeepMocked<RolesService>;
-  let mobileNumbersService: DeepMocked<MobileNumbersService>;
   let fileUploadService: DeepMocked<FileUploadService>;
   let cleanups: DeepMocked<ProfileImageCleanupsService>;
 
@@ -66,7 +68,6 @@ describe('ContactsService', () => {
     service = module.get<ContactsService>(ContactsService);
     repository = module.get(ContactRepository);
     rolesService = module.get(RolesService);
-    mobileNumbersService = module.get(MobileNumbersService);
     fileUploadService = module.get(FileUploadService);
     cleanups = module.get(ProfileImageCleanupsService);
     repository.findConflict.mockResolvedValue(false);
@@ -680,7 +681,7 @@ describe('ContactsService', () => {
       expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
         contact,
         { firstName: 'Jo' },
-        { mobiles: undefined },
+        {},
         expect.any(Object),
       );
       expect(fileUploadService.delete).not.toHaveBeenCalled();
@@ -696,20 +697,9 @@ describe('ContactsService', () => {
       expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
         contact,
         { profileUrl: 'https://files/new.png' },
-        { mobiles: undefined },
+        {},
         expect.any(Object),
       );
-    });
-
-    it('rejects mobile: null before changing anything', async () => {
-      await expect(
-        service.updateCandidateProfile('contact-1', {
-          mobile: null,
-        } as unknown as UpdateCandidateProfileDto),
-      ).rejects.toBeInstanceOf(BadRequestException);
-
-      expect(repository.findOneLean).not.toHaveBeenCalled();
-      expect(repository.updateWithoutRefresh).not.toHaveBeenCalled();
     });
 
     it('keeps the recorded cleanup when the profile refresh fails after commit', async () => {
@@ -746,7 +736,7 @@ describe('ContactsService', () => {
       ]);
     });
 
-    it('updates mobile and location in one transaction, syncing the primary first', async () => {
+    it('saves the location in the update transaction, then reads the profile', async () => {
       const manager = createMock<EntityManager>();
       const location = {
         city: 'Brooklyn',
@@ -755,25 +745,13 @@ describe('ContactsService', () => {
       };
       repository.updateWithoutRefresh.mockImplementation(
         async (_contact, _dto, _emailsAndMobiles, options) => {
-          await options?.onRemoveEmailsAndMobiles?.(manager, {
-            emailIds: [],
-            mobileIds: ['old-mobile'],
-          });
-          await options?.onCreateEmailsAndMobiles?.(manager, contact, {
-            mobiles: ['9175550184'],
-          });
-          await options?.onUpdated?.(manager, true);
+          await options?.onUpdated?.(manager, false);
         },
       );
 
-      await service.updateCandidateProfile('contact-1', {
-        mobile: '9175550184',
-        ...location,
-      });
+      await service.updateCandidateProfile('contact-1', location);
 
       expect(repository.updateWithoutRefresh).toHaveBeenCalledTimes(1);
-      expect(mobileNumbersService.hasMobiles).not.toHaveBeenCalled();
-      expect(mobileNumbersService.syncPrimary).toHaveBeenCalledTimes(1);
       expect(repository.saveCandidateLocation).toHaveBeenCalledTimes(1);
       expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
         manager,
@@ -788,72 +766,21 @@ describe('ContactsService', () => {
       );
     });
 
-    it('changes neither mobile nor location when the update fails', async () => {
+    it('does not save the location when the update fails', async () => {
       repository.updateWithoutRefresh.mockRejectedValue(
         new Error('update rolled back'),
       );
 
       await expect(
         service.updateCandidateProfile('contact-1', {
-          mobile: '9175550184',
           city: 'Brooklyn',
           state: 'New York',
           zipCode: '11201',
         }),
       ).rejects.toThrow('update rolled back');
 
-      expect(mobileNumbersService.createMany).not.toHaveBeenCalled();
-      expect(mobileNumbersService.syncPrimary).not.toHaveBeenCalled();
       expect(repository.saveCandidateLocation).not.toHaveBeenCalled();
       expect(repository.findCandidateProfile).not.toHaveBeenCalled();
-    });
-
-    it('synchronizes the primary mobile once after removing and adding numbers', async () => {
-      const manager = createMock<EntityManager>();
-      const mobile = '9175550184';
-      repository.updateWithoutRefresh.mockImplementation(
-        async (_contact, _dto, _emailsAndMobiles, options) => {
-          await options?.onRemoveEmailsAndMobiles?.(manager, {
-            emailIds: [],
-            mobileIds: ['old-mobile'],
-          });
-          await options?.onCreateEmailsAndMobiles?.(manager, contact, {
-            mobiles: [mobile],
-          });
-          await options?.onUpdated?.(manager, true);
-        },
-      );
-
-      const result = await service.updateCandidateProfile('contact-1', {
-        mobile,
-      });
-
-      expect(mobileNumbersService.deleteMany).toHaveBeenCalledWith(
-        ['old-mobile'],
-        manager,
-        { syncPrimary: false, contactId: 'contact-1' },
-      );
-      expect(mobileNumbersService.createMany).toHaveBeenCalledWith(
-        { contactId: 'contact-1', mobiles: [mobile], verified: false },
-        manager,
-        { syncPrimary: false, hasMobiles: false, checked: true },
-      );
-      expect(mobileNumbersService.syncPrimary).toHaveBeenCalledTimes(1);
-      // The update already holds the contact's lock.
-      expect(mobileNumbersService.syncPrimary).toHaveBeenCalledWith(
-        'contact-1',
-        manager,
-        { locked: true },
-      );
-      expect(
-        mobileNumbersService.syncPrimary.mock.invocationCallOrder[0],
-      ).toBeGreaterThan(
-        mobileNumbersService.createMany.mock.invocationCallOrder[0],
-      );
-      expect(result).toEqual({
-        ...contact,
-        profileCompletion: service.calculateProfileCompletion(contact),
-      });
     });
 
     it.each(['city', 'state'])(
@@ -872,7 +799,7 @@ describe('ContactsService', () => {
       },
     );
 
-    describe('mobile in request validation', () => {
+    describe('email and mobile in request validation', () => {
       // Same options as the global pipe in main.ts.
       const pipe = new ValidationPipe({
         whitelist: true,
@@ -886,27 +813,33 @@ describe('ContactsService', () => {
           metatype: UpdateCandidateProfileDto,
         }) as Promise<UpdateCandidateProfileDto>;
 
-      it('accepts a request without mobile', async () => {
+      it('accepts a request without them', async () => {
         await expect(validateBody({ firstName: 'Jo' })).resolves.toEqual({
           firstName: 'Jo',
         });
       });
 
-      it('accepts a valid mobile', async () => {
-        await expect(validateBody({ mobile: '9175550184' })).resolves.toEqual({
-          mobile: '9175550184',
-        });
+      it.each([
+        ['mobile', '9175550184'],
+        ['mobiles', ['9175550184']],
+        ['email', 'jo@example.com'],
+        ['emails', ['jo@example.com']],
+      ])('rejects %s with a 400', async (field, value) => {
+        await expect(
+          validateBody({ firstName: 'Jo', [field]: value }),
+        ).rejects.toBeInstanceOf(BadRequestException);
       });
 
       it.each([
-        ['null', null],
-        ['empty', ''],
-        ['not numeric', '91755abc84'],
-        ['too short', '123'],
-      ])('rejects a %s mobile with a 400', async (_, mobile) => {
-        await expect(validateBody({ mobile })).rejects.toBeInstanceOf(
-          BadRequestException,
-        );
+        ['mobile', '9175550184'],
+        ['workEmail', 'jo@example.com'],
+      ])('rejects %s in an employer account update', async (field, value) => {
+        await expect(
+          pipe.transform(
+            { firstName: 'Jo', [field]: value },
+            { type: 'body', metatype: UpdateEmployerAccountDto },
+          ),
+        ).rejects.toBeInstanceOf(BadRequestException);
       });
     });
 
@@ -942,7 +875,7 @@ describe('ContactsService', () => {
       expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
         contact,
         { preferredContactMethod: PreferredContactMethod.EMAIL },
-        { mobiles: undefined },
+        {},
         expect.any(Object),
       );
       expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
@@ -993,7 +926,7 @@ describe('ContactsService', () => {
       expect(repository.updateWithoutRefresh).toHaveBeenCalledWith(
         employer,
         { firstName: 'Jo', profileUrl: 'https://files/new.png' },
-        { mobiles: undefined },
+        {},
         expect.any(Object),
       );
       expect(repository.saveCandidateLocation).toHaveBeenCalledWith(
@@ -1188,13 +1121,13 @@ describe('ContactsService', () => {
       });
     });
 
-    it('rejects a mobile owned by another contact before uploading', async () => {
+    it('rejects a LinkedIn URL owned by another contact before uploading', async () => {
       repository.findOneLean.mockResolvedValue({ contact, hasConflict: true });
 
       await expect(
         service.updateCandidateProfile(
           'contact-1',
-          { mobile: '9175550184' },
+          { linkedinUrl: 'https://linkedin.com/in/jo' },
           image,
         ),
       ).rejects.toBeInstanceOf(ConflictException);
@@ -1202,8 +1135,7 @@ describe('ContactsService', () => {
       expect(fileUploadService.upload).not.toHaveBeenCalled();
       // Checked in the contact read: no separate conflict query.
       expect(repository.findOneLean).toHaveBeenCalledWith('contact-1', {
-        mobiles: ['9175550184'],
-        linkedinUrl: undefined,
+        linkedinUrl: 'https://linkedin.com/in/jo',
       });
       expect(repository.findConflict).not.toHaveBeenCalled();
     });

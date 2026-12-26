@@ -60,7 +60,7 @@ export class CandidateProfileCandidateController {
   @ApiOperation({
     summary: 'Update my profile and profile image',
     description:
-      'For candidates and employers. multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image; mobile replaces all of the contact mobile numbers. Employers must send contactId, the id of the profile being edited. The profile image of an employer is public: it is shown as the manager image on the jobs they manage, already published ones included.',
+      'For candidates and employers. multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image. Email and mobile cannot be changed here; sending either is refused with a 400. To change the email use /contact-info/send-otp and /contact-info/verify-otp. Employers must send contactId, the id of the profile being edited. The profile image of an employer is public: it is shown as the manager image on the jobs they manage, already published ones included.',
   })
   @ApiSuccessResponse(
     CandidateProfileResponseDto,
@@ -73,7 +73,7 @@ export class CandidateProfileCandidateController {
   })
   @ApiConflictResponse({
     description:
-      'The mobile or LinkedIn URL belongs to another contact, or contactId is not the signed-in contact',
+      'The LinkedIn URL belongs to another contact, or contactId is not the signed-in contact',
   })
   @UploadFile('profileImage', { bodyDto: UpdateCandidateProfileDto })
   async update(

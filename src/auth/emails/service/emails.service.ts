@@ -35,11 +35,16 @@ export class EmailsService {
   async findById(emailId: string) {
     const email = await this.emailRepository.findById(emailId);
 
-    if (!email) {
+    if (email === null) {
       throw new NotFoundException('Email not found');
     }
 
     return email;
+  }
+
+  // Case-insensitive.
+  findAllByAddress(email: string) {
+    return this.emailRepository.findAllByAddress(email);
   }
 
   async create(dto: CreateEmailDto) {
@@ -86,9 +91,9 @@ export class EmailsService {
     }
 
     if (dto.verified !== undefined) {
-      if (dto.verified && !email.verifiedAt) {
+      if (dto.verified && email.verifiedAt === null) {
         verifiedAt = new Date();
-      } else if (dto.verified == false) {
+      } else if (dto.verified === false) {
         verifiedAt = null;
       }
     }
@@ -112,12 +117,56 @@ export class EmailsService {
     return this.findById(emailId);
   }
 
+  // Saves an email the contact has just proved is theirs as their primary
+  // one: one they already have is verified, otherwise it replaces the
+  // primary, or is added when there is none. Everything is read under the
+  // contact's lock, so nothing changes in between. Returns the previous
+  // primary address, or null when it didn't change.
+  async saveVerifiedPrimary(contactId: string, email: string) {
+    return this.emailRepository.transaction(async (manager) => {
+      const contact = (
+        await this.emailRepository.lockContacts([contactId], manager)
+      ).at(0);
+
+      if (contact === undefined || contact.deletedAt != null) {
+        throw new NotFoundException('Contact not found');
+      }
+
+      const matches = await this.emailRepository.findAllByAddress(
+        email,
+        manager,
+      );
+
+      if (matches.some((match) => match.contactId !== contactId)) {
+        throw new ConflictException('Email already exists');
+      }
+
+      const existing =
+        matches.find((match) => match.email === email) ?? matches.at(0);
+      const primary = await this.emailRepository.findPrimary(
+        contactId,
+        manager,
+      );
+      const previous = primary?.email ?? null;
+      const saved =
+        existing ??
+        primary ??
+        this.emailRepository.build({ contactId, email, verifiedAt: null });
+
+      saved.email = email;
+      saved.verifiedAt = new Date();
+      await this.emailRepository.saveAsPrimary(saved, manager);
+
+      return previous?.toLowerCase() === email.toLowerCase() ? null : previous;
+    });
+  }
+
   // Only a verified email can be made primary, the same as when it's picked
   // automatically (see pickPrimaries()).
   async setPrimary(emailId: string) {
     const email = await this.findById(emailId);
 
-    if (!email.verifiedAt) {
+    if (email.verifiedAt === null) {
       throw new BadRequestException(
         'Only a verified email can be the primary email',
       );
@@ -157,7 +206,9 @@ export class EmailsService {
     const emailsArray: string[] = [];
 
     for (const email of emails) {
-      if (email.emailId) emailIds.push(email.emailId);
+      if (email.emailId != null) {
+        emailIds.push(email.emailId);
+      }
       emailsArray.push(email.email);
     }
 
@@ -175,13 +226,14 @@ export class EmailsService {
 
     const entities = emails.map(({ emailId, email, emailType, verified }) => {
       let existingEmail: EmailEntity | undefined;
-      if (emailId) existingEmail = existingEmailsById.get(emailId);
+      if (emailId != null) {
+        existingEmail = existingEmailsById.get(emailId);
+      }
 
-      const verifiedAt = verified
-        ? existingEmail?.verifiedAt || new Date()
-        : null;
+      const verifiedAt =
+        verified === true ? (existingEmail?.verifiedAt ?? new Date()) : null;
 
-      if (!existingEmail) {
+      if (existingEmail === undefined) {
         const isPrimary = isFirstEmail;
         isFirstEmail = false;
 
@@ -217,7 +269,7 @@ export class EmailsService {
   async restore(emailId: string) {
     const email = await this.emailRepository.findById(emailId, true);
 
-    if (!email) {
+    if (email === null) {
       throw new NotFoundException('Email not found');
     }
 
@@ -230,7 +282,7 @@ export class EmailsService {
   async findOneByEmail(email: string) {
     const contactEmail = await this.emailRepository.findOneByEmail(email);
 
-    if (!contactEmail) {
+    if (contactEmail === null) {
       throw new NotFoundException('Email not found');
     }
 
@@ -279,7 +331,9 @@ export class EmailsService {
       const isPrimary =
         !contactsWithEmails.has(row.contactId) &&
         !contactsWithPrimary.has(row.contactId);
-      if (isPrimary) contactsWithPrimary.add(row.contactId);
+      if (isPrimary) {
+        contactsWithPrimary.add(row.contactId);
+      }
 
       insertRows.push({ ...row, isPrimary });
     }
@@ -325,7 +379,9 @@ export class EmailsService {
   }
 
   async findEmailsForContact(contactId: string, emailIds: string[]) {
-    if (emailIds.length === 0) return [];
+    if (emailIds.length === 0) {
+      return [];
+    }
 
     const emails = await this.emailRepository.findManyForContact(
       contactId,
@@ -347,7 +403,7 @@ export class EmailsService {
       ignoreIds,
     );
 
-    if (existingEmails.length) {
+    if (existingEmails.length > 0) {
       throw new ConflictException(
         `Existing emails: ${existingEmails.map(({ email }) => email).join(', ')}`,
       );
@@ -368,10 +424,10 @@ export class EmailsService {
       ignoreId,
     );
 
-    if (existingEmails.length) {
-      const emails = existingEmails.map((email) => email.email);
+    if (existingEmails.length > 0) {
+      const addresses = existingEmails.map(({ email }) => email);
 
-      throw new ConflictException(`Existing emails: ${emails.join(',')}`);
+      throw new ConflictException(`Existing emails: ${addresses.join(',')}`);
     }
   }
 }

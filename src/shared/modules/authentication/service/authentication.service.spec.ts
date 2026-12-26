@@ -33,6 +33,7 @@ import {
 import { NotificationService } from '@/shared/modules/notification';
 import { VerificationTokenPurposeEnum } from '@/shared/types';
 import { AuthService } from './authentication.service';
+import { OtpService } from './otp.service';
 
 const EMAIL_VERIFICATION_SECRET = 'test-email-verification-secret-0123456789';
 const CANDIDATE_VERIFY_EMAIL_URL = 'https://jobs.example.com/verify-email';
@@ -67,6 +68,7 @@ describe('AuthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         AuthService,
+        OtpService,
         { provide: JwtService, useValue: new JwtService() },
         { provide: StaffsService, useValue: createMock<StaffsService>() },
         { provide: ContactsService, useValue: createMock<ContactsService>() },
@@ -563,6 +565,7 @@ describe('AuthService', () => {
       const session = { sessionId: 'session-1' } as SessionEntity;
       contactsService.findOneByEmailForAuth.mockResolvedValue(contact);
       verificationTokensService.findLatest.mockResolvedValue(token);
+      verificationTokensService.consume.mockResolvedValue(true);
       sessionsService.create.mockResolvedValue(session);
 
       const result = await service.contactVerifyEmailLogin({
@@ -578,12 +581,39 @@ describe('AuthService', () => {
       expect(emailsService.update).toHaveBeenCalledWith('email-1', {
         verified: true,
       });
-      expect(
-        verificationTokensService.deleteAllForContact,
-      ).toHaveBeenCalledWith(
-        'contact-1',
+      expect(verificationTokensService.consume).toHaveBeenCalledWith(
+        token.tokenHash,
         VerificationTokenPurposeEnum.CONTACT_LOGIN,
       );
+    });
+
+    it.each([
+      ['the code was used by a concurrent request', 1, false],
+      ['concurrent guesses used up the attempts', 6, true],
+    ])('rejects the right otp when %s', async (_, attempts, isConsumed) => {
+      contactsService.findOneByEmailForAuth.mockResolvedValue({
+        contactId: 'contact-1',
+        deactivatedAt: null,
+        emails: [{ emailId: 'email-1', email: 'jane.doe@gmail.com' }],
+      } as ContactEntity);
+      verificationTokensService.findLatest.mockResolvedValue({
+        tokenHash: await argon2.hash('jane.doe@gmail.com:123456'),
+        failedAttempts: 0,
+        expiresAt: new Date(Date.now() + 60_000),
+      } as VerificationTokenEntity);
+      verificationTokensService.incrementFailedAttempts.mockResolvedValue(
+        attempts,
+      );
+      verificationTokensService.consume.mockResolvedValue(isConsumed);
+
+      await expect(
+        service.contactVerifyEmailLogin({
+          email: 'jane.doe@gmail.com',
+          otp: 123456,
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+
+      expect(sessionsService.create).not.toHaveBeenCalled();
     });
 
     it("rejects a code that was sent to the contact's other email", async () => {

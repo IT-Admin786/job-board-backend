@@ -1,16 +1,17 @@
 import { PartialType, PickType } from '@nestjs/swagger';
 import { IsEnum, IsNotEmpty, Matches, MaxLength } from 'class-validator';
 
-import { MobileField, StringField, UuidField } from '@/shared/decorators';
+import { StringField, UuidField } from '@/shared/decorators';
 import { PreferredContactMethod } from '@/shared/types';
 import { CreateContactDto } from './create-contact.dto';
 
 // Every field is optional; only the fields sent are changed. The fields
 // picked from CreateContactDto accept null in validation (PartialType's
 // IsOptional); ContactsService rejects null for those whose columns can't
-// hold it. preferredContactMethod takes null to clear it; mobile, city,
-// state and zipCode reject it. The profile image is sent as the
-// profileImage file, not as a URL.
+// hold it. preferredContactMethod takes null to clear it; city, state and
+// zipCode reject it. The profile image is sent as the profileImage file, not
+// as a URL. Email and mobile can't be changed here, so sending either is a
+// 400 (the global pipe forbids unknown fields).
 export class UpdateCandidateProfileDto extends PartialType(
   PickType(CreateContactDto, [
     'firstName',
@@ -29,15 +30,6 @@ export class UpdateCandidateProfileDto extends PartialType(
     optional: true,
   })
   contactId?: string;
-
-  @MobileField({
-    description:
-      'Mobile number of the candidate. Replaces all of their mobile numbers, alternate ones included.',
-    example: '9175550184',
-    optional: true,
-    nullable: false,
-  })
-  mobile?: string;
 
   // city, state and zipCode are sent together; see ContactsService.
   @StringField({ description: 'City', example: 'Brooklyn', optional: true })

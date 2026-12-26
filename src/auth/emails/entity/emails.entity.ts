@@ -23,6 +23,8 @@ import { EmailTypeEnum } from '@/shared/types';
   unique: true,
   where: `"deleted_at" IS NULL`,
 })
+// On LOWER(email), which TypeORM can't declare; created in a migration.
+@Index('IDX_ACTIVE_EMAILS_LOWER_EMAIL', { synchronize: false })
 // At most one primary per contact - see EmailRepository.syncPrimary().
 @Index('UQ_ACTIVE_EMAILS_PRIMARY_CONTACT', ['contactId'], {
   unique: true,

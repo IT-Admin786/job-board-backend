@@ -1,11 +1,14 @@
 import { Injectable, InternalServerErrorException } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { IsNull, Not, Repository } from 'typeorm';
+import { subDays, subMinutes } from 'date-fns';
+import { IsNull, MoreThan, Not, Repository } from 'typeorm';
 import z from 'zod';
 
 import { FindVerificationTokenDto } from '@/auth/verification-tokens/dto';
 import { VerificationTokenEntity } from '@/auth/verification-tokens/entity';
 import {
+  TokenLimitExceeded,
+  TokenLimits,
   VerificationTokenCreate,
   VerificationTokenUpdate,
 } from '@/auth/verification-tokens/types';
@@ -23,13 +26,13 @@ export class VerificationTokenRepository {
     const queryBuilder =
       this.repository.createQueryBuilder('verificationTokens');
 
-    if (dto.contactId) {
+    if (dto.contactId !== undefined) {
       queryBuilder.andWhere('verificationTokens.contactId = :contactId', {
         contactId: dto.contactId,
       });
     }
 
-    if (dto.purpose) {
+    if (dto.purpose !== undefined) {
       queryBuilder.andWhere('verificationTokens.purpose = :purpose', {
         purpose: dto.purpose,
       });
@@ -94,7 +97,7 @@ export class VerificationTokenRepository {
 
     const failedAttempts = data[0].failed_attempts;
 
-    if (!failedAttempts) {
+    if (failedAttempts === undefined) {
       debugLog.error('Failed attempts is not defined');
 
       throw new InternalServerErrorException();
@@ -107,7 +110,11 @@ export class VerificationTokenRepository {
     contactId: string,
     purpose: VerificationTokenPurposeEnum,
   ) {
-    return this.repository.softDelete({ contactId, purpose });
+    return this.repository.softDelete({
+      contactId,
+      purpose,
+      deletedAt: IsNull(),
+    });
   }
 
   // Soft-deletes the live token with this hash and purpose in one statement,
@@ -126,7 +133,7 @@ export class VerificationTokenRepository {
     return this.repository.exists({
       where: {
         tokenHash,
-        ...(ignoreId && {
+        ...(ignoreId !== undefined && {
           verificationTokenId: Not(ignoreId),
         }),
       },
@@ -140,9 +147,58 @@ export class VerificationTokenRepository {
     });
   }
 
+  // createdAt is set here, not by the database, so it can be compared with
+  // the server's clock when the two run in different time zones (the column
+  // has no zone).
   async create(dto: VerificationTokenCreate) {
-    const newVerificationToken = this.repository.create(dto);
+    const newVerificationToken = this.repository.create({
+      ...dto,
+      createdAt: new Date(),
+    });
     return await this.repository.save(newVerificationToken);
+  }
+
+  // Replaces the contact's live token for the purpose, unless that goes over
+  // a limit; returns the one exceeded, or null. Used and invalidated tokens
+  // count too. Requests of one contact run one after another, so concurrent
+  // ones can't all pass.
+  async replaceWithinLimits(
+    dto: VerificationTokenCreate,
+    { cooldownMinutes, dailyMax }: TokenLimits,
+  ): Promise<TokenLimitExceeded | null> {
+    const { contactId, purpose } = dto;
+
+    return this.repository.manager.transaction(async (manager) => {
+      await manager.query(
+        'SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
+        [`${purpose}:${contactId}`],
+      );
+
+      const repository = manager.getRepository(VerificationTokenEntity);
+      const now = new Date();
+      const countSince = (since: Date) =>
+        repository.count({
+          where: { contactId, purpose, createdAt: MoreThan(since) },
+          withDeleted: true,
+        });
+
+      if ((await countSince(subMinutes(now, cooldownMinutes))) > 0) {
+        return 'cooldown';
+      }
+
+      if ((await countSince(subDays(now, 1))) >= dailyMax) {
+        return 'daily';
+      }
+
+      await repository.softDelete({
+        contactId,
+        purpose,
+        deletedAt: IsNull(),
+      });
+      await repository.insert({ ...dto, createdAt: now });
+
+      return null;
+    });
   }
 
   async update(
