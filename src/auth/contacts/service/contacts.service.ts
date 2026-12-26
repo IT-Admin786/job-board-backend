@@ -411,11 +411,34 @@ export class ContactsService {
     }
   }
 
-  // The candidate profile is only a candidate's, like the employer account
-  // is only an employer's (see isEmployer()).
-  private checkCandidate(contact: { role?: RoleEntity | null }) {
-    if (contact.role?.name.toLowerCase() !== APPLICANT_ROLE_NAME) {
-      throw new ForbiddenException('Contact is not a candidate');
+  // Candidates and employers update their profile through the same endpoint;
+  // any other role, or none, is refused. An employer's needs an employer
+  // session, as on the employer routes: a candidate session outlives the
+  // contact becoming an employer. It also needs dto.contactId (see
+  // updateCandidateProfile()).
+  private checkCanUpdateProfile(
+    contact: { role?: RoleEntity | null },
+    dto: UpdateCandidateProfileDto,
+    isEmployerSession: boolean,
+  ) {
+    const roleName = contact.role?.name.toLowerCase();
+
+    if (roleName !== APPLICANT_ROLE_NAME && roleName !== EMPLOYER_ROLE) {
+      throw new ForbiddenException('Contact is not a candidate or an employer');
+    }
+
+    if (roleName !== EMPLOYER_ROLE) {
+      return;
+    }
+
+    if (!isEmployerSession) {
+      throw new ForbiddenException(
+        'Sign in as an employer to update this profile',
+      );
+    }
+
+    if (dto.contactId === undefined) {
+      throw new BadRequestException('contactId is required for employers');
     }
   }
 
@@ -861,8 +884,8 @@ export class ContactsService {
     );
   }
 
-  // Any signed-in contact, candidate or employer, can view its own profile.
-  // Updating it stays candidate-only (see updateCandidateProfile()).
+  // Any signed-in contact, candidate or employer, can view its own profile,
+  // and update it (see updateCandidateProfile()).
   async findCandidateProfile(contactId: string) {
     return this.loadCandidateProfile(contactId);
   }
@@ -936,24 +959,32 @@ export class ContactsService {
     };
   }
 
-  // Only the fields sent are changed. mobile replaces the candidate's mobiles
-  // and a new profile image the current one, see updateProfile().
+  // For candidates and employers. Only the fields sent are changed. mobile
+  // replaces the contact's mobiles.
+  // The session can switch to another account after the form was loaded (the
+  // JWT guard falls back from the candidate cookie to the employer one), so
+  // dto.contactId must match the signed-in contact. Employers must send it:
+  // a candidate form that doesn't can then never be saved to an employer.
+  // A new profile image replaces the current one, see updateProfile().
   async updateCandidateProfile(
     contactId: string,
     dto: UpdateCandidateProfileDto,
     profileImage?: Express.Multer.File,
+    isEmployerSession = false,
   ) {
-    this.checkNotNull(dto, NON_NULLABLE_PROFILE_FIELDS);
+    this.checkProfileUpdate(contactId, dto);
 
-    const { mobile, city, state, zipCode, ...fields } = dto;
-    const locationFields = [city, state, zipCode];
-    const hasLocation = locationFields.some((field) => field !== undefined);
+    const {
+      contactId: _editedContactId,
+      mobile,
+      city,
+      state,
+      zipCode,
+      ...fields
+    } = dto;
 
-    if (hasLocation && locationFields.includes(undefined)) {
-      throw new BadRequestException(
-        'city, state and zipCode must be sent together',
-      );
-    }
+    // All three are sent, or none (see checkProfileUpdate()).
+    const hasLocation = city !== undefined;
 
     await this.updateProfile(contactId, {
       fields,
@@ -962,7 +993,8 @@ export class ContactsService {
         ? ({ city, state, zipCode } as CandidateLocation)
         : undefined,
       profileImage,
-      checkRole: (contact) => this.checkCandidate(contact),
+      checkRole: (contact) =>
+        this.checkCanUpdateProfile(contact, dto, isEmployerSession),
     });
 
     // Not checked again: the role was checked under lock in the committed
@@ -1123,9 +1155,38 @@ export class ContactsService {
     checkRole({ role });
   }
 
+  // Checks that need only the request, made before anything is read or written.
+  private checkProfileUpdate(
+    contactId: string,
+    dto: UpdateCandidateProfileDto,
+  ) {
+    this.checkNotNull(dto, NON_NULLABLE_PROFILE_FIELDS);
+
+    // UUIDs are case-insensitive, and validation accepts either case.
+    if (
+      dto.contactId !== undefined &&
+      dto.contactId.toLowerCase() !== contactId.toLowerCase()
+    ) {
+      throw new ConflictException(
+        'You are signed in to a different account than the profile being edited. Reload and try again.',
+      );
+    }
+
+    const locationFields = [dto.city, dto.state, dto.zipCode];
+
+    if (
+      locationFields.includes(undefined) &&
+      locationFields.some((field) => field !== undefined)
+    ) {
+      throw new BadRequestException(
+        'city, state and zipCode must be sent together',
+      );
+    }
+  }
+
   // Only the id and role are used; the update locks and re-reads the
-  // contact. The conflict check comes in the same query: 404, then 403, then
-  // 409.
+  // contact. The conflict check comes in the same query: 404, then 403 or
+  // 400, then 409.
   private async findContactToUpdate(
     contactId: string,
     uniqueFields: ContactUniqueFields,

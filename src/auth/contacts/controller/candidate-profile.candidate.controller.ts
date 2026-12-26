@@ -2,6 +2,7 @@ import { Body, Controller, Get, Put } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
   ApiConflictResponse,
+  ApiForbiddenResponse,
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
@@ -22,9 +23,11 @@ import { ApiResponseDto } from '@/shared/dto';
 import {
   ContactAuth,
   CurrentContact,
+  IsEmployerSession,
 } from '@/shared/modules/authentication/decorator';
 
-// Full profile of the logged-in candidate, read in one call.
+// Full profile of the logged-in contact, candidate or employer: read in one
+// call and updated through one endpoint.
 @Controller('candidate/profile')
 @ApiTags('Candidate Profile Public')
 @ContactAuth()
@@ -57,19 +60,25 @@ export class CandidateProfileCandidateController {
   @ApiOperation({
     summary: 'Update my profile and profile image',
     description:
-      'multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image; mobile replaces all of the candidate mobile numbers.',
+      'For candidates and employers. multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image; mobile replaces all of the contact mobile numbers. Employers must send contactId, the id of the profile being edited. The profile image of an employer is public: it is shown as the manager image on the jobs they manage, already published ones included.',
   })
   @ApiSuccessResponse(
     CandidateProfileResponseDto,
     'Candidate profile updated successfully',
   )
   @ApiBadRequestResponse({ description: 'Invalid field or image file' })
+  @ApiForbiddenResponse({
+    description:
+      'The contact is not a candidate or an employer, or is an employer signed in with a candidate session',
+  })
   @ApiConflictResponse({
-    description: 'The mobile or LinkedIn URL belongs to another contact',
+    description:
+      'The mobile or LinkedIn URL belongs to another contact, or contactId is not the signed-in contact',
   })
   @UploadFile('profileImage', { bodyDto: UpdateCandidateProfileDto })
   async update(
     @CurrentContact() contact: ContactEntity,
+    @IsEmployerSession() isEmployerSession: boolean,
     @Body() dto: UpdateCandidateProfileDto,
     @UploadedFile({
       mimeTypes: IMAGE_MIME_TYPES,
@@ -83,6 +92,7 @@ export class CandidateProfileCandidateController {
       contact.contactId,
       dto,
       profileImage,
+      isEmployerSession,
     );
 
     return {
