@@ -6,3 +6,4 @@ export * from './file-upload';
 export * from './job-screening-ideal-answers';
 export * from './screening-question-hash';
 export * from './timeout';
+export * from './domain';

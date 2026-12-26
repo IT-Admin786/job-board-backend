@@ -5,6 +5,8 @@ import {
   EntityManager,
   EntityTarget,
   In,
+  IsNull,
+  Not,
   ObjectLiteral,
   Repository,
   SelectQueryBuilder,
@@ -32,6 +34,7 @@ import {
   ContactUpdate,
   ContactUpdateOptions,
 } from '@/auth/contacts/type';
+import { EmailEntity } from '@/auth/emails/entity';
 import { RoleEntity } from '@/auth/roles/entity';
 import { BULK_INSERT_CHUNK_SIZE } from '@/shared/constants';
 import { ActiveStatusEnum, ContactDocumentTypeEnum } from '@/shared/types';
@@ -262,6 +265,13 @@ export class ContactRepository {
       select: { roleId: true, name: true },
       where: { roleId },
       lock: { mode: 'pessimistic_read' },
+    });
+  }
+
+  findVerifiedEmails(contactId: string, manager: EntityManager) {
+    return manager.find(EmailEntity, {
+      select: { emailId: true, email: true },
+      where: { contactId, verifiedAt: Not(IsNull()) },
     });
   }
 

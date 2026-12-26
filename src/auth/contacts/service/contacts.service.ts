@@ -13,6 +13,7 @@ import { ContactAddressEntity } from '@/auth/contact-addresses/entity';
 import {
   CandidateApplicationAutofillAddressResponseDto,
   CandidateApplicationAutofillResponseDto,
+  ChangeEmployerSchoolDto,
   CreateContactDto,
   FindContactDto,
   SaveEmployerAccountDto,
@@ -20,6 +21,7 @@ import {
   UpdateCandidateProfileDto,
   UpdateContactDto,
   UpdateEmployerAccountDto,
+  UpdateEmployerProfileDto,
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactRepository } from '@/auth/contacts/repository';
@@ -36,6 +38,7 @@ import {
   CreateApplicantContactInput,
   CreateEmployerContactInput,
   EmployerProfile,
+  ProfileUpdate,
 } from '@/auth/contacts/type';
 import { EmailsService } from '@/auth/emails/service';
 import { MobileNumbersService } from '@/auth/mobile-numbers/service';
@@ -51,7 +54,12 @@ import {
   ContactDocumentTypeEnum,
   FileUploadFolderEnum,
 } from '@/shared/types';
-import { candidateFolder, hasValue } from '@/shared/utils';
+import {
+  candidateFolder,
+  handleForeignKeyNotFound,
+  hasValue,
+  isEmailOnWebsiteDomain,
+} from '@/shared/utils';
 
 // Profile fields stored in NOT NULL columns, or turned into rows that need a
 // value. They may be omitted, but not sent as null.
@@ -146,6 +154,72 @@ export class ContactsService {
     }
 
     return contact;
+  }
+
+  // Only the fields sent are changed. A new profile image replaces the current
+  // one, see updateProfile().
+  async updateEmployerProfile(
+    contactId: string,
+    dto: UpdateEmployerProfileDto,
+    profileImage?: Express.Multer.File,
+  ) {
+    this.checkNotNull(dto, ['firstName']);
+
+    await this.updateProfile(contactId, {
+      fields: dto,
+      profileImage,
+      checkRole: (contact) => this.checkEmployer(contact),
+    });
+
+    return this.findEmployerProfile(contactId);
+  }
+
+  // Only verified schools can be picked. The employer is linked to the school,
+  // which gives access to its jobs and applicants, only when one of their
+  // verified emails is on the school's website domain. Otherwise they're left
+  // without a school and its name is saved as unverifiedSchoolName. Picking the
+  // school they're already linked to keeps the link, which staff may have set.
+  async changeEmployerSchool(
+    contactId: string,
+    { schoolId }: ChangeEmployerSchoolDto,
+  ) {
+    const checkRole: ProfileUpdate['checkRole'] = (contact) =>
+      this.checkEmployer(contact);
+    const contact = await this.findContactToUpdate(contactId, {}, checkRole);
+
+    const school = await handleForeignKeyNotFound(
+      () => this.schoolsService.findById(schoolId),
+      'School not found',
+    );
+
+    if (school.verifiedAt === null) {
+      throw new BadRequestException('Pick a verified school');
+    }
+
+    await this.contactRepository.updateWithoutRefresh(
+      contact,
+      {},
+      {},
+      {
+        onLocked: (current, manager) =>
+          this.checkLockedContact(current, manager, checkRole),
+        getFieldsDynamically: async (current, manager) => {
+          const verifiedEmails =
+            await this.contactRepository.findVerifiedEmails(contactId, manager);
+          const belongsToSchool =
+            current.schoolId === school.schoolId ||
+            verifiedEmails.some(({ email }) =>
+              isEmailOnWebsiteDomain(email, school.website),
+            );
+
+          return belongsToSchool
+            ? { schoolId: school.schoolId, unverifiedSchoolName: null }
+            : { schoolId: null, unverifiedSchoolName: school.name };
+        },
+      },
+    );
+
+    return this.findEmployerProfile(contactId);
   }
 
   async findOneById(id: string, withDeleted?: boolean): Promise<ContactEntity> {
@@ -304,8 +378,14 @@ export class ContactsService {
   // Expects the contact to be loaded with its role (e.g. findOneById()).
   // role is typed optional because it is undefined at runtime when the
   // relation wasn't loaded.
-  isEmployer(contact: { role?: RoleEntity }) {
+  isEmployer(contact: { role?: RoleEntity | null }) {
     return contact.role?.name.toLowerCase() === EMPLOYER_ROLE;
+  }
+
+  private checkEmployer(contact: { role?: RoleEntity | null }) {
+    if (!this.isEmployer(contact)) {
+      throw new ForbiddenException('Contact is not an employer');
+    }
   }
 
   // Candidates and employers update their profile through the same endpoint;
@@ -835,9 +915,7 @@ export class ContactsService {
   // JWT guard falls back from the candidate cookie to the employer one), so
   // dto.contactId must match the signed-in contact. Employers must send it:
   // a candidate form that doesn't can then never be saved to an employer.
-  // A new profile image is stored in the contact's folder and its url saved
-  // as profileUrl; the previous image is recorded for cleanup with it (see
-  // ProfileImageCleanupsService).
+  // A new profile image replaces the current one, see updateProfile().
   async updateCandidateProfile(
     contactId: string,
     dto: UpdateCandidateProfileDto,
@@ -851,17 +929,47 @@ export class ContactsService {
       city,
       state,
       zipCode,
-      ...profile
+      ...fields
     } = dto;
 
     // All three are sent, or none (see checkProfileUpdate()).
     const hasLocation = city !== undefined;
 
-    const contact = await this.findProfileToUpdate(
+    await this.updateProfile(contactId, {
+      fields,
+      location: hasLocation
+        ? ({ city, state, zipCode } as CandidateLocation)
+        : undefined,
+      profileImage,
+      checkRole: (contact) =>
+        this.checkCanUpdateProfile(contact, dto, isEmployerSession),
+    });
+
+    // Not checked again: the role was checked under lock in the committed
+    // update, and a change made since mustn't turn it into a 403.
+    return this.loadCandidateProfile(contactId);
+  }
+
+  private checkNotNull<T extends object>(dto: T, fields: readonly (keyof T)[]) {
+    const nullFields = fields.filter((field) => dto[field] === null);
+
+    if (nullFields.length > 0) {
+      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
+    }
+  }
+
+  // Shared by updateCandidateProfile() / updateEmployerProfile(). A new
+  // profile image is stored in the contact's folder and its url saved as
+  // profileUrl; the previous image is recorded for cleanup with it (see
+  // ProfileImageCleanupsService).
+  private async updateProfile(
+    contactId: string,
+    { fields, location, profileImage, checkRole }: ProfileUpdate,
+  ) {
+    const contact = await this.findContactToUpdate(
       contactId,
-      { linkedinUrl: profile.linkedinUrl },
-      dto,
-      isEmployerSession,
+      { linkedinUrl: fields.linkedinUrl },
+      checkRole,
     );
 
     // Read inside the update's transaction, so of two concurrent image
@@ -882,32 +990,21 @@ export class ContactsService {
       // This resolves on commit; the profile refresh happens after cleanup.
       await this.contactRepository.updateWithoutRefresh(
         contact,
-        { ...profile, ...(profileUrl !== undefined && { profileUrl }) },
+        { ...fields, ...(profileUrl !== undefined && { profileUrl }) },
         {},
         {
           onLocked: async (current, manager) => {
-            if (current.deactivatedAt !== null) {
-              throw new ForbiddenException('Contact is deactivated');
-            }
-            // The role may have been reassigned, renamed or deleted since it
-            // was checked above. Checked again from the database: the
-            // contact's lock keeps it from being reassigned, the role's from
-            // being renamed or deleted, until this commits.
-            const role = await this.contactRepository.findRoleForUpdate(
-              current.roleId,
-              manager,
-            );
-            this.checkCanUpdateProfile({ role }, dto, isEmployerSession);
+            await this.checkLockedContact(current, manager, checkRole);
             transaction.previousUrl = current.profileUrl;
           },
           onUpdated:
-            hasLocation || profileUrl !== undefined
+            location !== undefined || profileUrl !== undefined
               ? async (manager) => {
-                  if (hasLocation) {
+                  if (location !== undefined) {
                     await this.contactRepository.saveCandidateLocation(
                       manager,
                       contactId,
-                      { city, state, zipCode } as CandidateLocation,
+                      location,
                     );
                   }
                   // Deleted later by the cleanup worker, once no contact
@@ -948,10 +1045,26 @@ export class ContactsService {
     if (profileUrl !== undefined) {
       await this.profileImageCleanups.trigger();
     }
+  }
 
-    // Not checked again: the role was checked under lock in the committed
-    // update, and a change made since mustn't turn it into a 403.
-    return this.loadCandidateProfile(contactId);
+  // The contact may have been deactivated, or its role reassigned, renamed or
+  // deleted, since it was read. Checked again from the database: the
+  // contact's lock keeps the role from being reassigned, the role's from
+  // being renamed or deleted, until the update commits.
+  private async checkLockedContact(
+    current: ContactEntity,
+    manager: EntityManager,
+    checkRole: ProfileUpdate['checkRole'],
+  ) {
+    if (current.deactivatedAt !== null) {
+      throw new ForbiddenException('Contact is deactivated');
+    }
+
+    const role = await this.contactRepository.findRoleForUpdate(
+      current.roleId,
+      manager,
+    );
+    checkRole({ role });
   }
 
   // Checks that need only the request, made before anything is read or written.
@@ -959,13 +1072,7 @@ export class ContactsService {
     contactId: string,
     dto: UpdateCandidateProfileDto,
   ) {
-    const nullFields = NON_NULLABLE_PROFILE_FIELDS.filter(
-      (field) => (dto[field] as unknown) === null,
-    );
-
-    if (nullFields.length > 0) {
-      throw new BadRequestException(`${nullFields.join(', ')} cannot be null`);
-    }
+    this.checkNotNull(dto, NON_NULLABLE_PROFILE_FIELDS);
 
     // UUIDs are case-insensitive, and validation accepts either case.
     if (
@@ -992,11 +1099,10 @@ export class ContactsService {
   // Only the id and role are used; the update locks and re-reads the
   // contact. The conflict check comes in the same query: 404, then 403 or
   // 400, then 409.
-  private async findProfileToUpdate(
+  private async findContactToUpdate(
     contactId: string,
     uniqueFields: ContactUniqueFields,
-    dto: UpdateCandidateProfileDto,
-    isEmployerSession: boolean,
+    checkRole: ProfileUpdate['checkRole'],
   ) {
     const found = await this.contactRepository.findOneLean(
       contactId,
@@ -1007,7 +1113,7 @@ export class ContactsService {
       throw new NotFoundException('Contact not found');
     }
 
-    this.checkCanUpdateProfile(found.contact, dto, isEmployerSession);
+    checkRole(found.contact);
 
     if (found.hasConflict) {
       this.throwConflict();
