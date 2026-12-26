@@ -1,5 +1,6 @@
 import { IsEnum, IsInt } from 'class-validator';
 
+import { IsOwnWebsiteDomain } from '@/school/schools/decorators';
 import { POSTGRES_MAX_INT } from '@/shared/constants';
 import {
   EmailField,
@@ -38,6 +39,7 @@ export class CreateSchoolDto {
     example: 'https://example.com',
     optional: true,
   })
+  @IsOwnWebsiteDomain()
   website?: string;
 
   @UrlField({

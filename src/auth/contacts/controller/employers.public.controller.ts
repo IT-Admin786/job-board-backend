@@ -1,17 +1,27 @@
 import { Body, Controller, Get, Post, Put } from '@nestjs/common';
-import { ApiOperation, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBadRequestResponse,
+  ApiConflictResponse,
+  ApiOperation,
+  ApiTags,
+} from '@nestjs/swagger';
 
 import {
+  ChangeEmployerSchoolDto,
   ContactResponseWithRelationsDto,
   EmployerProfileResponseDto,
   SaveEmployerAccountDto,
   UpdateEmployerAccountDto,
+  UpdateEmployerProfileDto,
 } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
 import { ContactsService } from '@/auth/contacts/service';
+import { IMAGE_MIME_TYPES } from '@/shared/constants';
 import {
   ApiCreatedSuccessResponse,
   ApiSuccessResponse,
+  UploadedFile,
+  UploadFile,
 } from '@/shared/decorators';
 import { ApiResponseDto } from '@/shared/dto';
 import {
@@ -38,6 +48,68 @@ export class EmployersPublicController {
     return {
       success: true,
       message: 'Employer profile retrieved',
+      data: profile,
+    };
+  }
+
+  @Put('profile')
+  @EmployerAuth()
+  @ApiOperation({
+    summary: "Update the logged in employer's profile and profile image",
+    description:
+      'multipart/form-data. Only the fields sent are changed. profileImage (JPG or PNG) replaces the current image.',
+  })
+  @ApiSuccessResponse(EmployerProfileResponseDto, 'Employer profile updated')
+  @ApiBadRequestResponse({ description: 'Invalid field or image file' })
+  @ApiConflictResponse({
+    description: 'The LinkedIn URL belongs to another contact',
+  })
+  @UploadFile('profileImage', { bodyDto: UpdateEmployerProfileDto })
+  async updateProfile(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Body() dto: UpdateEmployerProfileDto,
+    @UploadedFile({
+      mimeTypes: IMAGE_MIME_TYPES,
+      fieldName: 'profileImage',
+      matchExtension: true,
+      fileIsRequired: false,
+    })
+    profileImage?: Express.Multer.File,
+  ): Promise<ApiResponseDto<EmployerProfileResponseDto>> {
+    const profile = await this.contactsService.updateEmployerProfile(
+      currentEmployer.contactId,
+      dto,
+      profileImage,
+    );
+
+    return {
+      success: true,
+      message: 'Employer profile updated',
+      data: profile,
+    };
+  }
+
+  @Put('profile/school')
+  @EmployerAuth()
+  @ApiOperation({
+    summary: "Change the logged in employer's associated school",
+    description:
+      "Takes a verified school only. The employer is linked to it when one of their verified emails is on the school's website domain; otherwise school is null and its name is saved as unverifiedSchoolName.",
+  })
+  @ApiSuccessResponse(EmployerProfileResponseDto, 'Associated school changed')
+  @ApiBadRequestResponse({ description: 'School not found or not verified' })
+  async changeSchool(
+    @CurrentContact() currentEmployer: ContactEntity,
+    @Body() dto: ChangeEmployerSchoolDto,
+  ): Promise<ApiResponseDto<EmployerProfileResponseDto>> {
+    const profile = await this.contactsService.changeEmployerSchool(
+      currentEmployer.contactId,
+      dto,
+    );
+
+    return {
+      success: true,
+      message: 'Associated school changed',
       data: profile,
     };
   }

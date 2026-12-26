@@ -68,6 +68,7 @@
     "rehype-stringify": "^10.0.1",
     "rxjs": "^7.8.1",
     "swagger-ui-express": "^5.0.1",
+    "tldts": "^7.6.10",
     "typeorm": "^1.1.0",
     "typeorm-extension": "^4.1.0",
     "unified": "^11.0.5",

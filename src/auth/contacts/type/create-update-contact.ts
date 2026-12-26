@@ -2,6 +2,7 @@ import { EntityManager } from 'typeorm';
 
 import { CreateContactDto } from '@/auth/contacts/dto';
 import { ContactEntity } from '@/auth/contacts/entity';
+import { RoleEntity } from '@/auth/roles/entity';
 import { PreferredContactMethod } from '@/shared/types';
 import {
   CreateEmailsAndMobilesCallback,
@@ -10,7 +11,13 @@ import {
 
 export type ContactCreate = Omit<
   CreateContactDto,
-  'emails' | 'password' | 'mobiles' | 'deactivated' | 'dnd' | 'lastName'
+  | 'emails'
+  | 'password'
+  | 'mobiles'
+  | 'deactivated'
+  | 'dnd'
+  | 'lastName'
+  | 'schoolId'
 > & {
   lastName?: string | null;
   schoolId?: string | null;
@@ -29,6 +36,16 @@ export type CandidateLocation = {
 };
 
 export type ContactUpdate = Partial<ContactCreate>;
+
+// What a candidate or employer changes on their own profile.
+export type ProfileUpdate = {
+  fields: ContactUpdate;
+  mobile?: string;
+  location?: CandidateLocation;
+  profileImage?: Express.Multer.File;
+  // Throws when the contact's role may not make the update.
+  checkRole: (contact: { role?: RoleEntity | null }) => void;
+};
 
 // The values ContactsService.fillBlankFields() sets where the contact has
 // none. Null or empty values are skipped.
